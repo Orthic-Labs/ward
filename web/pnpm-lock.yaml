@@ -174,8 +174,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@rightkit/theme':
-        specifier: 0.3.4
-        version: 0.3.4
+        specifier: 0.3.5
+        version: 0.3.5
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.4
@@ -200,8 +200,8 @@ packages:
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
 
-  '@rightkit/theme@0.3.4':
-    resolution: {integrity: sha512-XTp4gKJTWQB1Ep5hk7tzrukUSBumpInn+xMFj+oLlPxshWUk0MRFafpefR1TRqnnWCKt8kY3HNUIfnuJoxOguw==}
+  '@rightkit/theme@0.3.5':
+    resolution: {integrity: sha512-etE3HV3LDT8tcZOCRHMxeWlN+wnGKclwbdle1hUDwzx6XrziOvOcL0DsUk3Lufba2P/uxXThUuOc78oKh6eq5g==}
     hasBin: true
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
@@ -652,7 +652,7 @@ snapshots:
 
   '@oxc-project/types@0.160.0': {}
 
-  '@rightkit/theme@0.3.4': {}
+  '@rightkit/theme@0.3.5': {}
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     optional: true

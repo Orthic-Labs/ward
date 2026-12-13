@@ -19,7 +19,7 @@ rightpass-protocol = { path = "../protocol" }
 # resolves once the integration owner releases it (as with rightkit-automation 0.7.9 in src-tauri/Cargo.toml).
 rightkit-vault-mcp = "=0.1.0"
 # `HostExpectation` names the engine executable the OS must identify before any byte is sent. Same pin as the engine.
-rightkit-daemon = "=0.9.5"
+rightkit-daemon = "=0.9.6"
 
 [lints]
 workspace = true

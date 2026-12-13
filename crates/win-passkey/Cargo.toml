@@ -20,7 +20,7 @@ rightpass-protocol = { path = "../protocol" }
 # The same pin as the engine, the CLI and rp-mcp. `HostExpectation::sibling_executable` makes the OS identify the
 # engine executable before one byte is sent. The vault broker's own client (`rightkit_password_vault::client`) is
 # fixed to the CLI label and the CLI methods, so the provider uses the daemon client it is built on.
-rightkit-daemon = "=0.9.5"
+rightkit-daemon = "=0.9.6"
 serde_json = "1"
 base64ct = { version = "1.8", features = ["alloc"] }
 sha2 = "0.11"

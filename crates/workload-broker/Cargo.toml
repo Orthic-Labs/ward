@@ -22,17 +22,17 @@ default = []
 # The private data root helpers (owner-only directories) and the service and agent labels, shared with the engine.
 rightpass-protocol = { path = "../protocol" }
 # The vault command set the broker hosts over its own agent-only vault file, with the agent hook. Same pins as the engine.
-rightkit-password-vault = { version = "=0.2.3", features = ["engine"] }
+rightkit-password-vault = { version = "=0.2.4", features = ["engine"] }
 rightkit-vault-agent = "=0.1.0"
 rightkit-vault-connectors = "=0.1.0"
 # The pairing ceremony (the `rk-pair/1` short code) and the Ed25519 plus X25519 key pair type. The roster, the log and the
 # key wraps of this crate are NOT used: a workload is never a roster device. No HTTP stack is needed here.
-rightkit-vault-sync = { version = "=0.1.1", default-features = false }
+rightkit-vault-sync = { version = "=0.1.2", default-features = false }
 # The local service the agents on this machine connect to, and the owner-only file writes. Same pins as the engine.
-rightkit-daemon = "=0.9.5"
+rightkit-daemon = "=0.9.6"
 rightkit-fs = { version = "=0.5.3", features = ["fs"] }
 # The online revocation check: one GET of a signed list from the one host the operator named. Same pin as the engine.
-rightkit-http = { version = "=0.4.1", default-features = false }
+rightkit-http = { version = "=0.4.2", default-features = false }
 # The sealed share and the signatures, byte for byte the primitives `rightkit-vault-sync` resolves (Cargo.lock).
 sha2 = "0.11"
 hkdf = "0.13"

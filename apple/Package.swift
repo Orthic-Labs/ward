@@ -23,7 +23,7 @@ let package = Package(
         // RightKitSwift by exact tag, as RightKit's version feed records it (packages/release/rightkit-versions.json `swift`):
         // Keychain access (os-credential-store: RightKitCredentials), the App Group primitives (RightKitStore) and the
         // engine client (RightKitEngineClient). The package identity of the URL is `rightkit`.
-        .package(url: "https://github.com/Orthic-Labs/rightkit", exact: "0.9.0"),
+        .package(url: "https://github.com/Orthic-Labs/rightkit", exact: "0.9.7"),
     ],
     targets: [
         .target(name: "CRightPassApple"),
