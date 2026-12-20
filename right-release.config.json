@@ -66,8 +66,15 @@
   },
   "web": {
     "build": [
-      { "node": "node_modules/typescript/bin/tsc" },
-      { "node": "node_modules/vite/bin/vite.js", "args": ["build"] }
+      {
+        "node": "node_modules/typescript/bin/tsc"
+      },
+      {
+        "node": "node_modules/vite/bin/vite.js",
+        "args": [
+          "build"
+        ]
+      }
     ]
   },
   "sidecars": {
@@ -239,6 +246,13 @@
             "key": "rightpass/updates/mac/current/RightPass.app.tar.gz"
           }
         ]
+      },
+      "externalBin": {
+        "names": [
+          "rightpass-engine",
+          "rightkit-vault-native-host"
+        ],
+        "arch": "aarch64"
       }
     },
     "win": {
@@ -257,7 +271,8 @@
               "x86_64-pc-windows-msvc"
             ]
           }
-        ]
+        ],
+        "triple": "x86_64-pc-windows-msvc"
       },
       "sign": {
         "prePackageFiles": [
@@ -300,6 +315,14 @@
             "key": "rightpass/updates/windows/current/RightPass_x64-setup.exe"
           }
         ]
+      },
+      "signingContract": "windows-raw-exe-authenticode-before-nsis-v1",
+      "externalBin": {
+        "names": [
+          "rightpass-engine",
+          "rightkit-vault-native-host"
+        ],
+        "arch": "x86_64"
       }
     }
   },
