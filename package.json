@@ -10,7 +10,6 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5190 --strictPort",
     "build": "pnpm exec vite build",
-    "ci:dev-app": "bash scripts/dev-app.sh",
     "typecheck": "tsc --noEmit",
     "brand:sync": "rightkit-theme generate assets/brand/brand.json --out src/brand.css --format tailwind",
     "brand:check": "rightkit-theme generate assets/brand/brand.json --out src/brand.css --format tailwind --check",
@@ -41,7 +40,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@rightkit/ci": "0.5.1",
+    "@rightkit/ci": "0.5.4",
     "@rightkit/lint": "0.2.3",
     "@rightkit/qa": "0.7.0",
     "@rightkit/qa-chrome": "0.1.12",

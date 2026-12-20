@@ -338,7 +338,7 @@
     }
   },
   "qa": {
-    "version": "0.10.22",
+    "version": "0.10.27",
     "config": "rightkit-qa.toml",
     "checks": {
       "smoke.launch": [

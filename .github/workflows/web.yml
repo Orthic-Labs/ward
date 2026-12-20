@@ -1,6 +1,6 @@
 name: rightpass-web
 # Web vault build (W3-08 build half, W3-09): wasm core at an exact pin, the web app, a build manifest with SHA-256 per file.
-# Same conventions as ci.yml and dev-build.yml (action SHAs, private-repo guard, read-only token). Nothing is deployed from here.
+# Same conventions as ci.yml (action SHAs, private-repo guard, read-only token). Nothing is deployed from here.
 on:
   workflow_dispatch:
 permissions:
