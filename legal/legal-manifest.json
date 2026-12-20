@@ -71,7 +71,7 @@
       "publicUrl": "https://rightpass.example/legal/notices/",
       "treatment": "notice",
       "material": false,
-      "sha256": "ae0e98150043688047100117c096d4a7d3c6abddf926d0a714a71c521c79e429"
+      "sha256": "6e522378ea082780ac9ab834921e5eab57aa480c134a49ea599a1400a67e83f1"
     }
   ],
   "appendices": [
@@ -79,7 +79,7 @@
       "id": "npm",
       "title": "RightPass npm third-party licenses",
       "path": "THIRD_PARTY_NPM_LICENSES.html",
-      "sha256": "1bfbf46d42c7051a91040c5236e43bc25e10f4b8830e4a46936cabc2a7f68f23"
+      "sha256": "894562d2462d87b2fb9adbcf6e60d6046f185e30233eb5abd391d06fbb71510f"
     }
   ]
 }
