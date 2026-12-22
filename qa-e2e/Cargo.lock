@@ -4794,6 +4794,7 @@ dependencies = [
 name = "rightpass-contracts"
 version = "0.1.0"
 dependencies = [
+ "rightkit-fs",
  "rightkit-job-queue",
  "rightkit-password-vault",
  "rightkit-vault-provider",

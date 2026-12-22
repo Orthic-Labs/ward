@@ -8,6 +8,7 @@ description = "Drives RightPass's outer boundaries as their real callers do: the
 [dependencies]
 
 [dev-dependencies]
+rightkit-fs = { version = "=0.5.4", features = ["fs"] }
 rightkit-job-queue = { version = "=0.6.4", default-features = false, features = ["serve"] }
 rightkit-password-vault = { version = "=0.3.3", default-features = false, features = ["engine"] }
 rightkit-vault-provider = "=0.1.0"
