@@ -24,12 +24,12 @@ use windows::core::{
 use windows::Win32::Foundation::{CLASS_E_NOAGGREGATION, E_POINTER, S_OK};
 use windows::Win32::System::Com::{CoTaskMemAlloc, IClassFactory, IClassFactory_Impl};
 
-use crate::ceremony::{
-    self, Deps, Operation, Refusal, Registry, E_FAIL, E_INVALIDARG, NTE_NOT_FOUND,
-};
 use crate::request::MAX_REQUEST_BYTES;
 use crate::verify::MAX_SIGNATURE_BYTES;
 use crate::win::ffi::{CancelRequest, OperationRequest, OperationResponse};
+use rightkit_passkeys::plugin::ceremony::{
+    self, Deps, Operation, Refusal, Registry, E_FAIL, E_INVALIDARG, NTE_NOT_FOUND,
+};
 
 // Methods are snake_case: a COM vtable is matched by slot order, not by name, so the Rust names need not be the
 // header's `MakeCredential`, `GetAssertion`, `CancelOperation`, `GetLockStatus`.
@@ -286,7 +286,7 @@ impl IPluginAuthenticator_Impl for PluginAuthenticator_Impl {
             return HRESULT(E_INVALIDARG);
         }
         let unlocked = catch_unwind(AssertUnwindSafe(|| {
-            ceremony::vault_unlocked(self.shared.deps.engine.as_ref())
+            ceremony::vault_unlocked(self.shared.deps.engine.as_ref(), &self.shared.deps.methods)
         }))
         .unwrap_or(false);
         // SAFETY: `status` is non-null and is the OS's writable out parameter.

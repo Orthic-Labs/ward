@@ -13,8 +13,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc};
 
 mod agents;
-mod owner;
+mod browsers;
+mod contract;
+pub mod owner;
 
+use rightkit_agent_tools::contract_entry::handle_read_only_entry;
 use rightkit_crash::{install_process_hook, CrashConfig, ProcessKind};
 use rightkit_credentials::{Config, Namespace, Store};
 use rightkit_daemon::Service;
@@ -32,7 +35,7 @@ use rightkit_vault_engine::{commands, hook, Changed, SiblingService};
 use rightkit_vault_sync::driver::{https, DriverConfig, SyncHost};
 use rightkit_vault_workload::owner::WorkloadHost;
 use rightpass_protocol::{app_data_root, app_suite, credential_namespace_of, ENGINE_NAME};
-use serde_json::{json, Value};
+use serde_json::json;
 
 const USAGE: &str = "usage: rightpass-engine [--stdio] | contract [--json] | doctor | --version";
 
@@ -59,89 +62,6 @@ const FORMAT_PREFIX: &str = "rightpass";
 
 /// Exit code when the vault could not be locked and the process ends to drop its keys.
 const LOCK_FAILED_EXIT: i32 = 1;
-
-/// The tools RightPass exposes through its CLI contract (`rp` and `rightpass-engine`, RP-C74):
-/// (name, summary, effect, approval). A stored secret leaves only through the four that need the owner's
-/// approval in the window, once for each run; everything goes through the signed per-user broker (`rp`).
-const TOOLS: &[(&str, &str, &str, &str)] = &[
-    (
-        "doctor",
-        "Report engine version, data directory, contract version and registered methods.",
-        "read",
-        "none",
-    ),
-    (
-        "rp status",
-        "Report vault lock state, account and item count through the signed broker.",
-        "read",
-        "none",
-    ),
-    (
-        "rp lock",
-        "Lock the running vault immediately and drop all decrypted keys from memory.",
-        "write",
-        "none",
-    ),
-    (
-        "rp list",
-        "List non-secret item summaries (titles, usernames, origins, field names) from the unlocked vault.",
-        "read",
-        "none",
-    ),
-    (
-        "rp match",
-        "Find non-secret vault items matching an exact https origin.",
-        "read",
-        "none",
-    ),
-    (
-        "rp generate",
-        "Generate a fresh random password using the vault engine's CSPRNG.",
-        "read",
-        "none",
-    ),
-    (
-        "rp read",
-        "Print one field of an item, named by an rp:// reference, after the owner approves it in the window.",
-        "read",
-        "in_app",
-    ),
-    (
-        "rp totp",
-        "Print an item's current one-time code after the owner approves it in the window.",
-        "read",
-        "in_app",
-    ),
-    (
-        "rp run",
-        "Run a program with a .env profile's secrets in its environment after the owner approves that program.",
-        "write",
-        "in_app",
-    ),
-    (
-        "rp inject",
-        "Fill a template's secret references after the owner approves them in the window.",
-        "write",
-        "in_app",
-    ),
-];
-
-/// The app's CLI contract (M22, schema rightkit-agent-tools/app-contract/1, contract version 2). Built here until
-/// rightkit-agent-tools 0.4.0 ships `host::run`, which replaces this local builder.
-fn contract() -> Value {
-    json!({
-        "contract": format!("{ENGINE_NAME}-cli"),
-        "contract_version": 2,
-        "schema": "rightkit-agent-tools/app-contract/1",
-        "app": ENGINE_NAME,
-        "app_version": env!("CARGO_PKG_VERSION"),
-        "platforms": ["macos", "windows"],
-        "exit_codes": { "0": "ok", "1": "state not reached", "2": "refused or bad usage", "3": "no result known" },
-        "tools": TOOLS.iter().map(|(name, summary, effect, approval)| json!({
-            "name": name, "summary": summary, "effect": effect, "approval": approval, "availability": "engine",
-        })).collect::<Vec<_>>(),
-    })
-}
 
 /// The vault file under the app data root.
 fn vault_file(data: &Path) -> PathBuf {
@@ -325,6 +245,7 @@ fn dispatcher(data: &Path, vault: Option<Arc<dyn CommandSet>>) -> Dispatcher {
             json!({
                 "ok": true,
                 "engine": ENGINE_NAME,
+                "identity": rightpass_protocol::identity().name,
                 "version": env!("CARGO_PKG_VERSION"),
                 "contract_version": CONTRACT_VERSION,
                 "app_data": root,
@@ -333,6 +254,7 @@ fn dispatcher(data: &Path, vault: Option<Arc<dyn CommandSet>>) -> Dispatcher {
             })
         },
     ));
+    let dispatcher = dispatcher.with(Arc::new(browsers::Browsers::new(data, vault.is_some())));
     match vault {
         Some(vault) => dispatcher.with(vault),
         None => dispatcher,
@@ -349,6 +271,12 @@ fn exit_with(code: &str, message: &str, exit: i32) -> ! {
 
 /// The whole program: the arguments decide between the sidecar and the one-shot CLI.
 pub fn run(args: Vec<String>) {
+    // The contract needs no data root and opens no store: an agent may read it before the app ever ran.
+    if let Some(written) =
+        handle_read_only_entry(&args, contract::declaration, &mut io::stdout().lock())
+    {
+        std::process::exit(written.unwrap_or(1));
+    }
     match args.first().map(String::as_str) {
         Some("--version") | Some("-V") => {
             println!("{}", json!({ "version": env!("CARGO_PKG_VERSION") }));
@@ -356,11 +284,6 @@ pub fn run(args: Vec<String>) {
         }
         Some("--help") | Some("-h") | Some("help") => {
             eprintln!("{USAGE}");
-            return;
-        }
-        // The contract needs no data root and opens no store: an agent may read it before the app ever ran.
-        Some("contract") => {
-            println!("{}", contract());
             return;
         }
         _ => {}

@@ -41,7 +41,12 @@
     "createUpdaterArtifacts": true,
     "targets": ["nsis"],
     "publisher": "Damned Ventures LLC",
-    "externalBin": ["binaries/rightpass-engine", "binaries/rightkit-vault-native-host"],
+    "externalBin": ["binaries/rightpass-engine", "binaries/rightkit-vault-native-host", "binaries/rp", "binaries/rp-mcp"],
+    "resources": {
+      "../extension/native-host-manifests/com.rightpass.vault.json": "com.rightpass.vault.json",
+      "../extension/native-host-manifests/com.rightpass.vault.firefox.json": "com.rightpass.vault.firefox.json"
+    },
+    "windows": { "nsis": { "installerIcon": "icons/icon.ico", "template": "./windows/installer.nsi" } },
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
   }
 }

@@ -5,6 +5,9 @@ import { invoke } from "./host";
 
 export type EngineCommand =
   | "doctor"
+  | "browser.status"
+  | "browser.install"
+  | "browser.remove"
   | "vault.status"
   | "vault.create"
   | "vault.unlock"

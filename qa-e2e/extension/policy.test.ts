@@ -1,11 +1,12 @@
 // Static policy checks over the manifest and the sources: the rules that no browser test is needed to prove and that a
 // careless edit could break without any type error. They read the files; nothing is executed or loaded.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { check } from "./harness.ts";
 
 function read(relative: string): string {
-  return readFileSync(new URL(`../${relative}`, import.meta.url), "utf8");
+  return readFileSync(new URL(`../../extension/${relative}`, import.meta.url), "utf8");
 }
 
 const manifest = JSON.parse(read("manifest.json")) as Record<string, unknown>;
@@ -135,16 +136,17 @@ check("background: the fill message names the document, never a frame id beside 
   assert.equal(/documentId:\s*after\.documentId\s*,\s*frameId/.test(text), false);
 });
 
-check("native host manifests: placeholders only, one caller each, ids per browser", () => {
+check("native host manifests: this extension's own ids, one family each, the path left to the installer", () => {
   const chromium = JSON.parse(read("native-host-manifests/com.rightpass.vault.json")) as Record<string, unknown>;
   const firefox = JSON.parse(read("native-host-manifests/com.rightpass.vault.firefox.json")) as Record<string, unknown>;
   assert.equal(chromium.name, "com.rightpass.vault");
   assert.equal(firefox.name, "com.rightpass.vault");
-  assert.deepEqual(chromium.allowed_origins, [
-    "chrome-extension://__32_LETTER_EXTENSION_ID__/",
-    "chrome-extension://__EDGE_32_LETTER_EXTENSION_ID__/",
-    "chrome-extension://__BRAVE_32_LETTER_EXTENSION_ID__/",
-  ]);
+  assert.match(String(chromium.path), /^__ABSOLUTE_PATH_TO_/);
+  assert.match(String(firefox.path), /^__ABSOLUTE_PATH_TO_/);
+  // Chromium names an extension by the first 16 bytes of the SHA-256 of its public key, written with the letters a to p.
+  const digest = createHash("sha256").update(Buffer.from(String((manifest as { key?: unknown }).key), "base64")).digest("hex");
+  const id = [...digest.slice(0, 32)].map((c) => String.fromCharCode(97 + Number.parseInt(c, 16))).join("");
+  assert.deepEqual(chromium.allowed_origins, [`chrome-extension://${id}/`]);
   const gecko = (manifest.browser_specific_settings as { gecko: { id: string } }).gecko;
   assert.deepEqual(firefox.allowed_extensions, [gecko.id]);
   assert.equal("allowed_extensions" in chromium, false);

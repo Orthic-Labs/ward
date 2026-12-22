@@ -6,13 +6,13 @@ Four starter files that match the consolidated design, version 2. They are unrev
 | --- | --- | --- |
 | `directory-d1.sql` | The D1 directory. Routing only: which account's Durable Object handles a request. No vault data, credentials or sessions | W3-02 |
 | `account-do.sql` | The SQLite schema inside each account's Durable Object: recovery generations, signed roster, transport credentials, sessions, key epochs, the append-only mutation log with parents and heads, checkpoints, blobs, the approval relay queue, audit events | W3-01, W3-02, W3-04 |
-| `core-types.rs` | Rust shapes for envelopes, associated data, items, the mutation envelope and the policy objects, with a pure `authorize` function, a path-template matcher and tests. No cryptography | W1-01, W1-02, W4-01 |
+| `core-types.rs.txt` | Rust shapes for envelopes, associated data, items, the mutation envelope and the policy objects, with a pure `authorize` function, a path-template matcher and tests. No cryptography | W1-01, W1-02, W4-01 |
 | `mcp-tools.json` | The eight agent-facing tools, in the shape of an MCP `tools/list` result. Typed actions only | W4-04 |
 
 ## What was checked
 
 - Both SQL files load into SQLite 3.53. With foreign keys on, 25 deliberately invalid writes were each rejected by the constraint meant to stop them. Neither file was run on D1 or inside a Durable Object.
-- `core-types.rs` compiles with `serde` and `zeroize` on Rust 1.97, with no compiler or Clippy warnings, and its 15 tests pass. The tests cover the policy function, path matching, the tombstone rule and the KDF bounds. They prove nothing about cryptography, because the file contains none.
+- `core-types.rs.txt` compiles with `serde` and `zeroize` on Rust 1.97, with no compiler or Clippy warnings, and its 15 tests pass. The tests cover the policy function, path matching, the tombstone rule and the KDF bounds. They prove nothing about cryptography, because the file contains none.
 - `mcp-tools.json` parses. Every tool has a name, a description and a closed object input schema, and no tool name contains a forbidden word. It was not loaded into an MCP client.
 
 ## What changed in version 2
@@ -52,7 +52,7 @@ Each tool, and each `rp` CLI call, returns the same structure:
 ## Before using any of this
 
 1. Fix the canonical encoding and the associated-data layout in the crypto design review (G0-02).
-2. Set the real KDF floor and ceiling. The values in `core-types.rs` are placeholders.
+2. Set the real KDF floor and ceiling. The values in `core-types.rs.txt` are placeholders.
 3. Confirm D1 and Durable Object SQLite behaviour for foreign keys, `WITHOUT ROWID`, composite foreign keys and `AUTOINCREMENT` during G0-07.
 4. Decide D3, D8 and D10 in `06_Decisions_and_Risks.md`. Each changes these files.
 5. If the R3 pack's own table definitions differ from the ones here, reconcile them before W3-02 starts.

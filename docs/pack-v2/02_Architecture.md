@@ -281,7 +281,7 @@ Also supported: payment cards, secure notes, identities, documents, licence keys
 
 - `allowed_uses` on a field says what may be done with it: fill, sign, inject into a request, reveal to the owner.
 - Extensions are versioned, and unknown fields are preserved on round trip.
-- `schemas/core-types.rs` is a starter for these types.
+- `schemas/core-types.rs.txt` is a starter for these types.
 
 ### E.2 Local store
 

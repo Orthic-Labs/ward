@@ -19,10 +19,12 @@
 
 use windows::core::GUID;
 
-use crate::ceremony::{CancelToken, Operation, Prompt, Prompter, Verdict, NTE_USER_CANCELLED};
 use crate::verify::request_digest;
 use crate::win::bcrypt::verify_digest;
 use crate::win::ffi::{api, ApiError};
+use rightkit_passkeys::plugin::ceremony::{
+    CancelToken, Operation, Prompt, Prompter, Verdict, NTE_USER_CANCELLED,
+};
 
 /// `HRESULT_FROM_WIN32(ERROR_CANCELLED)`.
 const ERROR_CANCELLED_HRESULT: i32 = 0x8007_04C7_u32 as i32;

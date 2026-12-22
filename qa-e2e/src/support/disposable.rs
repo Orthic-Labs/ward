@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use super::app::dev_ui_binary;
 use crate::{data_root, repo_root, Step};
 use rightkit_qa::config::QaConfig;
 use rightkit_qa::engine::{CliOptions, EngineTarget};
@@ -57,35 +58,17 @@ pub fn load_config() -> Step<QaConfig> {
         .map_err(|error| format!("load the QA config: {error:?}"))
 }
 
-/// The environment key that names the tester engine. The installed engine is refused, because it ignores the folder key.
-const DEV_ENGINE_ENV: &str = "RIGHTPASS_QA_DEV_ENGINE_BINARY";
+/// The first argument that makes the tester executable run as its engine.
+const ENGINE_ARG: &str = "--engine";
 
 fn canonical(path: &Path) -> Step<PathBuf> {
     std::fs::canonicalize(path).map_err(|error| format!("resolve {}: {error}", path.display()))
 }
 
-/// The tester engine, named by the test operator. Its identity is checked by [`prove`], not assumed. The installed
-/// engine from the QA config is refused, so the journeys never reach the owner's real vault through it.
+/// The engine the window will start: the tester executable itself, which runs as its own engine under [`ENGINE_ARG`].
+/// Proving any other file would say nothing about the one the journey then drives.
 pub fn engine_target() -> Step<EngineTarget> {
-    let named = rightpass_qa_env::var_os(DEV_ENGINE_ENV).ok_or_else(|| {
-        format!(
-            "BLOCKED: set {DEV_ENGINE_ENV} to the tester build's engine; the installed engine ignores the disposable folder, so it is never driven here"
-        )
-    })?;
-    let binary = canonical(Path::new(&named))?;
-    let installed = load_config()?
-        .engine_binary()
-        .map_err(|error| format!("resolve the installed engine: {error}"))?;
-    let is_installed = installed
-        .as_deref()
-        .and_then(|path| canonical(path).ok())
-        .is_some_and(|path| path == binary);
-    if is_installed {
-        return Err(
-            "BLOCKED: the named engine is the installed engine; the disposable folder would be ignored".to_owned(),
-        );
-    }
-    Ok(EngineTarget::new(binary))
+    Ok(EngineTarget::new(canonical(&dev_ui_binary()?)?))
 }
 
 /// Proves from the engine's own report that it serves the tester identity from inside `target`, and that `target` is
@@ -98,7 +81,11 @@ pub fn prove(engine: &EngineTarget, target: &Disposable, tracker: &Tracker) -> S
         ..Default::default()
     };
     let reply = engine
-        .cli(&["doctor".to_owned()], &opts, tracker)
+        .cli(
+            &[ENGINE_ARG.to_owned(), "doctor".to_owned()],
+            &opts,
+            tracker,
+        )
         .map_err(|error| format!("run the engine's doctor: {error}"))?;
     if reply.code != Some(0) {
         return Err(format!(

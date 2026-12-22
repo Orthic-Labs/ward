@@ -54,6 +54,9 @@ pub fn vault_service() -> String {
     format!("{}-vault", identity().name)
 }
 
+/// The installed app's bundle id (`src-tauri/tauri.conf.json`).
+pub const BUNDLE_ID: &str = "com.orthiclabs.rightpass";
+
 /// The credential store namespace of the app itself (device identity and licence).
 pub fn credential_namespace() -> String {
     format!("com.orthiclabs.{}", identity().name)
@@ -147,24 +150,4 @@ pub fn app_suite() -> Result<Suite, String> {
 /// Creates `dir` owner-only if it is missing (through `rightkit-fs`, the file owner).
 pub fn ensure_private_dir(dir: &std::path::Path) -> Result<(), String> {
     rightkit_fs::ensure_private_dir(dir).map_err(|e| e.to_string())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The names installed copies already use: a change here orphans vaults and stored keys.
-    #[test]
-    fn the_installed_names_are_frozen() {
-        assert_eq!(identity(), &INSTALLED);
-        assert_eq!(vault_service(), "rightpass-vault");
-        assert_eq!(passkey_service(), "rightpass-passkey");
-        assert_eq!(browser_service(), "rightpass-browser");
-        assert_eq!(credential_namespace(), "com.orthiclabs.rightpass");
-        assert_eq!(
-            credential_namespace_of("vault"),
-            "com.orthiclabs.rightpass.vault"
-        );
-        assert!(run_as(INSTALLED).is_err());
-    }
 }

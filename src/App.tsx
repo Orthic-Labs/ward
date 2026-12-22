@@ -15,10 +15,12 @@ import { kindLabel } from "./lib/items";
 import { shell, shellBridge } from "./lib/shell";
 import { updates } from "./lib/updates";
 import Setup, { setupComplete } from "./Setup";
+import { browsersCopy } from "./copy/browsers";
 import { COPY } from "./copy";
 import { agents } from "./lib/agents";
 import { sync, type SyncStatus } from "./lib/sync";
 import { ITEM_KINDS, isLocked, vault, type CapturedLogin, type Collection, type ItemSummary, type VaultStatus } from "./lib/vault";
+import BrowsersPanel from "./views/BrowsersPanel";
 import SecuritySettings from "./views/SecuritySettings";
 import Workspace from "./views/Workspace";
 import { version } from "../package.json";
@@ -252,6 +254,13 @@ export default function App() {
                 order: 50,
                 keywords: ["biometric", "touch id", "windows hello", "password", "master password"],
                 render: () => <SecuritySettings status={status} onChanged={() => void refresh()} onLocked={() => { markLocked(); void refresh(); }} />,
+              } satisfies SettingsSection,
+              {
+                id: "browsers",
+                label: browsersCopy.title,
+                order: 55,
+                keywords: ["extension", "chrome", "edge", "brave", "firefox", "autofill"],
+                render: () => <BrowsersPanel />,
               } satisfies SettingsSection,
               ...standardSections({
                 appearance: false,

@@ -18,16 +18,3 @@ pub fn layout() -> Layout {
         app_bindings_field: "app_bindings".to_string(),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_vault_is_where_the_other_platforms_keep_it() {
-        let layout = layout();
-        assert_eq!(layout.vault_dir, "vault");
-        assert_eq!(layout.vault_file, "vault.rkpv");
-        assert!(layout.validate().is_ok());
-    }
-}

@@ -15,7 +15,7 @@ Read `docs/BROWSER_ISOLATION.md` first for what the extension protects and, as i
 | `src/background.ts` | The worker: reads the browser, calls the host, delivers a plan. Every rule comes from `@rightkit/vault-extension-core` |
 | `src/content.ts` | Classic script: reads the page's fields, writes planned values, reports a submit, shows the lock banner |
 | `src/copy.ts` | Every word the extension shows, and the labels for card and address fields |
-| `test/` | Plain TypeScript tests, no framework: `pnpm run test` (Node 24 strips the types) |
+| `../qa-e2e/extension/` | The static policy checks over the manifest and sources: `pnpm run test`. The frame, lockdown and pending checks run in `@rightkit/vault-extension-core` |
 | `native-host-manifests/` | Samples for the host. Placeholders fail closed; the installer fills the path and the Chrome id (`--chrome-id`) |
 | `scripts/build.mjs` | Copies the manifest and popup into `dist/` and refuses a `dist/` that would not load |
 
@@ -58,9 +58,6 @@ host      -> extension{"v":1,"id":...,"ok":true,"result":{"locked":false,"agent_
 
 Run without a browser (`pnpm run test`):
 
-* `frames.test.ts`: origin proposal (https only, no userinfo, no IP literal, look-alikes differ), the fill-frame rule (top, same-origin chain, cross-origin frame or ancestor, `about:blank`, inactive, errored, no document id, other tab), the frame-change guard, tab and top agreement, update proposal, capture limits.
-* `lockdown.test.ts`: strict reply parsing, the state machine (initial refuses, fail closed on every failure kind, late replies, send-time stamping, freshness, clock going backwards, before/after epoch).
-* `pending.test.ts`: TTL, origin binding, tab binding, navigation, purge.
 * `policy.test.ts`: static checks over the manifest and sources (permissions, CSP, isolated world, no persistence, no dynamic code, no network from the extension, the lockdown check ahead of every vault call, fill checked before and after the host, frame re-read before delivery).
 
 The engine side has its own unit tests in `crates/engine/src/browser.rs` (sessions, leases, epoch, lock).

@@ -23,9 +23,9 @@ use windows::Win32::Security::Cryptography::{
     BCRYPT_RSAPUBLIC_BLOB, BCRYPT_RSA_ALGORITHM, BCRYPT_SHA256_ALGORITHM,
 };
 
-use crate::ceremony::RequestVerifier;
 use crate::verify::{key_kind, request_digest, signature_in_bounds, KeyKind, PSS_SALT_BYTES};
 use crate::win::ffi::api;
+use rightkit_passkeys::plugin::ceremony::RequestVerifier;
 
 struct AlgGuard(BCRYPT_ALG_HANDLE);
 

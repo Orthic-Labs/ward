@@ -20,6 +20,8 @@ default = []
 rightpass-protocol = { path = "../protocol" }
 # Serves the rightkit-job-queue contract: one command table for the sidecar and the CLI (M3, M4).
 rightkit-job-queue = { version = "=0.6.4", default-features = false, features = ["contract"] }
+# The CLI contract an agent reads before it calls anything: its types, its checks and the read-only entry (M22).
+rightkit-agent-tools = { version = "=0.4.9", default-features = false }
 # The engine is a process boundary: it installs its own crash hook (M16).
 rightkit-crash = { version = "=0.4.4", default-features = false }
 # Owners the job store and the serve contract reach through rightkit-job-queue, declared here so the mandatory set sees them:
@@ -33,6 +35,8 @@ rightkit-password-vault = { version = "=0.3.2", features = ["engine", "os-keysto
 rightkit-vault-engine = "=0.1.0"
 # Sync, joining, recovery and backups, as `vault.sync.*` for the window.
 rightkit-vault-sync = { version = "=0.1.6", features = ["driver"] }
+# Registers the browser host with the user's browsers, as `browser.*`.
+rightkit-vault-native-host = "=0.1.4"
 # Agent access: pairing, grants, approvals, receipts and `vault.agent.call`, over the connector gateway.
 rightkit-vault-agent = "=0.2.0"
 rightkit-vault-connectors = "=0.2.0"

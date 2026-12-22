@@ -4,9 +4,7 @@
   "path": "__ABSOLUTE_PATH_TO_rightkit-vault-native-host__",
   "type": "stdio",
   "allowed_origins": [
-    "chrome-extension://__32_LETTER_EXTENSION_ID__/",
-    "chrome-extension://__EDGE_32_LETTER_EXTENSION_ID__/",
-    "chrome-extension://__BRAVE_32_LETTER_EXTENSION_ID__/"
+    "chrome-extension://becijghjkckiomdffkbplnnojembaceh/"
   ],
   "rightkit_lockdown": {
     "service": "rightpass-browser",

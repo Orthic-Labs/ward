@@ -17,6 +17,6 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src", "test"],
+  "include": ["src", "../qa-e2e/extension"],
   "exclude": ["node_modules", "dist"]
 }

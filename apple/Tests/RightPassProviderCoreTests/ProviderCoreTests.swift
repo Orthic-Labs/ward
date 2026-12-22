@@ -223,7 +223,7 @@ final class VerificationTests: XCTestCase {
 
 // MARK: Engine backend and fallback
 
-private final class FakeTransport: PasskeyEngineTransport, @unchecked Sendable {
+private final class ScriptedTransport: PasskeyEngineTransport, @unchecked Sendable {
     var unlocked = true
     var failure: EngineTransportFailure?
     var answer: [String: Any] = [:]
@@ -255,7 +255,7 @@ final class EngineBackendTests: XCTestCase {
     }
 
     func testAssertionSendsVerificationOnlyAfterThePersonWasVerified() async throws {
-        let transport = FakeTransport()
+        let transport = ScriptedTransport()
         transport.answer = [
             "credential_id": Base64URL.encode(credentialID),
             "authenticator_data": Base64URL.encode(authenticatorData(rpID: "example.com", flags: 0x0D)),
@@ -272,7 +272,7 @@ final class EngineBackendTests: XCTestCase {
     }
 
     func testAnEngineThatAnswersForAnotherRelyingPartyIsNotReleased() async {
-        let transport = FakeTransport()
+        let transport = ScriptedTransport()
         transport.answer = [
             "credential_id": Base64URL.encode(credentialID),
             "authenticator_data": Base64URL.encode(authenticatorData(rpID: "evil.example.net", flags: 0x0D)),
@@ -291,7 +291,7 @@ final class EngineBackendTests: XCTestCase {
     }
 
     func testALockedEngineIsUnavailableAndNobodyIsPromptedFirst() async {
-        let transport = FakeTransport()
+        let transport = ScriptedTransport()
         transport.unlocked = false
         let verifier = CountingVerifier()
         let backend = EnginePasskeyBackend(transport: transport, verifier: verifier)

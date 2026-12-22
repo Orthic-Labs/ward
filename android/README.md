@@ -206,7 +206,7 @@ bump it and re-read each `API NAME TO CONFIRM`. minSdk 28 is the floor of the ri
   remove that; it keeps site and user names in a file readable without a prompt. Not decided here.
 * **`app_bindings` item field** (`android:<package>:<64 hex>` per line, other platforms' lines ignored) is the convention this
   code invented for "which apps may an item fill into". The item model (`02_Architecture.md` section E, `app_bindings` in
-  `core-types.rs`) has no format for it yet. The desktop and Apple clients must read the same one.
+  `core-types.rs.txt`) has no format for it yet. The desktop and Apple clients must read the same one.
 * **Vault convention copied.** `store.rs` copies the engine's passkey item layout (kind `passkey`, fields `rp_id` and
   `credential_id`, secret `passkey_record`, the reserved agent collection name) from `crates/engine/src/passkey.rs` because it
   is behind the engine binary. A shared home for it is wanted; until then a change in one is a change in the other.

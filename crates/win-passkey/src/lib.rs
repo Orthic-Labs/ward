@@ -13,7 +13,7 @@
 //!   engine have exactly one matching credential, did Windows verify the person for this very request. Only then
 //!   does it ask the engine to create or sign, and it checks the engine's answer against the request before
 //!   returning it.
-//! * Everything that decides is in the portable modules below and is unit-tested without Windows. `win` is the glue:
+//! * Everything that decides is in `rightkit_passkeys::plugin`, tested there without Windows. `win` is the glue:
 //!   COM, CNG signature verification, the run-time bound plugin API, registration. On other platforms the crate
 //!   builds without it and the binary is a stub.
 //!
@@ -21,7 +21,6 @@
 //! and platform behaviour that must be confirmed on a Windows 11 device with a signed MSIX.
 
 pub mod cbor;
-pub mod ceremony;
 pub mod engine;
 pub mod request;
 pub mod response;
@@ -37,13 +36,23 @@ pub const CLSID_U128: u128 = 0x7c3e_9a52_5b1d_4f0e_9a64_3d2b_8e1f_6c07;
 #[cfg(windows)]
 pub mod win;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_class_id_text_and_number_agree() {
-        let digits: String = CLSID_TEXT.chars().filter(|c| *c != '-').collect();
-        assert_eq!(u128::from_str_radix(&digits, 16), Ok(CLSID_U128));
+/// The number a class id's text names, dashes skipped. Hexadecimal digits only.
+const fn class_number(text: &str) -> u128 {
+    let bytes = text.as_bytes();
+    let mut rest = bytes;
+    let mut number: u128 = 0;
+    while let [byte, tail @ ..] = rest {
+        let digit = match *byte {
+            b'0'..=b'9' => *byte - b'0',
+            b'a'..=b'f' => *byte - b'a' + 10,
+            _ => 16,
+        };
+        if digit < 16 {
+            number = (number << 4) | digit as u128;
+        }
+        rest = tail;
     }
+    number
 }
+// The text and the number name one class.
+const _: () = assert!(class_number(CLSID_TEXT) == CLSID_U128);

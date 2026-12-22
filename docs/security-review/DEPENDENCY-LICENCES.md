@@ -5,10 +5,10 @@ nothing here is a gate result. No independent review has happened.
 
 ## 1. Inputs and hashes
 
-* `APP/Cargo.lock`: 674 `[[package]]` entries. SHA-256 `bf3dfb0ad8e01d6596832c73ca031e5508073c8e00668f5979d215a15eeb6dbd`,
+* `APP/Cargo.lock`: 674 `[[package]]` entries. SHA-256 recorded in `legal/THIRD_PARTY_NOTICES.md`,
   the same value that `APP/legal/THIRD_PARTY_NOTICES.md` records as its Cargo.lock input.
-* `APP/pnpm-lock.yaml`: SHA-256 `44be44b4d481a26e3c685b5536c21f4366cc1b39759fab592bde2b9cb13eb545`, the value recorded in the same notice.
-* `APP/legal/THIRD_PARTY_NPM_LICENSES.html`: SHA-256 `4c14ccd80531e0cf23399818ffa94ea45175942504cca4db58b9d32756eb549b`.
+* `APP/pnpm-lock.yaml`: SHA-256 recorded in `legal/THIRD_PARTY_NOTICES.md`, the value recorded in the same notice.
+* `APP/legal/THIRD_PARTY_NPM_LICENSES.html`: SHA-256 recorded in `legal/THIRD_PARTY_NOTICES.md`.
   Its text contains 20 occurrences of "MIT", one "Apache License" and no "GPL" string, so it was not tallied per package here.
 * `APP/deny.toml` `[licenses] allow`: MIT, MIT-0, Apache-2.0, Apache-2.0 WITH LLVM-exception, BSD-2-Clause, BSD-3-Clause, ISC,
   Zlib, BSL-1.0, CC0-1.0, Unicode-3.0, Unicode-DFS-2016, OFL-1.1, MPL-2.0, Unlicense, CDLA-Permissive-2.0.
@@ -112,6 +112,6 @@ Notes:
   owner's decision; this pass does not choose it.
 * `rightkit-qa-host` is a dev-only QA session (its description). No app manifest names it, so it is not in a shipped build.
 * Each row's licence is `MIT OR Apache-2.0` (section 5). Their transitive dependencies are not in the tally above.
-* Checked this pass: `APP/Cargo.lock` SHA-256 `bf3dfb0ad8e01d6596832c73ca031e5508073c8e00668f5979d215a15eeb6dbd` and 674 `[[package]]` entries (the figures in section 1);
+* Checked this pass: `APP/Cargo.lock` SHA-256 recorded in `legal/THIRD_PARTY_NOTICES.md` and 674 `[[package]]` entries (the figures in section 1);
   12 entries without a `source` line and one `source = "git` entry (`tauri-runtime-wry`), as section 2 says.
 * Not done: `cargo deny` or `gate` on the new versions; no lock regeneration; no tally of the packages in this table.
