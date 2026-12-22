@@ -101,7 +101,7 @@ fn answer<'local>(
 }
 
 /// Runs `work` in the native method's frame and returns its envelope as a Java string, built in a buffer that zeroes itself,
-/// so the Rust side keeps no copy of a secret. The Java string cannot be wiped; the Kotlin side must not keep it.
+/// so this crate keeps no copy of a secret. The copy `jni` makes to build the Java string, and that string, cannot be wiped; the Kotlin side must not keep it.
 fn answer_secret<'local>(
     env: &mut EnvUnowned<'local>,
     work: impl FnOnce(&mut Env<'local>) -> Result<Zeroizing<Vec<u8>>, Failure>,
