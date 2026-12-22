@@ -4,6 +4,7 @@ import { EngineError } from "@rightkit/vault-ui";
 import { recovery } from "../lib/clients";
 import { pickFile } from "../lib/files";
 import { recoveryCopy } from "../copy/recovery";
+import { errorText } from "../lib/session";
 
 const T = recoveryCopy;
 
@@ -11,7 +12,7 @@ const T = recoveryCopy;
 function restoreMessage(e: unknown): string {
   if (e instanceof EngineError && e.code === "unlock_failed") return T.restoreWrong;
   if (e instanceof EngineError && e.code === "vault_exists") return T.restoreExists;
-  return e instanceof Error && e.message ? e.message : T.failed;
+  return errorText(e) || T.failed;
 }
 
 /**
@@ -33,7 +34,7 @@ export default function RestoreForm({ onRestored }: { onRestored?: () => void })
       const picked = await pickFile({ title: T.restoreTitle, filters: [{ name: T.backupFileType, extensions: ["rkbackup"] }] });
       if (picked) setPath(picked);
     } catch (e) {
-      setNotice(e instanceof Error && e.message ? e.message : T.failed);
+      setNotice(errorText(e) || T.failed);
     }
   };
 

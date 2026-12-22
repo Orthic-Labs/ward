@@ -5,6 +5,7 @@ import { EngineError, type VaultStatus } from "@rightkit/vault-ui";
 import { vault } from "../lib/clients";
 import JoinView from "./JoinView";
 import RestoreForm from "./RestoreForm";
+import { errorText } from "../lib/session";
 
 const T = COPY.unlock;
 
@@ -22,7 +23,7 @@ function deviceErrorText(e: unknown): string {
         return T.deviceUnavailable;
     }
   }
-  return e instanceof Error ? e.message : String(e);
+  return errorText(e);
 }
 
 /** Create or unlock. The password goes straight to the engine and is dropped here as soon as the call returns. */
@@ -82,7 +83,7 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
       setPassword(""); setConfirm(""); setSecretKey("");
     } catch (e) {
       if (e instanceof EngineError && e.code === "secret_key_needed") setNeedKey(true);
-      setError(e instanceof EngineError && e.code === "unlock_failed" ? T.wrong : e instanceof Error ? e.message : String(e));
+      setError(e instanceof EngineError && e.code === "unlock_failed" ? T.wrong : errorText(e));
     } finally {
       setBusy(false);
     }

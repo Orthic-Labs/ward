@@ -4,7 +4,7 @@ import { classifyEnrollError, enrollNext, issueReady, newAgentDraft, newServiceD
 import { vault, workloads } from "../lib/clients";
 import { COPY } from "../copy";
 import { copyText } from "../lib/clipboard";
-import { useVaultGuard } from "../lib/session";
+import { errorText, useVaultGuard } from "../lib/session";
 
 const T = COPY.workloads;
 
@@ -121,7 +121,7 @@ function Enroll() {
   const failure = useCallback((message: string, e?: unknown) => {
     const { ends, reason } = classifyEnrollError(step, e instanceof EngineError ? e.code : "", message);
     if (ends) reset();
-    setNotice(ENDED_TEXT[reason] ?? (message || T.failed));
+    setNotice(ENDED_TEXT[reason] ?? (errorText(message) || T.failed));
   }, [reset, step]);
 
   const run = async (work: () => Promise<void>) => {

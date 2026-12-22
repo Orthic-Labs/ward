@@ -4,7 +4,7 @@ import { recoveryCopy } from "../copy/recovery";
 import { EngineError, type BackupCounts, type BackupRun, type BackupStatus } from "@rightkit/vault-ui";
 import { backup } from "../lib/clients";
 import { pickFile, pickFolder } from "../lib/files";
-import { useVaultGuard } from "../lib/session";
+import { errorText, useVaultGuard } from "../lib/session";
 
 const T = recoveryCopy;
 const A = recoveryCopy.backupAuto;
@@ -80,7 +80,7 @@ export default function BackupPanel() {
       const picked = await pickFolder({ title: A.folder, directory: folder.trim() || undefined });
       if (picked) setFolder(picked);
     } catch (e) {
-      setNotice({ tone: "bad", text: e instanceof Error && e.message ? e.message : T.failed });
+      setNotice({ tone: "bad", text: errorText(e) || T.failed });
     }
   };
 
@@ -103,7 +103,7 @@ export default function BackupPanel() {
       const picked = await pickFile({ title: A.drillFile, filters: [{ name: T.backupFileType, extensions: ["rkbackup"] }] });
       if (picked) setDrillPath(picked);
     } catch (e) {
-      setDrillNotice({ tone: "bad", text: e instanceof Error && e.message ? e.message : T.failed });
+      setDrillNotice({ tone: "bad", text: errorText(e) || T.failed });
     }
   };
 
@@ -115,7 +115,7 @@ export default function BackupPanel() {
         try {
           return await backup.drill(drillPath.trim(), drillPassword, drillSecret.trim());
         } catch (e) {
-          refused = e instanceof EngineError && e.code === "unlock_failed" ? T.restoreWrong : e instanceof Error ? e.message : "";
+          refused = e instanceof EngineError && e.code === "unlock_failed" ? T.restoreWrong : errorText(e);
           throw e;
         }
       },

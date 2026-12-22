@@ -4,7 +4,7 @@ import { COPY } from "../copy";
 import { classifyPairingError, pairNext, pairPolls, parseMessage, syncNowAllowed, syncSeverity, wireText, type PairEvent, type PairStep, EngineError, isLocked, type ConflictHead, type SyncDevice, type SyncStatus, type VaultConflict } from "@rightkit/vault-ui";
 import { sync } from "../lib/clients";
 import { copyText } from "../lib/clipboard";
-import { useVaultGuard } from "../lib/session";
+import { errorText, useVaultGuard } from "../lib/session";
 
 const T = COPY.sync;
 export type SyncSection = "sync" | "devices";
@@ -233,13 +233,18 @@ function Devices() {
   const guard = useVaultGuard();
   const [list, setList] = useState<readonly SyncDevice[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [off, setOff] = useState(false);
   const [confirm, setConfirm] = useState<SyncDevice | undefined>();
   const [notice, setNotice] = useState("");
   const [info, setInfo] = useState("");
 
   const load = useCallback(async () => {
-    const next = await guard(() => sync.devices(), setNotice);
-    if (next) { setNotice(""); setList(next); setLoaded(true); }
+    // A device with no sync server is a normal state, not a fault: say so calmly. Every other reason stays an error.
+    const next = await guard(async () => {
+      try { return await sync.devices(); } catch (e) { if (e instanceof EngineError && e.code === "sync_off" && (await sync.status()).code === "not_configured") return "off"; throw e; }
+    }, setNotice);
+    if (next === undefined) return;
+    setNotice(""); setOff(next === "off"); setList(next === "off" ? [] : next); setLoaded(true);
   }, [guard]);
 
   useEffect(() => {
@@ -258,7 +263,7 @@ function Devices() {
       <SectionTitle>{T.devicesTitle}</SectionTitle>
       {notice ? <Notice tone="bad" data-testid="devices-notice">{notice}</Notice> : null}
       {info ? <Notice tone="info" data-testid="devices-info">{info}</Notice> : null}
-      {loaded && list.length === 0 ? <EmptyState title={T.noDevices}>{T.noDevicesBody}</EmptyState> : null}
+      {loaded && list.length === 0 ? <EmptyState title={T.noDevices}>{off ? T.codes.not_configured : T.noDevicesBody}</EmptyState> : null}
       {list.length > 0 ? (
         <div className="rp-panel" role="list" aria-label={T.devicesTitle}>
           {list.map((d) => (
@@ -312,7 +317,7 @@ function Pair() {
     const { ends, reason } = classifyPairingError(e instanceof EngineError ? e.code : "", message);
     if (ends) reset();
     const words: Partial<Record<string, string>> = { burned: T.pair.burned, unknown: T.pair.unknown, expired: T.pair.expired, no_host: T.pair.noHost };
-    setNotice(words[reason] ?? (message || T.failed));
+    setNotice(words[reason] ?? (errorText(message) || T.failed));
   }, [reset]);
 
   const run = async (work: () => Promise<void>) => {

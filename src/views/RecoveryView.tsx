@@ -4,7 +4,7 @@ import { recoveryCopy } from "../copy/recovery";
 import { EngineError, type BackupWritten, type EmergencyKit, type IssuedCode, type RecoveryStatus, useTimedSecret } from "@rightkit/vault-ui";
 import { recovery } from "../lib/clients";
 import { pickSave } from "../lib/files";
-import { useVaultGuard } from "../lib/session";
+import { errorText, useVaultGuard } from "../lib/session";
 import BackupPanel from "./BackupPanel";
 
 const T = recoveryCopy;
@@ -19,7 +19,7 @@ function refusalText(e: unknown): string {
   if (e instanceof EngineError && e.code === "offline") return T.offline;
   if (e instanceof EngineError && e.code === "recovery_server_newer") return T.serverNewer;
   if (e instanceof EngineError && e.code === "not_configured") return T.needServer;
-  return e instanceof Error && e.message ? e.message : T.failed;
+  return errorText(e) || T.failed;
 }
 
 /**
@@ -187,7 +187,7 @@ function Backup() {
       const chosen = await pickSave({ title: T.backupSaveTitle, defaultPath: "rightpass-backup.rkbackup", filters: [{ name: T.backupFileType, extensions: ["rkbackup"] }] });
       if (chosen) { setPath(chosen); }
     } catch (e) {
-      setNotice(e instanceof Error && e.message ? e.message : T.failed);
+      setNotice(errorText(e) || T.failed);
     }
   };
 
@@ -199,7 +199,7 @@ function Backup() {
         try {
           return await recovery.exportBackup(path.trim(), overwrite);
         } catch (e) {
-          refused = e instanceof EngineError && e.code === "exists" ? T.backupExists : e instanceof Error ? e.message : "";
+          refused = e instanceof EngineError && e.code === "exists" ? T.backupExists : errorText(e);
           throw e;
         }
       },

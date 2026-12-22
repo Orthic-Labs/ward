@@ -12,7 +12,11 @@ export function VaultSessionProvider({ onLocked, children }: { onLocked: () => v
   return <Session.Provider value={{ onLocked }}>{children}</Session.Provider>;
 }
 
-export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+/** An engine refusal reads `code: words`. People see the words; the code stays on the error for the views that match it. */
+export const errorText = (e: unknown): string => {
+  const words = (e instanceof Error ? e.message : String(e)).replace(/^[a-z_]+: /, "");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
 
 /**
  * Run an engine call for a view. A `locked` refusal sends the whole window back to the unlock screen; any other

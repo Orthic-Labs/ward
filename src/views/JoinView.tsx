@@ -4,6 +4,7 @@ import { classifyPairingError, joinNext, joinPolls, parseBundle, parseMessage, w
 import { sync } from "../lib/clients";
 import { COPY } from "../copy";
 import { copyText } from "../lib/clipboard";
+import { errorText } from "../lib/session";
 
 const T = COPY.join;
 
@@ -55,7 +56,7 @@ export default function JoinView({ onJoined, onCancel }: { onJoined: () => void;
   const failure = useCallback((e: unknown) => {
     const { ends, reason } = classifyPairingError(e instanceof EngineError ? e.code : "", messageOf(e));
     if (ends) reset();
-    setNotice(REASON_TEXT[reason] ?? (messageOf(e) || T.failed));
+    setNotice(REASON_TEXT[reason] ?? (errorText(e) || T.failed));
   }, [reset]);
 
   const run = async (work: () => Promise<void>) => {

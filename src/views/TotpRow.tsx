@@ -4,7 +4,7 @@ import { DETAIL } from "../copy/detail";
 import { copySecret } from "../lib/clipboard";
 import type { TotpCode } from "@rightkit/vault-ui";
 import { records } from "../lib/clients";
-import { useVaultGuard } from "../lib/session";
+import { errorText, useVaultGuard } from "../lib/session";
 
 const T = DETAIL;
 
@@ -64,7 +64,7 @@ export default function TotpRow({ id }: { id: string }) {
       await copySecret(totp.code);
       setNote(T.copySecretNote);
     } catch (e) {
-      setNote(e instanceof Error ? e.message : String(e));
+      setNote(errorText(e));
     }
   };
 

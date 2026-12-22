@@ -3,7 +3,7 @@ import { Button, Notice, useShortcuts } from "@rightkit/react-shell/react";
 import { matchCapture, planCapturedLogin, type CapturedLogin, type Collection, type ItemSummary, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
 import { COPY } from "../copy";
-import { VaultSessionProvider } from "../lib/session";
+import { VaultSessionProvider, errorText } from "../lib/session";
 import AgentsView, { type AgentsSection } from "./AgentsView";
 import HealthView from "./HealthView";
 import MigrationView from "./MigrationView";
@@ -114,7 +114,7 @@ function CaptureBanner({
       else if (plan.op === "create") await vault.save(plan.input);
       onSaved();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
       setBusy(false);
     }
   };
