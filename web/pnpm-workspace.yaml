@@ -9,4 +9,4 @@ allowBuilds:
 # published @rightkit version this app pins. Keep equal to package.json.
 minimumReleaseAgeExclude:
   - '@rightkit/theme@0.3.4'
-  - '@rightkit/vault-web@0.1.0'
+  - '@rightkit/vault-web@0.2.0'
