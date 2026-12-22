@@ -3729,11 +3729,13 @@ dependencies = [
 
 [[package]]
 name = "rightkit-agent-tools"
-version = "0.4.8"
+version = "0.4.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a13580797fdc4763ce297d5559d6343d47bfb153959349282025b5a74aebe367"
+checksum = "9e3310a2f9b6a759f8066941536ee77f4f37129197de5dfcd962230c69bf6ada"
 dependencies = [
+ "getrandom 0.4.3",
  "object",
+ "rightkit-child-process",
  "rightkit-daemon",
  "rightkit-fs",
  "rightkit-logs",
@@ -3755,9 +3757,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-app-settings"
-version = "0.4.5"
+version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f4bda5dce72baa8bf7e639d7e30557a5adffe689c9913fb7c17d45d6d10c082"
+checksum = "0f8279e20177ba0ca392adcdfca4abe2606921af6b0795f24aa00be1d745929e"
 dependencies = [
  "rightkit-fs",
  "serde",
@@ -3767,9 +3769,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-automation"
-version = "0.7.9"
+version = "0.7.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24e81900c9f3e7e5bc5fa0aafb5b10c691b87d7ca07044b14ba53f71e419dead"
+checksum = "a1a175fd9b41c5fc37073c88781fa3e0b81bb9964a0a3cdbbd563659f987333f"
 dependencies = [
  "core-foundation 0.10.1",
  "core-graphics",
@@ -3818,9 +3820,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-control"
-version = "0.6.4"
+version = "0.6.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85c20115b15b96f3bd92a2eaf6cf521230bff8a28ff735f55bbc029cedaf864c"
+checksum = "6f75422ffd30421d84c8546ca931ae3b1df0fe56a35fb3eb590400230f3f9853"
 dependencies = [
  "cairo-rs",
  "gdk-sys",
@@ -3892,9 +3894,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-daemon"
-version = "0.9.6"
+version = "0.9.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "42e81402c9b7af76a85fb089e7430eb4ea3e9982a0f55d6eabac2055e4487333"
+checksum = "17f58e86b3fd4c5878587ffff5396aa73b45542f687654020af759c8194185de"
 dependencies = [
  "core-foundation 0.10.1",
  "getrandom 0.4.3",
@@ -3947,9 +3949,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-fs"
-version = "0.5.3"
+version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0371c26396e93b4f4ff605864f3b76fb0d5a9873f2b17e37a84e30e137cad92f"
+checksum = "b3c829ea15e49d93380ad71d1ea313633e83fc29faaa1d1a15d5899eefe6c4d8"
 dependencies = [
  "libc",
  "sha2 0.11.1",
@@ -3959,9 +3961,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-hotkeys"
-version = "0.1.8"
+version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf0f295d9bd621128ab3d33fcd4a411b60fb79997558f7fe5b730310e64d9764"
+checksum = "aacc2e3ac297b0c4c300b25cde90d5cebfe68194037f39cebb2143b6a133119a"
 dependencies = [
  "rightkit-automation",
  "windows-sys 0.61.2",

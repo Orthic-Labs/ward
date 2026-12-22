@@ -52,13 +52,13 @@ ed25519-dalek = "3"
 getrandom = "0.4"
 zeroize = "1.9"
 # Owner-only writes: the sync state file is written through rightkit_fs (the same owner `rightpass-protocol` uses).
-rightkit-fs = { version = "=0.5.3", features = ["fs"] }
+rightkit-fs = { version = "=0.5.4", features = ["fs"] }
 # The broker's transport and caller-identity types (Suite, PeerPolicy, SigningIdentity) come from rightkit-daemon.
-rightkit-daemon = "=0.9.6"
+rightkit-daemon = "=0.9.7"
 # Session lock, suspend and sleep events: the one owner of the device's power and session state. Locks the vault.
 rightkit-power = "=0.2.0"
 rightkit-credentials = "=0.5.14"
-rightkit-agent-tools = { version = "=0.4.8", default-features = false }
+rightkit-agent-tools = { version = "=0.4.9", default-features = false }
 # Agent access (W4-04..W4-06). None of the three is published yet: the pins resolve only once the integration owner
 # has released them (and `packages/release/rightkit-versions.json` lists them), as with rightkit-automation 0.7.9 in
 # src-tauri/Cargo.toml. They also need a rightkit-password-vault release that carries `AgentHook`,

@@ -952,9 +952,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-qa"
-version = "0.10.27"
+version = "0.10.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "394e7690b9106c16edf66029a79de2df181be087a619850022dd3b029b597116"
+checksum = "6b94b9ead786342c334e04e51a979f642dc33465935da1bfe2482e632f499864"
 dependencies = [
  "getrandom 0.4.3",
  "libc",
