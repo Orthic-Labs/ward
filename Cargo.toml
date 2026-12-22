@@ -26,3 +26,8 @@ todo = "deny"
 unimplemented = "deny"
 dbg_macro = "deny"
 disallowed_methods = "deny"
+
+# The suite's Tauri runtime: release code does not read TAURI_WEBVIEW_AUTOMATION, and the Windows context is not freed on
+# another thread (rightkit#1283). Same version and tag as ViewRight.
+[patch.crates-io]
+tauri-runtime-wry = { git = "https://github.com/bogusyogi/rightkit", tag = "trw-2.12.3-rk1" }
