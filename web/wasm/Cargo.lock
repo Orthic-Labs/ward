@@ -449,9 +449,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-wasm"
-version = "0.1.6"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "28436fdd620f5480381462fab10a3e64ed789b64f0dd6db86b3a19712510de6d"
+checksum = "9392eef26d9b27c4cfa1645d4d595487c1423f839c0782610e66d3e54093bb43"
 dependencies = [
  "chacha20poly1305",
  "data-encoding",

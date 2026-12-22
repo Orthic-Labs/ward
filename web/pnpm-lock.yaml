@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       '@rightkit/vault-web':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -226,8 +226,8 @@ packages:
     resolution: {integrity: sha512-etE3HV3LDT8tcZOCRHMxeWlN+wnGKclwbdle1hUDwzx6XrziOvOcL0DsUk3Lufba2P/uxXThUuOc78oKh6eq5g==}
     hasBin: true
 
-  '@rightkit/vault-web@0.1.0':
-    resolution: {integrity: sha512-n7SjsylUF3fPb++W4hT1CDADYA6dii9S4sHv3GZCLzH5HXOWCy0JD92TUp6pycE9XCWVrKxOhKcKDQC5cu17vQ==}
+  '@rightkit/vault-web@0.2.0':
+    resolution: {integrity: sha512-Zap0hLJNwPrpUce6AIcCA5msikPM0We/t5MxPtFY23/50igPOJYIExdmVy7XVC2JAHYZQDP4aLJrgzgxuS8FSw==}
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     resolution: {integrity: sha512-xCW8CkL/ualx/SbYqeG9iK87lJCZGDQ0soE+kaORJ0Bd+pHALyE4qK7BStmEAyYWLEzZ3/biSIpA6/7GDFvzIg==}
@@ -679,7 +679,7 @@ snapshots:
 
   '@rightkit/theme@0.3.5': {}
 
-  '@rightkit/vault-web@0.1.0': {}
+  '@rightkit/vault-web@0.2.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     optional: true
