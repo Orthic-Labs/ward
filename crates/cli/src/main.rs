@@ -24,7 +24,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rightkit_daemon::HostExpectation;
 use rightkit_password_vault::client::{ClientOptions, Outcome, Status, VaultClient};
@@ -248,6 +248,12 @@ fn waiting() {
 /// Nothing sets it: Ctrl-C ends `rp`, and the engine drops a request nobody asks after.
 static CANCEL: AtomicBool = AtomicBool::new(false);
 
+/// The wait between two questions to the engine: `ask` names the condition (the owner's answer) and the deadline.
+fn pause(time: Duration) {
+    let (_open, closed) = std::sync::mpsc::channel::<()>();
+    let _elapsed = closed.recv_timeout(time).is_err();
+}
+
 fn read(reference: Reference) -> Result<ExitCode, Refusal> {
     let engine = broker()?;
     waiting();
@@ -257,12 +263,11 @@ fn read(reference: Reference) -> Result<ExitCode, Refusal> {
         program: None,
         args: Vec::new(),
     };
-    let values = ask(&engine, request, &CANCEL, &std::thread::sleep)?;
+    let values = ask(&engine, request, &CANCEL, &pause)?;
     let value = values
         .first()
         .ok_or(Refusal(Status::TransportFailure, "host_error"))?;
-    print(value.as_bytes())?;
-    print(b"\n")
+    print(value.as_bytes()).and_then(|_| print(b"\n"))
 }
 
 fn run(profile: Option<&Path>, program: &str, args: &[String]) -> Result<ExitCode, Refusal> {
@@ -275,14 +280,7 @@ fn run(profile: Option<&Path>, program: &str, args: &[String]) -> Result<ExitCod
     };
     let engine = broker()?;
     waiting();
-    let code = rightkit_vault_cli::run(
-        &engine,
-        profile,
-        program,
-        args,
-        &CANCEL,
-        &std::thread::sleep,
-    )?;
+    let code = rightkit_vault_cli::run(&engine, profile, program, args, &CANCEL, &pause)?;
     // Windows exit codes are 32 bits; what does not fit is still a failure.
     Ok(ExitCode::from(u8::try_from(code).unwrap_or(1)))
 }
@@ -309,7 +307,7 @@ fn inject(template: &Path, out: Option<&Path>, overwrite: bool) -> Result<ExitCo
             program: None,
             args: Vec::new(),
         };
-        ask(&engine, request, &CANCEL, &std::thread::sleep)?
+        ask(&engine, request, &CANCEL, &pause)?
     };
     let filled = render(&text, SCHEME, &refs, &values).map_err(refuse)?;
     match out {

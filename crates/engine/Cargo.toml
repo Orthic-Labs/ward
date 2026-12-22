@@ -32,7 +32,7 @@ rightkit-password-vault = { version = "=0.3.1", features = ["engine", "os-keysto
 # Import and export, health, the passkey and browser services and the SSH endpoints, as modules around that command set.
 rightkit-vault-engine = "=0.1.0"
 # Sync, joining, recovery and backups, as `vault.sync.*` for the window.
-rightkit-vault-sync = { version = "=0.1.4", features = ["driver"] }
+rightkit-vault-sync = { version = "=0.1.5", features = ["driver"] }
 # Agent access: pairing, grants, approvals, receipts and `vault.agent.call`, over the connector gateway.
 rightkit-vault-agent = "=0.2.0"
 rightkit-vault-connectors = "=0.2.0"
