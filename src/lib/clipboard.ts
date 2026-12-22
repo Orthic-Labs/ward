@@ -37,22 +37,17 @@ export async function copyText(text: string): Promise<void> {
   await navigator.clipboard.writeText(text);
 }
 
-/** Copy a secret with native concealed markers (when in Tauri) and schedule the verified clear. */
+/**
+ * Copy a secret and schedule the verified clear. Inside the app only the native concealed clipboard is used: when it
+ * fails the copy fails, because the webview clipboard would put the secret into clipboard history unmarked.
+ */
 export async function copySecret(value: string): Promise<void> {
+  const native = inTauri();
+  if (native) await invoke<boolean>("clipboard_copy_secret", { value });
+  else await navigator.clipboard.writeText(value);
   if (pending) window.clearTimeout(pending.timer);
-  pending = undefined;
-  if (inTauri()) {
-    try {
-      await invoke<boolean>("clipboard_copy_secret", { value });
-      pending = { mode: "native", timer: window.setTimeout(() => void clearIfOurs(), CLIPBOARD_CLEAR_MS) };
-      return;
-    } catch {
-      // Fall through to webview clipboard if native clipboard is temporarily unavailable.
-    }
-  }
-  await navigator.clipboard.writeText(value);
-  const tag = await tagOf(value);
-  pending = { mode: "web", tag, timer: window.setTimeout(() => void clearIfOurs(), CLIPBOARD_CLEAR_MS) };
+  const timer = window.setTimeout(() => void clearIfOurs(), CLIPBOARD_CLEAR_MS);
+  pending = native ? { mode: "native", timer } : { mode: "web", tag: await tagOf(value), timer };
 }
 
 /** Clear the clipboard if, and only if, it still holds the last secret this window copied. Runs on the timer and on lock. */

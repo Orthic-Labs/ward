@@ -3,5 +3,5 @@
 #![windows_subsystem = "windows"]
 
 fn main() {
-    rightpass::run();
+    rightpass::run(&rightpass::NoExtension);
 }

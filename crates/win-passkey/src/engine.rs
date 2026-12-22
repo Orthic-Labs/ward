@@ -6,7 +6,7 @@
 //!
 //! ## Where it connects
 //!
-//! The engine hosts the endpoint as a second local service, [`rightpass_protocol::PASSKEY_SERVICE`], beside the vault
+//! The engine hosts the endpoint as a second local service, [`rightpass_protocol::passkey_service`], beside the vault
 //! broker. It is not a label on the broker: the broker's window, CLI and agent method lists belong to the published
 //! vault crate and have no place for a provider, and giving the provider the window label would hand it `reveal`.
 //! The engine admits only a caller signed by the RightPass owner identity that is also the provider executable
@@ -16,13 +16,15 @@
 //!
 //! `hello` app label [`PASSKEY_APP`]; the endpoint may be asked exactly [`PASSKEY_METHODS`].
 //!
-//! * `vault.passkey.status` params `null` result `{unlocked: bool}`. No credential data.
+//! * `vault.passkey.status` params `{}` result `{unlocked: bool}`. No credential data.
 //! * `vault.passkey.list`   params `{rp_id: string, allow: [b64url], limit: number|null}`
 //!   result `{candidates: [{credential_id, user_name, user_display_name}]}`. No key material, no user handle.
 //! * `vault.passkey.create` params `{rp_id, client_data_hash, user: {id, name, display_name}, algorithms: [i64],
-//!   exclude: [b64url], user_proof, transaction_id}` result `{credential_id, authenticator_data}`.
-//! * `vault.passkey.get`    params `{rp_id, client_data_hash, allow: [b64url], credential_id, user_proof,
-//!   transaction_id}` result `{credential_id, authenticator_data, signature, user_handle: b64url|null}`.
+//!   exclude: [b64url], user_proof}` result `{credential_id, authenticator_data}`.
+//! * `vault.passkey.get`    params `{rp_id, client_data_hash, allow: [b64url], credential_id, user_proof}`
+//!   result `{credential_id, authenticator_data, signature, user_handle: b64url|null}`.
+//!
+//! The transaction id is the plugin's replay guard only; it is never sent to the engine.
 //!
 //! Binary values are base64url without padding. `user_proof` is always `"verification"` from this plugin, and the
 //! engine refuses a create or get that carries anything else.
@@ -37,8 +39,11 @@ use rightkit_daemon::{
     Client, ClientConfig, ConnectError, HostExpectation, ServiceError, ERROR_CONNECTION_CLOSED,
     ERROR_FORBIDDEN, ERROR_NOT_ALLOWED, ERROR_UNAUTHENTICATED, ERROR_UNAVAILABLE,
 };
+use rightkit_passkeys::plugin::answer::{
+    check_attested_credential, check_authenticator_data, check_der_signature,
+    check_requested_credential,
+};
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 
 use crate::request::UserEntity;
 
@@ -54,12 +59,6 @@ pub const PASSKEY_METHODS: &[&str] = rightpass_protocol::PASSKEY_METHODS;
 pub const PROOF_VERIFICATION: &str = "verification";
 /// Bound on connecting and on each call.
 pub const CALL_DEADLINE: Duration = Duration::from_secs(30);
-
-const FLAG_UP: u8 = 0x01;
-const FLAG_UV: u8 = 0x04;
-const FLAG_AT: u8 = 0x40;
-/// `rpIdHash (32) || flags (1) || signCount (4)`.
-const AUTH_DATA_MIN: usize = 37;
 
 /// Why the engine did not give an answer. The engine's own message is dropped, never shown or logged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,15 +110,6 @@ fn unb64(text: &str) -> Result<Vec<u8>, EngineFailure> {
     Base64UrlUnpadded::decode_vec(text).map_err(|_| EngineFailure::BadAnswer)
 }
 
-/// A transaction id as a lower-case hex string (the OS's GUID bytes, in the order the plugin received them).
-pub fn transaction_hex(id: &[u8; 16]) -> String {
-    let mut out = String::with_capacity(32);
-    for b in id {
-        out.push_str(&format!("{b:02x}"));
-    }
-    out
-}
-
 /// `{unlocked: bool}` from `vault.passkey.status`. Anything else is a bad answer, never "unlocked".
 pub fn parse_status(answer: &Value) -> Result<bool, EngineFailure> {
     answer
@@ -142,7 +132,6 @@ pub fn create_params(
     user: &UserEntity,
     algorithms: &[i64],
     exclude: &[Vec<u8>],
-    transaction: &[u8; 16],
 ) -> Value {
     json!({
         "rp_id": rp_id,
@@ -155,7 +144,6 @@ pub fn create_params(
         "algorithms": algorithms,
         "exclude": exclude.iter().map(|id| b64(id)).collect::<Vec<_>>(),
         "user_proof": PROOF_VERIFICATION,
-        "transaction_id": transaction_hex(transaction),
     })
 }
 
@@ -164,7 +152,6 @@ pub fn get_params(
     client_data_hash: &[u8; 32],
     allow: &[Vec<u8>],
     credential_id: &[u8],
-    transaction: &[u8; 16],
 ) -> Value {
     json!({
         "rp_id": rp_id,
@@ -172,7 +159,6 @@ pub fn get_params(
         "allow": allow.iter().map(|id| b64(id)).collect::<Vec<_>>(),
         "credential_id": b64(credential_id),
         "user_proof": PROOF_VERIFICATION,
-        "transaction_id": transaction_hex(transaction),
     })
 }
 
@@ -217,38 +203,10 @@ pub fn parse_candidates(answer: &Value) -> Result<Vec<Candidate>, EngineFailure>
     Ok(out)
 }
 
-fn sha256(data: &[u8]) -> [u8; 32] {
-    let digest = Sha256::digest(data);
-    let mut out = [0u8; 32];
-    for (slot, byte) in out.iter_mut().zip(digest.as_slice().iter()) {
-        *slot = *byte;
-    }
-    out
-}
-
-/// The cross-check that stops a wrong answer from looking right: the authenticator data must bind to the RP ID the
-/// OS signed (an ASCII RP ID is compared lower-cased, the form the core stores), report UP and UV (the plugin did
-/// verify the user, and an engine that says otherwise is not released), and carry the attested credential data
-/// exactly when this is a creation. Returns the data it checked.
+/// The WebAuthn cross-check of an engine answer, in the package (`plugin::answer`): the RP ID, UP and UV, and the
+/// attested-credential flag. A failed check releases nothing. Returns the data it checked.
 fn check_auth_data(data: Vec<u8>, rp_id: &str, creation: bool) -> Result<Vec<u8>, EngineFailure> {
-    if data.len() < AUTH_DATA_MIN {
-        return Err(EngineFailure::BadAnswer);
-    }
-    if !rp_id.is_ascii() {
-        // An internationalised RP ID reaches the plugin as punycode; anything else cannot be checked here.
-        return Err(EngineFailure::BadAnswer);
-    }
-    let expected = sha256(rp_id.to_ascii_lowercase().as_bytes());
-    if data.get(..32) != Some(expected.as_slice()) {
-        return Err(EngineFailure::BadAnswer);
-    }
-    let flags = data.get(32).copied().ok_or(EngineFailure::BadAnswer)?;
-    if flags & FLAG_UP == 0 || flags & FLAG_UV == 0 {
-        return Err(EngineFailure::BadAnswer);
-    }
-    if (flags & FLAG_AT != 0) != creation {
-        return Err(EngineFailure::BadAnswer);
-    }
+    check_authenticator_data(&data, rp_id, creation).map_err(|_| EngineFailure::BadAnswer)?;
     Ok(data)
 }
 
@@ -272,21 +230,9 @@ pub fn parse_created(answer: &Value, rp_id: &str) -> Result<Created, EngineFailu
             .ok_or(EngineFailure::BadAnswer)?,
     )?;
     let data = check_auth_data(data, rp_id, true)?;
-    // The attested credential data must name the credential the engine says it created:
-    // rpIdHash(32) flags(1) counter(4) aaguid(16) idLen(2) id(...).
-    // The AAGUID must be the one this plugin registered with the OS (`response::AAGUID`).
-    if data.get(37..53) != Some(crate::response::AAGUID.as_slice()) {
-        return Err(EngineFailure::BadAnswer);
-    }
-    let len_bytes = data.get(53..55).ok_or(EngineFailure::BadAnswer)?;
-    let id_len = usize::from(u16::from_be_bytes([
-        len_bytes.first().copied().unwrap_or(0),
-        len_bytes.get(1).copied().unwrap_or(0),
-    ]));
-    let attested = data.get(55..55 + id_len).ok_or(EngineFailure::BadAnswer)?;
-    if id_len == 0 || attested != credential_id.as_slice() {
-        return Err(EngineFailure::BadAnswer);
-    }
+    // The AAGUID must be the one this plugin registered with the OS, and the attested id the one reported.
+    check_attested_credential(&data, &crate::response::AAGUID, &credential_id)
+        .map_err(|_| EngineFailure::BadAnswer)?;
     Ok(Created {
         credential_id,
         authenticator_data: data,
@@ -317,15 +263,11 @@ pub fn parse_assertion(
     };
     let credential_id = field("credential_id")?;
     // The engine signed with the credential the plugin asked for, or nothing is released.
-    if credential_id.as_slice() != requested_credential {
-        return Err(EngineFailure::BadAnswer);
-    }
+    check_requested_credential(&credential_id, requested_credential)
+        .map_err(|_| EngineFailure::BadAnswer)?;
     let authenticator_data = check_auth_data(field("authenticator_data")?, rp_id, false)?;
     let signature = field("signature")?;
-    // A DER ECDSA-Sig-Value for P-256 is a SEQUENCE of at most 72 bytes.
-    if signature.first() != Some(&0x30) || signature.len() < 8 || signature.len() > 72 {
-        return Err(EngineFailure::BadAnswer);
-    }
+    check_der_signature(&signature).map_err(|_| EngineFailure::BadAnswer)?;
     let user_handle = match answer.get("user_handle") {
         None | Some(Value::Null) => None,
         Some(Value::String(s)) => Some(unb64(s)?),
@@ -364,7 +306,7 @@ impl DaemonEngine {
         let expect = HostExpectation::sibling_executable(engine_file())
             .map_err(|_| EngineFailure::HostIdentity)?;
         let config = ClientConfig::new(
-            rightpass_protocol::PASSKEY_SERVICE.to_string(),
+            rightpass_protocol::passkey_service(),
             PASSKEY_APP.to_string(),
         )
         .deadline(Some(CALL_DEADLINE))
@@ -404,9 +346,10 @@ impl Engine for DaemonEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sha2::{Digest, Sha256};
 
     fn auth_data(rp: &str, flags: u8, attested: Option<&[u8]>) -> Vec<u8> {
-        let mut out = sha256(rp.as_bytes()).to_vec();
+        let mut out = Sha256::digest(rp.as_bytes()).to_vec();
         out.push(flags);
         out.extend_from_slice(&[0, 0, 0, 0]);
         if let Some(id) = attested {
@@ -486,6 +429,21 @@ mod tests {
             .iter()
             .all(|m| m.starts_with("vault.passkey.")));
         assert!(PASSKEY_METHODS.contains(&METHOD_STATUS));
+    }
+
+    #[test]
+    fn create_and_get_params_carry_no_transaction_id() {
+        let user = UserEntity {
+            id: vec![5; 16],
+            name: "ada".into(),
+            display_name: "Ada".into(),
+        };
+        let created = create_params("example.com", &[9; 32], &user, &[-7], &[]);
+        assert!(created.get("transaction_id").is_none());
+        assert_eq!(created.get("user_proof"), Some(&json!("verification")));
+        let got = get_params("example.com", &[9; 32], &[], &[1; 32]);
+        assert!(got.get("transaction_id").is_none());
+        assert_eq!(got.get("user_proof"), Some(&json!("verification")));
     }
 
     #[test]

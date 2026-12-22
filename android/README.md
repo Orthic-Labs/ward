@@ -51,7 +51,7 @@ physical-device and OEM tests."
 | `app/src/main/assets/privileged_browsers.json` | **Placeholder** (`{"apps": []}`) for the privileged-browser allowlist. Fetch before a release (below). |
 | `app/src/main/kotlin/.../provider/` | `RightPassCredentialProviderService`, `UnlockActivity`, `GetCredentialActivity`, `CreateCredentialActivity`, `CallerPreparation`. |
 | `app/src/main/kotlin/.../autofill/` | `RightPassAutofillService`, `FormParser`, `AutofillAuthActivity`, `SaveLoginActivity`, `PendingSave`. |
-| `app/src/main/kotlin/.../` | `RightPassApplication`, `NativeVault` (the JNI object), `CallerFacts`, `AssetLinks` (and `PrivilegedAllowlist`), `DeviceUnlockKey`, `PromptActivity`. |
+| `app/src/main/kotlin/.../` | `RightPassApplication`, `MainActivity` (the launcher: enrol, unlock, lock, re-enrol, searchable list), `ItemIndex` (list rows and search, no Android types), `NativeVault` (the JNI object), `CallerFacts`, `AssetLinks` (and `PrivilegedAllowlist`), `DeviceUnlockKey`, `PromptActivity`. |
 | `../crates/android-ffi` | The Rust half. Library `rightpass_android_ffi`, a `cdylib` plus `rlib`. |
 
 ## Reuse of rightkit-android
@@ -116,6 +116,7 @@ Rules that a wrong implementation would still pass ordinary tests under (each ha
    rotation lists both").
 4. The assetlinks file is fetched only for a lower-case ASCII host, over https, with no redirect, a 5 s timeout, a 256 KiB cap,
    and is only read by Rust, which skips anything not exactly the documented shape. `include` statements are not followed.
+   There is no cache: each binding decision fetches the file again, so a removed certificate or package is refused at once.
 5. For Autofill, the page an app reports (`ViewNode.getWebDomain`) is **a claim by the app**. Rust believes it only if that app
    (package plus signing certificate, read from `PackageManager`) is on the privileged-browser allowlist, and only for an
    `https` scheme. An empty allowlist trusts no browser, so a browser then fills nothing: the safe direction.
@@ -189,10 +190,13 @@ bump it and re-read each `API NAME TO CONFIRM`. minSdk 28 is the floor of the ri
 
 ## Decisions and seams this order leaves open
 
-* **Enrolment of device unlock.** `DeviceUnlockKey.enroll(activity, rootKey, ...)` exists but nothing calls it: the main app
-  (W1-05) unlocks the vault with the password and Secret Key, exports the root key (`Vault::export_root_key`, feature
-  `root-key`) and calls it. Until then every service answers "not set up" (a toast and a refusal). Enrolment, re-enrolment
-  after `KeyPermanentlyInvalidatedException`, and "turn off device unlock" are that order's screens.
+* **Enrolment of device unlock.** `MainActivity` (the launcher) takes the password and Secret Key, calls `nativeEnrol` for the
+  root key, and seals it with `DeviceUnlockKey.enroll`, wiping the key in both callbacks. The same screen serves re-enrolment
+  after `INVALIDATED` (a biometric change retires the blob). It works only where a vault file already exists at the app's
+  vault path: vault creation is not in this app, so a fresh install refuses with "could not check those details".
+  "Turn device unlock off" is not built. Until enrolment succeeds the services answer "not set up".
+* **The list.** Unlock reads `nativeFillItems`: cards and addresses only, no secret. The exports have no call that lists all
+  logins (`nativeListLogins` needs a caller target), so logins are not in the list and cannot be searched.
 * **Two prompts per get.** The unlock that lists is a different `BiometricPrompt` from the one that signs, because a listing
   proves nothing about the choice made afterwards and UV must be per use. Accepting the first prompt as the proof for a
   signature within a short window would remove one prompt; that is a product tradeoff (D.7: "sensitive operations need fresh

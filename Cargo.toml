@@ -3,7 +3,7 @@
 # packages/release/templates/cargo-profiles.toml; the RightKit ownership scanner flags any deviation.
 [workspace]
 resolver = "2"
-members = ["src-tauri", "crates/protocol", "crates/engine", "crates/env", "crates/cli", "crates/mcp", "crates/win-passkey", "crates/workload-broker", "crates/apple-ffi", "crates/android-ffi", "crates/browser-host"]
+members = ["src-tauri", "crates/protocol", "crates/engine", "crates/env", "crates/cli", "crates/mcp", "crates/win-passkey", "crates/workload-broker", "crates/apple-ffi", "crates/android-ffi", "crates/browser-host", "crates/dev"]
 
 # One build output (GATE-CONTRACT GC-A07): every gate build uses [profile.release]; no other profile table.
 [profile.release]
@@ -26,3 +26,8 @@ todo = "deny"
 unimplemented = "deny"
 dbg_macro = "deny"
 disallowed_methods = "deny"
+
+# The suite's Tauri runtime: release code does not read TAURI_WEBVIEW_AUTOMATION, and the Windows context is not freed on
+# another thread (rightkit#1283). Same version and tag as ViewRight.
+[patch.crates-io]
+tauri-runtime-wry = { git = "https://github.com/bogusyogi/rightkit", tag = "trw-2.12.3-rk1" }

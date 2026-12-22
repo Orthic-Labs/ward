@@ -22,18 +22,6 @@ input = {}
 
 [[step]]
 kind = "cli"
-label = "echo returns its input unchanged"
-command = "echo"
-input = { n = 1, s = "kept" }
-  [[step.expect]]
-  path = "json.n"
-  eq = 1
-  [[step.expect]]
-  path = "json.s"
-  eq = "kept"
-
-[[step]]
-kind = "cli"
 label = "unknown command is a refusal (exit 2) with a stable error code"
 command = "frobnicate"
 allow_error = true
@@ -61,7 +49,7 @@ command = "contract"
 kind = "cold_cli"
 label = "malformed input is a usage error with a stable exit code"
 cold_reason = "cli-entry"
-args = ["echo", "--input", "{not json"]
+args = ["doctor", "--input", "{not json"]
 allow_error = true
   [[step.expect]]
   path = "code"

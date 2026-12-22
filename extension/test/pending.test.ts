@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { check } from "./harness.ts";
-import { PENDING_TTL_MS, PendingStore } from "../src/pending.ts";
+import { PENDING_TTL_MS, PendingStore } from "@rightkit/vault-extension-core";
 
 const ORIGIN = "https://login.example.com";
 const CAPTURED = { origin: ORIGIN, username: "ada", password: "pw-synthetic-1", at: 1000 };

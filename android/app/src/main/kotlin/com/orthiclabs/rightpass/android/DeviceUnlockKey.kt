@@ -105,6 +105,10 @@ internal class DeviceUnlockKey(private val context: Context) {
             try {
                 authorised.updateAAD(AAD)
                 onKey(authorised.doFinal(blob.sealed))
+            } catch (e: KeyPermanentlyInvalidatedException) {
+                // A biometric change can surface here, after the prompt, not only in init(): retire the blob the same way.
+                retire()
+                onFailure(UnlockFailure.INVALIDATED)
             } catch (e: GeneralSecurityException) {
                 onFailure(UnlockFailure.FAILED)
             }
@@ -133,6 +137,9 @@ internal class DeviceUnlockKey(private val context: Context) {
         }
         val cipher = try {
             val key = generateKey()
+            // generateKey() has already removed the old key, so the old blob can no longer open. Drop it now, whatever the
+            // outcome of this prompt, so the state says "not enrolled" instead of an unusable enrolment.
+            AtomicFile(file).delete()
             Cipher.getInstance(TRANSFORMATION).also { it.init(Cipher.ENCRYPT_MODE, key) }
         } catch (e: GeneralSecurityException) {
             onFailure(UnlockFailure.FAILED)

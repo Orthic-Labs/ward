@@ -6,9 +6,11 @@ import { vault, type CapturedLogin, type Collection, type ItemSummary, type Vaul
 import AgentsView, { type AgentsSection } from "./AgentsView";
 import HealthView from "./HealthView";
 import MigrationView from "./MigrationView";
+import OwnerRequests from "./OwnerRequests";
 import QuickAccess from "./QuickAccess";
 import RecoveryView from "./RecoveryView";
 import SyncView, { type SyncSection } from "./SyncView";
+import TrashView from "./TrashView";
 import UnlockView from "./UnlockView";
 import VaultView from "./VaultView";
 
@@ -57,7 +59,8 @@ export default function Workspace(p: WorkspaceProps) {
   else if (p.active === "recovery") body = <RecoveryView />;
   else if (p.active === "health") body = <HealthView items={p.allItems} />;
   else if (p.active === "migration") body = <MigrationView collections={p.collections} onImported={p.onRefresh} />;
-  else body = <VaultView key={p.active} items={p.items} collections={p.collections} onChanged={p.onRefresh} />;
+  else if (p.active === "trash") body = <TrashView onChanged={p.onRefresh} />;
+  else body = <VaultView key={p.active} destination={p.active} items={p.items} collections={p.collections} onChanged={p.onRefresh} />;
 
   const activeCapture = unlocked ? p.captures[0] : undefined;
 
@@ -74,9 +77,10 @@ export default function Workspace(p: WorkspaceProps) {
             onDismiss={() => p.onDismissCapture(activeCapture.id)}
           />
         ) : null}
+        {unlocked ? <OwnerRequests /> : null}
         <div className="min-h-0 flex-1">{body}</div>
       </div>
-      {p.quickOpen && unlocked ? <QuickAccess items={p.allItems} onClose={() => p.onQuickOpen(false)} /> : null}
+      {p.quickOpen && unlocked ? <QuickAccess onClose={() => p.onQuickOpen(false)} /> : null}
     </VaultSessionProvider>
   );
 }

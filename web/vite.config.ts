@@ -9,7 +9,8 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 // (`headerOnlyCsp`). The policy is only ever built from the build-time sync origin, never from runtime input.
 //
 // - No inline script, no inline style, no eval (only 'wasm-unsafe-eval' so WebAssembly can compile).
-// - No third-party origin. connect-src is this origin plus the sync worker origin, and nothing else.
+// - No third-party origin. connect-src names the sync origin alone (never 'self'): the sync fetch is the only network
+//   call the vault makes, and a browser follows redirects before the origin check, so the list is exactly that origin.
 // - Trusted Types: DOM script sinks require a TrustedScript value and no policy may be created, so nothing can mint one.
 export function productionCsp(syncOrigin: string, extraConnect = "", trustedTypes = true): string {
   return [
@@ -18,7 +19,7 @@ export function productionCsp(syncOrigin: string, extraConnect = "", trustedType
     "object-src 'none'",
     "form-action 'none'",
     "script-src 'self' 'wasm-unsafe-eval'",
-    ["connect-src 'self'", extraConnect, syncOrigin].filter((part) => part !== "").join(" "),
+    ["connect-src", extraConnect, syncOrigin !== "" ? syncOrigin : "'none'"].filter((part) => part !== "").join(" "),
     "worker-src 'self'",
     "style-src 'self'",
     "img-src 'self' data:",
@@ -89,7 +90,7 @@ function headersFile(syncOrigin: string): string {
  * timestamp, so the same inputs give the same file. Nothing is copied from a public directory (`publicDir: false`), so an
  * unlisted file cannot reach dist.
  */
-function integrityPlugin(syncOrigin: string, version: string): Plugin {
+function integrityPlugin(syncOrigin: string, version: string, commit: string): Plugin {
   return {
     name: "rightpass-integrity",
     enforce: "post",
@@ -135,7 +136,7 @@ function integrityPlugin(syncOrigin: string, version: string): Plugin {
           schema: 1,
           app: "rightpass-web",
           version,
-          commit: process.env["RP_BUILD_COMMIT"] ?? process.env["GITHUB_SHA"] ?? "unknown",
+          commit,
           syncOrigin: syncOrigin === "" ? null : syncOrigin,
           csp: headerOnlyCsp(syncOrigin),
           hash: "sha256",
@@ -157,7 +158,7 @@ export default defineConfig(({ mode }) => {
   }
   const pkg = JSON.parse(readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8")) as { version: string };
   return {
-    plugins: [react(), cspPlugin(syncOrigin), integrityPlugin(syncOrigin, pkg.version)],
+    plugins: [react(), cspPlugin(syncOrigin), integrityPlugin(syncOrigin, pkg.version, env["VITE_BUILD_COMMIT"] ?? "unknown")],
     // No public directory: every shipped file is a hashed build output (or the generated _headers) listed in the manifest.
     publicDir: false,
     resolve: {

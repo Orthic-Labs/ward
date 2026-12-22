@@ -4,14 +4,18 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * The JNI surface of `crates/android-ffi` (`src/jni_boundary.rs`): eight functions, plain data in and out, no handle and no
- * state. The symbols are `Java_com_orthiclabs_rightpass_android_NativeVault_<method>`; rename neither side alone.
+ * The JNI surface of `crates/android-ffi` (`src/jni_boundary.rs`): plain data in and out, no handle and no state. The symbols
+ * are `Java_com_orthiclabs_rightpass_android_NativeVault_<method>`; rename neither side alone.
  *
- * Every function returns a JSON string, or null when the native side itself failed (a JNI error or a panic), and none
- * throws. Use [NativeCall] to read the answer. The root key is a `ByteArray` the caller wipes after the call.
+ * The JSON functions return a JSON string, or null when the native side itself failed (a JNI error or a panic), and none
+ * throws. Use [NativeCall] to read the answer. `nativeEnrol` returns the root key bytes, or null for any refusal;
+ * `nativeAbiVersion` returns an Int. The root key is a `ByteArray` the caller wipes after the call.
  */
 internal object NativeVault {
     const val LIBRARY = "rightpass_android_ffi"
+
+    /** The ABI this Kotlin side was written against; [nativeAbiVersion] must answer exactly this. */
+    const val ABI_VERSION = 2
 
     /** `purpose` of [nativeRelyingParty]. */
     const val PURPOSE_GET = 0
@@ -19,6 +23,14 @@ internal object NativeVault {
 
     /** The only `userProof` that signs or creates: the person was verified by BiometricPrompt for this operation. */
     const val PROOF_VERIFICATION = 2
+
+    @JvmStatic external fun nativeAbiVersion(): Int
+
+    /** The root key for the Keystore to seal (the caller wipes it), or null. Password and Secret Key are Java Strings. */
+    @JvmStatic external fun nativeEnrol(password: String, secretKey: String): ByteArray?
+
+    /** The cards and addresses a list may show, with no secret: `{"ok":true,"cards":[...],"addresses":[...]}`. */
+    @JvmStatic external fun nativeFillItems(rootKey: ByteArray): String?
 
     @JvmStatic external fun nativeRelyingParty(purpose: Int, requestJson: String): String?
 

@@ -11,6 +11,7 @@ import { legalDocuments } from "./lib/legal";
 import { detectPlatform } from "./lib/platform";
 import { license, licensingEnabled, settings } from "./lib/services";
 import { errorText } from "./lib/session";
+import { kindLabel } from "./lib/items";
 import { shell, shellBridge } from "./lib/shell";
 import { updates } from "./lib/updates";
 import Setup, { setupComplete } from "./Setup";
@@ -34,7 +35,7 @@ function navFor(collections: readonly Collection[], items: readonly ItemSummary[
       { id: "all", label: N.all, badge: count(items.length) },
       ...collections.map((c) => ({ id: `vault:${c.id}`, label: c.name, badge: count(c.items) })),
     ] },
-    { title: N.types, items: ITEM_KINDS.map((k) => ({ id: `kind:${k}`, label: N[k], badge: count(items.filter((i) => i.kind === k).length) })) },
+    { title: N.types, items: ITEM_KINDS.map((k) => ({ id: `kind:${k}`, label: kindLabel(k), badge: count(items.filter((i) => i.kind === k).length) })) },
     { title: N.agents, items: [
       { id: "approvals", label: N.approvals, badge: count(pending) },
       { id: "principals", label: N.principals },
@@ -49,6 +50,7 @@ function navFor(collections: readonly Collection[], items: readonly ItemSummary[
     { title: N.tools, items: [
       { id: "health", label: N.health },
       { id: "migration", label: N.migration },
+      { id: "trash", label: N.trash },
     ] },
   ];
 }

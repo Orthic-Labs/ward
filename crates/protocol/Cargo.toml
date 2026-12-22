@@ -13,11 +13,11 @@ default = []
 # rightkit-job-queue: the serve contract's error types (JobError, JobResult).
 rightkit-job-queue = { version = "=0.6.4", default-features = false }
 # rightkit-daemon: the release-or-test decision and the roots every store must come through (M6).
-rightkit-daemon = "=0.9.6"
+rightkit-daemon = "=0.9.7"
 # rightkit-roots: where the release-or-test decision and the roots live since rightkit-daemon 0.9 (its `mode` is a deprecated alias).
 rightkit-roots = "=0.3.0"
 # rightkit-fs: owner-only directory creation (M8).
-rightkit-fs = { version = "=0.5.3", features = ["fs"] }
+rightkit-fs = { version = "=0.5.4", features = ["fs"] }
 
 [lints]
 workspace = true

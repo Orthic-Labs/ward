@@ -2,7 +2,7 @@
   "name": "rightpass-extension",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "pnpm@12.16.1",
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=24"
   },
@@ -12,6 +12,9 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc -p tsconfig.build.json && node scripts/build.mjs",
     "test": "node test/run.ts"
+  },
+  "dependencies": {
+    "@rightkit/vault-extension-core": "0.1.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

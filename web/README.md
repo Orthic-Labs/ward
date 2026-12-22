@@ -99,14 +99,15 @@ other apps, no other site on the same registrable origin or on a subdomain that 
 and the CSP all assume the origin holds only this app. The sync worker lives on a different origin (`api.<owned-domain>`) and
 is the only cross-origin `connect-src`.
 
-**Build.** `VITE_SYNC_ORIGIN=https://api.<owned-domain> pnpm run build:release` (CI: repository variable `RP_WEB_SYNC_ORIGIN`,
-workflow `.github/workflows/web.yml`). Output in `dist/`: `index.html` (CSP meta tag, SHA-384 `integrity` on every script and
+**Build.** `VITE_SYNC_ORIGIN=https://api.<owned-domain> VITE_BUILD_COMMIT=<commit> pnpm run
+build:release`, then `bash scripts/check-dist.sh`. The workflow `.github/workflows/web.yml` builds without a sync origin, so its
+artifact has no network access and is only a check. Output in `dist/`: `index.html` (CSP meta tag, SHA-384 `integrity` on every script and
 stylesheet tag), `assets/*` (content-hashed names, immutable), `_headers`, and `build-manifest.json`. `publicDir` is off, so
 every shipped file is a build output.
 
 **Provenance.** `build-manifest.json` lists every file in `dist/` except itself with SHA-256 and size, plus the source commit,
-sync origin, CSP and package version. It has no timestamp. CI verifies it against `dist/` and stores the manifest's own SHA-256
-beside it. Before a release, compare the manifest hash from the reviewed commit's CI run with what the host serves
+sync origin, CSP and package version. It has no timestamp. `check-dist.sh` verifies it against `dist/` and writes the manifest's
+own SHA-256 beside it. Before a release, compare that hash, built from the reviewed commit, with what the host serves
 (`curl` each `path`, `sha256sum`, compare). Signed provenance (attestation of the artifact) is not added yet.
 
 **Required response headers** on every response (the generated `dist/_headers` is the Cloudflare Workers Static Assets form;

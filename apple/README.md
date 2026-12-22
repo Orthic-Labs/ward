@@ -17,7 +17,8 @@ Every Apple API name below is listed with how sure I am of it; where I was not s
 | `Sources/RightPassAppleGlue` | Apple-framework code: Keychain through RightKitSwift, LocalAuthentication, `ASCredentialIdentityStore`, the C ABI wrapper, the shared `ASCredentialProviderViewController`, host enrolment and sync |
 | `Extension/Shared` | The extension's principal class (one file, both platforms) |
 | `Extension/iOS`, `Extension/macOS` | `Info.plist` and entitlement templates for the extension targets |
-| `App/iOS`, `App/macOS` | Entitlement templates (and an Info.plist fragment) for the host app targets |
+| `App/iOS`, `App/macOS` | Host app `Info.plist` (iOS declares iPhone and iPad) and entitlements |
+| `project.yml` | XcodeGen definition of the four Xcode targets (two apps, two extensions) |
 | `Tests/RightPassProviderCoreTests` | XCTest for everything in `RightPassProviderCore` (synthetic data) |
 
 ## Design
@@ -93,13 +94,14 @@ key, then **replaces** the whole `ASCredentialIdentityStore` content with the cu
    * The workspace's `Cargo.lock` must be refreshed first: `rightkit-passkeys 0.2.0` and `psl` are new to the lock for this crate.
 2. Swift package: edit the `RightKitSwift` dependency in `Package.swift` (placeholder path), then `swift build` / `swift test`
    on a Mac (`RightPassProviderCore` and its tests need no framework beyond Foundation and CryptoKit).
-3. Xcode targets (create by hand, then use the templates):
-   * iOS app, macOS app (the Tauri shell is the macOS host; see "Decisions"), iOS AutoFill extension (*Credential Provider
-     Extension* template), macOS AutoFill extension.
-   * Add `RightPassAppleGlue` and the XCFramework to both extensions and to the apps that call `ProviderSyncHost`.
-   * Principal class: `Extension/Shared/CredentialProviderViewController.swift` in both extension targets.
-   * Info.plist and entitlements: copy from `Extension/<platform>` and `App/<platform>`; replace every placeholder (`TEAMID1234`,
-     `com.example.rightpass`, `group.com.example.rightpass`) here **and** in `ProviderConfiguration.placeholder`.
+3. Xcode project: `project.yml` (XcodeGen) defines four targets: `RightPass-iOS` and `RightPass-macOS` (the host apps, with
+   `App/iOS/Info.plist` declaring iPhone and iPad, and `App/macOS/Info.plist`), and `RightPassAutoFill-iOS` and
+   `RightPassAutoFill-macOS` (the extensions, principal class `Extension/Shared/CredentialProviderViewController.swift`).
+   Run `xcodegen generate` in `apple/` on a Mac to write `RightPass.xcodeproj`. The generated project is not checked in.
+   * Not in `project.yml` yet: the host app's Swift sources (`App/iOS`, `App/macOS` hold no Swift), the static library
+     `librightpass_apple_ffi.a` and its link flags, the marketing and build versions, and the real bundle ids. The bundle ids
+     are placeholders (`com.example.rightpass`) that must match `ProviderConfiguration.placeholder`.
+   * The team id is the published one, `6KLGD3LLKF`. Nothing else about signing is set in the repository.
    * Deployment targets iOS 17.0, macOS 14.0.
 
 ## Signing and entitlements
@@ -113,7 +115,7 @@ key, then **replaces** the whole `ASCredentialIdentityStore` content with the cu
 | `NSFaceIDUsageDescription` | iOS extension and app Info.plist | Without it Face ID evaluation fails. |
 | Signed with one team | app, extension, engine, helper | The engine admits a caller only if it is signed by the RightPass owner identity (`crates/engine/src/owner.rs`, still unset). |
 
-## C ABI (`rightpass_apple.h`, ABI version 1)
+## C ABI (`rightpass_apple.h`, ABI version 2)
 
 All return a status `i32` (0 ok); on non-zero the output is empty. Rust allocates outputs; `rpa_buffer_free` zeroes and frees.
 
@@ -125,7 +127,18 @@ All return a status `i32` (0 ok); on non-zero the output is empty. Rust allocate
 | `rpa_vault_identities(vault, &buf)` | JSON: password logins (record id, user, origins) and passkeys (rp id, credential id, user handle, `fillable`); no secret |
 | `rpa_password_fill(vault, record, service_url, expected_user, &buf)` | `{user, password}` only after the exact-origin and user check |
 | `rpa_passkey_assert(vault, &request, &buf)` | ES256 assertion through `rightkit-passkeys`; refuses unless `user_verified == 1` and the credential's counter is fixed at 0 |
+| `rpa_vault_fill_items(vault, &buf)` | JSON of the cards and addresses a chooser may offer; no card number, no security code |
+| `rpa_card_fill(vault, record, &buf)` | `{cardholder, number, expiry, cvc}`; reading the root key is the person's verification |
+| `rpa_address_fill(vault, record, address, &buf)` | one address's lines and parts; no secret |
+| `rpa_vault_enrol(path, password, secret_key, &root_key)` | enrolment: the 32-byte root key, once; seal it under the platform key |
+| `rpa_save_login(path, root_key, len, target, title, user, password, &buf)` | writes `{id}`; a new login only, never an overwrite; the host app calls it (`VaultWriter.saveLogin`) |
+| `rpa_passkey_create(path, root_key, len, caller, request, user_verified, &buf)` | writes `{response_json}`, the registration response; `user_verified` must be 1 (`VaultWriter.createPasskey`) |
+| `rpa_generate_password(options, &buf)` | `{password}` from the generator options; no vault (`VaultWriter.generatePassword`) |
 | `rpa_buffer_free(&buf)` | zero and free |
+
+Swift writes (host app only): `VaultWriter` in `Sources/RightPassAppleGlue`. A save or a create takes the root key after a
+fresh verification and holds no vault handle, so the thread is never one that the ABI would refuse. A save origin and a
+create origin must be a `PlatformVerifiedOrigin`, which the platform reported; the host app has no such source yet.
 
 Status codes (never renumbered): 1 invalid argument, 2 no file, 3 unlock failed, 4 locked, 5 bad vault, 6 no record,
 7 origin mismatch, 8 user mismatch, 9 no credential, 10 denied, 11 counter not persistable, 12 not verified, 99 internal.

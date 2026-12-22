@@ -2,28 +2,22 @@
 //! ONE place it appears. The names the broker is published under live in `rightpass-protocol`, shared with `rp`.
 //!
 //! The broker (rightkit-password-vault `broker`) checks, on every call, that the process on the other end of the
-//! connection is signed by [`policy`]. A value that is empty or malformed never matches, so until the release
-//! identities are filled in the broker refuses every caller (fail closed). The window is not affected: it reaches
-//! the vault through the engine's stdio, which is the supervised child's own pipe.
+//! connection is signed by [`policy`]. A value that is empty or malformed never matches. The window is not affected: it
+//! reaches the vault through the engine's stdio, which is the supervised child's own pipe.
 //!
-//! Where the identities come from (both are the release certificates' own, not a development identity):
-//! * `MAC_TEAM_ID`: the Apple Developer team identifier (ten upper-case letters or digits) of the Developer ID
-//!   Application certificate that signs RightPass. The `release` environment of bogusyogi/rightpass holds
-//!   `APPLE_DEVELOPER_ID`; the team id is the parenthesised part of that identity string.
-//! * `WINDOWS_SIGNER_COMMON_NAME`: the common name of the Authenticode leaf signer certificate that signs the
-//!   Windows installer and binaries, compared exactly and case-sensitively. Read it from a signed release build
-//!   (`Get-AuthenticodeSignature`, `SignerCertificate.GetNameInfo(SimpleName)`), not from the release environment.
+//! Both are the release certificates' own names, read from signed suite binaries (`codesign -dvv`,
+//! `Get-AuthenticodeSignature`), not a development identity. An unsigned local build is refused by design.
 use rightkit_daemon::{PeerPolicy, SigningIdentity};
 
 pub use rightpass_protocol::{
     VAULT_AGENT_APP as AGENT_APP, VAULT_CLI_APP as CLI_APP, VAULT_EXTENSION_APP as EXTENSION_APP,
-    VAULT_SERVICE as SERVICE, VAULT_WINDOW_APP as WINDOW_APP,
+    VAULT_WINDOW_APP as WINDOW_APP,
 };
 
-/// Apple team identifier of the RightPass release signing identity. UNSET: fill in from the release environment.
-pub const MAC_TEAM_ID: &str = "";
-/// Common name of the Authenticode leaf signer of the RightPass release. UNSET: fill in from a signed release.
-pub const WINDOWS_SIGNER_COMMON_NAME: &str = "";
+/// Apple team identifier of the Developer ID certificate that signs RightPass.
+pub const MAC_TEAM_ID: &str = "6KLGD3LLKF";
+/// Common name of the Authenticode leaf signer of the RightPass release.
+pub const WINDOWS_SIGNER_COMMON_NAME: &str = "Damned Ventures LLC";
 
 /// The signers the broker admits: the macOS team and the Windows Authenticode signer of the same product.
 pub fn policy() -> PeerPolicy {

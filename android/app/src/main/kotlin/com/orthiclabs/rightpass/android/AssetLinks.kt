@@ -5,7 +5,6 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.HttpsURLConnection
 
 /**
@@ -15,28 +14,22 @@ import javax.net.ssl.HttpsURLConnection
  * passkeys and saved logins. This fetches it directly from the relying party's host (not through a third party), over
  * https, with no redirect, a short timeout and a size cap. Blocking: call from a worker thread. The text is only ever read
  * by Rust (`assetlinks.rs`), which skips anything that is not exactly the documented shape.
+ *
+ * There is no cache. Every binding decision downloads the file again, so a certificate or package a relying party has
+ * removed is refused on the next request, not after a time-to-live. The price is one fetch per request.
  */
 internal object AssetLinks {
     private const val MAX_BYTES = 256 * 1024
     private const val TIMEOUT_MS = 5_000
-    private const val TTL_MS = 5 * 60 * 1000L
 
     // Lower-case ASCII labels only. A relying party id that is not already in that form (a Unicode name) is not fetched at
     // all, so no look-alike host can be built from it; the passkey core refuses it as well.
     private val HOST = Regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
 
-    private class Entry(val text: String, val at: Long)
-
-    private val cache = ConcurrentHashMap<String, Entry>()
-
     /** The assetlinks text for [rpId], or null when it cannot be fetched as a plain 200 response. Null binds nothing. */
     fun fetch(rpId: String): String? {
         if (rpId.length > 253 || !HOST.matches(rpId)) return null
-        val now = System.currentTimeMillis()
-        cache[rpId]?.let { if (now - it.at < TTL_MS) return it.text }
-        val text = download(rpId) ?: return null
-        cache[rpId] = Entry(text, now)
-        return text
+        return download(rpId)
     }
 
     private fun download(rpId: String): String? {

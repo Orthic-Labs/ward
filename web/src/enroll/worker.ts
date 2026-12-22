@@ -7,15 +7,15 @@
 //  - Trust anchor. The root device the roster must start from is the one the CONFIRMED offer named. Never the server's.
 //  - Revocation is believed only from the signed roster. A server saying "revoked" causes a re-read, never a wipe.
 //  - A vault is never overwritten: joining refuses when this browser already holds a header.
-import { CiphertextStore } from "../storage/store";
+import { CiphertextStore as PackageStore, openIndexedDb } from "@rightkit/vault-web";
 import type { PersistedVault } from "../crypto/types";
 import type { EnrollCommandMap, EnrollCommandName, EnrollReply, EnrollRequest, EnrollStatus, PrfCreateOptions } from "./protocol";
 import { EnrollStoreError, finishRevocationWipe, withEnrollStore } from "./store";
-import { fetchPair, postPair, recoveryBundle, recoveryChallenge, recoveryEnroll, recoveryProofMessage, recoverySession, webauthnChallenge, webauthnSession, type RecoverySession } from "./transport";
+import { fetchPair, postPair, recoveryBundle, recoveryChallenge, recoveryEnroll, recoveryProofMessage, recoverySession, type RecoverySession } from "./transport";
 import { LIMITS, b64url, hex, isHexAny, isName, parseInvitation, unhex, type DeviceRecord, type Invitation, type PairStep, type PrfRecord, type RosterPin } from "./types";
 import {
-  EnrollError, coded, deriveRecoveryProof, openCanary, openCoreForPrf, prfContextOf, sealCanary, sealVaultForPrf, startPairing, startRecovery, trialOpenWithPrf, verifyRoster,
-  type PairingHandle, type RecoveryHandle, type RecoveryPrepared, type VaultCore, ENROLL_MESSAGES,
+  EnrollError, coded, deriveRecoveryProof, openCanary, openCoreForPrf, prfContextOf, sealCanary, sealVaultForPrf, startPairing, trialOpenWithPrf, verifyRoster,
+  type PairingHandle, type VaultCore, ENROLL_MESSAGES,
 } from "./wasm-enroll";
 
 interface WorkerScope {
@@ -42,11 +42,9 @@ interface PairState {
 const pair: PairState = { step: "idle", deadline: 0, lastN: 0 };
 
 interface RecoverState {
-  step: "idle" | "signed_in" | "verified" | "prepared";
+  step: "idle" | "signed_in";
   account?: string;
   session?: RecoverySession;
-  handle?: RecoveryHandle;
-  prepared?: RecoveryPrepared;
 }
 const recover: RecoverState = { step: "idle" };
 
@@ -80,11 +78,8 @@ function resetPair(step: PairStep = "idle", error?: string): void {
 }
 
 function resetRecover(): void {
-  recover.handle?.dispose();
-  delete recover.handle;
   delete recover.session;
   delete recover.account;
-  delete recover.prepared;
   recover.step = "idle";
 }
 
@@ -105,19 +100,39 @@ const serial = <T>(work: () => Promise<T>): Promise<T> => {
   return next;
 };
 
+// The vault package's store, opened once per worker and reused by every command. A worker is terminated when its flow
+// ends, so this handle never outlives the screen that opened it. A failed open is not kept, so the next call retries.
+let vaultStore: Promise<PackageStore> | undefined;
+function packageStore(): Promise<PackageStore> {
+  vaultStore ??= openIndexedDb(indexedDB).then(
+    (backend) => new PackageStore(backend),
+    (error: unknown) => { vaultStore = undefined; throw error; },
+  );
+  return vaultStore;
+}
+
+/** Whether this browser holds a vault header, read from the vault package's own store (the database it creates and upgrades). */
 async function holdsVault(): Promise<boolean> {
-  const vault = await CiphertextStore.open();
-  try { return (await vault.readMeta()) !== undefined; } finally { vault.close(); }
+  const vault = await packageStore();
+  return (await vault.readMeta()) !== undefined;
+}
+
+/** Whether a recovery was begun on this browser and not yet ended by `recovery.saved`. */
+async function recoveryPending(): Promise<{ pending: boolean }> {
+  const vault = await packageStore();
+  return { pending: (await vault.readSync()).recoveryRecord !== undefined };
 }
 
 async function status(): Promise<EnrollStatus> {
   // An interrupted revocation wipe is completed before anything is reported.
   const marker = await withEnrollStore(async (s) => (await s.readRevoked()) !== undefined);
-  if (marker) await finishRevocationWipe();
+  if (marker) await finishRevocationWipe(await packageStore());
   const [device, record] = await withEnrollStore(async (s) => [await s.readDevice(), await s.readPrf()] as const);
+  // A revoked browser reports so without reading the vault store, so a failure to read it can never hide the marker.
+  const hasVault = marker ? false : await holdsVault();
   return {
     revoked: marker,
-    hasVault: await holdsVault(),
+    hasVault,
     enrolled: device !== undefined,
     pair: { step: pair.step, ...(pair.code ? { code: pair.code } : {}), ...(pair.deviceId ? { deviceId: pair.deviceId } : {}), ...(pair.error ? { error: pair.error } : {}) },
     recover: { step: recover.step },
@@ -138,15 +153,13 @@ async function persistJoin(account: string, joined: { meta: PersistedVault["meta
     await s.eraseDeviceMaterial(); // nothing of an earlier vault may be inherited
     await s.putDevice(record);
   });
-  const vault = await CiphertextStore.open();
+  const vault = await packageStore();
   try {
     if ((await vault.readMeta()) !== undefined) throw new EnrollError("invalid");
-    await vault.apply({ meta: joined.meta, putCollections: [], putRevisions: [], deleteRevisionIds: [], enqueue: [] });
+    await vault.apply({ meta: joined.meta, putCollections: [], putRevisions: [], deleteRevisionIds: [], enqueue: [], dequeue: [] });
   } catch (error) {
     await withEnrollStore((s) => s.eraseDeviceMaterial());
     throw error;
-  } finally {
-    vault.close();
   }
   await withEnrollStore((s) => s.clearRevoked());
 }
@@ -288,60 +301,19 @@ async function recoverCode({ account, code }: { account: string; code: string })
   return status();
 }
 
-async function recoverWebauthnBegin({ account }: { account: string }): Promise<{ challenge: string; credentialIds: string[] }> {
-  await requireNoVault();
-  const c = await webauthnChallenge(account);
-  return { challenge: c.challenge, credentialIds: c.credentialIds };
+// Recovery on the vault package (ABI 3): this worker keeps the sign-in token and does the two network calls; the vault
+// worker does the cryptography and the local write in `recovery.prepare`, `recovery.finish` and `recovery.saved`.
+async function recoverBundle(): Promise<{ bundle: string }> {
+  if (recover.step !== "signed_in" || !recover.session) throw new EnrollError("pair_order");
+  return { bundle: await recoveryBundle(recover.session.token) };
 }
 
-async function recoverWebauthnFinish({ account, challenge, assertion }: { account: string; challenge: string; assertion: Record<string, string> }): Promise<EnrollStatus> {
-  await requireNoVault();
-  for (const v of Object.values(assertion)) if (typeof v !== "string" || v.length > 16 * 1024) throw new EnrollError("invalid");
+async function recoverSend({ entryJson, statementJson, newVerifier }: { entryJson: string; statementJson: string; newVerifier: string }): Promise<{ sent: true }> {
+  if (recover.step !== "signed_in" || !recover.session) throw new EnrollError("pair_order");
+  if (entryJson.length === 0 || statementJson.length === 0 || newVerifier.length === 0) throw new EnrollError("invalid");
+  await recoveryEnroll(recover.session.token, entryJson, statementJson, newVerifier);
   resetRecover();
-  recover.session = await webauthnSession(account, challenge, assertion);
-  recover.account = account;
-  recover.step = "signed_in";
-  return status();
-}
-
-async function recoverFetch({ anchor, generation }: { anchor: string; generation: number }): Promise<EnrollStatus> {
-  if (recover.step !== "signed_in" || !recover.session || !recover.account) throw new EnrollError("pair_order");
-  if (anchor.length === 0 || anchor.length > 256 || !Number.isSafeInteger(generation) || generation < 0) throw new EnrollError("invalid");
-  const bundle = await recoveryBundle(recover.session.token);
-  recover.handle?.dispose();
-  const handle = await startRecovery(recover.account);
-  try {
-    handle.acceptBundle(bundle, anchor.trim(), generation);
-  } catch (error) {
-    handle.dispose();
-    throw error;
-  }
-  recover.handle = handle;
-  recover.step = "verified";
-  return status();
-}
-
-async function recoverPrepare({ password, secretKey }: { password: string; secretKey: string }): Promise<{ account: string; newRecoveryCode: string }> {
-  if (recover.step !== "verified" && recover.step !== "prepared") throw new EnrollError("pair_order");
-  if (!recover.handle || !recover.account) throw new EnrollError("pair_order");
-  if (password.length === 0 || password.length > 1024) throw new EnrollError("invalid");
-  if (secretKey.trim() === "") throw new EnrollError("secret_key_needed");
-  recover.prepared = recover.handle.prepare(password, secretKey.trim(), nowSeconds());
-  recover.step = "prepared";
-  // The new code is shown first. Only when the person confirms it is saved does `recover_commit` consume the old one.
-  return { account: recover.account, newRecoveryCode: recover.prepared.newRecoveryCode };
-}
-
-async function recoverCommit(): Promise<{ account: string }> {
-  const { prepared, session, account } = recover;
-  if (recover.step !== "prepared" || !prepared || !session || !account) throw new EnrollError("pair_order");
-  await requireNoVault();
-  // Server first: a device that is in the roster with no local vault is a harmless extra entry the owner can revoke. The
-  // reverse, a local vault for a device the roster does not know, would be a browser that can never sync.
-  await recoveryEnroll(session.token, prepared.entryJson, prepared.statementJson, prepared.newVerifier);
-  await persistJoin(account, prepared);
-  resetRecover();
-  return { account };
+  return { sent: true };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -357,7 +329,7 @@ async function reconcileRoster({ entriesJson }: { entriesJson: string }): Promis
     // Marker first and alone, then the erase, so a crash anywhere still ends in a browser that will not unlock.
     await withEnrollStore((s) => s.markRevoked({ at: nowSeconds(), rosterSeq: verdict.rosterSeq, rosterHash: verdict.rosterHash, account: device.account, deviceId: device.deviceId }));
     resetPair(); resetRecover(); resetPrf();
-    await finishRevocationWipe();
+    await finishRevocationWipe(await packageStore());
     return { state: "revoked", rosterSeq: verdict.rosterSeq };
   }
   if (verdict.state === "absent") {
@@ -371,7 +343,7 @@ async function reconcileRoster({ entriesJson }: { entriesJson: string }): Promis
 }
 
 async function ackRevoked(): Promise<EnrollStatus> {
-  await finishRevocationWipe();
+  await finishRevocationWipe(await packageStore());
   await withEnrollStore((s) => s.clearRevoked());
   return status();
 }
@@ -392,9 +364,7 @@ function prfAlive(stage: PrfState["stage"]): void {
 async function prfBegin({ password, secretKey }: { password: string; secretKey: string }): Promise<PrfCreateOptions> {
   resetPrf();
   if (password.length === 0 || password.length > 1024) throw new EnrollError("invalid");
-  const vault = await CiphertextStore.open();
-  let persisted: PersistedVault | undefined;
-  try { persisted = await vault.readVault(); } finally { vault.close(); }
+  const persisted: PersistedVault | undefined = await (await packageStore()).readVault();
   if (!persisted) throw new EnrollError("invalid", "This browser holds no vault.");
   const device = await withEnrollStore((s) => s.readDevice());
   // Validation gate: a core is opened with the password AND the Secret Key, here, now. A PRF record can be built from no
@@ -488,12 +458,10 @@ const handlers: Handlers = {
   pair_finish: pairFinish,
   pair_cancel: async () => { resetPair(); return status(); },
   recover_code: recoverCode,
-  recover_webauthn_begin: recoverWebauthnBegin,
-  recover_webauthn_finish: recoverWebauthnFinish,
-  recover_fetch: recoverFetch,
-  recover_prepare: recoverPrepare,
-  recover_commit: recoverCommit,
   recover_cancel: async () => { resetRecover(); return status(); },
+  recover_bundle: recoverBundle,
+  recover_send: recoverSend,
+  recovery_pending: recoveryPending,
   reconcile_roster: reconcileRoster,
   ack_revoked: ackRevoked,
   prf_begin: prfBegin,

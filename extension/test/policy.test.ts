@@ -9,7 +9,7 @@ function read(relative: string): string {
 }
 
 const manifest = JSON.parse(read("manifest.json")) as Record<string, unknown>;
-const SOURCES = ["background.ts", "content.ts", "popup.ts", "frames.ts", "lockdown.ts", "pending.ts"];
+const SOURCES = ["background.ts", "content.ts", "popup.ts"];
 
 // Block comments, whole-line comments and trailing " // " comments removed, so prose cannot trip a code pattern.
 function code(source: string): string {
@@ -140,7 +140,11 @@ check("native host manifests: placeholders only, one caller each, ids per browse
   const firefox = JSON.parse(read("native-host-manifests/com.rightpass.vault.firefox.json")) as Record<string, unknown>;
   assert.equal(chromium.name, "com.rightpass.vault");
   assert.equal(firefox.name, "com.rightpass.vault");
-  assert.deepEqual(chromium.allowed_origins, ["chrome-extension://__32_LETTER_EXTENSION_ID__/"]);
+  assert.deepEqual(chromium.allowed_origins, [
+    "chrome-extension://__32_LETTER_EXTENSION_ID__/",
+    "chrome-extension://__EDGE_32_LETTER_EXTENSION_ID__/",
+    "chrome-extension://__BRAVE_32_LETTER_EXTENSION_ID__/",
+  ]);
   const gecko = (manifest.browser_specific_settings as { gecko: { id: string } }).gecko;
   assert.deepEqual(firefox.allowed_extensions, [gecko.id]);
   assert.equal("allowed_extensions" in chromium, false);

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
 import { isLocked } from "./engine";
 
 interface VaultSession {
@@ -20,16 +20,19 @@ export const errorText = (e: unknown): string => (e instanceof Error ? e.message
  */
 export function useVaultGuard() {
   const { onLocked } = useContext(Session);
-  return useCallback(
-    async <T,>(work: () => Promise<T>, fail?: (message: string) => void): Promise<T | undefined> => {
-      try {
-        return await work();
-      } catch (e) {
-        if (isLocked(e)) onLocked();
-        else fail?.(errorText(e));
-        return undefined;
-      }
-    },
-    [onLocked],
-  );
+  // The guard keeps one identity for the life of the view, so effects that depend on it run once. The latest
+  // `onLocked` is read from a ref that an effect refreshes, so a parent re-render never changes the guard.
+  const lockedRef = useRef(onLocked);
+  useEffect(() => {
+    lockedRef.current = onLocked;
+  }, [onLocked]);
+  return useCallback(async <T,>(work: () => Promise<T>, fail?: (message: string) => void): Promise<T | undefined> => {
+    try {
+      return await work();
+    } catch (e) {
+      if (isLocked(e)) lockedRef.current();
+      else fail?.(errorText(e));
+      return undefined;
+    }
+  }, []);
 }

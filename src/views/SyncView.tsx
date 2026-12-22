@@ -130,8 +130,25 @@ function Settings() {
     setBusy(false);
   };
   const saveHost = () => void act(async () => { const status = await sync.configure(host.trim()); setHost(status.host ?? ""); setInfo(T.settings.saved); });
-  const saveToken = () => void act(async () => { const r = await sync.setToken(token.trim()); setToken(""); setTokenPresent(r.token_present); setInfo(T.settings.tokenStored); });
-  const clearToken = () => void act(async () => { const r = await sync.setToken(""); setToken(""); setTokenPresent(r.token_present); setInfo(T.settings.tokenCleared); });
+  // The typed token leaves state on success and on refusal alike; a failed write must not keep it in the window.
+  const saveToken = () => void act(async () => {
+    try {
+      const r = await sync.setToken(token.trim());
+      setTokenPresent(r.token_present);
+      setInfo(T.settings.tokenStored);
+    } finally {
+      setToken("");
+    }
+  });
+  const clearToken = () => void act(async () => {
+    try {
+      const r = await sync.setToken("");
+      setTokenPresent(r.token_present);
+      setInfo(T.settings.tokenCleared);
+    } finally {
+      setToken("");
+    }
+  });
 
   return (
     <>

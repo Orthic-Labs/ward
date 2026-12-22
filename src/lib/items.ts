@@ -1,36 +1,40 @@
-// Pure helpers over item summaries. Nothing here touches the engine or a secret.
+// Helpers over item summaries, and the trash calls. Nothing here keeps a secret. Matching and ordering are the engine's
+// (`lib/search.ts`); this file only shapes what a list shows.
 import { COPY } from "../copy";
-import type { ItemKind, ItemSummary } from "./vault";
+import { LIST } from "../copy/list";
+import { engineCall } from "./engine";
+import type { ItemSummary } from "./vault";
 
-/** The secret a new item of this kind starts with. Other kinds of secret are named by the item itself. */
-const DEFAULT_SECRET: Partial<Record<ItemKind, string>> = {
-  login: "password",
-  api_credential: "token",
-  ssh_key: "private_key",
-  card: "number",
-  note: "note",
-  identity: "document_number",
-};
-export const defaultSecretName = (kind: ItemKind): string | undefined => DEFAULT_SECRET[kind];
 
-/** The secret that Quick Access copies: `password` if the item has one, otherwise its first secret field. */
+/** The secret that Quick Access copies: `password` if the item has one, otherwise the first one the engine will reveal. */
 export function primarySecretField(item: ItemSummary): string | undefined {
-  return item.secret_fields.includes("password") ? "password" : item.secret_fields[0];
+  const shown = item.secret_fields.filter((name) => !item.hidden_fields.includes(name));
+  return shown.includes("password") ? "password" : shown[0];
 }
 
 export const secretLabel = (field: string): string => (field === "password" ? COPY.vault.password : field.replace(/_/g, " "));
+
+const KIND_NAMES: Readonly<Record<string, string | undefined>> = { ...COPY.nav, ...LIST.kinds };
+/** The plural name of an item's kind. The engine also returns `password` and `record`, which the kind union does not list. */
+export const kindLabel = (kind: string): string => KIND_NAMES[kind] ?? kind;
 
 /** Host part of an origin for display; the origin itself when it does not parse. */
 export function hostOf(origin: string): string {
   try { return new URL(origin).host; } catch { return origin; }
 }
 
-/** In-memory search over what a list already holds: title, user name, origins and type. Never secrets, never the engine. */
-export function filterItems(items: readonly ItemSummary[], query: string): readonly ItemSummary[] {
-  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return items;
-  return items.filter((item) => {
-    const haystack = [item.title, item.username ?? "", ...item.origins, COPY.nav[item.kind]].join(" ").toLowerCase();
-    return terms.every((t) => haystack.includes(t));
-  });
+/** An item in the trash, as the engine lists it. `trashed_at` is Unix seconds. */
+export interface TrashedItem {
+  item: ItemSummary;
+  trashed_at: number;
 }
+
+/**
+ * Trash calls. The engine has no purge for one item: `vault.trash.purge` removes every trashed item whose retention
+ * period has ended, and leaves the rest. Restoring returns the item's summary.
+ */
+export const trash = {
+  list: async () => (await engineCall<{ items: TrashedItem[] }>("vault.trash.list")).items,
+  restore: (id: string) => engineCall<ItemSummary>("vault.trash.restore", { id }),
+  purgeExpired: () => engineCall<{ purged: number }>("vault.trash.purge"),
+};

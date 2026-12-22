@@ -3,3 +3,5 @@
 # allowed install (the integrator runs it); it is not committed with this change.
 packages:
   - "."
+minimumReleaseAgeExclude:
+  - "@rightkit/vault-extension-core@0.1.0"

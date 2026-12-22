@@ -11,7 +11,7 @@ import type { ItemSummary } from "./vault";
 export type SyncCode =
   | "ok" | "starting" | "backoff" | "offline" | "auth" | "server_refused" | "inconsistent" | "error"
   | "rollback" | "fork" | "self_revoked" | "server_contradicts_roster"
-  | "not_configured" | "locked" | "key_store" | "state" | "settings";
+  | "not_configured" | "locked" | "key_store" | "state" | "settings" | "pairing" | "pair_not_ready" | "invalid" | "secret_key_needed";
 
 export interface SyncStatus {
   /** False when no sync server is configured: sync is off. */
@@ -50,12 +50,16 @@ export interface SyncStatus {
   wraps_refused?: number;
   roster_contention?: boolean;
   pairing?: boolean;
+  /** Attachment files still waiting to sync, and a problem with them if any. */
+  files?: { waiting: number; problem: string | null };
 }
 
 export interface SyncDevice {
   id: string;
   this_device: boolean;
   root: boolean;
+  /** A recovery device, enrolled by the recovery code rather than by another device. */
+  recovery: boolean;
   enrolled_seq: number;
   approved_by: string;
   status: "active" | "revoked";

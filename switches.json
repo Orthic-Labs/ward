@@ -1,5 +1,23 @@
 {
   "schema": 1,
   "app": "rightpass",
-  "switches": []
+  "switches": [],
+  "buildConstants": [
+    {
+      "name": "VITE_SYNC_ORIGIN",
+      "channel": "vite-define",
+      "buildTimeOnly": true,
+      "note": "The web vault's sync worker origin, baked into its CSP and bundle. The desktop app does not contain the web vault."
+    }
+  ],
+  "dynamicReads": [
+    {
+      "file": "crates/env/src/lib.rs",
+      "reason": "The app's only environment reader: the name is its parameter, and each caller passes a literal name."
+    },
+    {
+      "file": "qa-e2e/crates/env/src/lib.rs",
+      "reason": "The end-to-end test workspace's environment reader. It is a separate workspace, not part of the app."
+    }
+  ]
 }

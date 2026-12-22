@@ -26,7 +26,21 @@ declare module "rp-wasm" {
     collections(): string;
     importRevision(bytes: Uint8Array, nowSeconds: number): string;
     exportRevision(itemId: string, revisionId: string): Uint8Array;
+    /** The server took a queued revision. Returns the delta that dequeues it (ABI 3). */
+    acknowledge(revisionId: string): string;
     heapBytes(): number;
+    free(): void;
+  }
+
+  /**
+   * This browser's sync with the account's server (ABI 3). `open` borrows the core, so `pass` and `finishRecovery` take it
+   * again. Strings are JSON; `state` is the text the last step wrote, or undefined before the first step.
+   */
+  export class VaultSync {
+    private constructor();
+    static open(core: VaultCore, metaJson: string, deviceKeysJson: string, pinJson: string, state: string | undefined, origin: string): VaultSync;
+    pass(core: VaultCore, fetch: (post: boolean, path: string, bearer: string | null, body: Uint8Array | null) => unknown, nowMs: number): string;
+    finishRecovery(core: VaultCore, record: string, acceptMissing: boolean, fetch: (post: boolean, path: string, bearer: string | null, body: Uint8Array | null) => unknown, nowMs: number): string;
     free(): void;
   }
 }

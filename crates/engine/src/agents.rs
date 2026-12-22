@@ -1,23 +1,25 @@
 //! Agent access in the engine: builds the `rightkit-vault-agent` module, hands it to the vault command set as its
-//! `AgentHook`, and tells the SSH endpoints (`ssh.rs`) when pairing, approvals or the vault's lock state change.
+//! `AgentHook`, and tells the SSH endpoints when pairing, approvals or the vault's lock state change.
 //!
 //! The agent label the broker maps to the nine agent methods is [`crate::owner::AGENT_APP`]. No secret leaves the
 //! engine through any of this: `vault.agent.call` runs the connector gateway in this process.
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use rightkit_password_vault::engine::{AgentHook, Caller, JobResult, VaultAccess, VaultHandle};
 use rightkit_vault_agent::{AgentConfig, AgentEngine};
 use rightkit_vault_connectors::HttpTransport;
+use rightkit_vault_engine::ssh::{SshDirectory, SshWake};
 use rightkit_vault_ssh::SshSigner;
 use serde_json::Value;
-
-use crate::ssh::{SshDirectory, SshWake};
 
 /// Window-only methods after which the set of principals with an SSH endpoint may have changed.
 const SSH_RELEVANT: &[&str] = &[
     "vault.agent.pair",
     "vault.agent.revoke",
     "vault.agent.decide",
+    "vault.agent.halt",
+    "vault.agent.resume",
 ];
 
 /// The agent module, shared by the vault command set (as its hook) and the SSH endpoints (as their directory).
@@ -28,11 +30,13 @@ pub struct AgentAccess {
 impl AgentAccess {
     /// The standard connectors over the system HTTP transport. No custom connector definitions yet: the owner's
     /// trusted store for them does not exist, so the list is empty rather than read from anywhere else.
-    pub fn new() -> Result<AgentAccess, String> {
+    /// `halt_marker` is the file that keeps the owner's stop across a restart.
+    pub fn new(halt_marker: PathBuf) -> Result<AgentAccess, String> {
         let engine = AgentEngine::new(AgentConfig {
             transport: Arc::new(HttpTransport::new()),
             custom_connectors: Vec::new(),
             clock: None,
+            halt_marker: Some(halt_marker),
         })
         .map_err(|e| format!("agent engine: {e}"))?;
         Ok(AgentAccess {
@@ -41,8 +45,8 @@ impl AgentAccess {
     }
 
     /// The hook to install with `VaultCommands::with_agent`. `wake` is poked after anything that can change which
-    /// principals have an SSH endpoint; it is `None` while the SSH endpoints are not running.
-    pub fn hook(&self, wake: Option<SshWake>) -> Arc<dyn AgentHook> {
+    /// principals have an SSH endpoint.
+    pub fn hook(&self, wake: SshWake) -> Arc<dyn AgentHook> {
         Arc::new(NotifyingHook {
             inner: Arc::clone(&self.engine),
             wake,
@@ -61,14 +65,12 @@ impl AgentAccess {
 /// with the vault lock held.
 struct NotifyingHook {
     inner: Arc<AgentEngine>,
-    wake: Option<SshWake>,
+    wake: SshWake,
 }
 
 impl NotifyingHook {
     fn poke(&self) {
-        if let Some(wake) = &self.wake {
-            wake.poke();
-        }
+        self.wake.poke();
     }
 }
 

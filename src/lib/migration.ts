@@ -1,17 +1,45 @@
-// Vault import and sealed export via the engine (`rightkit-vault-import`, RP-C42..RP-C46).
-// Preview returns only the secret-free ImportReport; parsing and KDF run inside the Rust engine.
+// Vault import, sealed export and plain-text export via the engine (`vault.import.*`, `vault.export.*`; RP-C42..RP-C46).
+// Shapes follow `rightkit-vault-engine/src/import.rs`. A preview returns the plan and the secret-free report; parsing and
+// key derivation run inside the engine. This file only names the calls.
 import { engineCall } from "./engine";
 
-export type ImportFormat =
-  | "nordpass_csv"
-  | "1password_csv"
-  | "1password_1pux"
-  | "bitwarden_csv"
-  | "bitwarden_json"
-  | "keepass_xml"
-  | "fido_cxf_json";
+/** Every source format the engine reads from another manager (`SourceFormat::as_str`). RightPass's own sealed file is `SEALED_FORMAT`. */
+export const IMPORT_FORMATS = [
+  "nordpass_csv",
+  "1password_csv",
+  "1password_1pux",
+  "bitwarden_csv",
+  "bitwarden_json",
+  "bitwarden_encrypted_json",
+  "keepass_xml",
+  "keepass_kdbx",
+  "fido_cxf_json",
+  "chrome_csv",
+  "edge_csv",
+  "brave_csv",
+  "opera_csv",
+  "firefox_csv",
+  "apple_csv",
+  "lastpass_csv",
+  "dashlane_csv",
+  "keeper_csv",
+  "roboform_csv",
+  "proton_pass_json",
+] as const;
+export type ImportFormat = (typeof IMPORT_FORMATS)[number];
 
-export type FolderMode = "tag" | "collection" | "ignore";
+/** The engine's name for a RightPass sealed export. It is read with a passphrase, never with a key file. */
+export const SEALED_FORMAT = "rightpass_export";
+
+/** Formats that take a password (`import_with_password`). Other formats refuse one, so the window sends none. */
+export const PASSWORD_FORMATS: readonly string[] = ["keepass_kdbx", "bitwarden_encrypted_json"];
+/** Formats that take a key file. Only KeePass databases do. */
+export const KEY_FILE_FORMATS: readonly string[] = ["keepass_kdbx"];
+
+/** `folders`: what becomes of a source folder. `duplicates`: what happens to an account the vault already holds with other content. */
+export type FolderMode = "tags" | "folder" | "collections" | "ignore";
+export type DuplicateMode = "skip" | "keep_both";
+export type PlaintextKind = "csv" | "cxf";
 
 export interface SourceRef {
   record: string;
@@ -37,58 +65,89 @@ export interface ImportReport {
   duplicates: { kind: string; origin: string | null; username: string | null; items: SourceRef[] }[];
   passwords_checked: number;
   password_flags: { item: SourceRef; weak: boolean; reused: boolean }[];
+  /** Source folder path -> items in it. Nothing is assigned until the owner picks a folder mode. */
   folders: Record<string, number>;
   notes: string[];
 }
 
+/** What a commit would do. Counts and names only. */
+export interface ImportPlan {
+  collection: string;
+  to_save: number;
+  already_present: number;
+  other_password: number;
+  new_collections: string[];
+}
+
 export interface ImportPreviewResult {
   format: string;
-  item_count: number;
+  plan: ImportPlan;
   report: ImportReport;
+}
+
+export interface ImportFailure {
+  source: SourceRef;
+  reason: string;
 }
 
 export interface ImportCommitResult {
   format: string;
-  imported: number;
-  collection: string;
+  saved: number;
+  skipped_present: number;
+  failed: ImportFailure[];
   report: ImportReport;
 }
 
-export interface SealedExportResult {
-  path: string;
-  bytes: number;
+/** What an export left out. Names only, never values. */
+export interface ExportReport {
   items: number;
-  format: string;
+  versions_left_out: number;
+  not_carried: { item: string; field: string }[];
 }
 
-export const IMPORT_FORMATS: readonly ImportFormat[] = [
-  "nordpass_csv",
-  "1password_csv",
-  "1password_1pux",
-  "bitwarden_csv",
-  "bitwarden_json",
-  "keepass_xml",
-  "fido_cxf_json",
-];
+export interface ExportResult {
+  path: string;
+  bytes: number;
+  report: ExportReport;
+}
+
+/** Where an import lands. `collection` empty means the engine's default (the first vault that is not the agent's). */
+export interface ImportPlace {
+  collection?: string;
+  folders: FolderMode;
+  duplicates: DuplicateMode;
+}
+
+/** One import source. `password` and `keyFile` are sent only when the format takes them. */
+export interface ImportSource {
+  format: string;
+  path: string;
+  password?: string;
+  keyFile?: string;
+  place: ImportPlace;
+}
+
+const sourceBody = (source: ImportSource) => ({
+  format: source.format,
+  path: source.path,
+  folders: source.place.folders,
+  duplicates: source.place.duplicates,
+  ...(source.password ? { password: source.password } : {}),
+  ...(source.keyFile ? { key_file: source.keyFile } : {}),
+  ...(source.place.collection ? { collection: source.place.collection } : {}),
+});
 
 export const migration = {
-  preview: (format: ImportFormat, path: string) =>
-    engineCall<ImportPreviewResult>("vault.import.preview", { format, path }),
-  commit: (format: ImportFormat, path: string, collection?: string, folderMode: FolderMode = "tag") =>
-    engineCall<ImportCommitResult>("vault.import.commit", {
-      format,
-      path,
-      folder_mode: folderMode,
-      ...(collection ? { collection } : {}),
-    }),
-  exportSealed: (path: string, passphrase: string, overwrite = false) =>
-    engineCall<SealedExportResult>("vault.export.sealed", { path, passphrase, overwrite }),
-  importSealed: (path: string, passphrase: string, opts: { collection?: string; folderMode?: FolderMode; dryRun?: boolean } = {}) =>
-    engineCall<ImportPreviewResult & { imported?: number }>("vault.import.sealed", {
-      path,
-      passphrase,
-      folder_mode: opts.folderMode ?? "tag",
-      dry_run: opts.dryRun === true,
-      ...(opts.collection ? { collection: opts.collection } : {}),
-    }),
+  /** Dry run: reads and checks the file, writes nothing, and returns the plan and report. */
+  preview: (source: ImportSource) =>
+    engineCall<ImportPreviewResult>("vault.import.preview", sourceBody(source)),
+  /** Reads the file again and saves what is missing. Safe to run again: items already saved are skipped. */
+  commit: (source: ImportSource) =>
+    engineCall<ImportCommitResult>("vault.import.commit", sourceBody(source)),
+  /** Encrypts every item into a new file. `passphrase` must be at least 12 characters; the engine refuses a shorter one. */
+  exportSealed: (path: string, passphrase: string, overwrite: boolean) =>
+    engineCall<ExportResult>("vault.export.sealed", { path, passphrase, overwrite }),
+  /** Writes every secret in plain text. The engine refuses unless `confirm` is true, and the owner must have said yes first. */
+  exportPlaintext: (kind: PlaintextKind, path: string, overwrite: boolean) =>
+    engineCall<ExportResult>("vault.export.open", { kind, path, overwrite, confirm: true }),
 };

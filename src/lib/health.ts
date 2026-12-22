@@ -1,26 +1,44 @@
-// Vault health analysis and opt-in k-anonymity breach checking (`rightkit-vault-health`, RP-C47..RP-C48, RP-C90).
-// No password, hash or prefix ever crosses the engine boundary.
+// Vault health, opt-in k-anonymity breach check and the developer file scan (`vault.health.*`; RP-C47, RP-C48, RP-C90).
+// Shapes follow `rightkit-vault-engine/src/health.rs` and `rightkit-vault-health`. No password, hash or hash prefix ever
+// crosses the engine boundary, and this file only names the calls.
 import { engineCall } from "./engine";
 
+/** `rightkit-vault-health` `WeakReason`, snake case. */
 export type WeakReason =
-  | "empty"
   | "too_short"
-  | "common"
-  | "single_class"
-  | "repeats"
+  | "few_character_classes"
+  | "common_password"
+  | "keyboard_pattern"
   | "sequence"
-  | "contains_context";
+  | "repetition"
+  | "low_variety"
+  | "contains_account_name";
+
+/** `AdviceReason`, snake case. */
+export type AdviceReason = "breached" | "weak" | "reused" | "two_factor_offered" | "passkey_offered" | "nothing_due";
+
+/** `Advice` is externally tagged: one key for the step, its value the reason. */
+export type Advice =
+  | { change_password: AdviceReason }
+  | { enable_two_factor: AdviceReason }
+  | { add_passkey: AdviceReason }
+  | { none: AdviceReason };
 
 export interface ItemHealth {
   item_id: string;
+  /** `reuse-N` when another item has the same password. Absent otherwise. */
   reused_group?: string;
+  /** `dup-N` when another item has the same site and username. Absent otherwise. */
   duplicate_group?: string;
   weak_score: number;
   weak: boolean;
   weak_reasons: WeakReason[];
+  /** `null` unless the breach check ran and answered for this item. `null` is unknown, never safe. */
   breached: boolean | null;
   old: boolean;
   missing_2fa_hint: boolean;
+  /** The single most urgent step for this item. */
+  advice: Advice;
 }
 
 export interface HealthSummary {
@@ -32,7 +50,10 @@ export interface HealthSummary {
   weak: number;
   old: number;
   missing_2fa_hint: number;
+  /** `null` when no lookup answered. */
   breached: number | null;
+  /** Lookups that failed. Those items stay `null`. */
+  lookups_failed: number;
 }
 
 export interface HealthReport {
@@ -40,14 +61,33 @@ export interface HealthReport {
   summary: HealthSummary;
 }
 
+/** `FindingKind`: unit kinds are plain strings; `expired_token` carries the expiry time (unix seconds). */
+export type FindingKind =
+  | "env_file"
+  | "unencrypted_private_key"
+  | "loose_key_permissions"
+  | "credentials_file"
+  | { expired_token: { at: number } };
+
+export interface DevFinding {
+  path: string;
+  kind: FindingKind;
+}
+
+/** The engine accepts 1 to this many folders for the developer scan. */
+export const MAX_DEV_FOLDERS = 16;
+
 export const health = {
-  /** Pure local analysis (zero network calls). */
+  /** Pure local analysis. Makes no network call. */
   report: (oldAfterDays?: number) =>
     engineCall<HealthReport>("vault.health.report", oldAfterDays ? { old_after_days: oldAfterDays } : {}),
-  /** Explicit opt-in HIBP 5-character SHA-1 prefix k-anonymity check. */
+  /** Explicit opt-in HIBP 5-character SHA-1 prefix k-anonymity check. Only after the owner has said yes. */
   breachCheck: (oldAfterDays?: number) =>
     engineCall<HealthReport>("vault.health.breach_check", {
       confirm: true,
       ...(oldAfterDays ? { old_after_days: oldAfterDays } : {}),
     }),
+  /** Scans the given full folder paths for files that often hold secrets. Local only. Holds no file content. Only after the owner has said yes. */
+  devFiles: (folders: readonly string[]) =>
+    engineCall<{ findings: DevFinding[] }>("vault.health.dev_files", { folders, confirm: true }),
 };

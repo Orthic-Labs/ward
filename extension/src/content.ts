@@ -1,7 +1,8 @@
 // Content script: top frame only (manifest all_frames false, and re-checked here), isolated world only (no `world` key in
-// the manifest). It never touches native messaging or the vault. It does three things: report a submitted login to the
-// background, fill one when the background (which has checked the lockdown, the page and the user's gesture) says so,
-// and show the lockdown banner. It has no imports on purpose: it is a classic script, built as one file.
+// the manifest). It never touches native messaging or the vault. It does five things: report a submitted login to the
+// background; read the page's form fields and report them as plain descriptions; write values the background has planned
+// (the core decided them) after checking the place is still the same; fill a login when the background says so; and show
+// the lockdown banner. It has no imports on purpose: it is a classic script, built as one file.
 (() => {
   "use strict";
   if (window.top !== window || location.protocol !== "https:") return;
@@ -15,6 +16,24 @@
   const inputValueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
   const formActionGetter = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "action")?.get;
   if (!inputValueSetter || !formActionGetter) return;
+
+  // Where the form would send its fields. A submit button may name a target of its own (`formaction`): one on another
+  // origin is reported in place of the form's, so the core refuses the form.
+  const submitTarget = (form: HTMLFormElement): string => {
+    const action = String(formActionGetter.call(form));
+    for (const el of Array.from(document.querySelectorAll<HTMLButtonElement | HTMLInputElement>("button[formaction], input[formaction]"))) {
+      if (el.form !== form || (el.type !== "submit" && el.type !== "image")) continue;
+      if (originOf(el.formAction) !== originOf(action)) return el.formAction;
+    }
+    return action;
+  };
+  const originOf = (url: string): string => {
+    try { return new URL(url).origin; } catch { return ""; }
+  };
+
+  const MAX_FIELDS = 300;
+  const MAX_VALUE_CHARS = 1024;
+  const SKIPPED_INPUT_TYPES = ["hidden", "submit", "button", "reset", "image", "file", "checkbox", "radio"];
 
   // ---- the lock banner ------------------------------------------------------------------------------------------
 
@@ -57,32 +76,26 @@
     showBanner(lock === "locked");
   }
 
-  // ---- fill -----------------------------------------------------------------------------------------------------
+  // ---- what is visible and writable -----------------------------------------------------------------------------
 
-  // Visible to a person: sized, shown, opaque, enabled, and the topmost thing at its centre (no overlay, no
-  // zero-size or transparent trap field). Hidden fields are never filled and never read.
-  function usable(el: HTMLInputElement): boolean {
-    if (el.disabled || el.readOnly || el.type === "hidden" || el.getAttribute("aria-hidden") === "true") return false;
+  // Visible to a person: shown, opaque, and the topmost thing at its centre (no overlay or transparent trap field). The
+  // size of a fill target is the core's rule (MIN_FILL_SIDE, reported as the box), not this file's. Hidden fields are
+  // never read as usable and never written.
+  function shown(el: HTMLInputElement): boolean {
+    if (el.type === "hidden" || el.getAttribute("aria-hidden") === "true") return false;
     const style = getComputedStyle(el);
     if (style.display === "none" || style.visibility !== "visible" || parseFloat(style.opacity) < 0.1) return false;
     const box = el.getBoundingClientRect();
-    if (box.width < 8 || box.height < 8) return false;
     const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
     return hit === el || (hit !== null && el.contains(hit)) || (hit !== null && hit.closest("label")?.control === el);
   }
 
-  function textFieldBefore(password: HTMLInputElement): HTMLInputElement | null {
-    const scope: ParentNode = password.form ?? document;
-    const fields = Array.from(scope.querySelectorAll("input")).filter((el) => {
-      const t = (el.getAttribute("type") ?? "text").toLowerCase();
-      return t === "text" || t === "email" || t === "tel";
-    });
-    let found: HTMLInputElement | null = null;
-    for (const el of fields) {
-      if (el.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING && usable(el)) found = el;
-    }
-    return found;
+  function usable(el: HTMLInputElement): boolean {
+    if (el.disabled || el.readOnly) return false;
+    return shown(el);
   }
+
+  // ---- login fill -----------------------------------------------------------------------------------------------
 
   function setValue(el: HTMLInputElement, value: string): void {
     inputValueSetter?.call(el, value);
@@ -90,40 +103,164 @@
     el.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
-  interface FillMessage {
-    origin: string;
-    username: string;
-    password: string;
-  }
-
-  function fill(message: FillMessage): { ok: boolean; reason?: string } {
+  // The background chose the form, the password field and the user name field from its latest description of this
+  // document, with the core's guard (cross-origin submit, fill targets, size). This copy confirms only that the same
+  // handles still name the same place; it decides no policy of its own.
+  function fill(message: Record<string, unknown>): { ok: boolean; reason?: string } {
     if (lock === "locked") return { ok: false, reason: "locked" };
     if (window.top !== window) return { ok: false, reason: "not_top_frame" };
     // The frame-change defence, last line: the document being filled is still the origin the background checked.
     if (location.origin !== message.origin) return { ok: false, reason: "navigated" };
     if (document.visibilityState !== "visible") return { ok: false, reason: "not_visible" };
-    const passwords = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="password"]')).filter(usable);
-    if (passwords.length === 0) return { ok: false, reason: "no_password_field" };
-    if (passwords.length > 1) return { ok: false, reason: "ambiguous_fields" };
-    const password = passwords[0];
-    if (!password) return { ok: false, reason: "no_password_field" };
-    const form = password.form;
-    if (form) {
-      // A login form that posts somewhere else is how a phished page collects a real password. The getter is taken
-      // from the prototype so a field named "action" cannot stand in for the attribute.
-      const action: unknown = formActionGetter?.call(form);
-      if (typeof action !== "string") return { ok: false, reason: "form_action_unreadable" };
-      let target: URL;
-      try {
-        target = new URL(action, location.href);
-      } catch {
-        return { ok: false, reason: "form_action_unreadable" };
-      }
-      if (target.origin !== location.origin) return { ok: false, reason: "form_action_cross_origin" };
+    if (
+      typeof message.formId !== "string" ||
+      typeof message.passwordKey !== "string" ||
+      typeof message.username !== "string" ||
+      typeof message.password !== "string"
+    ) {
+      return { ok: false, reason: "bad_message" };
     }
-    const username = textFieldBefore(password);
-    if (username && message.username) setValue(username, message.username);
+    const password = fieldByKey.get(message.passwordKey);
+    if (!password || formOfKey.get(message.passwordKey) !== message.formId) return { ok: false, reason: "stale_field" };
+    if (password.type.toLowerCase() !== "password" || !usable(password)) return { ok: false, reason: "field_not_usable" };
+    const form = password.form;
+    if (form !== null && (!form.isConnected || submitTarget(form) !== formActionSeen.get(message.formId))) {
+      return { ok: false, reason: "form_changed" };
+    }
+    // The user name field is the core's choice: in this form, or for a password in no form, anywhere on the page. A null
+    // key, or one that is not a usable field described for this document, writes no name.
+    const userKey = typeof message.usernameKey === "string" ? message.usernameKey : null;
+    const userField = userKey === null ? undefined : fieldByKey.get(userKey);
+    if (userField && usable(userField) && message.username) {
+      setValue(userField, message.username);
+    }
     setValue(password, message.password);
+    return { ok: true };
+  }
+
+  // ---- the page's fields, described for the background -----------------------------------------------------------
+
+  // Each field and each form gets a handle that lasts for one description. A write names only handles from the latest
+  // description of this same document; the background plans from that description and the core decides every value.
+  let counter = 0;
+  const handles = new WeakMap<HTMLInputElement, string>();
+  let fieldByKey = new Map<string, HTMLInputElement>();
+  let formOfKey = new Map<string, string>();
+  let formById = new Map<string, HTMLFormElement | null>();
+  let formActionSeen = new Map<string, string | null>();
+
+  function handleOf(el: HTMLInputElement): string {
+    let key = handles.get(el);
+    if (key === undefined) {
+      counter += 1;
+      key = `field${counter}`;
+      handles.set(el, key);
+    }
+    return key;
+  }
+
+  interface FieldReport {
+    key: string;
+    type: string;
+    autocomplete: string;
+    name: string;
+    id: string;
+    visible: boolean;
+    enabled: boolean;
+    box: { x: number; y: number; width: number; height: number };
+    inOpenShadowRoot: boolean;
+  }
+
+  interface FormReport {
+    formId: string;
+    formAction: string | null;
+    fields: FieldReport[];
+  }
+
+  // One control as the core reads it: what the browser reports, no judgement of its own.
+  function fieldReport(el: HTMLInputElement): FieldReport {
+    const r = el.getBoundingClientRect();
+    return {
+      key: handleOf(el),
+      type: el.type,
+      autocomplete: el.getAttribute("autocomplete") ?? "",
+      name: el.name,
+      id: el.id,
+      visible: shown(el),
+      enabled: !el.disabled && !el.readOnly,
+      box: { x: r.left, y: r.top, width: r.width, height: r.height },
+      inOpenShadowRoot: false,
+    };
+  }
+
+  function describe(): { viewport: { width: number; height: number }; forms: FormReport[]; documentOrder: string[] } {
+    fieldByKey = new Map();
+    formOfKey = new Map();
+    formById = new Map();
+    formActionSeen = new Map();
+    const formIds = new Map<HTMLFormElement, string>();
+    Array.from(document.forms).forEach((form, index) => {
+      const formId = `form${index}`;
+      formIds.set(form, formId);
+      formById.set(formId, form);
+      formActionSeen.set(formId, submitTarget(form));
+    });
+    formById.set("document", null);
+    formActionSeen.set("document", null);
+    const groups = new Map<string, FormReport>();
+    const order: string[] = [];
+    const inputs = Array.from(document.querySelectorAll("input")).filter((el) => !SKIPPED_INPUT_TYPES.includes(el.type));
+    for (const el of inputs.slice(0, MAX_FIELDS)) {
+      // "document" is the formId of the fields in no form (the core's FORMLESS_FORM_ID).
+      const formId = (el.form ? formIds.get(el.form) : undefined) ?? "document";
+      const field = fieldReport(el);
+      fieldByKey.set(field.key, el);
+      formOfKey.set(field.key, formId);
+      order.push(field.key);
+      let group = groups.get(formId);
+      if (!group) {
+        group = { formId, formAction: formActionSeen.get(formId) ?? null, fields: [] };
+        groups.set(formId, group);
+      }
+      group.fields.push(field);
+    }
+    return {
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      forms: Array.from(groups.values()),
+      documentOrder: order,
+    };
+  }
+
+  // ---- the values the background planned ------------------------------------------------------------------------
+
+  // Refuses the whole write when any step is not still a usable field of that form: nothing is half filled.
+  function write(message: Record<string, unknown>): { ok: boolean; reason?: string } {
+    if (lock === "locked") return { ok: false, reason: "locked" };
+    if (location.origin !== message.origin) return { ok: false, reason: "navigated" };
+    if (document.visibilityState !== "visible") return { ok: false, reason: "not_visible" };
+    if (typeof message.formId !== "string" || !Array.isArray(message.steps) || message.steps.length === 0) {
+      return { ok: false, reason: "bad_message" };
+    }
+    if (message.steps.length > MAX_FIELDS) return { ok: false, reason: "bad_message" };
+    const formId = message.formId;
+    const form = formById.get(formId);
+    if (form === undefined) return { ok: false, reason: "stale_form" };
+    if (form !== null && (!form.isConnected || submitTarget(form) !== formActionSeen.get(formId))) {
+      return { ok: false, reason: "form_changed" };
+    }
+    const planned: Array<[HTMLInputElement, string]> = [];
+    for (const step of message.steps as unknown[]) {
+      if (typeof step !== "object" || step === null) return { ok: false, reason: "bad_message" };
+      const { fieldKey, value } = step as Record<string, unknown>;
+      if (typeof fieldKey !== "string" || typeof value !== "string" || value.length > MAX_VALUE_CHARS) {
+        return { ok: false, reason: "bad_message" };
+      }
+      const el = fieldByKey.get(fieldKey);
+      if (!el || formOfKey.get(fieldKey) !== formId) return { ok: false, reason: "stale_field" };
+      if (!usable(el)) return { ok: false, reason: "field_not_usable" };
+      planned.push([el, value]);
+    }
+    for (const [el, value] of planned) setValue(el, value);
     return { ok: true };
   }
 
@@ -135,12 +272,20 @@
       setLock(typeof message.state === "string" ? message.state : "unconfirmed");
       return undefined;
     }
+    if (message.type === "rp:describe") {
+      sendResponse(lock === "locked" ? { ok: false, reason: "locked" } : { ok: true, result: describe() });
+      return undefined;
+    }
+    if (message.type === "rp:write") {
+      sendResponse(write(message));
+      return undefined;
+    }
     if (message.type !== "rp:fill") return undefined;
     if (typeof message.origin !== "string" || typeof message.password !== "string" || typeof message.username !== "string") {
       sendResponse({ ok: false, reason: "bad_message" });
       return undefined;
     }
-    sendResponse(fill({ origin: message.origin, username: message.username, password: message.password }));
+    sendResponse(fill(message));
     return undefined;
   });
 
@@ -152,13 +297,30 @@
     "submit",
     (event) => {
       if (lock !== "open" || !event.isTrusted || !(event.target instanceof HTMLFormElement)) return;
-      const fields = Array.from(event.target.querySelectorAll<HTMLInputElement>('input[type="password"]')).filter((el) => el.value && usable(el));
-      const values = fields.map((el) => el.value);
+      const form = event.target;
+      const passwords = Array.from(form.querySelectorAll<HTMLInputElement>('input[type="password"]')).filter((el) => el.value && usable(el));
+      const values = passwords.map((el) => el.value);
       // One password (sign in), or two equal ones (sign up with confirmation). Anything else is not a capture.
-      if (values.length === 0 || values.length > 2 || new Set(values).size !== 1) return;
-      const field = fields[0];
-      const user = field ? textFieldBefore(field) : null;
-      api.runtime.sendMessage({ type: "rp:captured", username: user ? user.value : "", password: values[0] }).catch(() => {});
+      const first = passwords[0];
+      if (first === undefined || values.length > 2 || new Set(values).size !== 1) return;
+      // The submitted form as the core reads it. The background chooses the user name from this description and keeps only
+      // the one text value the core names; the other typed values are dropped with the message.
+      const scoped = Array.from(form.querySelectorAll("input")).filter((el) => !SKIPPED_INPUT_TYPES.includes(el.type)).slice(0, MAX_FIELDS);
+      const texts: Record<string, string> = {};
+      for (const el of scoped) {
+        if ((el.type === "text" || el.type === "email" || el.type === "tel") && el.value.length <= MAX_VALUE_CHARS) texts[handleOf(el)] = el.value;
+      }
+      api.runtime
+        .sendMessage({
+          type: "rp:captured",
+          password: first.value,
+          passwordKey: handleOf(first),
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+          fields: scoped.map((el) => fieldReport(el)),
+          documentOrder: scoped.map((el) => handleOf(el)),
+          values: texts,
+        })
+        .catch(() => {});
     },
     true,
   );

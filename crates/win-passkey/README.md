@@ -87,7 +87,7 @@ sample's source where noted.
 
 Not used: the `_2` functions (`WebAuthNPluginAddAuthenticator2` and others) need OS build 26100.8524 or later
 (microsoft/webauthn README); `EXPERIMENTAL_` names (a different, older interface IID); `WebAuthNPluginAuthenticator*Credentials`
-(autofill metadata, see below); `WebAuthNDecode*`/`WebAuthNEncode*` (the CBOR is read and written by `src/cbor.rs`).
+(autofill metadata, see below); `WebAuthNDecode*`/`WebAuthNEncode*` (the CBOR is read and written by `rightkit_passkeys::plugin::cbor`, re-exported by `src/cbor.rs`).
 
 ## What needs a signed MSIX and a Windows 11 device
 
@@ -119,6 +119,10 @@ None of this can be checked here. In the order a first device test should look a
 * A new passkey reaches sync on the next pass, not at once; calls do not reset the vault's idle lock clock (both in
   `crates/engine/src/passkey.rs`).
 * Internationalised RP IDs are refused (the plugin and the engine accept plain ASCII host names only).
+* **The codec and the answer checks are in the package.** The CTAP2 CBOR reader and writer, the request decoding, the response
+  encoding, the key-blob classification, the request digest, the signature bound and the checks on the engine's answers are
+  in `rightkit_passkeys::plugin`. `src/cbor.rs`, `src/request.rs`, `src/response.rs` and `src/verify.rs` re-export it. The
+  ceremony order stays in `src/ceremony.rs`, and the `FRAMING` choice in `src/response.rs`, as platform configuration.
 
 ## Lints and unsafe code
 

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.1
+Name=RightPass
+GenericName=Password manager
+Comment=Keep passwords and one-time codes in a vault on this computer
+Exec=rightpass
+Icon=rightpass
+Terminal=false
+Categories=Utility;Security;
+Keywords=password;vault;passkey;totp;
+StartupNotify=true
+StartupWMClass=RightPass

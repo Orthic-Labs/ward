@@ -108,10 +108,14 @@ export default function JoinView({ onJoined, onCancel }: { onJoined: () => void;
 
   const begin = () => void run(async () => {
     const invited = invitation.trim();
-    // The host and the token go to the engine's settings first: the relay and every later sync use them.
-    if (host.trim() !== "") await sync.configure(host.trim());
-    if (token.trim() !== "") await sync.setToken(token.trim());
-    setToken("");
+    // The host and the token go to the engine's settings first: the relay and every later sync use them. The typed
+    // token leaves state whether or not the engine accepted it.
+    try {
+      if (host.trim() !== "") await sync.configure(host.trim());
+      if (token.trim() !== "") await sync.setToken(token.trim());
+    } finally {
+      setToken("");
+    }
     const r = await sync.join.begin(invited !== "" ? { invitation: invited } : { account: account.trim() });
     setSession(r.session); setRelayed(r.relay); setOut(wire(r.request)); setCopied(false);
     next(r.relay ? "offer" : "request");
@@ -137,11 +141,11 @@ export default function JoinView({ onJoined, onCancel }: { onJoined: () => void;
     void run(async () => { await sync.join.accept(session, parsed); next("password"); });
   };
   const open = () => void run(async () => {
-    const r = await sync.join.finish(session, password, secretKey.trim());
-    setPassword(""); setSecretKey("");
+    // The password and Secret Key leave state on success and on refusal alike.
+    const r = await sync.join.finish(session, password, secretKey.trim()).finally(() => { setPassword(""); setSecretKey(""); });
     if (r.joined) onJoined();
   });
-  const copy = () => void copyText(out).then(() => setCopied(true));
+  const copy = () => void run(async () => { await copyText(out); setCopied(true); });
 
   return (
     <div className="mx-auto flex max-w-md flex-col gap-4 p-8" data-testid="join-view" data-step={step}>

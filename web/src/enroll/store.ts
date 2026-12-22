@@ -2,7 +2,7 @@
 // the revocation marker. Separate database from the vault's (crypto/../storage/store.ts is not edited), opened by any
 // worker. Same rule as the vault store: every record is shape-checked on the way in and out against an allowlist, so
 // a plaintext field is refused. Nothing here is a key, a password, a Secret Key, a recovery code or a PRF output.
-import { CiphertextStore } from "../storage/store";
+import type { CiphertextStore as PackageVaultStore } from "@rightkit/vault-web";
 import { b64url, isHexOf, isName, type DeviceRecord, type PrfRecord, type RevokedMarker, type RosterPin, type SealedEnvelope } from "./types";
 
 export const ENROLL_DB = "rightpass-enroll";
@@ -143,9 +143,10 @@ export async function withEnrollStore<T>(work: (store: EnrollStore) => Promise<T
 
 /**
  * Complete a revocation wipe: marker first (already written by the caller or a previous run), then device material, then
- * the vault ciphertext. Safe to repeat. Returns when nothing of the vault is left in this browser.
+ * the vault ciphertext. Safe to repeat. Returns when nothing of the vault is left in this browser. `vault` is the worker's
+ * one open handle on the vault package's store, so the wipe does not open the database a second time.
  */
-export async function finishRevocationWipe(): Promise<void> {
+export async function finishRevocationWipe(vault: PackageVaultStore): Promise<void> {
   const enroll = await EnrollStore.open();
   try {
     if ((await enroll.readRevoked()) === undefined) return;
@@ -153,8 +154,7 @@ export async function finishRevocationWipe(): Promise<void> {
   } finally {
     enroll.close();
   }
-  const vault = await CiphertextStore.open();
-  try { await vault.wipe(); } finally { vault.close(); }
+  await vault.wipe();
 }
 
 export const credentialIdText = (raw: ArrayBuffer): string => b64url(new Uint8Array(raw));

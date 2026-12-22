@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
+import { enrollClient } from "../enroll/client";
 import { COPY } from "./copy";
+import RecoveryFinish from "./RecoveryFinish";
 import { messageOf, useSession } from "./session";
-import { VaultCallError } from "../crypto/client";
-import PrfUnlockButton from "../enroll/PrfUnlockButton";
+import { VaultCallError } from "../lib/vault-web";
 
 const T = COPY.unlock;
 
@@ -20,7 +21,11 @@ export default function UnlockScreen({ creating }: { creating: boolean }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [kit, setKit] = useState<{ account: string; kit: string } | undefined>();
+  const [resuming, setResuming] = useState<{ account: string | undefined } | undefined>();
 
+  if (resuming) {
+    return <RecoveryFinish onSaved={() => { enrollClient.stop(); opened(resuming.account); }} />;
+  }
   if (kit) {
     return (
       <main className="rp-center" data-testid="emergency-kit">
@@ -46,7 +51,10 @@ export default function UnlockScreen({ creating }: { creating: boolean }) {
         setKit({ account: made.account, kit: made.kit });
       } else {
         const status = await call("unlock", needKey ? { password, secretKey: secretKey.trim() } : { password });
-        opened(status.account);
+        // A recovery begun before a restart is finished here, before the vault opens: its new code is shown until saved.
+        const pending = await enrollClient.call("recovery_pending", {});
+        if (pending.pending) setResuming({ account: status.account });
+        else opened(status.account);
       }
       setPassword(""); setConfirm(""); setSecretKey("");
     } catch (err) {
@@ -79,7 +87,6 @@ export default function UnlockScreen({ creating }: { creating: boolean }) {
         ) : null}
         {error ? <p className="rp-notice" data-tone="bad" role="alert" data-testid="unlock-error">{error}</p> : null}
         <div><button className="rp-btn" data-variant="primary" type="submit" data-testid="unlock-submit" disabled={busy || password.length === 0}>{creating ? T.create : T.unlock}</button></div>
-        {creating ? null : <PrfUnlockButton onError={setError} />}
         <p className="rp-faint rp-small">{COPY.web.sessionNote}</p>
         {creating ? <p className="rp-faint rp-small">{COPY.web.recoverHint}</p> : null}
         <p className="rp-faint rp-small">{T.review}</p>

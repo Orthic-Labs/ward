@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ItemSummary, SearchHit } from "../crypto/types";
+import type { ItemSummary, SearchHit } from "@rightkit/vault-web";
 import Generator from "./Generator";
 import { COPY } from "./copy";
 import ItemForm from "./ItemForm";

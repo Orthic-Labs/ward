@@ -17,6 +17,7 @@
     }
   },
   "packageManager": "pnpm",
+  "hostedWorkflows": "right-git-ci-only",
   "deps": {
     "workdirs": [
       "."
@@ -66,8 +67,15 @@
   },
   "web": {
     "build": [
-      { "node": "node_modules/typescript/bin/tsc" },
-      { "node": "node_modules/vite/bin/vite.js", "args": ["build"] }
+      {
+        "node": "node_modules/typescript/bin/tsc"
+      },
+      {
+        "node": "node_modules/vite/bin/vite.js",
+        "args": [
+          "build"
+        ]
+      }
     ]
   },
   "sidecars": {
@@ -187,6 +195,10 @@
       "signed": true,
       "signingContract": "macos-developer-id-notarized-portable-v1",
       "macPackage": {
+        "devEntry": {
+          "package": "rightpass-dev",
+          "bin": "rightpass-dev"
+        },
         "triple": "aarch64-apple-darwin",
         "cargoTargetRoot": "Cargo.toml",
         "updater": true,
@@ -239,11 +251,22 @@
             "key": "rightpass/updates/mac/current/RightPass.app.tar.gz"
           }
         ]
+      },
+      "externalBin": {
+        "names": [
+          "rightpass-engine",
+          "rightkit-vault-native-host"
+        ],
+        "arch": "aarch64"
       }
     },
     "win": {
       "signed": true,
       "winPackage": {
+        "devEntry": {
+          "package": "rightpass-dev",
+          "bin": "rightpass-dev"
+        },
         "installer": "nsis",
         "productName": "RightPass",
         "updater": true,
@@ -257,7 +280,8 @@
               "x86_64-pc-windows-msvc"
             ]
           }
-        ]
+        ],
+        "triple": "x86_64-pc-windows-msvc"
       },
       "sign": {
         "prePackageFiles": [
@@ -300,6 +324,14 @@
             "key": "rightpass/updates/windows/current/RightPass_x64-setup.exe"
           }
         ]
+      },
+      "signingContract": "windows-raw-exe-authenticode-before-nsis-v1",
+      "externalBin": {
+        "names": [
+          "rightpass-engine",
+          "rightkit-vault-native-host"
+        ],
+        "arch": "x86_64"
       }
     }
   },
@@ -315,7 +347,7 @@
     }
   },
   "qa": {
-    "version": "0.10.22",
+    "version": "0.10.30",
     "config": "rightkit-qa.toml",
     "checks": {
       "smoke.launch": [

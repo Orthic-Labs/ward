@@ -12,7 +12,7 @@ use rightkit_vault_native_host::frame::{
 use rightkit_vault_native_host::identity::{admit, load_allowlist, load_lockdown};
 use rightkit_vault_native_host::protocol::Host;
 use rightkit_vault_native_host::upstream::{BrokerLockdown, BrokerUpstream, UpstreamConfig};
-use rightpass_protocol::{ENGINE_NAME, VAULT_EXTENSION_APP, VAULT_SERVICE};
+use rightpass_protocol::{ENGINE_NAME, VAULT_EXTENSION_APP};
 use zeroize::Zeroizing;
 
 const EXIT_REFUSED: u8 = 2;
@@ -52,7 +52,7 @@ fn run() -> Result<(), (u8, String)> {
 
     let mut host = Host::new(
         BrokerUpstream::new(UpstreamConfig {
-            service: VAULT_SERVICE.to_string(),
+            service: rightpass_protocol::vault_service(),
             app: VAULT_EXTENSION_APP.to_string(),
             engine_file_name: engine.clone(),
         }),
