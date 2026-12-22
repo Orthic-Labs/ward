@@ -24,7 +24,7 @@ export interface ApprovalRequest {
   expires_at: number;
 }
 
-export interface AgentPrincipal { id: string; display_name: string; harness: string; status: string; services: string[]; paired_at: number }
+export interface AgentPrincipal { id: string; display_name: string; harness: string; status: string; services: string[]; item_ids: string[]; paired_at: number }
 
 export interface AgentReceipt {
   receipt_id: string;
@@ -56,7 +56,7 @@ interface RawApproval {
 
 interface RawPrincipal {
   id: string; display_name: string; harness: string; status: string; paired_at: number;
-  aliases: { alias: string }[];
+  aliases: { alias: string; item_id: string }[]; ssh_keys: string[];
 }
 
 const toApproval = (r: RawApproval): ApprovalRequest => ({
@@ -77,7 +77,7 @@ const toApproval = (r: RawApproval): ApprovalRequest => ({
 
 const toPrincipal = (p: RawPrincipal): AgentPrincipal => ({
   id: p.id, display_name: p.display_name, harness: p.harness, status: p.status, paired_at: p.paired_at,
-  services: p.aliases.map((a) => a.alias),
+  services: p.aliases.map((a) => a.alias), item_ids: [...p.aliases.map((a) => a.item_id), ...p.ssh_keys],
 });
 
 export const agents = {

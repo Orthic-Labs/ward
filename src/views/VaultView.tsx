@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, DescriptionList, EmptyState, Input, Notice, PromptDialog } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
+import { agents, type AgentPrincipal } from "../lib/agents";
 import { copyText } from "../lib/clipboard";
 import { filterItems } from "../lib/items";
 import { useVaultGuard } from "../lib/session";
@@ -97,7 +98,7 @@ export default function VaultView({ items, collections, onChanged }: { items: re
             <DescriptionList
               items={[
                 { label: T.fillsOn, value: selected.origins.length ? <span>{selected.origins.map((o) => <span key={o} className="rp-mono">{o} </span>)}<span className="rp-tag" data-tone="idle">{T.exactOnly}</span></span> : <span className="rp-muted">{T.noOrigin}</span> },
-                { label: T.agentUse, value: <span className="rp-muted">{T.noAgent}</span> },
+                { label: T.agentUse, value: <AgentUse itemId={selected.id} /> },
                 { label: T.vault, value: nameOf(selected.collection) },
                 ...Object.entries(selected.fields).map(([name, value]) => ({ label: name, value })),
               ]}
@@ -113,6 +114,21 @@ export default function VaultView({ items, collections, onChanged }: { items: re
 }
 
 /** A user name is not a secret: it is shown, and copying it needs no timed clear. */
+/** The paired agents that may use this item. Until the engine has answered, or if it fails, nothing is claimed. */
+function AgentUse({ itemId }: { itemId: string }) {
+  const [principals, setPrincipals] = useState<AgentPrincipal[] | "failed" | undefined>();
+  useEffect(() => {
+    let live = true;
+    setPrincipals(undefined);
+    agents.principals().then((list) => { if (live) setPrincipals(list); }, () => { if (live) setPrincipals("failed"); });
+    return () => { live = false; };
+  }, [itemId]);
+  if (principals === undefined) return <span className="rp-muted">…</span>;
+  if (principals === "failed") return <span className="rp-muted" data-testid="agent-use">{T.agentUnknown}</span>;
+  const names = principals.filter((p) => p.status === "active" && p.item_ids.includes(itemId)).map((p) => p.display_name);
+  return <span className={names.length ? undefined : "rp-muted"} data-testid="agent-use">{names.length ? names.join(", ") : T.noAgent}</span>;
+}
+
 function UsernameRow({ value }: { value: string }) {
   const [note, setNote] = useState("");
   return (

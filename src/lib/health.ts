@@ -3,13 +3,14 @@
 import { engineCall } from "./engine";
 
 export type WeakReason =
-  | "empty"
   | "too_short"
-  | "common"
-  | "single_class"
-  | "repeats"
+  | "few_character_classes"
+  | "common_password"
+  | "keyboard_pattern"
   | "sequence"
-  | "contains_context";
+  | "repetition"
+  | "low_variety"
+  | "contains_account_name";
 
 export interface ItemHealth {
   item_id: string;

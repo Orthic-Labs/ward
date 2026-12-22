@@ -94,10 +94,8 @@ export default function MigrationView({ collections, onImported }: { collections
     if (res) {
       setReport(res.report);
       if (dryRun) {
-        setPreviewCount(res.item_count);
         setSealedMessage(T.summaryReady(res.item_count));
       } else {
-        setPreviewCount(undefined);
         setSealedMessage(T.summaryDone(res.imported ?? 0));
         onImported();
       }
@@ -124,7 +122,7 @@ export default function MigrationView({ collections, onImported }: { collections
               />
             )}</Field>
             <Field label={T.filePath} note={T.filePathNote}>{(f) => (
-              <Input {...f} data-testid="import-path" spellCheck={false} value={path} onChange={(e) => setPath(e.target.value)} />
+              <Input {...f} data-testid="import-path" spellCheck={false} value={path} onChange={(e) => { setPath(e.target.value); setReport(undefined); setPreviewCount(undefined); }} />
             )}</Field>
             {collections.length > 0 ? (
               <Field label={T.targetVault}>{(f) => (
