@@ -8,7 +8,7 @@ description = "Drives RightPass's outer boundaries as their real callers do: the
 [dependencies]
 
 [dev-dependencies]
-rightkit-password-vault = { version = "=0.3.2", default-features = false }
+rightkit-password-vault = { version = "=0.3.3", default-features = false }
 rightkit-vault-provider = "=0.1.0"
 rightpass-android-ffi = { path = "../../../crates/android-ffi" }
 rightpass-apple-ffi = { path = "../../../crates/apple-ffi" }
