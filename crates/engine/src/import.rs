@@ -105,6 +105,10 @@ fn import_error(error: ImportError) -> JobError {
             "too_large",
             format!("the file exceeds the import limit of {limit} bytes"),
         ),
+        ImportError::TooManyItems { limit, at } => refuse(
+            "too_large",
+            format!("the file holds more than {limit} items (at {at})"),
+        ),
         ImportError::Unsupported(msg) => refuse("unsupported", msg),
         ImportError::Format { at, reason } => {
             refuse("format", format!("could not read {at}: {reason}"))
