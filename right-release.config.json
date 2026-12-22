@@ -307,9 +307,6 @@
           "target/x86_64-pc-windows-msvc/release/bundle/nsis/RightPass_{{version}}_x64-setup.exe"
         ]
       },
-      "artifacts": [
-        "target/x86_64-pc-windows-msvc/release/bundle/nsis"
-      ],
       "hardening": [
         "target/x86_64-pc-windows-msvc/release/bundle/nsis"
       ],
