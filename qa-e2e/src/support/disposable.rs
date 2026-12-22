@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::{data_root, repo_root, Step};
 use rightkit_qa::config::QaConfig;
 use rightkit_qa::engine::{CliOptions, EngineTarget};
 use rightkit_qa::process::Tracker;
-use rightpass_qa_e2e::{data_root, repo_root, Step};
 use serde_json::Value;
 
 /// The environment key that names the data folder. Only the tester build reads it; the installed app ignores it and

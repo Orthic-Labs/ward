@@ -2,9 +2,9 @@
 //! answer, and a vault the engine makes inside it. Nothing is typed or written before `prove` has passed.
 use std::path::PathBuf;
 
+use crate::{must, Step};
 use rightkit_qa::engine::EngineTarget;
 use rightkit_qa::harness::Scenario;
-use rightpass_qa_e2e::{must, Step};
 
 use super::disposable::{engine_target, prove, Disposable};
 use super::engine::Engine;

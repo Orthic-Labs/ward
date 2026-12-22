@@ -7,31 +7,22 @@
 //! Every write goes to a folder the test created and `disposable::prove` checked against the engine's own report. The
 //! journey stops with `BLOCKED` before the first item is saved if that check fails. J-005 is the same kind of run: it
 //! reads the unlock form of a disposable vault, never the installed app's data.
-#[path = "support/app.rs"]
-mod app;
-#[path = "support/canary.rs"]
-mod canary;
-#[path = "support/disposable.rs"]
-mod disposable;
-#[path = "support/engine.rs"]
-mod engine;
-#[path = "support/fresh.rs"]
-mod fresh;
-#[path = "support/synthetic.rs"]
-mod synthetic;
 
 use std::collections::HashSet;
 use std::time::Instant;
 
 use rightkit_qa::harness::Scenario;
 use rightkit_qa::owner_launch::RunningApp;
+use rightpass_qa_e2e::support::synthetic;
 use rightpass_qa_e2e::*;
 use serde_json::Value;
 
-use app::{DevApp, ITEM_ROW, UNLOCK_PASSWORD, UNLOCK_SUBMIT, VAULT_SEARCH};
-use disposable::Disposable;
-use engine::Engine;
-use fresh::{locked_vault, open_fresh};
+use rightpass_qa_e2e::support::app::{
+    DevApp, ITEM_ROW, UNLOCK_PASSWORD, UNLOCK_SUBMIT, VAULT_SEARCH,
+};
+use rightpass_qa_e2e::support::disposable::Disposable;
+use rightpass_qa_e2e::support::engine::Engine;
+use rightpass_qa_e2e::support::fresh::{locked_vault, open_fresh};
 
 /// Tab presses from the password field until the submit button holds focus. The unlock form has two controls.
 const UNLOCK_KEYBOARD_STOPS: usize = 12;

@@ -16,7 +16,7 @@ crate-type = ["staticlib", "rlib"]
 [dependencies]
 # The same pins as the engine. The vault is opened with `root-key` only: no engine, broker or OS key store is linked
 # into the extension (an iOS extension has a small memory limit and no engine).
-rightkit-password-vault = { version = "=0.3.1", default-features = false, features = ["root-key"] }
+rightkit-password-vault = { version = "=0.3.2", default-features = false, features = ["root-key"] }
 # The decisions both phone providers share: opening, fills, saves and passkeys.
 rightkit-vault-provider = "=0.1.0"
 serde_json = "1"

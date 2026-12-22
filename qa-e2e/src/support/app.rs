@@ -4,10 +4,10 @@
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
+use crate::{wait_until, Locator, Step, WaitSpec, UI};
 use rightkit_qa::harness::Scenario;
 use rightkit_qa::owner::{ClickOpts, WaitState, WaitTarget};
 use rightkit_qa::owner_launch::{installed_binary, OwnerLaunch, QuitReport, RunningApp};
-use rightpass_qa_e2e::{wait_until, Locator, Step, WaitSpec, UI};
 
 use super::disposable::{load_config, Disposable};
 

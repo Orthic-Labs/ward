@@ -17,25 +17,15 @@
 //! The owner's pasteboard is read before the journey and put back as text afterwards. Non-text contents are not kept.
 //! `read_clipboard` turns a failed read into an empty text, so a probe is written and read back first; without that
 //! round trip an empty read could not be told from a failed one, and the clipboard check would pass unproved.
-#[path = "support/app.rs"]
-mod app;
-#[path = "support/canary.rs"]
-mod canary;
-#[path = "support/disposable.rs"]
-mod disposable;
-#[path = "support/engine.rs"]
-mod engine;
-#[path = "support/fresh.rs"]
-mod fresh;
 
 use std::path::Path;
 
 use rightkit_qa::harness::Scenario;
 use rightpass_qa_e2e::*;
 
-use app::{DevApp, UNLOCK_ERROR, UNLOCK_PASSWORD, UNLOCK_SUBMIT};
-use canary::Canary;
-use fresh::{locked_vault, open_fresh, Fresh};
+use rightpass_qa_e2e::support::app::{DevApp, UNLOCK_ERROR, UNLOCK_PASSWORD, UNLOCK_SUBMIT};
+use rightpass_qa_e2e::support::canary::Canary;
+use rightpass_qa_e2e::support::fresh::{locked_vault, open_fresh, Fresh};
 
 /// A fixed text with no secret in it. The pasteboard holds it before the copy chord, so the read must return it.
 const CLIPBOARD_PROBE: &str = "rightpass-qa clipboard probe";

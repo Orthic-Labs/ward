@@ -3,9 +3,9 @@
 use std::path::Path;
 use std::time::Duration;
 
+use crate::Step;
 use rightkit_qa::engine::{CliOptions, EngineTarget, Sidecar};
 use rightkit_qa::process::Tracker;
-use rightpass_qa_e2e::Step;
 use serde_json::{json, Value};
 
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(60);
