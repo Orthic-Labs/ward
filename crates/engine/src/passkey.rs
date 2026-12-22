@@ -111,7 +111,7 @@ impl PasskeyHost {
             .local(
                 suite,
                 ServiceConfig::new(
-                    rightpass_protocol::passkey_service(),
+                    &rightpass_protocol::passkey_service(),
                     "passkey",
                     1,
                     env!("CARGO_PKG_VERSION"),

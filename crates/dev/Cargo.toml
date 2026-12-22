@@ -11,10 +11,6 @@ autobins = false
 name = "rightpass-dev"
 path = "src/main.rs"
 
-[[bin]]
-name = "rightpass-dev-engine"
-path = "src/engine.rs"
-
 [lib]
 name = "rightpass_dev"
 path = "src/lib.rs"

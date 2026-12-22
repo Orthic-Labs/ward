@@ -267,13 +267,14 @@ mod adversarial_tests {
     use std::path::PathBuf;
     use std::sync::Mutex as StdMutex;
 
-    struct MemKeys(StdMutex<Option<[u8; 32]>>);
+    struct MemKeys(StdMutex<Option<zeroize::Zeroizing<Vec<u8>>>>);
     impl SecretKeyStore for MemKeys {
-        fn load(&self) -> Result<Option<[u8; 32]>, String> {
-            Ok(*self.0.lock().unwrap_or_else(|e| e.into_inner()))
+        fn load(&self) -> Result<Option<zeroize::Zeroizing<Vec<u8>>>, String> {
+            Ok(self.0.lock().unwrap_or_else(|e| e.into_inner()).clone())
         }
-        fn save(&self, key: &[u8; 32]) -> Result<(), String> {
-            *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(*key);
+        fn save(&self, key: &[u8]) -> Result<(), String> {
+            *self.0.lock().unwrap_or_else(|e| e.into_inner()) =
+                Some(zeroize::Zeroizing::new(key.to_vec()));
             Ok(())
         }
     }

@@ -22,6 +22,8 @@ pub struct Identity {
     pub name: &'static str,
     /// The file stem of the engine executable installed beside the window's.
     pub engine: &'static str,
+    /// What that executable needs before the engine's own arguments.
+    pub engine_args: &'static [&'static str],
 }
 
 /// The installed app.
@@ -29,6 +31,7 @@ pub const INSTALLED: Identity = Identity {
     app: AppId::new("rightpass"),
     name: "rightpass",
     engine: ENGINE_NAME,
+    engine_args: &[],
 };
 
 static IDENTITY: OnceLock<Identity> = OnceLock::new();

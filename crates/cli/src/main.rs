@@ -55,7 +55,7 @@ fn run() -> Outcome {
     let Ok(expect) = HostExpectation::sibling_executable(engine_file()) else {
         return local(Status::TransportFailure, "host_error");
     };
-    let options = ClientOptions::new(vault_service(), CLI_APP, expect).suite(suite);
+    let options = ClientOptions::new(&vault_service(), CLI_APP, expect).suite(suite);
     let client = match VaultClient::connect(&options) {
         Ok(client) => client,
         Err(outcome) => return *outcome,

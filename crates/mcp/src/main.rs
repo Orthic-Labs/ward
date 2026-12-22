@@ -59,7 +59,7 @@ fn run() -> Result<(), &'static str> {
     };
     let expect = HostExpectation::sibling_executable(host_file)
         .map_err(|_| "the host executable could not be located")?;
-    let options = EngineOptions::new(vault_service(), VAULT_AGENT_APP, expect).suite(suite);
+    let options = EngineOptions::new(&vault_service(), VAULT_AGENT_APP, expect).suite(suite);
     let engine = Arc::new(DaemonEngine::new(options));
     serve_stdio(AgentServerConfig::new(engine, declaration))
         .map_err(|_| "the MCP server stopped with an error")

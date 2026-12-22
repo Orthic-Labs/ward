@@ -42,7 +42,10 @@ pub fn engine_config(engine: PathBuf) -> Result<SupervisorConfig, String> {
     .map_err(|e| e.to_string())?;
     Ok(SupervisorConfig::new(ENGINE_BIN, move || {
         let mut command = OwnedCommand::new(&engine);
-        command.command_mut().arg("--stdio");
+        command
+            .command_mut()
+            .args(rightpass_protocol::identity().engine_args)
+            .arg("--stdio");
         command.windows_hide();
         Ok(command)
     })

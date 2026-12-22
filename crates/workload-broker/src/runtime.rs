@@ -714,7 +714,7 @@ pub fn run(options: Options) -> Result<(), Failure> {
         .local(
             &suite,
             ServiceConfig::new(
-                vault_service(),
+                &vault_service(),
                 "vault",
                 1,
                 env!("CARGO_PKG_VERSION"),

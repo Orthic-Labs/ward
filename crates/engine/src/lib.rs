@@ -128,7 +128,7 @@ fn start_broker(data: &Path, hook: Arc<dyn AgentHook>) -> Result<Arc<Broker>, St
     let suite = app_suite()?;
     // The third label: the agent endpoint (`rp-mcp`) may call the nine agent methods only (never decide, pair or reveal).
     let config = BrokerConfig::new(
-        rightpass_protocol::vault_service(),
+        &rightpass_protocol::vault_service(),
         env!("CARGO_PKG_VERSION"),
         owner::WINDOW_APP,
         owner::CLI_APP,
@@ -178,6 +178,8 @@ fn watch_session(broker: Arc<Broker>) -> Result<(), String> {
                             ack.done();
                         }
                         Event::Resumed | Event::Unlocked => {}
+                        // An event this version does not know may be the machine leaving its owner.
+                        _ => lock_or_exit(&broker),
                     }
                 }
             }
@@ -219,8 +221,7 @@ fn exit_with(code: &str, message: &str, exit: i32) -> ! {
 }
 
 /// The whole program: the arguments decide between the sidecar and the one-shot CLI.
-pub fn run() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+pub fn run(args: Vec<String>) {
     match args.first().map(String::as_str) {
         Some("--version") | Some("-V") => {
             println!("{}", json!({ "version": env!("CARGO_PKG_VERSION") }));

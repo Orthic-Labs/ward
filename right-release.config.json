@@ -194,6 +194,10 @@
       "signed": true,
       "signingContract": "macos-developer-id-notarized-portable-v1",
       "macPackage": {
+        "devEntry": {
+          "package": "rightpass-dev",
+          "bin": "rightpass-dev"
+        },
         "triple": "aarch64-apple-darwin",
         "cargoTargetRoot": "Cargo.toml",
         "updater": true,
@@ -258,6 +262,10 @@
     "win": {
       "signed": true,
       "winPackage": {
+        "devEntry": {
+          "package": "rightpass-dev",
+          "bin": "rightpass-dev"
+        },
         "installer": "nsis",
         "productName": "RightPass",
         "updater": true,

@@ -170,7 +170,7 @@ impl BrowserGuard {
             .local(
                 suite,
                 ServiceConfig::new(
-                    rightpass_protocol::browser_service(),
+                    &rightpass_protocol::browser_service(),
                     "browser",
                     1,
                     env!("CARGO_PKG_VERSION"),
