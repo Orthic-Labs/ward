@@ -4,8 +4,10 @@
   "description": "RightPass main window permissions",
   "windows": ["main"],
   "permissions": [
-    "core:default",
+    "core:event:default",
+    "core:resources:default",
     "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
     "os:allow-platform",
     "updater:default",
     "process:default"
