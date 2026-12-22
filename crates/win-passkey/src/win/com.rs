@@ -338,7 +338,7 @@ impl IClassFactory_Impl for Factory_Impl {
             self.shared.activity.update(|s| s.locks += 1);
         } else if self
             .locks
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
             .is_ok()
         {
             self.shared
