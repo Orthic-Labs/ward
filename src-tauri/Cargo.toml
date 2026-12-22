@@ -37,7 +37,7 @@ tauri-plugin-updater = "=2.14.1"
 # legal-receipt and licence commands under one caller policy (src/services.rs). Its default `wv2-0_39` matches Tauri 2.12.
 rightkit-tauri-shell = { version = "=0.8.15", features = ["logs", "license", "dialog"] }
 # M1 device identity (rightkit-device `credentials` keeps it in the OS credential store, M11).
-rightkit-device = { version = "=0.5.3", features = ["credentials"] }
+rightkit-device = { version = "=0.5.3", features = ["credentials", "license-client"] }
 rightkit-credentials = "=0.5.14"
 # M3 engine supervision: EngineSupervisor over the owned sidecar (restart budget, per-call deadline, no replay).
 rightkit-job-queue = { version = "=0.6.4", default-features = false, features = ["supervisor"] }
@@ -64,7 +64,7 @@ rightkit-clipboard = "=0.1.1"
 # hotkey. 0.7.9 carries `verified_fill` (RightKit crates/rightkit-automation/CHANGELOG.md): the pin resolves only once that
 # release is published, and `packages/release/rightkit-versions.json` must list it with the rest of the published set.
 [target.'cfg(windows)'.dependencies]
-rightkit-automation = { version = "=0.7.11", default-features = false, features = ["desktop-context"] }
+rightkit-automation = { version = "=0.7.12", default-features = false, features = ["desktop-context"] }
 rightkit-hotkeys = "=0.1.9"
 
 [features]

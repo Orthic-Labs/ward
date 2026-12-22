@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Button } from "@rightkit/react-shell/react";
+import { COPY } from "../copy";
 import { DETAIL } from "../copy/detail";
 import { copySecret } from "../lib/clipboard";
-import { secretLabel } from "../lib/items";
-import { revealSecret } from "../lib/records";
-import { useTimedSecret } from "../lib/reveal";
+import { secretLabel, useTimedSecret } from "@rightkit/vault-ui";
+import { records } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
 const T = DETAIL;
@@ -19,17 +19,17 @@ export default function SecretRow({ id, field }: { id: string; field: string }) 
   const { value, secondsLeft, show, hide } = useTimedSecret();
   const [note, setNote] = useState("");
   const revealed = value !== undefined;
-  const label = secretLabel(field);
+  const label = secretLabel(field, COPY.vault.password);
 
   const toggle = () => {
     setNote("");
     if (revealed) { hide(); return; }
-    void guard(() => show(() => revealSecret(id, field)), setNote);
+    void guard(() => show(() => records.reveal(id, field)), setNote);
   };
   const copy = () => {
     setNote("");
     void guard(async () => {
-      await copySecret(await revealSecret(id, field));
+      await copySecret(await records.reveal(id, field));
       setNote(T.copySecretNote);
     }, setNote);
   };

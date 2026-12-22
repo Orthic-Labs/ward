@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Checkbox, ConfirmDialog, DescriptionList, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { recoveryCopy } from "../copy/recovery";
-import { EngineError } from "../lib/engine";
+import { EngineError, type BackupWritten, type EmergencyKit, type IssuedCode, type RecoveryStatus, useTimedSecret } from "@rightkit/vault-ui";
+import { recovery } from "../lib/clients";
 import { pickSave } from "../lib/files";
-import { recovery, type BackupWritten, type EmergencyKit, type IssuedCode, type RecoveryStatus } from "../lib/recovery";
-import { useTimedSecret } from "../lib/reveal";
 import { useVaultGuard } from "../lib/session";
 import BackupPanel from "./BackupPanel";
 

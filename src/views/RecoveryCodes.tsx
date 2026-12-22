@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { Button, ConfirmDialog, Field, Notice, Textarea } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { copySecret } from "../lib/clipboard";
-import { recoveryReplace, recoveryStatus, recoveryTake, runAction, type RecoveryStatus } from "../lib/records";
+import type { RecoveryCodeStatus, ItemSummary } from "@rightkit/vault-ui";
+import { records, runAction } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
-import type { ItemSummary } from "../lib/vault";
 
 const T = DETAIL.recovery;
 
@@ -15,7 +15,7 @@ const T = DETAIL.recovery;
  */
 export default function RecoveryCodes({ item, onChanged }: { item: ItemSummary; onChanged: () => void }) {
   const guard = useVaultGuard();
-  const [status, setStatus] = useState<RecoveryStatus | "failed" | undefined>();
+  const [status, setStatus] = useState<RecoveryCodeStatus | "failed" | undefined>();
   const [note, setNote] = useState("");
   const [taken, setTaken] = useState<string | undefined>();
   const [confirmTake, setConfirmTake] = useState(false);
@@ -25,7 +25,7 @@ export default function RecoveryCodes({ item, onChanged }: { item: ItemSummary; 
 
   useEffect(() => {
     let live = true;
-    void guard(() => recoveryStatus(item.id), () => { if (live) setStatus("failed"); }).then((next) => {
+    void guard(() => records.recoveryCodes.status(item.id), () => { if (live) setStatus("failed"); }).then((next) => {
       if (live && next) setStatus(next);
     });
     return () => { live = false; };
@@ -34,7 +34,7 @@ export default function RecoveryCodes({ item, onChanged }: { item: ItemSummary; 
   const take = () => {
     setConfirmTake(false);
     runAction(guard, async () => {
-      const code = await recoveryTake(item.id, item.revision);
+      const code = await records.recoveryCodes.take(item.id, item.revision);
       setTaken(code);
       onChanged();
       return T.taken;
@@ -49,7 +49,7 @@ export default function RecoveryCodes({ item, onChanged }: { item: ItemSummary; 
   const save = () => {
     const codes = draft;
     runAction(guard, async () => {
-      const next = await recoveryReplace(item.id, item.revision, codes);
+      const next = await records.recoveryCodes.replace(item.id, item.revision, codes);
       setStatus(next);
       setDraft("");
       setEditing(false);

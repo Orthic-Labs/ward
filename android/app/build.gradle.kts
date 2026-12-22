@@ -77,8 +77,6 @@ dependencies {
     implementation(project(":rightkit-android"))
     // CredentialProviderService, PendingIntentHandler, the entries, CallingAppInfo, GetCredentialResponse and friends.
     implementation("androidx.credentials:credentials:1.5.0")
-    // BiometricPrompt and CryptoObject.
-    implementation("androidx.biometric:biometric:1.1.0")
     // FragmentActivity for BiometricPrompt, and AlertDialog for the account chooser.
     implementation("androidx.appcompat:appcompat:1.7.0")
 }

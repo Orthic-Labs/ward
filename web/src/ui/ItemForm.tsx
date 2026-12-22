@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ITEM_KINDS, type ItemDraft, type ItemKind, type ItemSummary } from "@rightkit/vault-web";
+import { ITEM_KINDS, parseHttpsOrigins, type ItemDraft, type ItemKind, type ItemSummary } from "@rightkit/vault-web";
 import { COPY } from "./copy";
 import Generator from "./Generator";
 import { messageOf, useSession } from "./session";
@@ -9,21 +9,6 @@ const KIND_LABEL: Record<ItemKind, string> = {
   login: COPY.nav.login, passkey: COPY.nav.passkey, api_credential: COPY.nav.api_credential, ssh_key: COPY.nav.ssh_key,
   card: COPY.nav.card, note: COPY.nav.note, identity: COPY.nav.identity, password: "Passwords", record: "Records",
 };
-
-/** Origins are exact https origins. Anything else is refused here and again in the core. */
-export function parseOrigins(text: string): { origins: string[]; bad: boolean } {
-  const origins: string[] = [];
-  for (const line of text.split("\n").map((l) => l.trim()).filter((l) => l !== "")) {
-    try {
-      const url = new URL(line);
-      if (url.protocol !== "https:") return { origins: [], bad: true };
-      origins.push(url.origin);
-    } catch {
-      return { origins: [], bad: true };
-    }
-  }
-  return { origins, bad: false };
-}
 
 /**
  * Create or edit an item. The password field starts empty on an edit: leaving it empty keeps the stored secret, so a
@@ -43,7 +28,7 @@ export default function ItemForm({ item, collection, onSaved, onCancel }: { item
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const parsed = parseOrigins(origins);
+    const parsed = parseHttpsOrigins(origins);
     if (parsed.bad) { setError(V.websiteNote); return; }
     setBusy(true); setError("");
     try {

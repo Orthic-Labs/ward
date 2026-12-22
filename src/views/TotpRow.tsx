@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { copySecret } from "../lib/clipboard";
-import { totpCode } from "../lib/records";
+import type { TotpCode } from "@rightkit/vault-ui";
+import { records } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
-import type { TotpCode } from "../lib/vault";
 
 const T = DETAIL;
 
@@ -29,7 +29,7 @@ export default function TotpRow({ id }: { id: string }) {
 
   const refresh = useCallback(async () => {
     setError("");
-    const next = await guard(() => totpCode(id), () => setError(T.totpUnavailable));
+    const next = await guard(() => records.totp(id), () => setError(T.totpUnavailable));
     if (next) {
       setTotp(next);
       setRemaining(Math.max(1, next.valid_for_seconds));

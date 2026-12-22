@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { securityCopy } from "../copy/recovery";
-import { events, type VaultEvent } from "../lib/events";
+import type { VaultEvent } from "@rightkit/vault-ui";
+import { events } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
 const T = securityCopy.events;

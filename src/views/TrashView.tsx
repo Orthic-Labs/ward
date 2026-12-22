@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { LIST } from "../copy/list";
-import { kindLabel, trash, type TrashedItem } from "../lib/items";
+import { kindLabel, type TrashedItem } from "@rightkit/vault-ui";
+import { KIND_NAMES, trash } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
 const T = LIST.trash;
@@ -79,7 +80,7 @@ export default function TrashView({ onChanged }: { onChanged: () => void }) {
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{item.title}</div>
                 <div className="rp-muted truncate text-sm">
-                  {item.username ?? kindLabel(item.kind)} · {T.deletedOn(new Date(trashed_at * 1000).toLocaleDateString())}
+                  {item.username ?? kindLabel(item.kind, KIND_NAMES)} · {T.deletedOn(new Date(trashed_at * 1000).toLocaleDateString())}
                 </div>
               </div>
               <Button variant="ghost" size="sm" data-testid="trash-restore" aria-label={`${T.restore}: ${item.title}`} disabled={busy} onClick={() => void restore(item.id)}>{T.restore}</Button>

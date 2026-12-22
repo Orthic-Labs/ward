@@ -1,5 +1,6 @@
 // The slice of the WebExtension API this extension uses, declared here so the build needs no type package and Chromium's
-// `chrome` and Firefox's `browser` (both promise-based in MV3) share one shape. A global script: no imports, no exports.
+// `chrome` and Firefox's `browser` (both promise-based in MV3) share one shape. A global script: no imports, no exports
+// (type-only `import()` types below do not make it a module).
 
 interface ExtPort {
   postMessage(message: unknown): void;
@@ -61,3 +62,12 @@ interface ExtApi {
 
 declare var chrome: ExtApi;
 declare var browser: ExtApi | undefined;
+
+// The core's page rules. scripts/build.mjs puts them ahead of content.js as one const, so the script stays classic.
+// Typed from the core, so a change to a core signature is a type error here.
+declare const pageRules: {
+  originOf: typeof import("@rightkit/vault-extension-core").originOf;
+  submitTargetOf: typeof import("@rightkit/vault-extension-core").submitTargetOf;
+  visibleToPerson: typeof import("@rightkit/vault-extension-core").visibleToPerson;
+  capturedPassword: typeof import("@rightkit/vault-extension-core").capturedPassword;
+};

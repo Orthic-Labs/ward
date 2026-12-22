@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
-import { isLocked } from "./engine";
+import { isLocked } from "@rightkit/vault-ui";
 
 interface VaultSession {
   /** The engine said `locked`: drop what the window holds and show the unlock screen. */

@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Button, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { AGENT_COPY as T } from "../copy/agents";
-import { agents } from "../lib/agents";
-import { EngineError } from "../lib/engine";
+import { EngineError } from "@rightkit/vault-ui";
+import { agents } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
 /** The refusals the engine gives a pairing that a person can correct. Any other refusal reads as a plain failure. */

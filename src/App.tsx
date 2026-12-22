@@ -6,20 +6,17 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { SettingsPanel, standardSections, type SettingsSection } from "@rightkit/settings-ui";
 import "@rightkit/settings-ui/settings.css";
 import { clearIfOurs } from "./lib/clipboard";
-import { engineDoctor } from "./lib/engine";
+import { kindLabel, syncSeverity, type SyncStatus, ITEM_KINDS, isLocked, type CapturedLogin, type Collection, type ItemSummary, type VaultStatus } from "@rightkit/vault-ui";
+import { engineDoctor, KIND_NAMES, agents, sync, vault } from "./lib/clients";
 import { legalDocuments } from "./lib/legal";
 import { detectPlatform } from "./lib/platform";
 import { license, licensingEnabled, settings } from "./lib/services";
 import { errorText } from "./lib/session";
-import { kindLabel } from "./lib/items";
 import { shell, shellBridge } from "./lib/shell";
 import { updates } from "./lib/updates";
 import Setup, { setupComplete } from "./Setup";
 import { browsersCopy } from "./copy/browsers";
 import { COPY } from "./copy";
-import { agents } from "./lib/agents";
-import { sync, type SyncStatus } from "./lib/sync";
-import { ITEM_KINDS, isLocked, vault, type CapturedLogin, type Collection, type ItemSummary, type VaultStatus } from "./lib/vault";
 import BrowsersPanel from "./views/BrowsersPanel";
 import SecuritySettings from "./views/SecuritySettings";
 import Workspace from "./views/Workspace";
@@ -37,7 +34,7 @@ function navFor(collections: readonly Collection[], items: readonly ItemSummary[
       { id: "all", label: N.all, badge: count(items.length) },
       ...collections.map((c) => ({ id: `vault:${c.id}`, label: c.name, badge: count(c.items) })),
     ] },
-    { title: N.types, items: ITEM_KINDS.map((k) => ({ id: `kind:${k}`, label: kindLabel(k), badge: count(items.filter((i) => i.kind === k).length) })) },
+    { title: N.types, items: ITEM_KINDS.map((k) => ({ id: `kind:${k}`, label: kindLabel(k, KIND_NAMES), badge: count(items.filter((i) => i.kind === k).length) })) },
     { title: N.agents, items: [
       { id: "approvals", label: N.approvals, badge: count(pending) },
       { id: "principals", label: N.principals },
@@ -55,13 +52,6 @@ function navFor(collections: readonly Collection[], items: readonly ItemSummary[
       { id: "trash", label: N.trash },
     ] },
   ];
-}
-
-/** Footer tone: a finding about the server or this device is bad; an up-to-date sync is ok; anything else is idle. */
-function syncTone(status: SyncStatus | undefined): "ok" | "bad" | "idle" {
-  if (!status || status.state === "off") return "idle";
-  if (status.state === "halted" || status.state === "error") return "bad";
-  return status.state === "idle" ? "ok" : "idle";
 }
 
 function titleFor(nav: readonly NavGroup[], id: string): string {
@@ -210,7 +200,7 @@ export default function App() {
       statusFooter={
         <>
           <StatusRow tone={doctor ? "ok" : "idle"} label={COPY.status.engine} value={doctor ? COPY.status.engineRunning : COPY.status.engineValue} />
-          <StatusRow tone={syncTone(syncStatus)} label={COPY.status.sync} value={syncStatus && syncStatus.state !== "off" ? (COPY.sync.states as Record<string, string>)[syncStatus.state] ?? syncStatus.state : COPY.status.syncValue} />
+          <StatusRow tone={syncSeverity(syncStatus)} label={COPY.status.sync} value={syncStatus && syncStatus.state !== "off" ? (COPY.sync.states as Record<string, string>)[syncStatus.state] ?? syncStatus.state : COPY.status.syncValue} />
           <StatusRow tone={pending > 0 ? "ok" : "idle"} label={COPY.status.agents} value={pending > 0 ? COPY.status.agentsWaiting(pending) : COPY.status.agentsValue} />
           <div className="rp-faint flex items-center justify-between px-2 text-xs">
             <span data-testid="platform">{platform}</span>

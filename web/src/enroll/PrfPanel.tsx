@@ -2,9 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { enrollClient } from "./client";
 import { E } from "./copy";
 import { enrollMessage } from "./messages";
-import type { EnrollStatus } from "./protocol";
-import { PRF_UNLOCK_WIRED } from "./types";
-import { assertPrf, createPrfCredential, webauthnAvailable } from "./webauthn";
+import { assertPrf, createPrfCredential, webauthnAvailable, type EnrollStatus } from "@rightkit/vault-web";
+import { PRF_UNLOCK_WIRED } from "./config";
 
 /**
  * Turn passkey (PRF) unlock on or off. Shown on the devices page, so only while the vault is unlocked, and it still asks

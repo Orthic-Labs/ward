@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { Button, Notice, useShortcuts } from "@rightkit/react-shell/react";
+import { matchCapture, planCapturedLogin, type CapturedLogin, type Collection, type ItemSummary, type VaultStatus } from "@rightkit/vault-ui";
+import { defaults, vault } from "../lib/clients";
 import { COPY } from "../copy";
-import { newItemCollection } from "../lib/defaults";
 import { VaultSessionProvider } from "../lib/session";
-import { vault, type CapturedLogin, type Collection, type ItemSummary, type VaultStatus } from "../lib/vault";
 import AgentsView, { type AgentsSection } from "./AgentsView";
 import HealthView from "./HealthView";
 import MigrationView from "./MigrationView";
@@ -102,35 +102,16 @@ function CaptureBanner({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const matched = capture.item_id ? items.find((i) => i.id === capture.item_id) : undefined;
+  const matched = matchCapture(capture, items);
 
   const confirm = async () => {
     setBusy(true); setError("");
     try {
-      if (matched) {
-        await vault.update(matched, {
-          collection: matched.collection,
-          kind: matched.kind,
-          title: matched.title,
-          username: capture.username || matched.username || undefined,
-          origins: matched.origins,
-          fields: matched.fields,
-          secrets: { password: capture.password },
-          removeSecrets: [],
-        });
-      } else {
-        const col = await newItemCollection(collections);
-        if (!col) throw new Error("No vault collection available.");
-        await vault.save({
-          collection: col,
-          kind: "login",
-          title: capture.title || capture.origin,
-          username: capture.username || undefined,
-          origins: capture.origin ? [capture.origin] : [],
-          fields: {},
-          secrets: { password: capture.password },
-        });
-      }
+      // The write is planned by @rightkit/vault-ui; this only sends it after the owner's confirmation.
+      const plan = planCapturedLogin(capture, matched, matched ? undefined : await defaults.newItemCollection(collections));
+      if ("error" in plan) throw new Error("No vault collection available.");
+      if (plan.op === "update" && matched) await vault.update(matched, plan.edit);
+      else if (plan.op === "create") await vault.save(plan.input);
       onSaved();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

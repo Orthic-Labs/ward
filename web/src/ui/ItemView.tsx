@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { ItemSummary } from "@rightkit/vault-web";
 import { copySecret, copyText } from "./clipboard";
 import { COPY } from "./copy";
-import { useTimedSecret } from "./reveal";
+import { useTimedSecret } from "@rightkit/vault-ui";
 import { messageOf, useSession } from "./session";
 
 const V = COPY.vault;

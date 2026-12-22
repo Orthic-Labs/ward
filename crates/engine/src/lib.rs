@@ -10,7 +10,7 @@
 //! The executables are thin: `main.rs` calls [`run`].
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{mpsc, Arc};
+use std::sync::Arc;
 
 mod agents;
 mod browsers;
@@ -25,11 +25,11 @@ use rightkit_job_queue::{run_cli, serve, CommandSet, Dispatcher, CONTRACT_VERSIO
 use rightkit_password_vault::broker::{Broker, BrokerConfig};
 use rightkit_password_vault::engine::{AgentHook, OsKeyStore, VaultCommands};
 use rightkit_password_vault::KdfParams;
-use rightkit_power::{Event, Power};
 use rightkit_vault_engine::browser::BrowserGuard;
 use rightkit_vault_engine::health::HealthHost;
 use rightkit_vault_engine::import::ImportHost;
 use rightkit_vault_engine::passkey::PasskeyHost;
+use rightkit_vault_engine::session::watch_session;
 use rightkit_vault_engine::ssh::SshHost;
 use rightkit_vault_engine::{commands, hook, Changed, SiblingService};
 use rightkit_vault_sync::driver::{https, DriverConfig, SyncHost};
@@ -59,9 +59,6 @@ const SSH_PIPE_PREFIX: &str = "rightpass";
 const EXPORTER: &str = "RightPass";
 /// The app's name in its sync, recovery and backup file formats.
 const FORMAT_PREFIX: &str = "rightpass";
-
-/// Exit code when the vault could not be locked and the process ends to drop its keys.
-const LOCK_FAILED_EXIT: i32 = 1;
 
 /// The vault file under the app data root.
 fn vault_file(data: &Path) -> PathBuf {
@@ -192,49 +189,6 @@ fn sibling_passkeys() -> SiblingService {
     }
 }
 
-/// Drops the keys now. A lock that cannot be done leaves the process holding keys it was told to drop, so the process
-/// ends instead (the supervisor restarts the engine on demand, locked).
-fn lock_or_exit(broker: &Broker) {
-    if broker.lock_now().is_err() {
-        eprintln!("rightpass-engine: the vault could not be locked; exiting to drop its keys");
-        std::process::exit(LOCK_FAILED_EXIT);
-    }
-}
-
-/// Locks the vault when the session locks, the machine suspends, or the user signs out. The events come from
-/// rightkit-power, the owner of the device's power and session state; this only decides what they mean here.
-/// Resume and unlock do nothing: the vault stays locked until the person unlocks it.
-fn watch_session(broker: Arc<Broker>) -> Result<(), String> {
-    let (wake, woken) = mpsc::channel::<()>();
-    let power = Power::spawn(move || {
-        let _sent = wake.send(()).is_ok();
-    });
-    // The reader runs this itself as the system goes to sleep, before any event is read: the keys are gone before
-    // the machine is (macOS does not wait for the event to be handled).
-    let on_sleep = Arc::clone(&broker);
-    power.on_suspending(move || lock_or_exit(&on_sleep));
-    std::thread::Builder::new()
-        .name("rightpass-session-lock".into())
-        .spawn(move || {
-            while woken.recv().is_ok() {
-                for event in power.events() {
-                    match event {
-                        Event::Locked => lock_or_exit(&broker),
-                        Event::Suspending(ack) | Event::EndingSession(ack) => {
-                            lock_or_exit(&broker);
-                            ack.done();
-                        }
-                        Event::Resumed | Event::Unlocked => {}
-                        // An event this version does not know may be the machine leaving its owner.
-                        _ => lock_or_exit(&broker),
-                    }
-                }
-            }
-        })
-        .map(|_handle| ())
-        .map_err(|e| format!("session watcher: {e}"))
-}
-
 /// The one dispatcher behind both surfaces. `vault` is the vault command set the broker shares with the window (stdio
 /// only). The one-shot CLI has none: a second process that opens the vault would be a second key holder, so vault access
 /// outside the window goes through `rp` and the broker.
@@ -299,7 +253,7 @@ pub fn run(args: Vec<String>) {
         // The supervised engine is the one process that holds vault keys: the broker hosts the vault, the window's
         // stdio calls go through the SAME vault (and its idle clock), and the OS session events lock it.
         let vault = start_vault(&data).unwrap_or_else(|e| exit_with("vault_start", &e, 1));
-        watch_session(Arc::clone(&vault.broker))
+        watch_session(Arc::clone(&vault.broker), ENGINE_NAME)
             .unwrap_or_else(|e| exit_with("session_watch", &e, 1));
         let served = serve(
             Arc::new(dispatcher(&data, Some(vault.window))),

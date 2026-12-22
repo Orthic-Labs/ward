@@ -3,10 +3,9 @@ import { Button, Checkbox, Dialog, Field, Input, Notice, SegmentedControl, Slide
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
 import { copySecret, copyText } from "../lib/clipboard";
-import { generators, kept, type GeneratedKind, type KeptValue, type UsernameStyle } from "../lib/generated";
-import { useTimedSecret } from "../lib/reveal";
+import { type GeneratedKind, type KeptValue, type UsernameStyle, useTimedSecret } from "@rightkit/vault-ui";
+import { generators, kept, vault } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
-import { vault } from "../lib/vault";
 
 const T = COPY.generator;
 const L = LIST.generator;

@@ -1,4 +1,5 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { RecoveryAttempt } from "@rightkit/vault-web";
 import { enrollClient } from "../enroll/client";
 import { enrollMessage } from "../enroll/messages";
 import { VAULT_WEB_COPY } from "../copy/vault-web";
@@ -13,8 +14,8 @@ type Stage = "signin" | "verify" | "unlock" | "finish";
 /**
  * Recovery into a browser that holds no vault. The enroll worker signs in with the code and fetches the recovery bundle
  * and sends the new device entry; the vault worker (`recovery.prepare`, `unlock`, then `recovery.finish` and
- * `recovery.saved` in RecoveryFinish) does the cryptography and every local write. The code and the Secret Key are held
- * in component state only until the flow ends.
+ * `recovery.saved` in RecoveryFinish) does the cryptography and every local write. The order of prepare, send and unlock
+ * is the package's (`RecoveryAttempt`). The code and the Secret Key are held in component state only until the flow ends.
  */
 export default function RecoveryFlow({ onBack }: { onBack: () => void }) {
   const { call, opened } = useSession();
@@ -29,6 +30,7 @@ export default function RecoveryFlow({ onBack }: { onBack: () => void }) {
   const [unlockedAccount, setUnlockedAccount] = useState<string | undefined>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [attempt] = useState(() => new RecoveryAttempt());
 
   const failure = (e: unknown): string => (e instanceof VaultCallError ? messageOf(e) : enrollMessage(e));
 
@@ -61,19 +63,13 @@ export default function RecoveryFlow({ onBack }: { onBack: () => void }) {
     });
   };
 
-  // `recovery.prepare` writes the new device's keys locally, so it runs once per attempt. A retry after a failed send or
-  // unlock reuses the prepared entry and never prepares a second device. A changed password or Secret Key starts a fresh
-  // attempt: the prepared entry was made from the old values and is dropped.
-  const prepared = useRef<{ entryJson: string; statementJson: string; newVerifier: string; sent: boolean } | undefined>(undefined);
-
-  const forgetAttempt = () => { prepared.current = undefined; };
-
   const prepare = (e: FormEvent) => {
     e.preventDefault();
     void guard(async () => {
       const kit = secretKey.trim();
-      if (prepared.current === undefined) {
-        const made = await call("recovery.prepare", {
+      // Prepare once per attempt; a retry after a failed send or unlock reuses the prepared entry (see RecoveryAttempt).
+      const status = await attempt.run({
+        prepare: () => call("recovery.prepare", {
           account: account.trim(),
           code: code.trim(),
           bundle,
@@ -81,19 +77,16 @@ export default function RecoveryFlow({ onBack }: { onBack: () => void }) {
           kitGeneration: Number.parseInt(generation, 10),
           password,
           kit,
-        });
-        prepared.current = { entryJson: made.entryJson, statementJson: made.statementJson, newVerifier: made.newVerifier, sent: false };
-      }
-      const entry = prepared.current;
-      if (!entry.sent) {
-        await enrollClient.call("recover_send", {
-          entryJson: entry.entryJson,
-          statementJson: entry.statementJson,
-          newVerifier: entry.newVerifier,
-        });
-        entry.sent = true;
-      }
-      const status = await call("unlock", { password, secretKey: kit });
+        }),
+        send: async (entry) => {
+          await enrollClient.call("recover_send", {
+            entryJson: entry.entryJson,
+            statementJson: entry.statementJson,
+            newVerifier: entry.newVerifier,
+          });
+        },
+        unlock: () => call("unlock", { password, secretKey: kit }),
+      });
       setUnlockedAccount(status.account);
       setPassword("");
       setSecretKey("");
@@ -104,7 +97,7 @@ export default function RecoveryFlow({ onBack }: { onBack: () => void }) {
   };
 
   const finished = () => {
-    prepared.current = undefined;
+    attempt.forget();
     setUnlockedAccount(undefined);
     enrollClient.stop();
     opened(unlockedAccount);
@@ -166,10 +159,10 @@ export default function RecoveryFlow({ onBack }: { onBack: () => void }) {
         <form className="rp-stack" onSubmit={prepare} data-testid="recover-unlock">
           <h1>{T.unlockTitle}</h1>
           <label className="rp-field">{T.passwordLabel}
-            <input data-testid="recover-password" type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => { setPassword(e.target.value); forgetAttempt(); }} />
+            <input data-testid="recover-password" type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => { setPassword(e.target.value); attempt.forget(); }} />
           </label>
           <label className="rp-field">{T.kitLabel}
-            <input data-testid="recover-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={secretKey} onChange={(e) => { setSecretKey(e.target.value); forgetAttempt(); }} />
+            <input data-testid="recover-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={secretKey} onChange={(e) => { setSecretKey(e.target.value); attempt.forget(); }} />
           </label>
           {busy ? <p className="rp-muted" role="status">{T.sending}</p> : null}
           {err}

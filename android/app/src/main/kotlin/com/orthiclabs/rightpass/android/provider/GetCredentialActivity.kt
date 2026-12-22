@@ -12,14 +12,14 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialUnknownException
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.credentials.provider.ProviderGetCredentialRequest
+import com.orthiclabs.rightkit.android.unlock.UnlockFailure
 import com.orthiclabs.rightpass.android.CallerFacts
-import com.orthiclabs.rightpass.android.DeviceUnlockKey
 import com.orthiclabs.rightpass.android.NativeCall
 import com.orthiclabs.rightpass.android.NativeVault
 import com.orthiclabs.rightpass.android.PrivilegedAllowlist
 import com.orthiclabs.rightpass.android.PromptActivity
 import com.orthiclabs.rightpass.android.R
-import com.orthiclabs.rightpass.android.UnlockFailure
+import com.orthiclabs.rightpass.android.deviceUnlock
 
 /**
  * The activity behind one entry the person chose: a passkey sign-in or a password.
@@ -67,7 +67,7 @@ internal class GetCredentialActivity : PromptActivity() {
         }
         val requestJson = option.requestJson
         background {
-            val callerJson = CallerPreparation.prepare(
+            val callerJson = RightPassCaller.prepare(
                 appInfo, allowlist, NativeVault.PURPOSE_GET, requestJson, option.clientDataHash,
             )
             foreground {
@@ -123,7 +123,7 @@ internal class GetCredentialActivity : PromptActivity() {
     }
 
     private fun unlock(onKey: (ByteArray) -> Unit) {
-        DeviceUnlockKey(this).unlock(
+        deviceUnlock(this).unlock(
             activity = this,
             title = getString(R.string.prompt_title_sign_in),
             subtitle = null,

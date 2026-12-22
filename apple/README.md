@@ -13,13 +13,13 @@ Every Apple API name below is listed with how sure I am of it; where I was not s
 | --- | --- |
 | `../crates/apple-ffi` | Rust static library: the minimal C ABI the iOS path links (workspace member `rightpass-apple-ffi`) |
 | `Sources/CRightPassApple` | The C header of that ABI (`rightpass_apple.h`), written by hand; SwiftPM C target |
-| `Sources/RightPassProviderCore` | Platform-neutral Swift (Foundation, CryptoKit): models, identity-store sync plan, native verification of every answer, the engine passkey backend, the attestation object, configuration |
-| `Sources/RightPassAppleGlue` | Apple-framework code: Keychain through RightKitSwift, LocalAuthentication, `ASCredentialIdentityStore`, the C ABI wrapper, the shared `ASCredentialProviderViewController`, host enrolment and sync |
+| `Sources/RightPassProviderCore` | This app's configuration values, the C ABI status table, and the vault copy's item models. The provider logic is in `RightKitVaultProvider` (RightKitSwift) |
+| `Sources/RightPassAppleGlue` | The C ABI wrapper (vault-copy reads and writes) and the app's SwiftUI views on the shared `VaultProviderController` (`RightPassProviderController`) |
 | `Extension/Shared` | The extension's principal class (one file, both platforms) |
 | `Extension/iOS`, `Extension/macOS` | `Info.plist` and entitlement templates for the extension targets |
 | `App/iOS`, `App/macOS` | Host app `Info.plist` (iOS declares iPhone and iPad) and entitlements |
 | `project.yml` | XcodeGen definition of the four Xcode targets (two apps, two extensions) |
-| `Tests/RightPassProviderCoreTests` | XCTest for everything in `RightPassProviderCore` (synthetic data) |
+| `Tests/RightPassProviderCoreTests` | XCTest for the C ABI status table (synthetic data). The provider logic is tested in RightKitSwift's `RightKitVaultProviderTests` |
 
 ## Design
 
@@ -63,10 +63,14 @@ tens of megabytes. So:
 4. **Native verification in Swift** (`VerifiedBackend`, wraps every backend; the controller holds nothing else): the authenticator
    data must bind to the relying party the system named (SHA-256 of the RP ID), report UP and UV, and carry credential data
    exactly for a creation; the credential and user handle must be the ones chosen; the signature must be DER ECDSA. A wrong
-   answer that looks right is a refusal. Same rules as the Windows provider's `check_auth_data`.
+   answer that looks right is a refusal. Same rules as the Windows provider's `check_auth_data`. For a creation,
+   `VerifiedBackend` checks only the request: the engine backend, which holds the authenticator data, refuses another
+   relying party, an attested credential id other than the returned one, and a non-zero AAGUID, and refuses algorithms
+   without ES256 (-7) before anyone is prompted. `VaultWriter.createPasskey` (the app's own write) does not repeat these
+   checks on the Rust core's answer.
 5. Only then `completeRequest` / `completeAssertionRequest` / `completeRegistrationRequest`.
 
-### Identity-store sync (`IdentitySync.swift`, `ProviderSyncHost.swift`)
+### Identity-store sync (`IdentitySync.swift`, `ProviderSyncHost.swift` in `RightKitVaultProvider`)
 
 The host calls `ProviderSyncHost` when the vault unlocks, saves, deletes or syncs: it refreshes the vault copy and the Keychain
 key, then **replaces** the whole `ASCredentialIdentityStore` content with the current listing (atomic; no diff state). Rules:
@@ -79,7 +83,9 @@ key, then **replaces** the whole `ASCredentialIdentityStore` content with the cu
   domains, relying parties, credential ids and user handles; never a password or a private key. Choose `onEveryLock` if account
   names must not be visible to the system while locked;
 * a passkey the vault copy cannot sign (device-bound) is not offered;
-* the extension removes an identity it found stale (`credentialIdentityNotFound`).
+* the extension removes an identity it found stale (`credentialIdentityNotFound`);
+* a refresh that started before a lock, a sign-out or an invalidated key sets no session key and
+  writes no identities after it, also when the lock keeps the identities. A clear lands after a replace that was already being written.
 
 ## Build steps (not run)
 
@@ -93,7 +99,8 @@ key, then **replaces** the whole `ASCredentialIdentityStore` content with the cu
      Paths* and `-lrightpass_apple_ffi` in *Other Linker Flags*.
    * The workspace's `Cargo.lock` must be refreshed first: `rightkit-passkeys 0.2.0` and `psl` are new to the lock for this crate.
 2. Swift package: edit the `RightKitSwift` dependency in `Package.swift` (placeholder path), then `swift build` / `swift test`
-   on a Mac (`RightPassProviderCore` and its tests need no framework beyond Foundation and CryptoKit).
+   on a Mac. The provider logic and its tests live in RightKitSwift (`RightKitVaultProvider`, `RightKitVaultProviderTests`),
+   which need no framework beyond Foundation, CryptoKit and the RightKit targets they depend on.
 3. Xcode project: `project.yml` (XcodeGen) defines four targets: `RightPass-iOS` and `RightPass-macOS` (the host apps, with
    `App/iOS/Info.plist` declaring iPhone and iPad, and `App/macOS/Info.plist`), and `RightPassAutoFill-iOS` and
    `RightPassAutoFill-macOS` (the extensions, principal class `Extension/Shared/CredentialProviderViewController.swift`).
@@ -181,7 +188,7 @@ High: written from memory of the documented signature, and (marked R) also used 
    `RightKitRootKeyStore` evaluates a biometrics-only `LAContext` first and hands that authenticated context to the read
    (protection level `userPresenceWithBiometricGate`). `VaultCopyEnrollment` **refuses to enrol** unless the store reports
    `.biometryCurrentSet`, so nothing ships weaker by accident: either ask the RightKitCredentials owner for a
-   `.biometryCurrentSet` requirement (then change one line in `RootKeyStore.swift`), or pass `minimumProtection:
+   `.biometryCurrentSet` requirement (then change one line in `RightKitRootKeyStore.swift`, RightKitSwift), or pass `minimumProtection:
    .userPresenceWithBiometricGate` deliberately.
 2. **macOS engine path needs engine changes I may not make here.** (a) `admit()` in `crates/engine/src/passkey.rs` accepts only
    the owner-signed `rightpass-passkey-provider` executable beside the engine; the AutoFill extension is another executable, so
@@ -225,5 +232,8 @@ In the order a first test should look at it.
 * Passkey creation on iOS is not supported (answers "open RightPass"); on macOS it needs the engine path.
 * No passkey picker for requests the identity store did not narrow; no excluded-credential list; no one-time codes.
 * Device-bound passkeys cannot be used on the vault copy.
+* Internationalised domains are matched in punycode form only: an `xn--` host that passes the vault's label checks is
+  accepted (`ServiceOrigin`); a raw non-ASCII host is refused, so a login whose saved origin is written that way is left out
+  of the identity store and the candidate list.
 * `userVerification: discouraged` is not honoured: verification is always required.
 * The password and passkey secrets pass through Swift `String`/`Data` values the runtime does not zero; the Rust buffers are zeroed.

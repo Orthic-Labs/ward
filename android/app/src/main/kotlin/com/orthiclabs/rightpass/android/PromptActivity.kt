@@ -2,6 +2,7 @@ package com.orthiclabs.rightpass.android
 
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import com.orthiclabs.rightkit.android.unlock.UnlockFailure
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException

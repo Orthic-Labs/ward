@@ -6,29 +6,29 @@ test has been executed. Design basis: `docs/pack-v2/03_Web_Vault.md`, work order
 ## Architecture
 
 ```text
-UI thread (React)                     crypto + storage worker (web/src/crypto/worker.ts)
+UI thread (React)                     vault worker (web/src/vault.worker.ts)
   ui/*  ---- typed messages ---->      wasm vault core (keys live in wasm memory)
   no key bytes, no ciphertext          decrypted search index (titles, user names, origins)
-  crypto/client.ts (Worker handle)     IndexedDB store, ciphertext only (storage/store.ts)
+  lib/vault-web.ts (Worker handle)     IndexedDB store, ciphertext only (package store.ts, idb.ts)
 ```
 
-- `src/crypto/types.ts` names the record format of `rightkit-password-vault/2`: Argon2id bounds, the HKDF label
+- `@rightkit/vault-web` `src/types.ts` names the record format of `rightkit-password-vault/2`: Argon2id bounds, the HKDF label
   (`rightkit-password-vault/1 account-unlock-key`, salt = Secret Key, info adds the account id), XChaCha20-Poly1305
   envelopes (24-byte nonce, hex), and the AAD tuple (domain `rightkit-password-vault/2 revision`, vault id, purpose,
   collection id, item id, revision id, epoch). These are constants for validation and documentation. The Rust core
   builds and checks every AAD; the browser never seals or opens anything itself.
-- `src/crypto/wasm.ts` is the JS to WebAssembly boundary and the typed `VaultCoreAdapter`. It imports `rp-wasm`, loads it
+- `@rightkit/vault-web` `src/wasm.ts` is the JS to WebAssembly boundary and the typed `VaultCoreAdapter`. The app's loader imports `rp-wasm` and loads it
   once per worker, checks `WASM_ABI_VERSION`, refuses a KDF cost the browser cannot allocate (never lowers it), and
   traps on a heap above `WASM_HEAP_CEILING_BYTES` (256 MiB) or more than `MAX_REVISIONS` records.
 - `src/crypto/pkg.d.ts` is the exact surface the wasm package must export. Strings cross as JSON, bytes as `Uint8Array`,
   and no function returns key material.
-- `src/crypto/worker.ts` owns the session. Commands (`protocol.ts`): `status`, `enroll`, `unlock`, `lock`,
+- `src/vault.worker.ts` starts the package's worker, which owns the session. Commands (the package's `protocol.ts`): `status`, `enroll`, `unlock`, `lock`,
   `query_metadata`, `get_item`, `collections`, `save_item`, `delete_item`, `prepare_reveal`, `totp`, `generate`,
-  `sync_pull`, `sync_push`. A write is persisted before the UI hears success; if storage fails the session is dropped.
+  `acknowledge_revision`, `sync.pass`, `recovery.prepare`, `recovery.finish`, `recovery.saved`. A write is persisted before the UI hears success; if storage fails the session is dropped.
 - Lock = `VaultClient.lock()` terminates the worker (keys, index and wasm heap go with the thread) after the clipboard
   is cleared if still ours. Locks fire on the Lock button, 5 minutes idle (rechecked on resume and visibility change),
   `pagehide`, back-forward restore, and a `BroadcastChannel` message that carries only the word `lock`.
-- `src/storage/store.ts`: IndexedDB with five stores (vault header, collections, revisions, pending ops, sync cursors).
+- The package's `store.ts` over `idb.ts`: IndexedDB with six stores (vault header, collections, revisions, pending ops, sync cursors, sync records).
   Every record is shape-checked on write and read against an allowlist of fields, so a plaintext field is refused.
   No search index, title, user name or secret is ever stored. No `localStorage` or `sessionStorage` use.
 - `src/ui/*`: unlock or enroll with a one-time Emergency Kit screen, list and search (ids and row text from the worker),
@@ -36,7 +36,7 @@ UI thread (React)                     crypto + storage worker (web/src/crypto/wo
   edit (untouched secrets are carried over inside the worker), generator (runs in the worker), lock button and a
   devices page stub. Text is rendered as text; origins are never links.
 - Wording is shared from the desktop `src/copy.ts` (a plain object with no imports) through the `@desktop/copy` alias.
-  `clipboard.ts` and `reveal.ts` are copies of the desktop files, not imports: importing `../src/lib/reveal.ts` would
+  `web/src/ui/clipboard.ts` is a copy of the desktop file, not an import (`reveal.ts` was removed): importing `../src/lib/clipboard.ts` would
   resolve a second copy of React from the desktop `node_modules`. `@rightkit/react-shell` and `platform-ui` are not
   used (react-shell has Tauri peer dependencies); the UI is plain HTML and bundled CSS using the desktop `--rk-*` names.
   `@rightkit/theme` is a dev dependency only for `pnpm run brand:sync`.
@@ -156,7 +156,7 @@ authentication), answer CORS with an explicit allow-list of this one origin, and
 
 A second worker (`enroll/worker.ts`, `rightpass-enroll`) holds pairing and recovery sessions, the roster check and the
 passkey record. It is terminated on lock, page hide and leaving a flow. The vault worker is untouched except the one
-`unlock_prf` command below. The UI thread never loads wasm (`messages.ts` and `types.ts` are wasm-free).
+`unlock_prf` command below. The UI thread never loads wasm (`messages.ts` is wasm-free).
 
 **Pairing, browser = new device** (`NewDeviceSession` of rightkit-vault-sync). Invitation `RPI1~account~slot~secret` from the
 desktop only keeps strangers out of a relay mailbox. 1 keys generated in wasm, `request` (with commitment) posted. 2 `offer`
@@ -179,23 +179,26 @@ enrollment first, local write second).
 enroll worker (the only core that may `sealForPrf`). Create credential (`prf: {}`, UV required), real assertion, seal root key
 + device keys and a canary under HKDF(PRF output, salt, account/device/credential/purpose/version), then a SECOND ceremony must
 open the canary and the real envelope against the stored vault. Nothing is stored before both pass. Only credential id, two
-salts and the envelope are stored; the PRF output is zeroed on every path. `PRF_UNLOCK_WIRED` in `enroll/types.ts` is false
+salts and the envelope are stored; the PRF output is zeroed on every path. `PRF_UNLOCK_WIRED` in `enroll/config.ts` is false
 until the vault worker has `unlock_prf`; the UI offers neither enabling nor using it before then.
 
 **Lock and revoke**: `enroll/revocation.ts` (`reconcileRoster`, `serverSaysRevoked`) is for the sync layer. A revocation is
 believed only from the signed roster replayed against the pin. Order: marker, then device material, then vault ciphertext;
 `RevokedGate` refuses to render unlock while the marker exists and finishes an interrupted wipe. A roster missing this device
-or older than the pin is refused with no wipe.
+or older than the pin is refused with no wipe. SyncPanel locks on the core's `self_revoked` refusal and calls
+`serverSaysRevoked` on an `auth` status only when the server answered 401 or 403; no answer locks nothing. Each `ok` or
+`self_revoked` pass carries the verified `roster`, which SyncPanel gives to `reconcilePass`. The server answers a revoked
+device with a refusal and no roster, as the architecture says (a revoked device cannot sync), so that browser is locked. It is
+wiped only when the revocation lands during a pass; rotate the credentials a lost browser held.
 
 ### W3-07 wiring still needed in files outside the enroll scope
 
-1. `crypto/worker.ts` + `protocol.ts`: command `unlock_prf` `{ output: Uint8Array }` -> `WorkerStatus`: read vault, read
+1. `src/vault.worker.ts` + the package's `protocol.ts`: command `unlock_prf` `{ output: Uint8Array }` -> `WorkerStatus`: read vault, read
    `EnrollStore.readPrf()`, `vault_open_with_prf(...)` with `prfContextOf(account, deviceId, credentialId, "vault")`, zero
-   `output`, `rebuildIndex`, set `core`/`account`. `crypto/wasm.ts`: export a `openVaultWithPrf` that wraps the raw core with
+   `output`, `rebuildIndex`, set `core`/`account`. The package's `wasm.ts`: export a `openVaultWithPrf` that wraps the raw core with
    `wrap()` and add `stale_prf` to `CoreErrorCode`. Then set `PRF_UNLOCK_WIRED = true`.
-2. Sync client (W3-03) calls `reconcileRoster` after each roster read and `serverSaysRevoked` on `device_revoked`.
-3. Worker routes `/v2/pair/*` and `/v2/recovery/*` (contract in `enroll/transport.ts`) do not exist yet.
-4. wasm additions: see `enroll/pkg-enroll.d.ts` (`PairingNew`, `RecoveryProof`, `RecoveryNew`, `roster_verify`,
+2. Worker routes `/v2/pair/*` and `/v2/recovery/*` (contract in the package's `enroll/transport.ts`) do not exist yet.
+3. wasm additions: see `enroll/pkg-enroll.d.ts` (`PairingNew`, `RecoveryProof`, `RecoveryNew`, `roster_verify`,
    `VaultCore.sealForPrf/accountId`, `prf_canary_seal/open`, `vault_open_with_prf`).
 
 ## Wired and pending
@@ -205,8 +208,8 @@ Wired in source (unrun): worker and protocol, storage adapter, wasm boundary typ
 Pending:
 
 - The wasm package build is scripted but unrun, and its cross-target vectors are not run. Without `web/pkg` the build does not resolve `rp-wasm`. Lockfiles `web/pnpm-lock.yaml` and `web/wasm/Cargo.lock` do not exist yet.
-- Sync client and transport: `sync_pull` and `sync_push` return `not_configured`; the cursor and pending-op stores exist
-  but nothing writes them yet (W3-03 client, W3-02 worker). `export_encrypted`, import and conflict UI are not built.
+- Sync: `sync.pass` is wired to the Sync button and needs a build with a sync origin; unrun. `export_encrypted`, import and
+  conflict UI are not built.
 - Enrollment and sign-in (W3-07): paired transfer, recovery, independent authenticator, PRF remembered browser, signed
   roster. The devices page is a stub. Today a vault can only be created fresh in the browser; there is no way to join an
   existing account.

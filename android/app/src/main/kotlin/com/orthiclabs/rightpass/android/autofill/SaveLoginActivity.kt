@@ -3,11 +3,13 @@ package com.orthiclabs.rightpass.android.autofill
 import android.app.Activity
 import android.os.Bundle
 import androidx.appcompat.app.AlertDialog
-import com.orthiclabs.rightpass.android.DeviceUnlockKey
+import com.orthiclabs.rightkit.android.autofill.PendingSave
+import com.orthiclabs.rightkit.android.autofill.PendingSaveSlot
 import com.orthiclabs.rightpass.android.NativeCall
 import com.orthiclabs.rightpass.android.NativeVault
 import com.orthiclabs.rightpass.android.PromptActivity
 import com.orthiclabs.rightpass.android.R
+import com.orthiclabs.rightpass.android.deviceUnlock
 
 /**
  * The confirmation behind an Autofill save request: shows where the login would be saved (the page host or the package
@@ -32,8 +34,8 @@ internal class SaveLoginActivity : PromptActivity() {
             .show()
     }
 
-    private fun verifyAndSave(entry: PendingSave.Entry) {
-        DeviceUnlockKey(this).unlock(
+    private fun verifyAndSave(entry: PendingSaveSlot.Entry) {
+        deviceUnlock(this).unlock(
             activity = this,
             title = getString(R.string.prompt_title_save),
             subtitle = entry.title,

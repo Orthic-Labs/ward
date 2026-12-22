@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { COPY } from "./copy";
 import { copySecret } from "./clipboard";
-import { useTimedSecret } from "./reveal";
+import { useTimedSecret } from "@rightkit/vault-ui";
 import { messageOf, useSession } from "./session";
 
 const T = COPY.generator;

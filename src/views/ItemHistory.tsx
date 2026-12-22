@@ -2,10 +2,9 @@ import { useEffect, useState } from "react";
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { copySecret } from "../lib/clipboard";
-import { runAction, shownSecrets, versionReveal, versionRestore, versions, versionsClear, type VersionInfo } from "../lib/records";
-import { useTimedSecret } from "../lib/reveal";
+import { shownSecrets, type VersionInfo, useTimedSecret, type ItemSummary } from "@rightkit/vault-ui";
+import { records, runAction } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
-import type { ItemSummary } from "../lib/vault";
 
 const T = DETAIL.history;
 
@@ -21,14 +20,14 @@ export default function ItemHistory({ item, onChanged }: { item: ItemSummary; on
 
   useEffect(() => {
     let live = true;
-    void guard(() => versions(item.id), () => { if (live) setList("failed"); }).then((next) => {
+    void guard(() => records.versions.list(item.id), () => { if (live) setList("failed"); }).then((next) => {
       if (live && next) setList(next);
     });
     return () => { live = false; };
   }, [guard, item.id, item.revision]);
 
   const restore = (version: VersionInfo) => runAction(guard, async () => {
-    await versionRestore(item.id, version.revision);
+    await records.versions.restore(item.id, version.revision);
     onChanged();
     return T.restored;
   }, setNote);
@@ -36,7 +35,7 @@ export default function ItemHistory({ item, onChanged }: { item: ItemSummary; on
   const clear = () => {
     setConfirmClear(false);
     runAction(guard, async () => {
-      await versionsClear(item.id);
+      await records.versions.clear(item.id);
       onChanged();
       return T.cleared;
     }, setNote);
@@ -103,12 +102,12 @@ function VersionSecret({ itemId, revision, field }: { itemId: string; revision: 
   const toggle = () => {
     setNote("");
     if (revealed) { hide(); return; }
-    void guard(() => show(() => versionReveal(itemId, revision, field)), setNote);
+    void guard(() => show(() => records.versions.reveal(itemId, revision, field)), setNote);
   };
   const copy = () => {
     setNote("");
     void guard(async () => {
-      await copySecret(await versionReveal(itemId, revision, field));
+      await copySecret(await records.versions.reveal(itemId, revision, field));
       setNote(DETAIL.copySecretNote);
     }, setNote);
   };

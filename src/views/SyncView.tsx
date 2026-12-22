@@ -1,19 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, ConfirmDialog, DescriptionList, EmptyState, Field, FormStack, Input, Notice, SectionTitle, Textarea } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
+import { classifyPairingError, pairNext, pairPolls, parseMessage, syncNowAllowed, syncSeverity, wireText, type PairEvent, type PairStep, EngineError, isLocked, type ConflictHead, type SyncDevice, type SyncStatus, type VaultConflict } from "@rightkit/vault-ui";
+import { sync } from "../lib/clients";
 import { copyText } from "../lib/clipboard";
-import { EngineError, isLocked } from "../lib/engine";
 import { useVaultGuard } from "../lib/session";
-import { sync, type ConflictHead, type PairingMessage, type SyncDevice, type SyncStatus, type VaultConflict } from "../lib/sync";
 
 const T = COPY.sync;
 export type SyncSection = "sync" | "devices";
 
 /** How often the status is read while this view is visible. The engine decides when to sync; this only looks. */
 export const SYNC_POLL_MS = 5_000;
-
-/** Codes that are findings about the server or this device, not routine delays. */
-const BAD_CODES: readonly string[] = ["rollback", "fork", "self_revoked", "server_contradicts_roster", "inconsistent", "state", "key_store", "settings", "auth"];
 
 const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
 const codeText = (status: SyncStatus): string => (T.codes as Record<string, string>)[status.code] ?? status.message;
@@ -57,7 +54,7 @@ function Status() {
   };
 
   const off = status?.state === "off";
-  const bad = status !== undefined && (BAD_CODES.includes(status.code) || status.state === "halted");
+  const bad = syncSeverity(status) === "bad";
   const rows = status && !off ? [
     { label: T.server, value: status.host ? <span className="rp-mono">{status.host}</span> : <span className="rp-muted">{T.never}</span> },
     { label: T.lastSync, value: status.last_sync_at ? stamp(status.last_sync_at) : <span className="rp-muted">{T.never}</span> },
@@ -88,7 +85,7 @@ function Status() {
           <header className="flex items-center gap-3">
             <span className="rp-tag" data-tone={bad ? "bad" : status.state === "idle" ? undefined : "idle"} data-testid="sync-state">{stateText(status)}</span>
             <div className="min-w-0 flex-1" role="status" aria-live="polite" data-testid="sync-code-text">{codeText(status)}</div>
-            <Button variant="secondary" size="sm" data-testid="sync-now" disabled={busy || off || (status.state === "halted" && status.code !== "server_contradicts_roster")} onClick={() => void now()}>{busy ? T.syncing : T.now}</Button>
+            <Button variant="secondary" size="sm" data-testid="sync-now" disabled={!syncNowAllowed(status, busy)} onClick={() => void now()}>{busy ? T.syncing : T.now}</Button>
           </header>
           {rows.length ? <DescriptionList dense items={rows} /> : null}
           {status.problem ? <Notice tone="warn" data-testid="sync-problem">{T.problem}: {status.problem}</Notice> : null}
@@ -287,22 +284,8 @@ function Devices() {
   );
 }
 
-type PairStep = "request" | "invite" | "waiting" | "offer" | "reveal" | "code" | "draft" | "bundle" | "done";
-
 /** How often the engine is asked for the new device's next message while the relay carries the pairing. */
 export const PAIR_POLL_MS = 2_000;
-
-/** The text of a pairing message, to carry to the other device as it is. */
-const wire = (message: object): string => JSON.stringify(message);
-
-function parseMessage(raw: string): PairingMessage | undefined {
-  try {
-    const value: unknown = JSON.parse(raw.trim());
-    return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as PairingMessage) : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Pairing, approver side. Either the sync server carries the messages (the new device pastes an invitation) or the
@@ -326,12 +309,10 @@ function Pair() {
 
   /** A refusal that ends the session sends the person back to the start with the reason. */
   const failure = useCallback((message: string, e?: unknown) => {
-    const c = e instanceof EngineError ? e.code : "";
-    if (c === "pairing_burned") { reset(); setNotice(T.pair.burned); }
-    else if (c === "pairing_unknown") { reset(); setNotice(T.pair.unknown); }
-    else if (c === "pairing_expired") { reset(); setNotice(T.pair.expired); }
-    else if (c === "not_configured") setNotice(T.pair.noHost);
-    else setNotice(message || T.failed);
+    const { ends, reason } = classifyPairingError(e instanceof EngineError ? e.code : "", message);
+    if (ends) reset();
+    const words: Partial<Record<string, string>> = { burned: T.pair.burned, unknown: T.pair.unknown, expired: T.pair.expired, no_host: T.pair.noHost };
+    setNotice(words[reason] ?? (message || T.failed));
   }, [reset]);
 
   const run = async (work: () => Promise<void>) => {
@@ -344,15 +325,16 @@ function Pair() {
 
   // Through the sync server the engine does the sending; this only asks it to move on and shows what it reports.
   useEffect(() => {
-    if (!relayed || !session || (step !== "invite" && step !== "waiting")) return undefined;
+    if (!session || !pairPolls(step, relayed)) return undefined;
     let live = true;
     const tick = () => {
       void guard(async () => {
         try {
           const r = await sync.pairPoll(session);
           if (!live) return;
-          if (r.step === "code" && r.code) { setCode(r.code); setNotice(""); setStep("code"); }
-          else if (r.step === "done") { setNotice(""); setStep("done"); }
+          const to = r.step === "code" && r.code ? pairNext(step, relayed, { type: "polled", to: "code" }) : r.step === "done" ? pairNext(step, relayed, { type: "polled", to: "done" }) : undefined;
+          if (r.step === "code" && r.code) setCode(r.code);
+          if (to) { setNotice(""); setStep(to); }
         } catch (e) {
           if (isLocked(e)) throw e;
           if (live) failure(e instanceof Error ? e.message : String(e), e);
@@ -365,27 +347,31 @@ function Pair() {
   }, [relayed, session, step, guard, failure]);
 
   const next = (to: PairStep) => { setInput(""); setStep(to); };
+  /** Moves by the shared rule. An event that does not apply in this step changes nothing. */
+  const advance = (event: PairEvent) => { const to = pairNext(step, relayed, event); if (to) next(to); };
 
-  const invite = () => void run(async () => { const r = await sync.pairInvite(); setSession(r.session); setRelayed(true); setOut(r.invitation); setCopied(false); next("invite"); });
+  const invite = () => void run(async () => { const r = await sync.pairInvite(); setSession(r.session); setRelayed(true); setOut(r.invitation); setCopied(false); advance({ type: "invited" }); });
   const begin = () => {
     const request = parseMessage(input);
     if (!request) { setNotice(T.pair.notJson); return; }
-    void run(async () => { const r = await sync.pairBegin(request); setSession(r.session); setOut(wire(r.offer)); next("offer"); });
+    void run(async () => { const r = await sync.pairBegin(request); setSession(r.session); setOut(wireText(r.offer)); advance({ type: "begun" }); });
   };
   const reveal = () => {
     const message = parseMessage(input);
     if (!message) { setNotice(T.pair.notJson); return; }
-    void run(async () => { const r = await sync.pairReveal(session, message); setCode(r.code); next("code"); });
+    void run(async () => { const r = await sync.pairReveal(session, message); setCode(r.code); advance({ type: "revealed" }); });
   };
   const check = () => void run(async () => {
     const r = await sync.pairCode(session, typed);
     setTyped(""); setCopied(false);
-    if (relayed) { next("waiting"); } else { setOut(wire(r.draft)); next("draft"); }
+    if (!relayed) setOut(wireText(r.draft));
+    advance({ type: "checked" });
   });
   const finish = () => void run(async () => {
     const r = await sync.pairFinish(session, input.trim());
     setCopied(false);
-    if (r.bundle) { setOut(wire(r.bundle)); next("bundle"); } else { setOut(""); next("done"); }
+    if (r.bundle) setOut(wireText(r.bundle)); else setOut("");
+    advance({ type: "finished", hasBundle: r.bundle !== undefined });
   });
   const copy = () => void guard(async () => { await copyText(out); setCopied(true); });
 
@@ -434,7 +420,7 @@ function Pair() {
             <Field label={T.pair.offer}>{(f) => (<Textarea {...f} data-testid="pair-offer" className="rp-mono" rows={3} readOnly spellCheck={false} value={out} />)}</Field>
             <div className="flex gap-2">
               <Button variant="secondary" data-testid="pair-copy" onClick={copy}>{copied ? T.pair.copied : T.pair.copy}</Button>
-              <Button variant="primary" data-testid="pair-next" onClick={() => { setCopied(false); next("reveal"); }}>{T.pair.begin}</Button>
+              <Button variant="primary" data-testid="pair-next" onClick={() => { setCopied(false); advance({ type: "offer_shown" }); }}>{T.pair.begin}</Button>
             </div>
           </FormStack>
         ) : null}
@@ -482,7 +468,7 @@ function Pair() {
             <Field label={T.pair.bundle}>{(f) => (<Textarea {...f} data-testid="pair-bundle" className="rp-mono" rows={4} readOnly spellCheck={false} value={out} />)}</Field>
             <div className="flex gap-2">
               <Button variant="secondary" data-testid="pair-copy" onClick={copy}>{copied ? T.pair.copied : T.pair.copy}</Button>
-              <Button variant="primary" data-testid="pair-bundle-done" onClick={() => { setOut(""); next("done"); }}>{T.pair.begin}</Button>
+              <Button variant="primary" data-testid="pair-bundle-done" onClick={() => { setOut(""); advance({ type: "bundle_done" }); }}>{T.pair.begin}</Button>
             </div>
           </FormStack>
         ) : null}

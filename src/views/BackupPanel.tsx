@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, DescriptionList, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { recoveryCopy } from "../copy/recovery";
-import { EngineError } from "../lib/engine";
+import { EngineError, type BackupCounts, type BackupRun, type BackupStatus } from "@rightkit/vault-ui";
+import { backup } from "../lib/clients";
 import { pickFile, pickFolder } from "../lib/files";
-import { backup, type BackupCounts, type BackupRun, type BackupStatus } from "../lib/recovery";
 import { useVaultGuard } from "../lib/session";
 
 const T = recoveryCopy;
@@ -126,8 +126,8 @@ export default function BackupPanel() {
     if (counts) {
       setDrillResult(counts);
       setDrillNotice(counts.attachments_missing > 0
-        ? { tone: "warn", text: `${A.drillDone} ${A.counts(counts.items, counts.attachments)} ${A.missingFiles(counts.attachments_missing)}` }
-        : { tone: "info", text: `${A.drillDone} ${A.counts(counts.items, counts.attachments)}` });
+        ? { tone: "warn", text: `${A.drillDone} ${A.missingFiles(counts.attachments_missing)}` }
+        : { tone: "info", text: A.drillDone });
     }
     await load(false);
   };

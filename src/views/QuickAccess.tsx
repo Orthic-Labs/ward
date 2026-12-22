@@ -3,10 +3,9 @@ import { CommandPalette, useToast, type Command } from "@rightkit/react-shell/re
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
 import { copySecret, copyText } from "../lib/clipboard";
-import { hostOf, kindLabel, primarySecretField } from "../lib/items";
-import { searchItems } from "../lib/search";
+import { hostOf, kindLabel, primarySecretField, type ItemSummary } from "@rightkit/vault-ui";
+import { KIND_NAMES, search, vault } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
-import { vault, type ItemSummary } from "../lib/vault";
 
 const T = COPY.quick;
 const L = LIST.quick;
@@ -37,7 +36,7 @@ export default function QuickAccess({ onClose }: { onClose: () => void }) {
     setStatus("searching");
     const timer = window.setTimeout(() => {
       void (async () => {
-        const found = await guard(() => searchItems({ text: query, sort: "relevance", favoritesOnly: false, limit: HITS }), () => setStatus("failed"));
+        const found = await guard(() => search.items({ text: query, sort: "relevance", favoritesOnly: false, limit: HITS }), () => setStatus("failed"));
         if (mine !== latest.current || found === undefined) return;
         setHits(found);
         setStatus("ready");
@@ -51,18 +50,18 @@ export default function QuickAccess({ onClose }: { onClose: () => void }) {
     const rows: Command[] = [];
     for (const item of hits) {
       const keywords = [item.username ?? "", ...item.origins.map(hostOf)].filter(Boolean);
-      const sublabel = item.username ?? (item.origins[0] ? hostOf(item.origins[0]) : kindLabel(item.kind));
+      const sublabel = item.username ?? (item.origins[0] ? hostOf(item.origins[0]) : kindLabel(item.kind, KIND_NAMES));
       const secret = primarySecretField(item);
       if (secret) {
         rows.push({
-          id: `qa-secret:${item.id}`, label: item.title, sublabel, keywords, group: T.copyPassword, kind: kindLabel(item.kind),
+          id: `qa-secret:${item.id}`, label: item.title, sublabel, keywords, group: T.copyPassword, kind: kindLabel(item.kind, KIND_NAMES),
           run: () => void guard(async () => { await copySecret(await vault.reveal(item.id, secret)); toast(T.copied, "success"); }, failed),
         });
       }
       if (item.username) {
         const username = item.username;
         rows.push({
-          id: `qa-user:${item.id}`, label: item.title, sublabel: username, keywords, group: T.copyUsername, kind: kindLabel(item.kind),
+          id: `qa-user:${item.id}`, label: item.title, sublabel: username, keywords, group: T.copyUsername, kind: kindLabel(item.kind, KIND_NAMES),
           run: () => void guard(async () => { await copyText(username); toast(T.copiedPlain, "success"); }, failed),
         });
       }

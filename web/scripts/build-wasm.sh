@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reproducible build of web/pkg (package name `rp-wasm`) from the published crate rightkit-vault-wasm.
-#   inputs : web/wasm/Cargo.toml (exact crate pin) + web/wasm/Cargo.lock (every transitive crate), rust-toolchain.toml
-#            (rustc), WASM_BINDGEN_VERSION below (the CLI, equal to the crate's wasm-bindgen dependency)
+#   inputs : web/wasm/Cargo.toml (exact crate pin) + web/wasm/Cargo.lock (every transitive crate), the repo root's
+#            rust-toolchain.toml (rustc), WASM_BINDGEN_VERSION below (the CLI, equal to the crate's wasm-bindgen dependency)
 #   output : web/pkg/rp_wasm.js, rp_wasm_bg.wasm, *.d.ts, and web/pkg/wasm-build.json (pin and SHA-256, for provenance)
 # Needs: rustup target wasm32-unknown-unknown, and `wasm-bindgen` on PATH at exactly WASM_BINDGEN_VERSION
 #        (install it with --version 0.2.130 --locked). The script checks both and never installs anything.
@@ -9,7 +9,7 @@ set -euo pipefail
 
 WASM_BINDGEN_VERSION="0.2.130"
 CRATE="rightkit-vault-wasm"
-MAX_MEMORY=268435456 # 256 MiB, WASM_HEAP_CEILING_BYTES in src/crypto/wasm.ts; a multiple of 64 KiB
+MAX_MEMORY=268435456 # 256 MiB, WASM_HEAP_CEILING_BYTES in @rightkit/vault-web (src/wasm.ts); a multiple of 64 KiB
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 manifest="$here/wasm/Cargo.toml"

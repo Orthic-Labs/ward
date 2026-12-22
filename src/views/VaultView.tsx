@@ -2,10 +2,9 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button, Checkbox, EmptyState, Input, Notice, PromptDialog, Select } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
-import { kindLabel } from "../lib/items";
-import { scopeFor, searchItems, SEARCH_LIMIT, SORT_KEYS, type SortKey } from "../lib/search";
+import { kindLabel, scopeFor, SEARCH_LIMIT, SORT_KEYS, type SortKey, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { KIND_NAMES, search, vault } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
-import { vault, type Collection, type ItemSummary } from "../lib/vault";
 import GeneratorDialog from "./GeneratorDialog";
 import ItemDetail from "./ItemDetail";
 import ItemForm from "./ItemForm";
@@ -58,7 +57,7 @@ export default function VaultView({ destination, items, collections, onChanged }
     setSearchError("");
     const timer = window.setTimeout(() => {
       void (async () => {
-        const found = await guard(() => searchItems({ text: query, sort, favoritesOnly, ...scopeFor(destination) }), () => setSearchError(L.failed));
+        const found = await guard(() => search.items({ text: query, sort, favoritesOnly, ...scopeFor(destination) }), () => setSearchError(L.failed));
         if (mine !== latest.current || found === undefined) return;
         setHits(found);
       })();
@@ -180,7 +179,7 @@ export default function VaultView({ destination, items, collections, onChanged }
                     <span className="rp-glyph" aria-hidden="true">{item.title.slice(0, 1)}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{item.title}</span>
-                      <span className="rp-muted block truncate text-sm">{item.username ?? kindLabel(item.kind)}</span>
+                      <span className="rp-muted block truncate text-sm">{item.username ?? kindLabel(item.kind, KIND_NAMES)}</span>
                     </span>
                   </button>
                 );

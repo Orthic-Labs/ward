@@ -4,13 +4,14 @@
 import { VaultClient } from "@rightkit/vault-web";
 
 export {
-  LOCK_CHANNEL,
   VaultCallError,
   isLockedError,
   type CommandMap,
   type CommandName,
   type WorkerStatus,
 } from "@rightkit/vault-web";
+
+export { LOCK_CHANNEL } from "./product";
 
 /** Creates the dedicated vault worker. The bundler resolves the script from this module's location. */
 export const createVaultWorker = (): Worker =>

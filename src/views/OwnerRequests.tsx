@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, DescriptionList, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { OWNER_COPY as T } from "../copy/agents";
-import { EngineError } from "../lib/engine";
-import { owner, type OwnerRequest } from "../lib/owner";
+import { EngineError, type OwnerRequest } from "@rightkit/vault-ui";
+import { owner } from "../lib/clients";
 
 /** How often the waiting requests are read while the window is visible. Requests lapse after about two minutes. */
 export const OWNER_POLL_MS = 2_000;

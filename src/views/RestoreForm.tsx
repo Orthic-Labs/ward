@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Button, Field, FormStack, Input, Notice } from "@rightkit/react-shell/react";
-import { EngineError } from "../lib/engine";
+import { EngineError } from "@rightkit/vault-ui";
+import { recovery } from "../lib/clients";
 import { pickFile } from "../lib/files";
-import { recovery } from "../lib/recovery";
 import { recoveryCopy } from "../copy/recovery";
 
 const T = recoveryCopy;

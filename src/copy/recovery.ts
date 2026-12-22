@@ -2,6 +2,11 @@
 // Components take their text from here. Where a refusal has no wording of its own, the engine's message is shown.
 // The lead can set `recovery: recoveryCopy` and `security: securityCopy` in src/copy.ts.
 
+/** A count of items in words: "1 item", "2 items". */
+const itemCount = (n: number): string => (n === 1 ? "1 item" : `${n} items`);
+/** A count of attached files in words: "1 attached file", "0 attached files". */
+const fileCount = (n: number): string => (n === 1 ? "1 attached file" : `${n} attached files`);
+
 export const recoveryCopy = {
   title: "Recovery and backup",
   codeTitle: "Access recovery code",
@@ -88,9 +93,10 @@ export const recoveryCopy = {
     lastFailed: "The last backup did not finish. The message below is from the last try.",
     runNow: "Back up now",
     running: "Backing up…",
-    ran: (items: number, attachments: number) => `Backed up ${items} items and ${attachments} attached files.`,
-    missingFiles: (n: number) => `${n} attached files are missing or changed in the backup folder.`,
-    counts: (items: number, attachments: number) => `${items} items and ${attachments} attached files were read.`,
+    ran: (items: number, attachments: number) => `Backed up ${itemCount(items)} and ${fileCount(attachments)}.`,
+    missingFiles: (n: number) =>
+      n === 1 ? "1 attached file is missing or changed in the backup folder." : `${n} attached files are missing or changed in the backup folder.`,
+    counts: (items: number, attachments: number) => `${itemCount(items)} and ${fileCount(attachments)} were read.`,
     drillTitle: "Restore check",
     drillBody: "Opens a backup file in memory with your master password and Secret Key, the way a restore would, and reads every item and attached file. It changes no item and no backup file. It only records the date of the check on this device.",
     drillFile: "Backup file",

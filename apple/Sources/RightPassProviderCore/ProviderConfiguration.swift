@@ -1,35 +1,13 @@
 import Foundation
+import RightKitVaultProvider
 
-/// Everything that names this app's identity on the device. Every value here is a PLACEHOLDER: replace the team id, the
-/// bundle ids and the group ids with the real ones, and keep them identical to the entitlement files in `apple/App` and
-/// `apple/Extension`. A mismatch fails closed (the extension cannot open the container or read the Keychain item).
-public struct ProviderConfiguration: Sendable {
-    /// The App Group the host app and the extension share. iOS: `group.<bundle prefix>`. macOS: the team id prefixed form.
-    public var appGroupID: String
-    /// The Keychain access group of the root-key item: `<TEAMID>.<shared group name>`, the resolved form of
-    /// `$(AppIdentifierPrefix)<shared group name>` in the `keychain-access-groups` entitlement.
-    public var keychainAccessGroup: String
-    /// Keychain service name of the root-key item.
-    public var rootKeyNamespace: String
-    /// Keychain account name of the root-key item.
-    public var rootKeyAccount: String
-    /// File name of the sealed vault copy inside the App Group container.
-    public var vaultFileName: String
-    public var identityClearPolicy: IdentityClearPolicy
-
-    public init(appGroupID: String, keychainAccessGroup: String, rootKeyNamespace: String, rootKeyAccount: String,
-                vaultFileName: String, identityClearPolicy: IdentityClearPolicy = .onSignOutOnly) {
-        self.appGroupID = appGroupID
-        self.keychainAccessGroup = keychainAccessGroup
-        self.rootKeyNamespace = rootKeyNamespace
-        self.rootKeyAccount = rootKeyAccount
-        self.vaultFileName = vaultFileName
-        self.identityClearPolicy = identityClearPolicy
-    }
-
+/// This app's identity values on the device. Every value here is a PLACEHOLDER: replace the team id, the bundle ids and the
+/// group ids with the real ones, and keep them identical to the entitlement files in `apple/App` and `apple/Extension`.
+/// The rules that use these values are in RightKitVaultProvider (`ProviderConfiguration`).
+public extension ProviderConfiguration {
     /// The team id is the published one (6KLGD3LLKF). The bundle-id part (`com.example.rightpass`) is a placeholder until the
     /// owner sets the real bundle ids; change it here and in the entitlements together.
-    public static let placeholder = ProviderConfiguration(
+    static let placeholder = ProviderConfiguration(
         // macOS group ids are prefixed with the team id; iOS ones are `group.` ids (see the entitlement templates).
         appGroupID: platformGroupID,
         keychainAccessGroup: "6KLGD3LLKF.com.example.rightpass.shared",
@@ -44,26 +22,6 @@ public struct ProviderConfiguration: Sendable {
         #else
         return "group.com.example.rightpass"
         #endif
-    }
-
-    /// The vault copy inside the App Group container, or nil when the container is not available (the entitlement or the
-    /// group id is wrong). Never falls back to another directory: a copy outside the group would not be the one the app wrote.
-    public func vaultFileURL() -> URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)?
-            .appendingPathComponent(vaultFileName, isDirectory: false)
-    }
-}
-
-/// How a request's service (a domain or a URL the system names) becomes the exact origin the vault compares.
-public enum ServiceOrigin {
-    /// `https://host` or `https://host:port`, lower-case; nil for anything that is not an https URL with a host and no
-    /// user-info. Path, query and fragment are dropped, as the vault's own origin parser does.
-    public static func normalize(_ url: String) -> String? {
-        guard let parts = URLComponents(string: url), parts.scheme?.lowercased() == "https",
-              let host = parts.host?.lowercased(), !host.isEmpty, parts.user == nil, parts.password == nil
-        else { return nil }
-        if let port = parts.port, port != 443 { return "https://\(host):\(port)" }
-        return "https://\(host)"
     }
 }
 

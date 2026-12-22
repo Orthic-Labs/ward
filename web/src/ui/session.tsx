@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { startAutoLock, type AutoLock } from "@rightkit/vault-web";
 import { LOCK_CHANNEL, VaultCallError, isLockedError, newVaultClient, type CommandMap, type CommandName } from "../lib/vault-web";
 import { COPY } from "./copy";
 import { clearIfOurs } from "./clipboard";
@@ -44,10 +45,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [account, setAccount] = useState<string | undefined>();
   const [notice, setNotice] = useState("");
-  const last = useRef(Date.now());
-  const channel = useRef<BroadcastChannel | undefined>(undefined);
   const phaseRef = useRef<Phase>("loading");
   phaseRef.current = phase;
+  // The auto-lock controller of this page, started below. It owns the idle clock, the page and tab locks.
+  const autoLock = useRef<AutoLock | undefined>(undefined);
 
   const lockLocal = useCallback((reason = "") => {
     if (phaseRef.current !== "unlocked") return;
@@ -59,13 +60,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setPhase("locked");
   }, [client]);
 
+  // Locks this tab and tells the other tabs to lock too.
   const lock = useCallback((reason = "") => {
-    lockLocal(reason);
-    channel.current?.postMessage("lock");
-  }, [lockLocal]);
+    autoLock.current?.lockEverywhere(reason);
+  }, []);
 
   const call = useCallback(async <C extends CommandName>(command: C, params: CommandMap[C]["params"]) => {
-    last.current = Date.now();
+    autoLock.current?.touch();
     try {
       return await client.call(command, params);
     } catch (error) {
@@ -75,7 +76,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [client, lockLocal]);
 
   const opened = useCallback((id: string | undefined) => {
-    last.current = Date.now();
+    autoLock.current?.touch();
     setAccount(id);
     setNotice("");
     setPhase("unlocked");
@@ -90,33 +91,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     );
   }, [client]);
 
-  // Locks: idle, resume, page hide, back-forward restore, and the other tabs. The broadcast carries the word "lock" only.
+  // Locks: idle, resume, page hide, back-forward restore, and the other tabs.
   useEffect(() => {
-    const touch = () => { last.current = Date.now(); };
-    const expired = () => Date.now() - last.current > AUTO_LOCK_MS;
-    const check = () => { if (phaseRef.current === "unlocked" && expired()) lock(COPY.web.lockedIdle); };
-    const onVisible = () => { if (!document.hidden) check(); };
-    const onPageHide = () => lockLocal();
-    const onPageShow = (e: PageTransitionEvent) => { if (e.persisted) lockLocal(); else check(); };
-    const events = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
-    events.forEach((n) => window.addEventListener(n, touch, { passive: true }));
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("pagehide", onPageHide);
-    window.addEventListener("pageshow", onPageShow);
-    const timer = window.setInterval(check, 15_000);
-    const bc = typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel(LOCK_CHANNEL);
-    if (bc) bc.onmessage = (m: MessageEvent<unknown>) => { if (m.data === "lock") lockLocal(); };
-    channel.current = bc;
+    const auto = startAutoLock({
+      idleMs: AUTO_LOCK_MS,
+      channel: LOCK_CHANNEL,
+      isUnlocked: () => phaseRef.current === "unlocked",
+      lockHere: (reason) => lockLocal(reason),
+      idleReason: COPY.web.lockedIdle,
+    });
+    autoLock.current = auto;
     return () => {
-      events.forEach((n) => window.removeEventListener(n, touch));
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("pagehide", onPageHide);
-      window.removeEventListener("pageshow", onPageShow);
-      window.clearInterval(timer);
-      bc?.close();
-      channel.current = undefined;
+      auto.dispose();
+      autoLock.current = undefined;
     };
-  }, [lock, lockLocal]);
+  }, [lockLocal]);
 
   const value = useMemo<Session>(() => ({ phase, account, notice, call, opened, lock }), [phase, account, notice, call, opened, lock]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

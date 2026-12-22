@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ConfirmDialog, DescriptionList, EmptyState, Notice, SectionTitle } from "@rightkit/react-shell/react";
+import { ONCE_APPROVAL_SECONDS, approveDecision, approveOnceDecision, isOneTimeApproval, isTruncatedExact, receiptOutcome, type AgentGrant, type AgentPrincipal, type AgentReceipt, type ApprovalRequest, type DecideInput } from "@rightkit/vault-ui";
+import { agents } from "../lib/clients";
 import { AGENT_COPY as T } from "../copy/agents";
-import { agents, type AgentGrant, type AgentPrincipal, type AgentReceipt, type ApprovalRequest, type DecideInput } from "../lib/agents";
 import { useVaultGuard } from "../lib/session";
 import PairAgent from "./PairAgent";
 import WorkloadsPanel from "./WorkloadsPanel";
@@ -21,12 +22,6 @@ const USES = [
   { id: "1", label: T.once, uses: 1 },
   { id: "10", label: T.tenUses, uses: 10 },
 ] as const;
-
-/**
- * What an "Approve once" lasts, sent explicitly with the decision. The engine keeps an exact request's approval for ten
- * minutes and ignores a duration on one-time decisions, so this is the window the owner is shown and the engine applies.
- */
-const ONCE_SECONDS = 10 * 60;
 
 const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
 const spanText = (seconds: number) => (seconds % 3600 === 0 ? T.spanHours(seconds / 3600) : T.spanMinutes(Math.max(1, Math.round(seconds / 60))));
@@ -154,9 +149,9 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
   const cardRef = useRef<HTMLElement>(null);
   const name = req.principal.display_name;
   // A one-time request (an exact query and body, or an SSH signature) takes one use; the owner picks no duration.
-  const oneTime = req.once !== undefined || req.operation === "ssh_sign";
+  const oneTime = isOneTimeApproval(req);
   // A truncated exact request must not be approved: the owner would approve text the window did not show in full.
-  const exactIncomplete = req.once !== undefined && !req.once.complete;
+  const exactIncomplete = isTruncatedExact(req);
 
   const send = async (input: Pick<DecideInput, "decision" | "duration_seconds" | "uses">) => {
     setBusy(true);
@@ -166,13 +161,12 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
     if (done) onDecided();
   };
   const approveOnce = () => {
-    if (exactIncomplete) return;
-    void send({ decision: "approve", duration_seconds: ONCE_SECONDS, uses: 1 });
+    const decision = approveOnceDecision(req);
+    if (decision) void send(decision);
   };
   const approve = () => {
-    const pick = USES.find((u) => u.id === uses);
-    if (duration === undefined || !pick) return;
-    void send({ decision: "approve", duration_seconds: duration, uses: pick.uses });
+    const decision = approveDecision(duration, USES.find((u) => u.id === uses)?.uses);
+    if (decision) void send(decision);
   };
   const close = () => { setChoosing(false); window.setTimeout(() => cardRef.current?.querySelector<HTMLButtonElement>("[data-testid='approval-deny']")?.focus(), 0); };
 
@@ -200,7 +194,7 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
           // expires for an SSH signature (the engine creates no grant for either).
           ...(oneTime
             ? [req.once !== undefined
-                ? { label: T.duration, value: T.spanMinutes(ONCE_SECONDS / 60) }
+                ? { label: T.duration, value: T.spanMinutes(ONCE_APPROVAL_SECONDS / 60) }
                 : { label: T.expires, value: leftText(req.expires_at, now) }]
             : [{ label: T.asked, value: req.duration_seconds ? spanText(req.duration_seconds) : <span className="rp-muted">{T.noTarget}</span> }]),
         ]}
@@ -341,11 +335,11 @@ function Principals() {
   );
 }
 
+/** The words for a receipt's outcome. The rule for which outcome it is lives in @rightkit/vault-ui. */
 const resultText = (r: AgentReceipt): { text: string; bad: boolean } => {
-  if (r.decision === "deny" || r.decision === "denied" || r.decision === "denied_by_owner") return { text: T.denied, bad: true };
-  if (r.status === "ok" || r.status === "success" || r.status === "done") return { text: T.done, bad: false };
-  if (r.status === "error" || r.status === "failed") return { text: T.failedResult, bad: true };
-  return { text: r.decision === "approve" || r.decision === "approved" || r.decision === "approved_by_owner" ? T.approved : r.status || r.decision, bad: false };
+  const o = receiptOutcome(r);
+  const text = o.outcome === "denied" ? T.denied : o.outcome === "done" ? T.done : o.outcome === "failed" ? T.failedResult : o.outcome === "approved" ? T.approved : o.detail;
+  return { text, bad: o.bad };
 };
 
 function Activity() {
