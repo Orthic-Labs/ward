@@ -15,6 +15,13 @@ fn main() {
     rightpass_dev::become_dev();
     let mut args = std::env::args().skip(1).peekable();
     if args
+        .next_if(|arg| arg == rightpass_dev::RESTORE_ARG)
+        .is_some()
+    {
+        println!("{}", rightpass_dev::RESTORE_ANSWER);
+        return;
+    }
+    if args
         .next_if(|arg| arg == rightpass_dev::ENGINE_ARG)
         .is_some()
     {

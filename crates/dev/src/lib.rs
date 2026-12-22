@@ -6,6 +6,11 @@ use rightpass_protocol::{run_as, Identity};
 
 /// The first argument that makes the tester executable run as its own engine.
 pub const ENGINE_ARG: &str = "--engine";
+/// The first argument `right-ctl qa close` starts this executable with, to learn that the session left nothing behind.
+pub const RESTORE_ARG: &str = "--qa-restore";
+/// The answer: this copy never opens the installed app's data or keys, so there is nothing of the owner's to put back.
+pub const RESTORE_ANSWER: &str =
+    r#"{"verified":true,"restored":"nothing: this copy has its own data folder and key store"}"#;
 
 const DEV: Identity = Identity {
     app: AppId::new("rightpass")

@@ -16,3 +16,10 @@ src-tauri/gen/
 
 # SwiftPM build and checkout cache
 apple/.build/
+
+# Signed output of `right-release package`, written beside the sealed copy in .right-release/
+/*.dmg
+/*.app.tar.gz
+/*.app.tar.gz.sig
+/*-setup.exe
+/*-setup.exe.sig
