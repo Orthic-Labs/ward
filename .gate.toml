@@ -11,8 +11,8 @@ reads = ["extension", "qa-e2e/extension"]
 [[check]]
 id = "window-behaviour"
 kind = "node"
-cmd = "node qa-e2e/window/run.ts"
-reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "qa-e2e/window", "qa-e2e/extension/harness.ts", "package.json"]
+cmd = "pnpm exec node qa-e2e/window/run.ts"
+reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "qa-e2e/window", "qa-e2e/extension/harness.ts", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
 
 # The tester build carries no bundled helpers: it is its own engine. Without this, Tauri's build step asks for them.
 [workspace.rightpass-dev]
