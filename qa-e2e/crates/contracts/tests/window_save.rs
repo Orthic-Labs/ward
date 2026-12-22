@@ -105,12 +105,12 @@ fn the_windows_save_is_answered_and_a_failed_one_leaves_the_vault_readable() -> 
 
     // A folder where the vault file belongs makes the write fail after its temporary file is written.
     let aside = folder.0.join("aside.rkpv");
-    std::fs::rename(&file, &aside)?;
+    rightkit_fs::publish_file(&file, &aside)?;
     std::fs::create_dir(&file)?;
     put(&mut input, "title", json!("Never saved"))?;
     let refused = call(&vault, command, &input);
     std::fs::remove_dir(&file)?;
-    std::fs::rename(&aside, &file)?;
+    rightkit_fs::publish_file(&aside, &file)?;
 
     let refused = refused.err().ok_or("the save did not fail")?;
     assert_eq!(&json!(refused.code), at(&shared, "/refusedCode")?);
