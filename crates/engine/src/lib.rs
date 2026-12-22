@@ -111,7 +111,8 @@ fn vault_file(data: &Path) -> PathBuf {
 
 /// The vault command set over the vault file under the app data root, its device Secret Key in the OS credential store.
 fn vault_commands(data: &Path, hook: Arc<dyn AgentHook>) -> Result<VaultCommands, String> {
-    let namespace = Namespace::new(credential_namespace_of(VAULT_KEY_PART)).map_err(|e| e.to_string())?;
+    let namespace =
+        Namespace::new(credential_namespace_of(VAULT_KEY_PART)).map_err(|e| e.to_string())?;
     let keys = OsKeyStore::new(Store::open(Config::new(namespace)), VAULT_KEY_ACCOUNT);
     rightpass_protocol::ensure_private_dir(&data.join(VAULT_DIR))?;
     Ok(
@@ -284,12 +285,13 @@ pub fn run() {
             .and_then(|suite| passkeys.start(&suite))
             .unwrap_or_else(|e| exit_with("passkey_start", &e, 1));
         watch_session(Arc::clone(&broker)).unwrap_or_else(|e| exit_with("session_watch", &e, 1));
-        let dispatcher = dispatcher(
-            &data,
-            Some(health.commands(
-                import.commands(workload.commands(sync.commands(broker.command_set()))),
-            )),
-        );
+        let dispatcher =
+            dispatcher(
+                &data,
+                Some(health.commands(
+                    import.commands(workload.commands(sync.commands(broker.command_set()))),
+                )),
+            );
         let served = serve(
             Arc::new(dispatcher),
             io::BufReader::new(io::stdin()),

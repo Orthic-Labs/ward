@@ -19,9 +19,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rightkit_daemon::HostExpectation;
 use rightkit_password_vault::client::{ClientOptions, Outcome, Status, VaultClient};
 use rightkit_password_vault::PasswordOptions;
-use rightpass_protocol::{
-    app_suite, ENGINE_NAME, vault_service, VAULT_CLI_APP as CLI_APP,
-};
+use rightpass_protocol::{app_suite, vault_service, ENGINE_NAME, VAULT_CLI_APP as CLI_APP};
 use serde_json::Value;
 
 /// Printed only if an outcome cannot be serialised, which its field types rule out. It keeps the one-line contract

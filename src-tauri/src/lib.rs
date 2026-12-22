@@ -74,7 +74,8 @@ const DEVICE_ACCOUNT: &str = "device-id";
 
 /// The app's credential store (namespace = bundle identifier): the device identity and the licence record.
 fn credential_store() -> Result<Store, String> {
-    let namespace = Namespace::new(rightpass_protocol::credential_namespace()).map_err(|e| e.to_string())?;
+    let namespace =
+        Namespace::new(rightpass_protocol::credential_namespace()).map_err(|e| e.to_string())?;
     Ok(Store::open(Config::new(namespace)))
 }
 

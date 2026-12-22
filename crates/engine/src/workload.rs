@@ -177,7 +177,9 @@ fn standard_connectors() -> Result<Vec<(String, Vec<String>)>, String> {
 impl WorkloadHost {
     /// `data` is the app data root; the registry lives under `<data>/workload`.
     pub fn new(data: &std::path::Path) -> Result<Arc<WorkloadHost>, String> {
-        let namespace = Namespace::new(rightpass_protocol::credential_namespace_of(CREDENTIAL_PART)).map_err(|e| e.to_string())?;
+        let namespace =
+            Namespace::new(rightpass_protocol::credential_namespace_of(CREDENTIAL_PART))
+                .map_err(|e| e.to_string())?;
         Ok(Arc::new(WorkloadHost {
             dir: data.join("workload"),
             store: Store::open(StoreConfig::new(namespace)),

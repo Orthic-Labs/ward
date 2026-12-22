@@ -30,7 +30,10 @@ mod tests {
         become_dev();
         assert_ne!(DEV.app.dir_name(), INSTALLED.app.dir_name());
         assert_eq!(vault_service(), "rightpass-dev-vault");
-        assert_eq!(credential_namespace_of("vault"), "com.orthiclabs.rightpass-dev.vault");
+        assert_eq!(
+            credential_namespace_of("vault"),
+            "com.orthiclabs.rightpass-dev.vault"
+        );
         let root = app_data_root().map(|dir| dir.display().to_string());
         assert!(root.is_ok_and(|dir| dir.contains("rightpass-dev")));
     }

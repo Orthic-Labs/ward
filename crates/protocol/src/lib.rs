@@ -158,7 +158,10 @@ mod tests {
         assert_eq!(passkey_service(), "rightpass-passkey");
         assert_eq!(browser_service(), "rightpass-browser");
         assert_eq!(credential_namespace(), "com.orthiclabs.rightpass");
-        assert_eq!(credential_namespace_of("vault"), "com.orthiclabs.rightpass.vault");
+        assert_eq!(
+            credential_namespace_of("vault"),
+            "com.orthiclabs.rightpass.vault"
+        );
         assert!(run_as(INSTALLED).is_err());
     }
 }
