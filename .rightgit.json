@@ -30,5 +30,80 @@
   "concurrency": {
     "mainPushes": "queue",
     "reason": "the rendered supersede job trips the actionlint script-size limit of the Class A check; every default-branch commit keeps its own gate result until that render is fixed in RightKit"
+  },
+  "workflows": {
+    "rightpass-extension": {
+      "kind": "custom",
+      "file": "extension.yml",
+      "runsOn": "ubuntu-24.04",
+      "timeoutMinutes": 15,
+      "on": {
+        "workflow_dispatch": true
+      },
+      "steps": [
+        {
+          "name": "Install",
+          "shell": "bash",
+          "workingDirectory": "extension",
+          "run": "pnpm install --frozen-lockfile --ignore-scripts"
+        },
+        {
+          "name": "Typecheck test and build",
+          "shell": "bash",
+          "workingDirectory": "extension",
+          "run": "pnpm run typecheck && pnpm run test && pnpm run build"
+        },
+        {
+          "name": "Check the built extension",
+          "shell": "bash",
+          "workingDirectory": "extension",
+          "run": "bash scripts/check-dist.sh"
+        }
+      ]
+    },
+    "rightpass-web": {
+      "kind": "custom",
+      "file": "web.yml",
+      "runsOn": "ubuntu-24.04",
+      "timeoutMinutes": 45,
+      "on": {
+        "workflow_dispatch": true
+      },
+      "toolchain": {
+        "rust": "1.100.1"
+      },
+      "steps": [
+        {
+          "name": "Install",
+          "shell": "bash",
+          "workingDirectory": "web",
+          "run": "pnpm install --frozen-lockfile --ignore-scripts"
+        },
+        {
+          "name": "Install the pinned wasm tools",
+          "shell": "bash",
+          "run": "rustup target add wasm32-unknown-unknown\ncargo install wasm-bindgen-cli --version 0.2.130 --locked"
+        },
+        {
+          "name": "Build the wasm and the web app",
+          "shell": "bash",
+          "workingDirectory": "web",
+          "run": "VITE_BUILD_COMMIT=\"$RIGHT_GIT_EXPECTED_SHA\" pnpm run build:release"
+        },
+        {
+          "name": "Check the build",
+          "shell": "bash",
+          "workingDirectory": "web",
+          "run": "bash scripts/check-dist.sh"
+        }
+      ],
+      "artifact": {
+        "name": "rightpass-web-{sha}",
+        "path": "web/dist/**",
+        "retentionDays": 14,
+        "ifNoFilesFound": "error",
+        "when": "success"
+      }
+    }
   }
 }

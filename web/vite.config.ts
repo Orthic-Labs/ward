@@ -89,7 +89,7 @@ function headersFile(syncOrigin: string): string {
  * timestamp, so the same inputs give the same file. Nothing is copied from a public directory (`publicDir: false`), so an
  * unlisted file cannot reach dist.
  */
-function integrityPlugin(syncOrigin: string, version: string): Plugin {
+function integrityPlugin(syncOrigin: string, version: string, commit: string): Plugin {
   return {
     name: "rightpass-integrity",
     enforce: "post",
@@ -135,7 +135,7 @@ function integrityPlugin(syncOrigin: string, version: string): Plugin {
           schema: 1,
           app: "rightpass-web",
           version,
-          commit: process.env["RP_BUILD_COMMIT"] ?? process.env["GITHUB_SHA"] ?? "unknown",
+          commit,
           syncOrigin: syncOrigin === "" ? null : syncOrigin,
           csp: headerOnlyCsp(syncOrigin),
           hash: "sha256",
@@ -157,7 +157,7 @@ export default defineConfig(({ mode }) => {
   }
   const pkg = JSON.parse(readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8")) as { version: string };
   return {
-    plugins: [react(), cspPlugin(syncOrigin), integrityPlugin(syncOrigin, pkg.version)],
+    plugins: [react(), cspPlugin(syncOrigin), integrityPlugin(syncOrigin, pkg.version, env["VITE_BUILD_COMMIT"] ?? "unknown")],
     // No public directory: every shipped file is a hashed build output (or the generated _headers) listed in the manifest.
     publicDir: false,
     resolve: {
