@@ -42,7 +42,9 @@ const MAIN_KEYBOARD_STOPS: usize = 40;
 const SEARCH_TEXT: &str = "synthetic site 05000";
 const SEARCH_TITLE: &str = "Synthetic site 05000";
 /// ARIA roles that a person must be able to name when a screen reader reaches them.
-const NAMED_ROLES: [&str; 6] = ["button", "textbox", "checkbox", "combobox", "link", "switch"];
+const NAMED_ROLES: [&str; 6] = [
+    "button", "textbox", "checkbox", "combobox", "link", "switch",
+];
 
 /// The roles of the controls in `nodes` that have no accessible name.
 fn unnamed_controls(nodes: &[Value]) -> Vec<String> {
@@ -84,7 +86,9 @@ fn tab_to(app: &RunningApp, css: &str, stops: usize) -> Step<()> {
     if is_focused(app, css)? {
         return Ok(());
     }
-    Err(format!("keyboard focus never reached {css} in {stops} Tab presses"))
+    Err(format!(
+        "keyboard focus never reached {css} in {stops} Tab presses"
+    ))
 }
 
 /// Creates the vault on a fresh disposable folder, seeds it, searches it and locks it. Returns the folder and the
@@ -149,10 +153,19 @@ fn scale_scenario(sc: &Scenario) -> Step<()> {
     let mut app = must("launch the tester build", DevApp::launch(sc, &target))?;
     must("the owner door reports health", app.assert_healthy())?;
     must("#root has rendered text", app.wait_root_text())?;
-    must("the first-run legal gate, when the folder has none", app.accept_legal_gate_if_shown())?;
-    must("the unlock form to appear", app.wait_present(UNLOCK_PASSWORD))?;
+    must(
+        "the first-run legal gate, when the folder has none",
+        app.accept_legal_gate_if_shown(),
+    )?;
+    must(
+        "the unlock form to appear",
+        app.wait_present(UNLOCK_PASSWORD),
+    )?;
     must("focus the password field", app.press(UNLOCK_PASSWORD))?;
-    must("type the vault password", app.owner().type_text(&master.text, None))?;
+    must(
+        "type the vault password",
+        app.owner().type_text(&master.text, None),
+    )?;
     must("submit the unlock form", app.press(UNLOCK_SUBMIT))?;
     must("the main view to appear", app.wait_present(VAULT_SEARCH))?;
 
@@ -170,7 +183,9 @@ fn scale_scenario(sc: &Scenario) -> Step<()> {
 
     let tree = must("read the accessibility tree", app.owner().ax(None, None))?;
     if tree.truncated {
-        return Err("the accessibility tree was truncated, so the names were not fully read".to_owned());
+        return Err(
+            "the accessibility tree was truncated, so the names were not fully read".to_owned(),
+        );
     }
     let unnamed = unnamed_controls(&tree.nodes);
     if !unnamed.is_empty() {
@@ -196,15 +211,23 @@ fn keyboard_scenario(sc: &Scenario) -> Step<()> {
     let mut app = must("launch the tester build", DevApp::launch(sc, &fresh.target))?;
     must("the owner door reports health", app.assert_healthy())?;
     must("#root has rendered text", app.wait_root_text())?;
-    must("the first-run legal gate, when the folder has none", app.accept_legal_gate_if_shown())?;
-    must("the unlock form to appear", app.wait_present(UNLOCK_PASSWORD))?;
+    must(
+        "the first-run legal gate, when the folder has none",
+        app.accept_legal_gate_if_shown(),
+    )?;
+    must(
+        "the unlock form to appear",
+        app.wait_present(UNLOCK_PASSWORD),
+    )?;
 
     must("focus the password field", app.press(UNLOCK_PASSWORD))?;
     tab_to(&app, UNLOCK_SUBMIT, UNLOCK_KEYBOARD_STOPS)?;
 
     let tree = must("read the accessibility tree", app.owner().ax(None, None))?;
     if tree.truncated {
-        return Err("the accessibility tree was truncated, so the names were not fully read".to_owned());
+        return Err(
+            "the accessibility tree was truncated, so the names were not fully read".to_owned(),
+        );
     }
     let unnamed = unnamed_controls(&tree.nodes);
     if !unnamed.is_empty() {
@@ -249,7 +272,11 @@ fn the_synthetic_set_holds_ten_thousand_distinct_items_with_reserved_addresses()
     assert_eq!(titles.len(), synthetic::COUNT, "every title is distinct");
 
     let passwords: HashSet<&str> = items.iter().map(|item| item.password.as_str()).collect();
-    assert_eq!(passwords.len(), synthetic::COUNT, "every password is distinct");
+    assert_eq!(
+        passwords.len(),
+        synthetic::COUNT,
+        "every password is distinct"
+    );
 
     assert!(
         items

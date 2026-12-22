@@ -121,7 +121,9 @@ pub fn prove(engine: &EngineTarget, target: &Disposable, tracker: &Tracker) -> S
         .json
         .get("app_data")
         .and_then(Value::as_str)
-        .ok_or_else(|| "BLOCKED: the engine's doctor names no data root; nothing was written".to_owned())?;
+        .ok_or_else(|| {
+            "BLOCKED: the engine's doctor names no data root; nothing was written".to_owned()
+        })?;
     let root = canonical(target.root())?;
     let data = canonical(Path::new(reported))?;
     if !data.starts_with(&root) {

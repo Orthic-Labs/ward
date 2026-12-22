@@ -32,8 +32,16 @@ pub fn open_fresh(sc: &Scenario, label: &str) -> Step<Fresh> {
 /// Makes the vault on `fresh` under `password`, locks it and stops the engine. Returns the Emergency Kit Secret Key
 /// the engine answered with; the caller must not print it.
 pub fn locked_vault(sc: &Scenario, fresh: &Fresh, password: &str) -> Step<String> {
-    let mut engine = Engine::start(&fresh.engine, fresh.target.env(), sc.tracker(), &fresh.spill)?;
-    let kit = must("create the vault in the disposable folder", engine.create_vault(password))?;
+    let mut engine = Engine::start(
+        &fresh.engine,
+        fresh.target.env(),
+        sc.tracker(),
+        &fresh.spill,
+    )?;
+    let kit = must(
+        "create the vault in the disposable folder",
+        engine.create_vault(password),
+    )?;
     must("lock the vault", engine.lock())?;
     must("stop the engine", engine.stop())?;
     Ok(kit)

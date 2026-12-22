@@ -54,19 +54,25 @@ fn clipboard_text() -> Step<String> {
 /// Puts `value` on the macOS pasteboard.
 #[cfg(target_os = "macos")]
 fn write_clipboard(value: &str) -> Step<()> {
-    rightkit_qa::desktop_mac::copy_clipboard(value).map_err(|error| format!("write the clipboard: {error}"))
+    rightkit_qa::desktop_mac::copy_clipboard(value)
+        .map_err(|error| format!("write the clipboard: {error}"))
 }
 
 #[cfg(not(target_os = "macos"))]
 fn write_clipboard(_value: &str) -> Step<()> {
-    Err("BLOCKED: the clipboard is wired for macOS only; this journey cannot cover Windows yet".to_owned())
+    Err(
+        "BLOCKED: the clipboard is wired for macOS only; this journey cannot cover Windows yet"
+            .to_owned(),
+    )
 }
 
 /// Writes the probe and reads it back. A read that does not return the probe stops the journey before the copy chord.
 fn clipboard_round_trip() -> Step<()> {
     write_clipboard(CLIPBOARD_PROBE)?;
     if clipboard_text()? != CLIPBOARD_PROBE {
-        return Err("the clipboard probe did not read back, so the clipboard check cannot run".to_owned());
+        return Err(
+            "the clipboard probe did not read back, so the clipboard check cannot run".to_owned(),
+        );
     }
     Ok(())
 }
@@ -88,7 +94,9 @@ fn window_values(app: &DevApp) -> Step<Vec<String>> {
     let mut values = Vec::with_capacity(reply.matches.len() * 3);
     for found in &reply.matches {
         if found.truncated {
-            return Err("an element's text was truncated, so the window was not fully read".to_owned());
+            return Err(
+                "an element's text was truncated, so the window was not fully read".to_owned(),
+            );
         }
         values.push(found.text.clone());
         values.push(found.attrs.to_string());
@@ -112,7 +120,9 @@ fn scan_surface(surface: &str, path: &Path, canaries: &[&Canary]) -> Step<()> {
             canary::scan_tree(path, found),
         )?;
         if scan.files == 0 {
-            return Err(format!("the {surface} holds no files, so nothing was searched"));
+            return Err(format!(
+                "the {surface} holds no files, so nothing was searched"
+            ));
         }
         if scan.skipped_links > 0 {
             return Err(format!(
@@ -149,8 +159,14 @@ fn typed_secret_journey(
     let mut app = must("launch the app", DevApp::launch(sc, &fresh.target))?;
     must("the owner door reports health", app.assert_healthy())?;
     must("#root has rendered text", app.wait_root_text())?;
-    must("the first-run legal gate, when the folder has none", app.accept_legal_gate_if_shown())?;
-    must("the unlock form to appear", app.wait_present(UNLOCK_PASSWORD))?;
+    must(
+        "the first-run legal gate, when the folder has none",
+        app.accept_legal_gate_if_shown(),
+    )?;
+    must(
+        "the unlock form to appear",
+        app.wait_present(UNLOCK_PASSWORD),
+    )?;
 
     must("focus the password field", app.press(UNLOCK_PASSWORD))?;
     must(
@@ -225,7 +241,9 @@ fn typed_secret_on_fresh_vault(sc: &Scenario) -> Step<()> {
     let password = Canary::new("vault");
     let kit = locked_vault(sc, &fresh, &password.text)?;
     if kit.trim().is_empty() {
-        return Err("vault.create answered an empty Secret Key, so it cannot be searched for".to_owned());
+        return Err(
+            "vault.create answered an empty Secret Key, so it cannot be searched for".to_owned(),
+        );
     }
     let kit_canary = Canary::from_text(&kit);
     drop(kit);
@@ -242,7 +260,8 @@ fn canary_scenario(sc: &Scenario) -> Step<()> {
 }
 
 #[test]
-fn a_typed_secret_never_reaches_the_window_the_accessibility_tree_the_clipboard_the_log_or_the_data() {
+fn a_typed_secret_never_reaches_the_window_the_accessibility_tree_the_clipboard_the_log_or_the_data(
+) {
     harness()
         .expect("the QA harness")
         .scenario("journey J-004", "fast", &[PLATFORM], |sc: &Scenario| {

@@ -87,8 +87,8 @@ fn walk(path: &Path, canary: &Canary, scan: &mut Scan) -> Result<(), String> {
         return Ok(());
     }
     if meta.is_dir() {
-        let entries = std::fs::read_dir(path)
-            .map_err(|error| format!("list {}: {error}", path.display()))?;
+        let entries =
+            std::fs::read_dir(path).map_err(|error| format!("list {}: {error}", path.display()))?;
         for entry in entries {
             let entry = entry.map_err(|error| format!("list {}: {error}", path.display()))?;
             walk(&entry.path(), canary, scan)?;
