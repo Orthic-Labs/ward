@@ -2,6 +2,9 @@
 <resources>
     <!-- The activities the system launches have no screen of their own: BiometricPrompt and a dialog are all the person
          sees, over whatever they were doing. -->
+    <!-- The launcher screen: a plain window, no action bar (the screen draws its own title). -->
+    <style name="Theme.RightPass" parent="Theme.AppCompat.DayNight.NoActionBar" />
+
     <style name="Theme.RightPass.Prompt" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

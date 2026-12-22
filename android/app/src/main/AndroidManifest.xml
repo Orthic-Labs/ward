@@ -6,8 +6,9 @@
   BIND_ACCESSIBILITY_SERVICE, no overlay permission, no usage-stats or package-query-all permission. Fill is by the two OS
   services below and nothing else. `verifyNoAccessibilityService` in app/build.gradle.kts fails the build if that changes.
 
-  There is no launcher activity here: the main app (Compose UI, setup, enrolment of device unlock) is another work order
-  (W1-05) and adds its own activity to this manifest. Until then the services answer "RightPass is not set up".
+  The launcher (MainActivity) turns device unlock on and off after a biometric change, unlocks and locks it, and shows a
+  searchable list of cards and addresses. Until the vault is set up on the device the services answer "RightPass is not
+  set up". Vault creation and sync are not in this app yet (android/README.md).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -25,6 +26,18 @@
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         tools:targetApi="34">
+
+        <!-- The launcher: device unlock (enrol, unlock, lock, re-enrol) and the searchable list. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.RightPass">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <!-- Credential Manager provider (Android 14+). The system binds it with BIND_CREDENTIAL_PROVIDER_SERVICE, which only
              the system holds. -->

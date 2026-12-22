@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { check } from "./harness.ts";
-import { banner, FRESH_MS, guard, INITIAL, mustPurge, next, parseReply, unchanged } from "../src/lockdown.ts";
-import type { LockState, Operation } from "../src/lockdown.ts";
+import { banner, FRESH_MS, guard, INITIAL, mustPurge, next, parseReply, unchanged } from "@rightkit/vault-extension-core";
+import type { LockState, Operation } from "@rightkit/vault-extension-core";
 
 const OPEN = { locked: false, agent_sessions: 0, epoch: 4 };
 const LOCKED = { locked: true, agent_sessions: 1, epoch: 5 };

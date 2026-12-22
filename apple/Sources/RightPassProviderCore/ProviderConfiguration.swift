@@ -27,11 +27,12 @@ public struct ProviderConfiguration: Sendable {
         self.identityClearPolicy = identityClearPolicy
     }
 
-    /// Synthetic values. Not usable on a device until replaced.
+    /// The team id is the published one (6KLGD3LLKF). The bundle-id part (`com.example.rightpass`) is a placeholder until the
+    /// owner sets the real bundle ids; change it here and in the entitlements together.
     public static let placeholder = ProviderConfiguration(
         // macOS group ids are prefixed with the team id; iOS ones are `group.` ids (see the entitlement templates).
         appGroupID: platformGroupID,
-        keychainAccessGroup: "TEAMID1234.com.example.rightpass.shared",
+        keychainAccessGroup: "6KLGD3LLKF.com.example.rightpass.shared",
         rootKeyNamespace: "com.example.rightpass.autofill",
         rootKeyAccount: "vault-root-key",
         vaultFileName: "autofill-vault.rpv"
@@ -39,7 +40,7 @@ public struct ProviderConfiguration: Sendable {
 
     private static var platformGroupID: String {
         #if os(macOS)
-        return "TEAMID1234.group.com.example.rightpass"
+        return "6KLGD3LLKF.group.com.example.rightpass"
         #else
         return "group.com.example.rightpass"
         #endif

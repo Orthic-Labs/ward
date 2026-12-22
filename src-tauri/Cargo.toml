@@ -24,6 +24,7 @@ tauri = { version = "2", features = ["protocol-asset"] }
 serde_json = "1"
 
 # Tauri plugin crates: exact, equal to their npm counterparts (@tauri-apps/plugin-*).
+tauri-plugin-dialog = "=2.8.4"
 tauri-plugin-os = "=2.4.0"
 tauri-plugin-process = "=2.4.0"
 tauri-plugin-updater = "=2.14.1"
@@ -34,7 +35,7 @@ tauri-plugin-updater = "=2.14.1"
 # M1 window host: rightkit-tauri-shell hosts the window (hardened webview, window state, single instance, watchdog). `logs`
 # registers the renderer log commands @rightkit/logs invokes (M15); `license` (with `host-services`) registers the settings,
 # legal-receipt and licence commands under one caller policy (src/services.rs). Its default `wv2-0_39` matches Tauri 2.12.
-rightkit-tauri-shell = { version = "=0.8.15", features = ["logs", "license"] }
+rightkit-tauri-shell = { version = "=0.8.15", features = ["logs", "license", "dialog"] }
 # M1 device identity (rightkit-device `credentials` keeps it in the OS credential store, M11).
 rightkit-device = { version = "=0.5.3", features = ["credentials"] }
 rightkit-credentials = "=0.5.14"

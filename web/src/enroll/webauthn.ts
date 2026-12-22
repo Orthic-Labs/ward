@@ -107,37 +107,3 @@ export async function assertPrf(credentialId: string, prfSaltHex: string): Promi
     return out;
   });
 }
-
-/** Sign-in with an independent authenticator (recovery path). No extensions. Returns only the public response fields. */
-export async function assertForSignIn(challengeHex: string, credentialIds: readonly string[]): Promise<{ challenge: string; assertion: Record<string, string> }> {
-  if (!webauthnAvailable()) throw new EnrollError("unsupported");
-  const challenge = b64url(unhex(challengeHex));
-  return ceremony(async (signal) => {
-    const got = await navigator.credentials.get({
-      signal,
-      publicKey: {
-        challenge: buf(unb64url(challenge)),
-        rpId: location.hostname,
-        allowCredentials: credentialIds.map((id) => ({ type: "public-key" as const, id: buf(unb64url(id)) })),
-        userVerification: "required",
-        timeout: CEREMONY_TIMEOUT_MS,
-      },
-    });
-    if (!(got instanceof PublicKeyCredential) || !(got.response instanceof AuthenticatorAssertionResponse)) throw new EnrollError("unsupported");
-    const id = b64url(new Uint8Array(got.rawId));
-    if (credentialIds.length > 0 && !credentialIds.includes(id)) throw new EnrollError("unsupported");
-    checkClientData(got.response.clientDataJSON, "webauthn.get", challenge);
-    checkFlags(got.response.authenticatorData);
-    const r = got.response;
-    return {
-      challenge: challengeHex,
-      assertion: {
-        id,
-        clientDataJSON: b64url(new Uint8Array(r.clientDataJSON)),
-        authenticatorData: b64url(new Uint8Array(r.authenticatorData)),
-        signature: b64url(new Uint8Array(r.signature)),
-        ...(r.userHandle ? { userHandle: b64url(new Uint8Array(r.userHandle)) } : {}),
-      },
-    };
-  });
-}

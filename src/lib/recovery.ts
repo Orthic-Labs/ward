@@ -1,4 +1,4 @@
-// Recovery and backup, as the engine serves them (`vault.recovery.*` and `vault.backup.*`, window-only). This file only
+// Recovery and backup, as the engine serves them (`vault.recovery.*`, `vault.backup.*`, window-only). This file only
 // names the calls and their shapes. The access recovery code and the Secret Key cross it as the answer to one call each,
 // to be shown for a moment (the kit, on Reveal) or until the person has written them down (the code), and then dropped.
 import { engineCall } from "./engine";
@@ -41,7 +41,37 @@ export interface IssuedCode {
 }
 
 export interface BackupWritten { path: string; bytes: number; account: string; created_at: number }
-export interface BackupRestored { restored: boolean; account: string; generation: number; unlocked: boolean }
+
+/**
+ * A restore turns sync off and gives this device a new identity. `old_sync_state` is set when this device had sync state
+ * before the restore: it was moved aside on this device, not deleted. Its path is not shown.
+ */
+export interface BackupRestored {
+  restored: boolean;
+  account: string;
+  generation: number;
+  unlocked: boolean;
+  old_sync_state: string | null;
+}
+
+/** `vault.backup.status`: the automatic backup settings and its record. Unix seconds; ages in seconds. */
+export interface BackupStatus {
+  configured: boolean;
+  folder: string | null;
+  every_hours: number | null;
+  keep: number | null;
+  last_at: number | null;
+  last_age_secs: number | null;
+  last_error: string | null;
+  last_drill_at: number | null;
+  due: boolean;
+}
+
+/** What a backup was found to hold. `attachments_missing` counts attached files that are absent or altered. */
+export interface BackupCounts { items: number; attachments: number; attachments_missing: number }
+
+/** `vault.backup.run`: the counts, and the name of the file written in the backup folder. */
+export interface BackupRun extends BackupCounts { file: string }
 
 export const recovery = {
   status: () => engineCall<RecoveryStatus>("vault.recovery.status"),
@@ -49,6 +79,20 @@ export const recovery = {
   setup: () => engineCall<IssuedCode>("vault.recovery.setup"),
   rotate: () => engineCall<IssuedCode>("vault.recovery.rotate"),
   exportBackup: (path: string, overwrite = false) => engineCall<BackupWritten>("vault.backup.export", { path, overwrite }),
-  /** Into an empty vault slot only. A wrong password or Secret Key writes nothing. */
+  /** Into an empty vault slot only. A wrong password or Secret Key writes nothing. Sync is off afterwards. */
   restoreBackup: (path: string, password: string, secretKey: string) => engineCall<BackupRestored>("vault.backup.restore", { path, password, secret_key_kit: secretKey }),
+};
+
+export const backup = {
+  status: () => engineCall<BackupStatus>("vault.backup.status"),
+  /**
+   * An empty `folder` turns automatic backups off. `every_hours` and `keep` are left to the engine's usual values when
+   * null. The engine checks the ranges and refuses a folder that is not a full path.
+   */
+  configure: (folder: string, everyHours: number | null, keep: number | null) =>
+    engineCall<BackupStatus>("vault.backup.configure", { folder, every_hours: everyHours, keep }),
+  run: () => engineCall<BackupRun>("vault.backup.run"),
+  /** A full restore in memory with the password and Secret Key. Writes nothing; records the check on success. */
+  drill: (path: string, password: string, secretKey: string) =>
+    engineCall<BackupCounts>("vault.backup.drill", { path, password, secret_key_kit: secretKey }),
 };

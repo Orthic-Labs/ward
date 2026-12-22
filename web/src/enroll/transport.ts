@@ -155,21 +155,7 @@ export async function recoverySession(account: string, lookup: string, c: Challe
   return asSession(status, json);
 }
 
-export async function webauthnChallenge(account: string): Promise<Challenge & { credentialIds: string[] }> {
-  if (!isName(account)) throw new EnrollError("invalid");
-  const { status, json } = await send({ method: "POST", path: "/v2/recovery/webauthn/challenge", body: { account } });
-  if (status !== 200) throw new EnrollError("relay");
-  const c = asChallenge(json);
-  const ids = (json as Record<string, unknown>)["credentialIds"];
-  if (!Array.isArray(ids) || ids.length > 32 || !ids.every((x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,1024}$/.test(x))) throw new EnrollError("relay");
-  return { ...c, credentialIds: ids as string[] };
-}
 
-/** `assertion` is the public WebAuthn response: ids and signature, all base64url. Nothing secret. */
-export async function webauthnSession(account: string, challenge: string, assertion: Record<string, string>): Promise<RecoverySession> {
-  const { status, json } = await send({ method: "POST", path: "/v2/recovery/webauthn/session", body: { account, challenge, assertion } });
-  return asSession(status, json);
-}
 
 export async function recoveryBundle(token: string): Promise<string> {
   const { status, json } = await send({ method: "GET", path: "/v2/recovery/bundle", auth: `Bearer ${token}` });

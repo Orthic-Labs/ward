@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@rightkit/react-shell/react";
-import { COPY } from "../copy";
+import { DETAIL } from "../copy/detail";
 import { copySecret } from "../lib/clipboard";
+import { totpCode } from "../lib/records";
 import { useVaultGuard } from "../lib/session";
-import { vault, type TotpCode } from "../lib/vault";
+import type { TotpCode } from "../lib/vault";
 
-const T = COPY.vault;
+const T = DETAIL;
 
 function formatCode(code: string): string {
   if (code.length === 6) return `${code.slice(0, 3)} ${code.slice(3)}`;
@@ -14,42 +15,48 @@ function formatCode(code: string): string {
 }
 
 /**
- * Live RFC 6238 TOTP row (RP-C21). The seed never leaves the engine: only the time-limited
- * code and remaining validity seconds cross the IPC boundary, and copying uses concealed clipboard.
+ * Live RFC 6238 TOTP row. The seed never leaves the engine: only the time-limited code and remaining validity seconds
+ * cross the IPC boundary, and copying uses concealed clipboard. A refresh that fails clears the code, so an expired
+ * code is never shown as current. A row whose first read fails is not shown at all.
  */
 export default function TotpRow({ id }: { id: string }) {
   const guard = useVaultGuard();
   const [totp, setTotp] = useState<TotpCode | undefined>();
+  const [loaded, setLoaded] = useState<"pending" | "ok" | "none">("pending");
   const [remaining, setRemaining] = useState(0);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
     setError("");
-    const next = await guard(() => vault.totp(id), () => setError(T.totpUnavailable));
+    const next = await guard(() => totpCode(id), () => setError(T.totpUnavailable));
     if (next) {
       setTotp(next);
-      setRemaining(next.valid_for_seconds);
+      setRemaining(Math.max(1, next.valid_for_seconds));
+      setLoaded("ok");
+      return;
     }
+    setTotp(undefined);
+    setRemaining(0);
+    setLoaded((prev) => (prev === "ok" ? "ok" : "none"));
   }, [guard, id]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
+  // Counts the code down while it is shown; the refresh below replaces it when the count ends.
   useEffect(() => {
     if (!totp) return;
     const timer = window.setInterval(() => {
-      setRemaining((prev) => {
-        if (prev <= 1) {
-          void refresh();
-          return totp.period;
-        }
-        return prev - 1;
-      });
+      setRemaining((prev) => Math.max(0, prev - 1));
     }, 1_000);
     return () => window.clearInterval(timer);
-  }, [totp, refresh]);
+  }, [totp]);
+
+  useEffect(() => {
+    if (totp && remaining === 0) void refresh();
+  }, [totp, remaining, refresh]);
 
   const copy = async () => {
     if (!totp) return;
@@ -60,6 +67,8 @@ export default function TotpRow({ id }: { id: string }) {
       setNote(e instanceof Error ? e.message : String(e));
     }
   };
+
+  if (loaded === "none") return null;
 
   return (
     <div className="rp-line flex items-center gap-3 px-4 py-3" data-testid="totp-row">

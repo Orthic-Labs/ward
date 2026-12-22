@@ -4,8 +4,8 @@ import { engineCall } from "./engine";
 
 export { EngineError as VaultError, isLocked } from "./engine";
 
-export type ItemKind = "login" | "passkey" | "api_credential" | "ssh_key" | "card" | "note" | "identity";
-export const ITEM_KINDS: readonly ItemKind[] = ["login", "passkey", "api_credential", "ssh_key", "card", "note", "identity"];
+export type ItemKind = "login" | "passkey" | "api_credential" | "ssh_key" | "card" | "note" | "identity" | "password" | "record";
+export const ITEM_KINDS: readonly ItemKind[] = ["login", "passkey", "api_credential", "ssh_key", "card", "note", "identity", "password", "record"];
 
 export type DeviceUnlockState = "unsupported" | "available" | "enrolled" | "invalidated" | "unavailable";
 export interface DeviceUnlockStatus {
@@ -22,6 +22,9 @@ export interface VaultStatus {
 }
 export interface Collection { id: string; name: string; items: number }
 
+/** How an item is filed. Members this version does not know travel back unchanged. */
+export interface ItemMeta { template?: string; favorite?: boolean; tags?: string[]; folder?: string; [other: string]: unknown }
+
 /** An item as listed: everything except its secrets. `secret_fields` only names them; `vault.reveal` returns one value. */
 export interface ItemSummary {
   id: string;
@@ -32,6 +35,11 @@ export interface ItemSummary {
   origins: string[];
   fields: Record<string, string>;
   secret_fields: string[];
+  /** The names in `secret_fields` that are not shown as plain rows (files, recovery codes, one-time code seeds). */
+  hidden_fields: string[];
+  /** Which code commands the item can answer. */
+  codes: { totp: boolean; hotp: boolean; recovery: boolean };
+  meta: ItemMeta;
   revision: number;
   updated_at: number;
 }
@@ -45,6 +53,7 @@ export interface ItemDraft {
   origins: string[];
   fields: Record<string, string>;
   secrets: Record<string, string>;
+  meta?: ItemMeta;
   /** Existing stored secret field names to carry over inside the engine without revealing to JS (RP-C06). */
   keep_secrets?: readonly string[];
   /** Expected revision for optimistic compare-and-swap on edit (RP-C06). */

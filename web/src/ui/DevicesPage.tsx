@@ -1,5 +1,6 @@
 import { COPY } from "./copy";
 import PrfPanel from "../enroll/PrfPanel";
+import SyncPanel from "./SyncPanel";
 import { useSession } from "./session";
 
 /**
@@ -15,8 +16,8 @@ export default function DevicesPage() {
       <div className="rp-panel rp-stack">
         <div><div className="rp-muted rp-small">{COPY.web.thisBrowser}</div><div>{COPY.web.sessionNote}</div></div>
         {account ? <div><div className="rp-muted rp-small">{COPY.web.accountId}</div><div className="rp-mono rp-break">{account}</div></div> : null}
-        <div><div className="rp-muted rp-small">{COPY.web.sync}</div><div>{COPY.web.syncNotConfigured}. {COPY.web.syncOff}</div></div>
       </div>
+      <SyncPanel />
       <PrfPanel />
     </section>
   );

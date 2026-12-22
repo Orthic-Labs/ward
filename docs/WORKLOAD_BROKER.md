@@ -7,15 +7,19 @@ generated on that machine and the credentials the owner chose to share with it, 
 desktop's local broker. An agent there can use a credential through a typed action and can never read it: `vault.agent.call`
 runs the connector inside the broker, so the secret never leaves the process.
 
-Nothing in this document has been built or run yet. The code is in `crates/workload-broker` (the broker and the shared
-library) and `crates/engine/src/workload.rs` (the owner's side); the interface is in `src/views/WorkloadsPanel.tsx`.
+Nothing in this document has been built or run yet. The broker and the shared library are in the RightKit crate
+`rightkit-vault-workload` (`broker/`, `credential.rs`, `revocation.rs`, `seal.rs`, `signed.rs`, `package.rs`, `oidc.rs`, and
+`owner.rs` for the owner's side). The app's `crates/workload-broker` is only the `rp-broker` command line over that crate
+(`crates/workload-broker/src/main.rs`). The app's engine mounts the owner side as `rightkit_vault_workload::owner::WorkloadHost`
+(`crates/engine/src/lib.rs:222`). The interface is in `src/views/WorkloadsPanel.tsx`. A review of this document against source,
+made on 2026-12-22 without building anything, is in `docs/security-review/`; it is not an independent review.
 
 ## What is decided, and why
 
 | Question | Decision | Why |
 | --- | --- | --- |
 | Is the machine a roster device? | No. A workload is a separate identity with its own credential. | Every roster device receives the account root key and the collection keys (`rightkit-vault-sync` key wraps, and the enrollment bundle seals the root key). `04_Agent_Access.md` section 11: "no personal key leaves the owner's devices". A workload that is revoked cannot give a key back, and a roster entry is permanent and visible to every device. The credential here is signed, expiring and revocable on its own terms. |
-| What is reused from device pairing? | The `rk-pair/1` short-code ceremony (`ApproverSession`, `NewDeviceSession`) and the Ed25519 plus X25519 key pair type (`DeviceKeys`). | The ceremony authenticates keys and nothing else: it adds no roster entry and shares no key. The pairing account name is `rightpass-workload`, which no roster account can have, so a request made for one purpose is refused by the other. |
+| What is reused from device pairing? | The `rk-pair/1` short-code ceremony (`ApproverSession`, `NewDeviceSession`) and the Ed25519 plus X25519 key pair type (`DeviceKeys`). | The ceremony authenticates keys and nothing else: it adds no roster entry and shares no key. The pairing account name is `rightpass-workload` (`RK/rightkit-vault-workload/src/lib.rs:38`), which no roster account can have, so a request made for one purpose is refused by the other. |
 | Where does the workload's key come from? | `rp-broker enroll` generates it on the machine (two random 32-byte seeds). | It is never derived from the owner's vault, Secret Key or any roster key (`02_Architecture.md`: an agent vault's key never derives from the personal root). |
 | What does the machine receive? | A signed credential and individual shares: single secrets the owner named, each sealed to the machine's own X25519 key. | The least that makes an agent useful. No vault key, no item key, no collection key. |
 | How do the shares reach the machine? | In the enrollment package, carried by the owner, as the last of four pasted messages. Not through the sync worker and not as a new record type. | It adds no server surface, no network client, and no account token on the workload. Giving the machine the sync bearer token would let a compromised workload delete or roll back the owner's ciphertext. The worker's record store is not visible from this repository, so a client for it would be written blind. A later release can add a worker route; the package format does not change. |
@@ -44,7 +48,7 @@ change to a published crate and is not made here.
 | Asset | Threat | What stops it | What does not |
 | --- | --- | --- | --- |
 | The owner's vault keys | A compromised workload | They never leave the owner's devices. The machine holds none and no method wraps one to it. | Nothing to stop: there is nothing to steal. |
-| A shared credential | An agent or prompt injection reads it | Agents have no read method. The connector runs in the broker, the response is allow-listed and redacted and searched for the secret before it leaves. | A shared credential sits decrypted in the broker's memory and in its vault file, under a key derived from the key file. Anything that can read the key file and the vault can read it. Rotate upstream credentials after a revoke. |
+| A shared credential | An agent or prompt injection reads it | Agents have no read method. The connector runs in the broker, the response is allow-listed and redacted and searched for the secret before it leaves. | A shared credential is decrypted in the broker's memory while it is used. The vault file holds it sealed; the vault key is wrapped under a key derived from the workload's encryption seed (`RK/rightkit-vault-workload/src/broker/mod.rs:178` writes the wrapped key; `:816` derives the wrap key from `enc_seed`). Anything that can read the key file and the vault file can recover it. Rotate upstream credentials after a revoke. |
 | A shared credential | A copy of the vault file or the package | The vault is sealed under a key derived from the workload's seed; the package holds ciphertext sealed to the workload's key. | The key file. Protect it (below). |
 | The credential | Forgery or substitution on the way | Ed25519 signature checked against the owner key pinned at enrollment; each share's SHA-256 is inside the signed credential, so a blob that opens (anyone can seal to a public key) is still refused if it is not the owner's. | A package that is not delivered at all. |
 | Enrollment | A person in the middle of the copy and paste | The six-digit short code is bound to the machine's keys and the owner's issuer id, with commit and reveal, so keys cannot be swapped without the codes differing. Three wrong codes end it. | Someone who can show the owner a matching code on a screen the owner trusts. |
@@ -78,13 +82,15 @@ verifier compares it with the key it pinned.
 ```text
 id                    wl_ + 32 hex: the revocation id
 label                 the owner's name for the machine
-workload              the machine's device id (SHA-256 of both public keys, first 16 bytes), and its two public keys
+workload              the machine's device id (first 16 bytes of SHA-256 of Enc("rightkit-vault-sync/device-id/1", sign key, enc key);
+                      `RK/rightkit-vault-sync/src/identity.rs:18-24`), and its two public keys
 issuer                the owner issuer's device id
 issued_at, expires_at Unix seconds; at most 90 days apart
 offline_grace_secs    at most 24 hours
 principals[]          { name, harness, executable (absolute), user?,
                         aliases[]  { alias, connector, share, secret_field },
-                        grants[]   { alias, operation, uses } }       at most 8 agents, 16 grants each
+                        grants[]   { alias, operation, uses } }       at most 8 agents, 16 aliases and 16 grants each
+                                                                      (`RK/rightkit-vault-workload/src/credential.rs:43-45, 209`)
 shares[]              { id, sealed_sha256 }                           at most 32
 ```
 
@@ -97,7 +103,8 @@ credential id, share id, workload device id)`. The plaintext is `{"field", "valu
 `seq` only rises; a broker refuses a list below the one it holds.
 
 **The owner's issuer key** is a random Ed25519 and X25519 pair in the operating system credential store of the desktop
-(`com.orthiclabs.rightpass.workload`, account `issuer-keys`). It signs credentials and revocation lists and nothing else. If
+(`com.orthiclabs.rightpass.workload`, account `issuer-keys`; the namespace is `credential_namespace()` plus `.workload`,
+`crates/protocol/src/lib.rs:58-65`, and the account is `ISSUER_ACCOUNT` at `RK/rightkit-vault-workload/src/owner.rs:73`). It signs credentials and revocation lists and nothing else. If
 it is lost, existing credentials still verify on the machines that pinned it and run until they expire, and no further
 revocation can be signed for them.
 
@@ -124,9 +131,9 @@ also how a credential is renewed.
 
 ## What the broker serves
 
-The same nine agent methods as the desktop broker (`vault.agent.hello`, `services`, `call`, `request`, `request.status`,
+The same nine agent methods as the desktop broker (`RK/rightkit-password-vault/src/engine.rs:280-290`; `vault.agent.hello`, `services`, `call`, `request`, `request.status`,
 `request.cancel`, `receipt`, `browser_login`, `ssh_sign`), from `rightkit-vault-agent` over an agent-only vault file. The window
-methods (`approvals`, `decide`, `principals`, `pair`, `revoke`, `receipts`) are not served: no endpoint on the machine reaches
+methods (`approvals`, `decide`, `principals`, `pair`, `revoke`, `receipts`, `grants`, `halt`, `resume`; `RK/rightkit-password-vault/src/engine.rs:293-303`) are not served: no endpoint on the machine reaches
 them. The broker uses them in its own process, with the owner's credential as the authority, to pair the agents the credential
 names and to renew their standing grants.
 
@@ -139,13 +146,13 @@ decides every call. A budget that runs out is refilled at the next renewal, up t
 
 ## Expiry, revocation and the owner being offline
 
-On every agent call, before anything else, the broker decides (`gate.rs`):
+On every agent call, before anything else, the broker decides (`RK/rightkit-vault-workload/src/gate.rs:61-80`):
 
 | In this order | Answer to the agent |
 | --- | --- |
-| The credential is on the revocation list the broker holds | `status: denied`, `error_code: denied`, exit 11 |
-| `now >= expires_at` | `status: expired`, `error_code: expired`, exit 13 |
-| An online source is configured, it did not answer, and the last list that verified is older than `offline_grace_secs` | `status: unavailable`, `error_code: unavailable`, exit 12 |
+| The credential is on the revocation list the broker holds | `status: denied`, `error_code: denied` (the answer to the agent's call; the process is not stopped by this) |
+| `now >= expires_at` | `status: expired`, `error_code: expired` (the answer to the agent's call) |
+| An online source is configured, it did not answer, and the last list that verified is older than `offline_grace_secs` | `status: unavailable`, `error_code: unavailable` (the answer to the agent's call) |
 | Otherwise | the call goes to the agent module |
 
 On the first revoked or expired answer the broker also revokes every agent in its vault, deletes the shared credentials from it,
@@ -154,7 +161,7 @@ promise about that). A revoked or expired credential is also refused at start, w
 status 3: starting it again would not help.
 
 **Online.** With `--revocation-url https://host/path`, the broker fetches the list on a call when its last attempt is at
-least 5 seconds old (3 seconds at most per fetch, 256 KiB at most). With the host reachable a revocation therefore takes effect
+least 5 seconds old (3 seconds at most per fetch, 256 KiB at most; `broker/revocations.rs:26, 28` and `broker/fetch.rs:9`). With the host reachable a revocation therefore takes effect
 within about 5 seconds of the owner publishing it. A list that does not verify, is for another owner, or has a lower `seq`
 counts as the host not answering.
 
@@ -173,7 +180,8 @@ apply-revocations` and the credential's expiry is the only bound. This is a choi
 
 * standing grants keep working until the credential expires, is revoked, or the revocation list goes stale as above;
 * an operation with no standing grant answers `approval_required` and files a request that nothing on the machine can approve;
-  it expires after 10 minutes (`request.status` then answers `expired`). An agent must not wait on it;
+  a pending request expires 600 seconds after it is filed (`RK/rightkit-vault-agent/src/agent.rs:155`; `request.status` reports
+  `expires_at`, `agent.rs:21`), so an agent must not wait on it;
 * nothing escalates: no grant is created except from the credential, no approval path exists on the machine, and a failed
   check never falls back to allowing;
 * the owner revokes from the desktop while online. If the owner is offline when revocation is needed, nothing can be revoked
@@ -342,7 +350,8 @@ owner-only ACL of the creating account. A Windows-protected key (DPAPI or a TPM 
 * **A service-control-manager entry point** for Windows, and signal handling: the broker ends when it is stopped and holds nothing it must flush (every write is atomic).
 * **Renewal without re-enrolling.** A credential is replaced by enrolling the machine again.
 * **Rotating or revoking one share** without revoking the whole credential.
-* **Browser login and SSH signing** on a workload (`browser_login` and `ssh_sign` answer `unavailable`, as on the desktop).
+* **Browser login and SSH signing** on a workload (`browser_login` and `ssh_sign` answer `unavailable`, as on the desktop;
+  `RK/rightkit-vault-agent/src/agent.rs:3527`).
 * **A crash report.** The broker installs no crash hook: a report could capture memory that holds a secret.
 * **Tests that have run.** Unit tests exist for the credential, the signed envelope, the sealed share, the revocation list and the
   admission rule. Nothing has been compiled.

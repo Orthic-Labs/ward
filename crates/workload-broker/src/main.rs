@@ -13,18 +13,15 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rightpass_workload::credential::Body;
-use rightpass_workload::signed::MAX_DOCUMENT_BYTES;
+use rightkit_vault_workload::broker::{
+    self, Event, Failure, Options, Source, StateDir, Verdict,
+};
+use rightkit_vault_workload::signed::MAX_DOCUMENT_BYTES;
 
 mod enroll;
-mod revocations;
-mod runtime;
-mod state;
-
-use runtime::Failure;
-use state::StateDir;
 
 const USAGE: &str = "usage: rp-broker enroll --state-dir <dir> --label <name> [--key-file <path>]\n       rp-broker run --state-dir <dir> [--key-file <path>] [--revocation-url <https url>]\n       rp-broker status --state-dir <dir>\n       rp-broker apply-revocations --state-dir <dir> [--file <path>]";
 
@@ -67,24 +64,12 @@ fn key_file(map: &BTreeMap<String, String>, dir: &StateDir) -> PathBuf {
 
 /// What this machine is enrolled for, from its own files. Reads no secret.
 fn status(dir: &StateDir) -> Result<(), String> {
-    let issuer = state::load_issuer(&dir.issuer_file())?;
-    let package = state::load_package(&dir.package_file())?;
-    let body = Body::open(&package.credential, &issuer.sign_key).map_err(str::to_string)?;
-    let now = unix_now();
-    let revocations = revocations::Revocations::load(
-        dir.revocations_file(),
-        issuer.sign_key,
-        issuer.id.as_str().to_string(),
-        None,
-        body.issued_at,
-    );
-    let (revoked, _check) = revocations.standing(&body.id, body.offline_grace_secs, now);
-    let verdict = if revoked {
-        "revoked"
-    } else if now >= body.expires_at {
-        "expired"
-    } else {
-        "valid"
+    let standing = broker::standing(dir, unix_now())?;
+    let body = &standing.body;
+    let verdict = match standing.verdict {
+        Verdict::Valid => "valid",
+        Verdict::Expired => "expired",
+        Verdict::Revoked => "revoked",
     };
     println!("machine: {}", body.label);
     println!("credential: {} ({verdict})", body.id);
@@ -93,7 +78,7 @@ fn status(dir: &StateDir) -> Result<(), String> {
         body.issued_at, body.expires_at
     );
     println!("offline grace: {} seconds", body.offline_grace_secs);
-    match revocations.held_seq() {
+    match standing.revocation_seq {
         Some(seq) => println!("revocation list held: sequence {seq}"),
         None => println!("revocation list held: none"),
     }
@@ -111,9 +96,6 @@ fn status(dir: &StateDir) -> Result<(), String> {
 
 /// Takes a signed revocation list from a file or standard input and keeps it if it verifies and is not older.
 fn apply_revocations(dir: &StateDir, file: Option<&String>) -> Result<(), String> {
-    let issuer = state::load_issuer(&dir.issuer_file())?;
-    let package = state::load_package(&dir.package_file())?;
-    let body = Body::open(&package.credential, &issuer.sign_key).map_err(str::to_string)?;
     let limit = u64::try_from(MAX_DOCUMENT_BYTES).unwrap_or(u64::MAX);
     let mut text = String::new();
     match file {
@@ -133,16 +115,52 @@ fn apply_revocations(dir: &StateDir, file: Option<&String>) -> Result<(), String
                 .map_err(|e| format!("standard input could not be read: {e}"))?;
         }
     }
-    let revocations = revocations::Revocations::load(
-        dir.revocations_file(),
-        issuer.sign_key,
-        issuer.id.as_str().to_string(),
-        None,
-        body.issued_at,
-    );
-    let seq = revocations.apply(&text, unix_now())?;
+    let seq = broker::apply_revocations(dir, &text, unix_now())?;
     println!("revocation list kept: sequence {seq}");
     Ok(())
+}
+
+/// One line for each thing the owner of this machine should know. No event carries a secret.
+fn tell(event: Event) {
+    match event {
+        Event::AgentReady { name, principal_id } => {
+            println!("agent \"{name}\" runs as principal {principal_id}");
+        }
+        Event::SignedIn { name, subject } => println!("agent \"{name}\" signed in as {subject}"),
+        Event::RenewalFailed { name, reason } => {
+            eprintln!("rp-broker: a grant of agent \"{name}\" could not be renewed: {reason}");
+        }
+        Event::FileLeft { path, reason } => {
+            eprintln!("rp-broker: {} could not be removed: {reason}", path.display());
+        }
+    }
+}
+
+/// Serves until the process is stopped.
+fn serve(state: StateDir, key_file: PathBuf, revocation_url: Option<&String>) -> Result<(), Failure> {
+    let revocations = match revocation_url {
+        None => None,
+        Some(url) => Some(Source::new(url).ok_or_else(|| {
+            "--revocation-url must be https://host/path, without a port or a query".to_string()
+        })?),
+    };
+    let running = broker::start(Options {
+        state,
+        key_file,
+        revocations,
+        service: rightpass_protocol::vault_service(),
+        agent_app: rightpass_protocol::VAULT_AGENT_APP.to_string(),
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        report: Arc::new(tell),
+    })?;
+    println!(
+        "serving credential {} until unix time {}",
+        running.credential(),
+        running.expires_at()
+    );
+    loop {
+        std::thread::park();
+    }
 }
 
 fn run() -> Result<(), Failure> {
@@ -160,12 +178,8 @@ fn run() -> Result<(), Failure> {
         "run" => {
             let map = flags(rest, &["state-dir", "key-file", "revocation-url"])?;
             let dir = StateDir::new(&required(&map, "state-dir")?)?;
-            let options = runtime::Options {
-                key_file: key_file(&map, &dir),
-                revocation_url: map.get("revocation-url").cloned(),
-                state: dir,
-            };
-            runtime::run(options)
+            let key_file = key_file(&map, &dir);
+            serve(dir, key_file, map.get("revocation-url"))
         }
         "status" => {
             let map = flags(rest, &["state-dir"])?;

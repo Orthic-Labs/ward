@@ -16,7 +16,7 @@ export interface EnrollStatus {
   /** This browser holds sealed device keys and a roster pin (it joined by pairing or recovery). */
   readonly enrolled: boolean;
   readonly pair: { readonly step: PairStep; readonly code?: string; readonly deviceId?: string; readonly error?: string };
-  readonly recover: { readonly step: "idle" | "signed_in" | "verified" | "prepared" };
+  readonly recover: { readonly step: "idle" | "signed_in" };
   /** A passkey record exists. `credentialId` and `prfSalt` are public inputs for the unlock ceremony. */
   readonly prf: { readonly present: boolean; readonly credentialId?: string; readonly prfSalt?: string };
 }
@@ -42,12 +42,13 @@ export interface EnrollCommandMap {
 
   // Recovery.
   recover_code: { params: { account: string; code: string }; result: EnrollStatus };
-  recover_webauthn_begin: { params: { account: string }; result: { challenge: string; credentialIds: string[] } };
-  recover_webauthn_finish: { params: { account: string; challenge: string; assertion: Record<string, string> }; result: EnrollStatus };
-  recover_fetch: { params: { anchor: string; generation: number }; result: EnrollStatus };
-  recover_prepare: { params: { password: string; secretKey: string }; result: { account: string; newRecoveryCode: string } };
-  recover_commit: { params: Record<string, never>; result: { account: string } };
   recover_cancel: { params: Record<string, never>; result: EnrollStatus };
+  /** Signed in with the code: fetches the recovery bundle (public ciphertext and roster) for `recovery.prepare`. */
+  recover_bundle: { params: Record<string, never>; result: { bundle: string } };
+  /** Sends the entry prepared by `recovery.prepare` to the server, then ends the sign-in. */
+  recover_send: { params: { entryJson: string; statementJson: string; newVerifier: string }; result: { sent: true } };
+  /** Whether this browser holds an unfinished recovery record. Read from the vault store; the UI resumes it after unlock. */
+  recovery_pending: { params: Record<string, never>; result: { pending: boolean } };
 
   // Roster, lock and revoke. `entriesJson` is the signed roster the sync layer fetched; the worker trusts nothing in it
   // that the pinned chain does not verify.

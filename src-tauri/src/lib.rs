@@ -187,6 +187,7 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
     let clipboard = Arc::new(ConcealedGuard::new());
     extension
         .attach(builder)
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())

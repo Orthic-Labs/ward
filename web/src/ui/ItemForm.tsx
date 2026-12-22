@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ITEM_KINDS, type ItemDraft, type ItemKind, type ItemSummary } from "../crypto/types";
+import { ITEM_KINDS, type ItemDraft, type ItemKind, type ItemSummary } from "@rightkit/vault-web";
 import { COPY } from "./copy";
 import Generator from "./Generator";
 import { messageOf, useSession } from "./session";
@@ -7,7 +7,7 @@ import { messageOf, useSession } from "./session";
 const V = COPY.vault;
 const KIND_LABEL: Record<ItemKind, string> = {
   login: COPY.nav.login, passkey: COPY.nav.passkey, api_credential: COPY.nav.api_credential, ssh_key: COPY.nav.ssh_key,
-  card: COPY.nav.card, note: COPY.nav.note, identity: COPY.nav.identity,
+  card: COPY.nav.card, note: COPY.nav.note, identity: COPY.nav.identity, password: "Passwords", record: "Records",
 };
 
 /** Origins are exact https origins. Anything else is refused here and again in the core. */

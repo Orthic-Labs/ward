@@ -21,7 +21,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use serde_json::Value;
+use serde_json::json;
 
 use crate::engine::{
     self, Engine, EngineFailure, METHOD_CREATE, METHOD_GET, METHOD_LIST, METHOD_STATUS,
@@ -319,7 +319,7 @@ fn prove_user(
 /// The engine answers "unlocked" or this is a refusal, asked before the person is asked for anything: a person who
 /// proves themselves to a vault that cannot answer has been prompted for nothing.
 fn require_unlocked(deps: &Deps) -> Result<(), Refusal> {
-    let answer = deps.engine.call(METHOD_STATUS, Value::Null)?;
+    let answer = deps.engine.call(METHOD_STATUS, json!({}))?;
     if engine::parse_status(&answer)? {
         Ok(())
     } else {
@@ -352,7 +352,6 @@ pub fn make_credential(
         &req.user,
         &req.algorithms,
         &req.exclude,
-        &op.transaction,
     );
     let answer = deps.engine.call(METHOD_CREATE, params)?;
     let created = engine::parse_created(&answer, &req.rp_id)?;
@@ -410,7 +409,6 @@ pub fn get_assertion(
         &req.client_data_hash,
         &req.allow,
         &chosen.credential_id,
-        &op.transaction,
     );
     let answer = deps.engine.call(METHOD_GET, params)?;
     let assertion = engine::parse_assertion(&answer, &req.rp_id, &chosen.credential_id)?;
@@ -430,7 +428,7 @@ pub fn get_assertion(
 /// engine that is not running and an answer that is not understood are all "locked".
 pub fn vault_unlocked(engine: &dyn Engine) -> bool {
     engine
-        .call(METHOD_STATUS, Value::Null)
+        .call(METHOD_STATUS, json!({}))
         .ok()
         .and_then(|answer| engine::parse_status(&answer).ok())
         .unwrap_or(false)
@@ -441,7 +439,7 @@ mod tests {
     use super::*;
     use crate::cbor::{array_header, bstr, int, map_header, tstr, uint};
     use base64ct::{Base64UrlUnpadded, Encoding};
-    use serde_json::json;
+    use serde_json::{json, Value};
     use sha2::{Digest, Sha256};
     use std::sync::atomic::AtomicUsize;
 

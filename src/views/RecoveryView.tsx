@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Checkbox, ConfirmDialog, DescriptionList, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
-import { COPY } from "../copy";
+import { recoveryCopy } from "../copy/recovery";
 import { EngineError } from "../lib/engine";
+import { pickSave } from "../lib/files";
 import { recovery, type BackupWritten, type EmergencyKit, type IssuedCode, type RecoveryStatus } from "../lib/recovery";
 import { useTimedSecret } from "../lib/reveal";
 import { useVaultGuard } from "../lib/session";
-import RestoreForm from "./RestoreForm";
+import BackupPanel from "./BackupPanel";
 
-const T = COPY.recovery;
+const T = recoveryCopy;
 
 const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
 const codeText = (status: RecoveryStatus): string => (T.codes as Record<string, string>)[status.code] ?? status.code;
@@ -23,9 +24,11 @@ function refusalText(e: unknown): string {
 }
 
 /**
- * The recovery view: the access recovery code, the Emergency Kit, the encrypted backup and the restore. The engine holds
- * every key and makes every check. A code or a Secret Key is in this window's state only while it is shown, and is
- * gone when the person confirms, when the timer ends, when the window is hidden and when the view unmounts.
+ * The recovery view: the access recovery code, the Emergency Kit, the encrypted backup and the automatic backups. A
+ * restore is not here: it is only possible on a device with no vault, so it is offered from the unlock screen. The engine
+ * holds every key and makes every check. The Emergency Kit's Secret Key is in this window's state only while it is shown:
+ * it is hidden when the timer ends, when the window is hidden and when the view unmounts. A new recovery code stays on
+ * screen until the person confirms it is written down, and is gone when the view unmounts.
  */
 export default function RecoveryView() {
   return (
@@ -34,8 +37,7 @@ export default function RecoveryView() {
         <Code />
         <Kit />
         <Backup />
-        <SectionTitle>{T.restoreTitle}</SectionTitle>
-        <RestoreForm />
+        <BackupPanel />
       </div>
     </div>
   );
@@ -174,10 +176,21 @@ function Kit() {
 function Backup() {
   const guard = useVaultGuard();
   const [path, setPath] = useState("");
+  // Set when the path came from the native save picker: the shell then has to accept the file the app writes there.
   const [overwrite, setOverwrite] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [written, setWritten] = useState<BackupWritten | undefined>();
+
+  const browse = async () => {
+    setNotice("");
+    try {
+      const chosen = await pickSave({ title: T.backupSaveTitle, defaultPath: "rightpass-backup.rkbackup", filters: [{ name: T.backupFileType, extensions: ["rkbackup"] }] });
+      if (chosen) { setPath(chosen); }
+    } catch (e) {
+      setNotice(e instanceof Error && e.message ? e.message : T.failed);
+    }
+  };
 
   const run = async () => {
     setBusy(true); setNotice(""); setWritten(undefined);
@@ -205,7 +218,12 @@ function Backup() {
         {notice ? <Notice tone="bad" data-testid="backup-notice">{notice}</Notice> : null}
         {written ? <Notice tone="info" data-testid="backup-done">{T.backupDone} {T.backupBytes(written.bytes)}</Notice> : null}
         <FormStack>
-          <Field label={T.backupPath} note={T.backupPathNote}>{(f) => (<Input {...f} data-testid="backup-path" className="rp-mono" autoComplete="off" spellCheck={false} value={path} onChange={(e) => setPath(e.target.value)} />)}</Field>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <Field label={T.backupPath} note={T.backupPathNote}>{(f) => (<Input {...f} data-testid="backup-path" className="rp-mono" autoComplete="off" spellCheck={false} value={path} onChange={(e) => { setPath(e.target.value); }} />)}</Field>
+            </div>
+            <Button variant="secondary" data-testid="backup-path-browse" disabled={busy} onClick={() => void browse()}>{T.backupBrowse}</Button>
+          </div>
           <Checkbox label={T.backupOverwrite} checked={overwrite} onChange={setOverwrite} />
         </FormStack>
         <div><Button variant="primary" data-testid="backup-export" disabled={busy || path.trim() === ""} onClick={() => void run()}>{T.backupExport}</Button></div>

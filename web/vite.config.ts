@@ -9,7 +9,8 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 // (`headerOnlyCsp`). The policy is only ever built from the build-time sync origin, never from runtime input.
 //
 // - No inline script, no inline style, no eval (only 'wasm-unsafe-eval' so WebAssembly can compile).
-// - No third-party origin. connect-src is this origin plus the sync worker origin, and nothing else.
+// - No third-party origin. connect-src names the sync origin alone (never 'self'): the sync fetch is the only network
+//   call the vault makes, and a browser follows redirects before the origin check, so the list is exactly that origin.
 // - Trusted Types: DOM script sinks require a TrustedScript value and no policy may be created, so nothing can mint one.
 export function productionCsp(syncOrigin: string, extraConnect = "", trustedTypes = true): string {
   return [
@@ -18,7 +19,7 @@ export function productionCsp(syncOrigin: string, extraConnect = "", trustedType
     "object-src 'none'",
     "form-action 'none'",
     "script-src 'self' 'wasm-unsafe-eval'",
-    ["connect-src 'self'", extraConnect, syncOrigin].filter((part) => part !== "").join(" "),
+    ["connect-src", extraConnect, syncOrigin !== "" ? syncOrigin : "'none'"].filter((part) => part !== "").join(" "),
     "worker-src 'self'",
     "style-src 'self'",
     "img-src 'self' data:",

@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { LOCK_CHANNEL, VaultCallError, VaultClient, isLockedError } from "../crypto/client";
-import type { CommandMap, CommandName } from "../crypto/protocol";
+import { LOCK_CHANNEL, VaultCallError, isLockedError, newVaultClient, type CommandMap, type CommandName } from "../lib/vault-web";
 import { COPY } from "./copy";
 import { clearIfOurs } from "./clipboard";
 
@@ -41,7 +40,7 @@ export function messageOf(error: unknown): string {
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const client = useRef(new VaultClient()).current;
+  const client = useRef(newVaultClient()).current;
   const [phase, setPhase] = useState<Phase>("loading");
   const [account, setAccount] = useState<string | undefined>();
   const [notice, setNotice] = useState("");

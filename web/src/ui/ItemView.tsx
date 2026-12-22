@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ItemSummary } from "../crypto/types";
+import type { ItemSummary } from "@rightkit/vault-web";
 import { copySecret, copyText } from "./clipboard";
 import { COPY } from "./copy";
 import { useTimedSecret } from "./reveal";

@@ -14,8 +14,12 @@ import {
   type PersistedVault,
 } from "./types";
 
-/** The package and this file must agree on the boundary. Bumped with any change to pkg.d.ts. */
-export const WASM_ABI_VERSION = 1;
+/**
+ * The package and this file must agree on the boundary. Bumped with any change to pkg.d.ts. ABI 3 is the rightkit-vault-wasm
+ * release the vault package binds (`VaultSync`, `RecoveryNew.start(code, account)`); the legacy enroll boundary in this file
+ * runs against the same module, so it moves with it.
+ */
+export const WASM_ABI_VERSION = 3;
 
 /**
  * Ceiling on the wasm heap, in bytes. The Argon2id working set at the recommended cost is 64 MiB; the rest is the vault.

@@ -1,0 +1,112 @@
+# RightPass for Apple: the Xcode project as a readable definition (XcodeGen spec). `xcodegen generate` in this folder writes
+# RightPass.xcodeproj. The generated project is not checked in here: generate it on a Mac with Xcode.
+#
+# Targets:
+#   RightPass-iOS             iPhone and iPad host app (App/iOS: Info.plist, entitlements)
+#   RightPass-macOS           macOS 14+ host app, sandboxed (App/macOS: Info.plist, entitlements)
+#   RightPassAutoFill-iOS     iOS credential provider extension (Extension/Shared, Extension/iOS)
+#   RightPassAutoFill-macOS   macOS credential provider extension (Extension/Shared, Extension/macOS)
+#
+# Not set here, so the owner or the gate supplies them: the Rust static library (librightpass_apple_ffi.a, crates/apple-ffi)
+# and its link flags, the marketing and build versions, and the real bundle ids (the ones below are placeholders that match
+# ProviderConfiguration.placeholder). The team id is the published one.
+
+name: RightPass
+
+options:
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: 6KLGD3LLKF
+    CODE_SIGN_STYLE: Automatic
+    GENERATE_INFOPLIST_FILE: NO
+    SWIFT_VERSION: "5.0"
+
+packages:
+  RightPassApple:
+    path: .
+
+targets:
+  RightPass-iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/iOS
+        excludes:
+          - Info.plist
+          - RightPass.entitlements
+    info:
+      path: App/iOS/Info.plist
+    entitlements:
+      path: App/iOS/RightPass.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.rightpass
+        TARGETED_DEVICE_FAMILY: "1,2"
+    dependencies:
+      - target: RightPassAutoFill-iOS
+      - package: RightPassApple
+        product: RightPassAppleGlue
+
+  RightPass-macOS:
+    type: application
+    platform: macOS
+    sources:
+      - path: App/macOS
+        excludes:
+          - Info.plist
+          - RightPass.entitlements
+    info:
+      path: App/macOS/Info.plist
+    entitlements:
+      path: App/macOS/RightPass.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.rightpass
+        ENABLE_HARDENED_RUNTIME: YES
+    dependencies:
+      - target: RightPassAutoFill-macOS
+      - package: RightPassApple
+        product: RightPassAppleGlue
+
+  RightPassAutoFill-iOS:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Extension/Shared
+    info:
+      path: Extension/iOS/Info.plist
+    entitlements:
+      path: Extension/iOS/RightPassAutoFill.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.rightpass.autofill
+        TARGETED_DEVICE_FAMILY: "1,2"
+    dependencies:
+      - package: RightPassApple
+        product: RightPassAppleGlue
+      - package: RightPassApple
+        product: RightPassProviderCore
+
+  RightPassAutoFill-macOS:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: Extension/Shared
+    info:
+      path: Extension/macOS/Info.plist
+    entitlements:
+      path: Extension/macOS/RightPassAutoFill.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.rightpass.autofill
+        ENABLE_HARDENED_RUNTIME: YES
+    dependencies:
+      - package: RightPassApple
+        product: RightPassAppleGlue
+      - package: RightPassApple
+        product: RightPassProviderCore

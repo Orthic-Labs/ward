@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { check } from "./harness.ts";
-import { checkFillFrame, frameChanged, proposeOrigin, proposeUpdate, tabAgreesWithTop, validCaptureFields } from "../src/frames.ts";
-import type { FillTarget, FrameSnapshot } from "../src/frames.ts";
+import { checkFillFrame, frameChanged, proposeOrigin, proposeUpdate, tabAgreesWithTop, validCaptureFields } from "@rightkit/vault-extension-core";
+import type { FillTarget, FrameSnapshot } from "@rightkit/vault-extension-core";
 
 function frame(over: Partial<FrameSnapshot> = {}): FrameSnapshot {
   return {

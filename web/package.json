@@ -17,6 +17,7 @@
     "brand:sync": "rightkit-theme generate ../assets/brand/brand.json --out src/brand.css --format suite"
   },
   "dependencies": {
+    "@rightkit/vault-web": "0.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

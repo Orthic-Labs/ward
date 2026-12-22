@@ -13,22 +13,24 @@ use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc};
 
 mod agents;
-mod browser;
-mod health;
-mod import;
 mod owner;
-mod passkey;
-mod ssh;
-mod sync;
-mod workload;
 
 use rightkit_crash::{install_process_hook, CrashConfig, ProcessKind};
 use rightkit_credentials::{Config, Namespace, Store};
+use rightkit_daemon::Service;
 use rightkit_job_queue::{run_cli, serve, CommandSet, Dispatcher, CONTRACT_VERSION};
 use rightkit_password_vault::broker::{Broker, BrokerConfig};
 use rightkit_password_vault::engine::{AgentHook, OsKeyStore, VaultCommands};
 use rightkit_password_vault::KdfParams;
 use rightkit_power::{Event, Power};
+use rightkit_vault_engine::browser::BrowserGuard;
+use rightkit_vault_engine::health::HealthHost;
+use rightkit_vault_engine::import::ImportHost;
+use rightkit_vault_engine::passkey::PasskeyHost;
+use rightkit_vault_engine::ssh::SshHost;
+use rightkit_vault_engine::{commands, hook, Changed, SiblingService};
+use rightkit_vault_sync::driver::{https, DriverConfig, SyncHost};
+use rightkit_vault_workload::owner::WorkloadHost;
 use rightpass_protocol::{app_data_root, app_suite, credential_namespace_of, ENGINE_NAME};
 use serde_json::{json, Value};
 
@@ -42,12 +44,25 @@ const VAULT_KEY_ACCOUNT: &str = "secret-key";
 const VAULT_DIR: &str = "vault";
 const VAULT_FILE: &str = "vault.rkpv";
 
+/// The halt marker beside the vault: it exists while the owner has stopped every agent.
+const HALT_FILE: &str = "agents-stopped";
+/// The app data folder, and the part of the credential store, of each feature that keeps state of its own.
+const SYNC_PART: &str = "sync";
+const WORKLOAD_PART: &str = "workload";
+const SSH_DIR: &str = "ssh";
+/// The start of an agent's SSH pipe name on Windows.
+const SSH_PIPE_PREFIX: &str = "rightpass";
+/// The name an open or sealed export carries.
+const EXPORTER: &str = "RightPass";
+/// The app's name in its sync, recovery and backup file formats.
+const FORMAT_PREFIX: &str = "rightpass";
+
 /// Exit code when the vault could not be locked and the process ends to drop its keys.
 const LOCK_FAILED_EXIT: i32 = 1;
 
 /// The tools RightPass exposes through its CLI contract (`rp` and `rightpass-engine`, RP-C74):
-/// (name, summary, effect, approval). No CLI tool reveals or reads stored secrets; secret
-/// generation and vault metadata queries go through the signed per-user broker (`rp`).
+/// (name, summary, effect, approval). A stored secret leaves only through the four that need the owner's
+/// approval in the window, once for each run; everything goes through the signed per-user broker (`rp`).
 const TOOLS: &[(&str, &str, &str, &str)] = &[
     (
         "doctor",
@@ -85,6 +100,30 @@ const TOOLS: &[(&str, &str, &str, &str)] = &[
         "read",
         "none",
     ),
+    (
+        "rp read",
+        "Print one field of an item, named by an rp:// reference, after the owner approves it in the window.",
+        "read",
+        "in_app",
+    ),
+    (
+        "rp totp",
+        "Print an item's current one-time code after the owner approves it in the window.",
+        "read",
+        "in_app",
+    ),
+    (
+        "rp run",
+        "Run a program with a .env profile's secrets in its environment after the owner approves that program.",
+        "write",
+        "in_app",
+    ),
+    (
+        "rp inject",
+        "Fill a template's secret references after the owner approves them in the window.",
+        "write",
+        "in_app",
+    ),
 ];
 
 /// The app's CLI contract (M22, schema rightkit-agent-tools/app-contract/1, contract version 2). Built here until
@@ -109,16 +148,26 @@ fn vault_file(data: &Path) -> PathBuf {
     data.join(VAULT_DIR).join(VAULT_FILE)
 }
 
+/// The part of the OS credential store named `part`.
+fn store(part: &str) -> Result<Store, String> {
+    let namespace = Namespace::new(credential_namespace_of(part)).map_err(|e| e.to_string())?;
+    Ok(Store::open(Config::new(namespace)))
+}
+
+/// Where this device's vault Secret Key is kept.
+fn vault_key() -> Result<OsKeyStore, String> {
+    Ok(OsKeyStore::new(store(VAULT_KEY_PART)?, VAULT_KEY_ACCOUNT))
+}
+
 /// The vault command set over the vault file under the app data root, its device Secret Key in the OS credential store.
 fn vault_commands(data: &Path, hook: Arc<dyn AgentHook>) -> Result<VaultCommands, String> {
-    let namespace =
-        Namespace::new(credential_namespace_of(VAULT_KEY_PART)).map_err(|e| e.to_string())?;
-    let keys = OsKeyStore::new(Store::open(Config::new(namespace)), VAULT_KEY_ACCOUNT);
     rightpass_protocol::ensure_private_dir(&data.join(VAULT_DIR))?;
-    Ok(
-        VaultCommands::new(vault_file(data), KdfParams::recommended(), Box::new(keys))
-            .with_agent(hook),
+    Ok(VaultCommands::new(
+        vault_file(data),
+        KdfParams::recommended(),
+        Box::new(vault_key()?),
     )
+    .with_agent(hook))
 }
 
 /// Hosts the vault as the per-user local service on this user's suite. Every caller must carry the RightPass signing
@@ -143,6 +192,84 @@ fn start_broker(data: &Path, hook: Arc<dyn AgentHook>) -> Result<Arc<Broker>, St
         return Err("the vault's idle lock could not start".to_string());
     }
     Ok(Arc::new(broker))
+}
+
+/// What runs beside the vault for as long as the engine does.
+struct Vault {
+    broker: Arc<Broker>,
+    /// The window's command set: the vault's own methods and those of every feature below.
+    window: Arc<dyn CommandSet>,
+    ssh: SshHost,
+    /// The endpoints of the passkey provider and the browser host.
+    siblings: Vec<Service>,
+}
+
+/// Puts the engine together. Each feature gets the vault through the hook and adds its methods to the window's command
+/// set alone; what an agent, `rp` or the browser may call is the broker's own list.
+fn start_vault(data: &Path) -> Result<Vault, String> {
+    let suite = app_suite()?;
+    let agent = agents::AgentAccess::new(data.join(VAULT_DIR).join(HALT_FILE))?;
+    let ssh = SshHost::start(agent.ssh_directory(), data.join(SSH_DIR), SSH_PIPE_PREFIX)?;
+    let sync = SyncHost::new(DriverConfig {
+        vault_file: vault_file(data),
+        settings_dir: data.join(SYNC_PART),
+        store: store(SYNC_PART)?,
+        secret_key: Arc::new(vault_key()?),
+        format_prefix: FORMAT_PREFIX.to_string(),
+        notice: |message| eprintln!("{ENGINE_NAME}: {message}"),
+        connect: https(),
+    });
+    let workload = WorkloadHost::new(data.join(WORKLOAD_PART), store(WORKLOAD_PART)?)?;
+    // An import or a passkey writes the vault without the window's own save, so sync is told.
+    let changed: Changed = {
+        let sync = Arc::clone(&sync);
+        Arc::new(move || sync.changed())
+    };
+    let import = ImportHost::new(data, EXPORTER, Arc::clone(&changed));
+    let health = HealthHost::new();
+    let passkeys = PasskeyHost::new(changed);
+    let browser = BrowserGuard::new();
+
+    let mut inner = agent.hook(ssh.wake());
+    inner = workload.hook(sync.hook(inner));
+    inner = hook(health.clone(), hook(import.clone(), inner));
+    // Outermost: it sees every agent call, to tell the browser extension whether an agent is at work.
+    inner = browser.hook(hook(passkeys.clone(), inner));
+
+    let broker = start_broker(data, inner)?;
+    let siblings = vec![
+        browser.start(&suite, &sibling_browser())?,
+        passkeys.start(&suite, &sibling_passkeys())?,
+    ];
+    let window = workload.commands(sync.commands(broker.command_set()));
+    Ok(Vault {
+        window: commands(health, commands(import, window)),
+        broker,
+        ssh,
+        siblings,
+    })
+}
+
+/// The browser's native messaging host, the one program that may ask whether an agent is at work.
+fn sibling_browser() -> SiblingService {
+    SiblingService {
+        service: rightpass_protocol::browser_service(),
+        app: rightpass_protocol::BROWSER_APP.to_string(),
+        program: rightpass_protocol::BROWSER_HOST_NAME.to_string(),
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        signers: owner::policy(),
+    }
+}
+
+/// The operating system's passkey provider, the one program that may make or use a passkey.
+fn sibling_passkeys() -> SiblingService {
+    SiblingService {
+        service: rightpass_protocol::passkey_service(),
+        app: rightpass_protocol::PASSKEY_APP.to_string(),
+        program: rightpass_protocol::PASSKEY_PROVIDER_NAME.to_string(),
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        signers: owner::policy(),
+    }
 }
 
 /// Drops the keys now. A lock that cannot be done leaves the process holding keys it was told to drop, so the process
@@ -248,63 +375,22 @@ pub fn run(args: Vec<String>) {
     if args.is_empty() || args[0] == "--stdio" {
         // The supervised engine is the one process that holds vault keys: the broker hosts the vault, the window's
         // stdio calls go through the SAME vault (and its idle clock), and the OS session events lock it.
-        // Agent access: the agent module, then one SSH endpoint per active paired principal (ssh.rs), then the broker
-        // that routes the agent label to the module.
-        let agent = agents::AgentAccess::new().unwrap_or_else(|e| exit_with("agent_start", &e, 1));
-        let ssh_root = data.join("ssh");
-        rightpass_protocol::ensure_private_dir(&ssh_root)
-            .unwrap_or_else(|e| exit_with("ssh_start", &e, 1));
-        let ssh = ssh::SshHost::start(agent.ssh_directory(), ssh_root)
-            .unwrap_or_else(|e| exit_with("ssh_start", &e, 1));
-        // Client sync (W3-03) sits between the vault and the agent hook: it sees the vault handle and every lock, and
-        // wraps the window's command set below with the window-only `vault.sync.*` methods.
-        let sync = sync::SyncHost::new(&vault_file(&data), &data)
-            .unwrap_or_else(|e| exit_with("sync_start", &e, 1));
-        // Workload enrollment (W4-08) wraps the hook and the window's command set the same way: window-only methods.
-        let workload = workload::WorkloadHost::new(&data)
-            .unwrap_or_else(|e| exit_with("workload_start", &e, 1));
-        // Import/export (W3-05, RP-C42..46) and local vault health / opt-in breach checks (W5-01, RP-C47..48).
-        let import = import::ImportHost::new(&data);
-        let health = health::HealthHost::new();
-        // The Windows passkey provider's endpoint (W2-03) wraps the hook outermost: it takes the vault handle from
-        // `attach_vault` and forwards everything else. Its service starts once the broker has the vault.
-        let passkeys = passkey::PasskeyHost::new();
-        // Browser lockdown (W4-07) wraps the hook outermost: it sees every agent call and tells the browser extension,
-        // on a service of its own, whether an agent session is active.
-        let browser = browser::BrowserGuard::new();
-        let broker = start_broker(
-            &data,
-            browser.hook(passkeys.hook(
-                health.hook(import.hook(workload.hook(sync.hook(agent.hook(Some(ssh.wake())))))),
-            )),
-        )
-        .unwrap_or_else(|e| exit_with("broker_start", &e, 1));
-        let browser_service = app_suite()
-            .and_then(|suite| browser.start(&suite))
-            .unwrap_or_else(|e| exit_with("browser_start", &e, 1));
-        let passkey_service = app_suite()
-            .and_then(|suite| passkeys.start(&suite))
-            .unwrap_or_else(|e| exit_with("passkey_start", &e, 1));
-        watch_session(Arc::clone(&broker)).unwrap_or_else(|e| exit_with("session_watch", &e, 1));
-        let dispatcher =
-            dispatcher(
-                &data,
-                Some(health.commands(
-                    import.commands(workload.commands(sync.commands(broker.command_set()))),
-                )),
-            );
+        let vault = start_vault(&data).unwrap_or_else(|e| exit_with("vault_start", &e, 1));
+        watch_session(Arc::clone(&vault.broker))
+            .unwrap_or_else(|e| exit_with("session_watch", &e, 1));
         let served = serve(
-            Arc::new(dispatcher),
+            Arc::new(dispatcher(&data, Some(vault.window))),
             io::BufReader::new(io::stdin()),
             io::stdout(),
             false,
         );
         // Drop the keys before the process ends, whatever ended the serve loop.
-        let locked = broker.lock_now();
+        let locked = vault.broker.lock_now();
         // `exit` runs no destructors: remove the SSH sockets and close their connections first.
-        ssh.shutdown();
-        passkey_service.shutdown();
-        browser_service.shutdown();
+        vault.ssh.shutdown();
+        for service in &vault.siblings {
+            service.shutdown();
+        }
         std::process::exit(if served.is_ok() && locked.is_ok() {
             0
         } else {

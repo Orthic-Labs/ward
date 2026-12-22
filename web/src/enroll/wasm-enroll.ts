@@ -95,15 +95,6 @@ export async function startPairing(account: string): Promise<PairingHandle> {
 // Recovery
 // ---------------------------------------------------------------------------------------------------------------
 
-export interface RecoveryPrepared extends JoinResult {
-  readonly entryJson: string;
-  readonly statementJson: string;
-  readonly newRecoveryCode: string;
-  readonly newVerifier: string;
-}
-const isPrepared = (v: unknown): v is RecoveryPrepared =>
-  isJoin(v) && typeof (v as unknown as Record<string, unknown>)["entryJson"] === "string" && typeof (v as unknown as Record<string, unknown>)["statementJson"] === "string" &&
-  typeof (v as unknown as Record<string, unknown>)["newRecoveryCode"] === "string" && isHexOf((v as unknown as Record<string, unknown>)["newVerifier"], 32);
 
 export interface ProofHandle { lookupId(): string; verifier(): string; sign(message: string): Uint8Array; dispose(): void }
 
@@ -122,31 +113,7 @@ export async function deriveRecoveryProof(code: string, account: string): Promis
   }
 }
 
-export interface RecoveryHandle {
-  acceptBundle(bundleJson: string, anchor: string, kitGeneration: number): { kdf: KdfParams; generation: number };
-  prepare(password: string, secretKey: string, nowSeconds: number): RecoveryPrepared;
-  dispose(): void;
-}
 
-export async function startRecovery(account: string): Promise<RecoveryHandle> {
-  await loadWasm();
-  try {
-    const r = RecoveryNew.start(account);
-    return {
-      acceptBundle: (bundle, anchor, gen) => {
-        try {
-          const out = parse(r.acceptBundle(bundle, anchor, gen), (v): v is { kdf: KdfParams; generation: number } => isRecord(v) && isKdf(v["kdf"]) && isUint(v["generation"]));
-          assertKdfSupported(out.kdf);
-          return out;
-        } catch (e) { return coded(e); }
-      },
-      prepare: (password, secretKey, now) => { try { return parse(r.prepare(password, secretKey, now), isPrepared); } catch (e) { return coded(e); } },
-      dispose: () => { try { r.free(); } catch { /* freed */ } },
-    };
-  } catch (error) {
-    return coded(error);
-  }
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Roster

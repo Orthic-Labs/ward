@@ -48,8 +48,12 @@ internal class SaveLoginActivity : PromptActivity() {
                         key.fill(0)
                     }
                     foreground {
-                        if (!answer.ok) tell(R.string.save_failed)
-                        setResult(Activity.RESULT_OK)
+                        if (answer.ok) {
+                            setResult(Activity.RESULT_OK)
+                        } else {
+                            tell(R.string.save_failed)
+                            setResult(Activity.RESULT_CANCELED)
+                        }
                         finish()
                     }
                 }

@@ -8,6 +8,7 @@
     "core:resources:default",
     "core:window:allow-start-dragging",
     "core:window:allow-internal-toggle-maximize",
+    "dialog:allow-save",
     "os:allow-platform",
     "updater:default",
     "process:default"
