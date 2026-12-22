@@ -1,0 +1,7 @@
+# The gate discovers every Cargo workspace itself. This adds the one thing it cannot: the browser extension's static
+# policy (permissions, CSP, no persistence, no network, the host manifests' ids). It reads files only.
+[[check]]
+id = "extension-policy"
+kind = "node"
+cmd = "node qa-e2e/extension/run.ts"
+reads = ["extension", "qa-e2e/extension"]
