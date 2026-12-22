@@ -27,7 +27,7 @@
     "@rightkit/logs": "0.1.8",
     "@rightkit/onboarding": "0.6.13",
     "@rightkit/platform-ui": "0.4.6",
-    "@rightkit/react-shell": "0.9.0",
+    "@rightkit/react-shell": "0.9.1",
     "@rightkit/settings-ui": "0.8.0",
     "@rightkit/tauri": "0.4.7",
     "@rightkit/tauri-shell": "0.1.4",
