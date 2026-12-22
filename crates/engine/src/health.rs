@@ -436,6 +436,6 @@ mod adversarial_tests {
                 .all(|p| p.len() == PREFIX_LEN && p.bytes().all(|b| b.is_ascii_hexdigit())));
         }
 
-        let _ = std::fs::remove_file(path);
+        assert!(std::fs::remove_file(path).is_ok());
     }
 }

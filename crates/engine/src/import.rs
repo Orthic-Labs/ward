@@ -525,7 +525,7 @@ mod adversarial_tests {
             "rightpass-import-{tag}-{}-{nanos}",
             std::process::id()
         ));
-        let _ = std::fs::create_dir_all(&dir);
+        assert!(std::fs::create_dir_all(&dir).is_ok());
         dir
     }
 
@@ -534,8 +534,8 @@ mod adversarial_tests {
         let base = temp_dir("retry");
         let data_root = base.join("appdata");
         let external = base.join("external");
-        let _ = std::fs::create_dir_all(&data_root);
-        let _ = std::fs::create_dir_all(&external);
+        assert!(std::fs::create_dir_all(&data_root).is_ok());
+        assert!(std::fs::create_dir_all(&external).is_ok());
 
         let import = ImportHost::new(&data_root);
         let vault_path = data_root.join("vault.rkpv");
@@ -646,6 +646,7 @@ Acme,https://acme.example,alice,CANARY_SECRET_PW_999,note,,,,,,,,,,,,,,,\n";
             Some("unlock_failed".into())
         );
 
-        let _ = std::fs::remove_dir_all(base);
+        let removed = rightkit_fs::remove_tree(&base, &rightkit_fs::RemoveOptions::default());
+        assert!(removed.is_ok_and(|report| report.retained == 0));
     }
 }
