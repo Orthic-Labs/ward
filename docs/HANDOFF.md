@@ -10,6 +10,7 @@ Paste this into a Claude Code session on the Dell, run from a folder that holds 
 - **Published packages:** `rightkit-password-vault 0.1.0` and `rightkit-credentials 0.5.12` (crates.io), `@rightkit/ci 0.3.12` (npm). RightPass pins them exactly. `@rightkit/release` is 0.6.97 (published 4 Dec).
 - **Builds that work:** the `rightpass-dev-build` workflow builds an unsigned Mac `.app` and Windows `.exe` on every PR push. The last green run was 47266970705. Run 47270421293 on `17bbc29` was still going at handoff.
 - **Vault data:** use only synthetic/test entries until the crypto review is done.
+  Adrian, 22 December 2026: "for rightpass, we can allow synthetic data since my live passwords shouldn't be exposted. as a very strict exception". It covers RightPass only; every other app tests with real data.
 
 ## Step 1: publish @rightkit/release 0.6.97 (needs the Dell and the Mac)
 
