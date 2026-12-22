@@ -564,7 +564,7 @@ mod adversarial_tests {
         // Write a NordPass CSV with a canary secret.
         let csv_path = external.join("nordpass.csv");
         let csv = "name,url,username,password,note,cardholdername,cardnumber,cvc,expirydate,zipcode,folder,full_name,phone_number,email,address1,address2,city,country,state\n\
-Acme,https://acme.example,alice,CANARY_SECRET_PW_999,note,,,,,,,,,,,,,,,\n";
+Acme,https://acme.example,alice,CANARY_SECRET_PW_999,note,,,,,,,,,,,,,,\n";
         assert!(std::fs::write(&csv_path, csv).is_ok());
 
         // Preview MUST reconcile and MUST NOT leak any secret into the returned JSON.
