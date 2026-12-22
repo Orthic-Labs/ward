@@ -7,7 +7,7 @@
  * neither offers to turn passkey unlock on nor offers it at unlock, so a person is never given a remembered-browser
  * factor that nothing can use.
  */
-export const PRF_UNLOCK_WIRED = true;
+export const PRF_UNLOCK_WIRED = false;
 
 export interface PrfContext {
   readonly version: 1;

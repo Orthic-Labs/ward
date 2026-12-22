@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Button, Notice, useShortcuts } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
+import { newItemCollection } from "../lib/defaults";
 import { VaultSessionProvider } from "../lib/session";
 import { vault, type CapturedLogin, type Collection, type ItemSummary, type VaultStatus } from "../lib/vault";
 import AgentsView, { type AgentsSection } from "./AgentsView";
@@ -118,7 +119,7 @@ function CaptureBanner({
           removeSecrets: [],
         });
       } else {
-        const col = collections[0]?.id;
+        const col = await newItemCollection(collections);
         if (!col) throw new Error("No vault collection available.");
         await vault.save({
           collection: col,

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, Checkbox, ConfirmDialog, Field, FormStack, Input, Notice, Select, Textarea } from "@rightkit/react-shell/react";
 import { FIELD_LABELS, FORM, TEMPLATE_LABELS } from "../copy/form";
+import { newItemCollection } from "../lib/defaults";
 import { useVaultGuard } from "../lib/session";
 import { checkItem, editItem, listTemplates, trashItem, type RecordTemplate, type TemplateField, type TemplateFieldKind } from "../lib/templates";
 import { vault, type Collection, type ItemKind, type ItemMeta, type ItemSummary } from "../lib/vault";
@@ -48,6 +49,16 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
   const [title, setTitle] = useState(item?.title ?? "");
   const [kind, setKind] = useState<ItemKind>(item?.kind ?? "login");
   const [collection, setCollection] = useState(item?.collection ?? collections[0]?.id ?? "");
+
+  // New items start in the default collection, unless another one was picked first.
+  useEffect(() => {
+    if (item) return;
+    let live = true;
+    newItemCollection(collections).then((id) => {
+      if (live && id) setCollection((now) => (now === (collections[0]?.id ?? "") ? id : now));
+    }, () => undefined);
+    return () => { live = false; };
+  }, []);
   const [username, setUsername] = useState(item?.username ?? "");
   const [origins, setOrigins] = useState(item?.origins.join("\n") ?? "");
   const [favorite, setFavorite] = useState(item?.meta.favorite ?? false);

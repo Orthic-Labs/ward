@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, ConfirmDialog, DescriptionList, Field, FormStack, Input, Notice, SectionTitle, Select } from "@rightkit/react-shell/react";
 import { migrationCopy as T } from "../copy/migration";
+import { newItemCollection } from "../lib/defaults";
 import { pickFile, pickSave } from "../lib/files";
 import {
   IMPORT_FORMATS,
@@ -85,6 +86,15 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
   const [keyFile, setKeyFile] = useState("");
   const [password, setPassword] = useState("");
   const [collection, setCollection] = useState(collections[0]?.id ?? "");
+
+  // Imports start in the default collection, unless another one was picked first.
+  useEffect(() => {
+    let live = true;
+    newItemCollection(collections).then((id) => {
+      if (live && id) setCollection((now) => (now === (collections[0]?.id ?? "") ? id : now));
+    }, () => undefined);
+    return () => { live = false; };
+  }, []);
   const [folders, setFolders] = useState<FolderMode>("tags");
   const [duplicates, setDuplicates] = useState<DuplicateMode>("skip");
   const [preview, setPreview] = useState<ImportPreviewResult | undefined>();
