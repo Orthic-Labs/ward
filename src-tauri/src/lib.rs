@@ -226,7 +226,9 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 if let Some(guard) = app.try_state::<Arc<ConcealedGuard>>() {
-                    let _ = guard.clear_if_unchanged(&Board::General);
+                    if let Err(error) = guard.clear_if_unchanged(&Board::General) {
+                        eprintln!("RightPass could not clear the copied secret on exit: {error}");
+                    }
                 }
                 quickfill::shutdown(app);
                 if let Some(engine) = app.try_state::<Arc<EngineSupervisor>>() {

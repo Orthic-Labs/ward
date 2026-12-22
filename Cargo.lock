@@ -4357,7 +4357,6 @@ dependencies = [
  "rightkit-license",
  "rightkit-logs",
  "rightkit-tauri-shell",
- "rightpass-env",
  "rightpass-protocol",
  "serde_json",
  "tauri",
