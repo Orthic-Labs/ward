@@ -45,11 +45,19 @@ const FALLBACK_LINE: &str =
 enum Command {
     Status,
     Lock,
-    List { query: Option<String> },
-    Match { target: String },
-    Generate { options: PasswordOptions },
+    List {
+        query: Option<String>,
+    },
+    Match {
+        target: String,
+    },
+    Generate {
+        options: PasswordOptions,
+    },
     /// Print one field (`rp totp` is the field `totp`).
-    Read { reference: Reference },
+    Read {
+        reference: Reference,
+    },
     /// Run a program with a profile's settings in its environment.
     Run {
         profile: Option<PathBuf>,
@@ -62,7 +70,9 @@ enum Command {
         out: Option<PathBuf>,
         overwrite: bool,
     },
-    Completions { shell: Shell },
+    Completions {
+        shell: Shell,
+    },
 }
 
 /// The scheme of a secret reference: `rp://item/field`.
@@ -72,16 +82,46 @@ const MAX_FILE_BYTES: u64 = 1024 * 1024;
 
 /// The commands, for shell completions.
 const WORDS: &[Word] = &[
-    Word { name: "status", summary: "Whether the vault is unlocked" },
-    Word { name: "lock", summary: "Lock the vault now" },
-    Word { name: "list", summary: "List items without their secrets" },
-    Word { name: "match", summary: "Items that fill on a site" },
-    Word { name: "generate", summary: "Make a new password" },
-    Word { name: "read", summary: "Print one field, once approved" },
-    Word { name: "totp", summary: "Print a one-time code, once approved" },
-    Word { name: "run", summary: "Run a program with secrets in its environment" },
-    Word { name: "inject", summary: "Fill a template with secrets" },
-    Word { name: "completions", summary: "Print a shell completion script" },
+    Word {
+        name: "status",
+        summary: "Whether the vault is unlocked",
+    },
+    Word {
+        name: "lock",
+        summary: "Lock the vault now",
+    },
+    Word {
+        name: "list",
+        summary: "List items without their secrets",
+    },
+    Word {
+        name: "match",
+        summary: "Items that fill on a site",
+    },
+    Word {
+        name: "generate",
+        summary: "Make a new password",
+    },
+    Word {
+        name: "read",
+        summary: "Print one field, once approved",
+    },
+    Word {
+        name: "totp",
+        summary: "Print a one-time code, once approved",
+    },
+    Word {
+        name: "run",
+        summary: "Run a program with secrets in its environment",
+    },
+    Word {
+        name: "inject",
+        summary: "Fill a template with secrets",
+    },
+    Word {
+        name: "completions",
+        summary: "Print a shell completion script",
+    },
 ];
 
 /// Why a command that uses secrets did not finish: a status of the output contract and a fixed code.
@@ -121,12 +161,10 @@ fn by_code(code: &str) -> Refusal {
         (Status::TransportFailure, "timeout"),
         (Status::TransportFailure, "connection_closed"),
     ];
-    KNOWN
-        .iter()
-        .find(|(_, known)| *known == code)
-        .map_or(Refusal(Status::TransportFailure, "host_error"), |(status, code)| {
-            Refusal(*status, code)
-        })
+    KNOWN.iter().find(|(_, known)| *known == code).map_or(
+        Refusal(Status::TransportFailure, "host_error"),
+        |(status, code)| Refusal(*status, code),
+    )
 }
 
 /// The owner's calls over the verified connection to the engine.
@@ -134,9 +172,11 @@ struct Broker(VaultClient);
 
 impl Engine for Broker {
     fn call(&self, method: &str, params: Value) -> Result<Value, EngineError> {
-        self.0.owner_call(method, params).map_err(|(_, code)| EngineError {
-            code: code.to_string(),
-        })
+        self.0
+            .owner_call(method, params)
+            .map_err(|(_, code)| EngineError {
+                code: code.to_string(),
+            })
     }
 }
 
@@ -548,7 +588,12 @@ mod tests {
         assert_eq!(profile, Some(PathBuf::from("dev.env")));
         assert_eq!(program, "tool");
         assert_eq!(args, words("--env-file x -- y"));
-        for refused in ["run tool", "run --", "run --env-file -- tool", "run --keep x -- tool"] {
+        for refused in [
+            "run tool",
+            "run --",
+            "run --env-file -- tool",
+            "run --keep x -- tool",
+        ] {
             assert!(parse(&words(refused)).is_none(), "{refused}");
         }
     }
@@ -557,7 +602,13 @@ mod tests {
     fn a_secret_is_named_by_a_reference_and_nothing_else() {
         assert!(parse(&words("read rp://Work/Mail/password")).is_some());
         assert!(parse(&words("totp Work/Mail")).is_some());
-        for refused in ["read Mail", "read op://Mail/password", "read rp://Mail", "totp", "inject --out x"] {
+        for refused in [
+            "read Mail",
+            "read op://Mail/password",
+            "read rp://Mail",
+            "totp",
+            "inject --out x",
+        ] {
             assert!(parse(&words(refused)).is_none(), "{refused}");
         }
         assert!(parse(&words("inject --in a --force")).is_none());

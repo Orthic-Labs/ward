@@ -142,7 +142,9 @@ fn answer_bytes<'local>(
 
 /// `fun nativeAbiVersion(): Int`
 #[no_mangle]
-pub extern "system" fn Java_com_orthiclabs_rightpass_android_NativeVault_nativeAbiVersion<'local>(
+pub extern "system" fn Java_com_orthiclabs_rightpass_android_NativeVault_nativeAbiVersion<
+    'local,
+>(
     _env: EnvUnowned<'local>,
     _class: JClass<'local>,
 ) -> jint {
@@ -392,7 +394,9 @@ pub extern "system" fn Java_com_orthiclabs_rightpass_android_NativeVault_nativeC
 
 /// `fun nativeAddressFill(rootKey: ByteArray, recordId: String, addressId: String): String?`
 #[no_mangle]
-pub extern "system" fn Java_com_orthiclabs_rightpass_android_NativeVault_nativeAddressFill<'local>(
+pub extern "system" fn Java_com_orthiclabs_rightpass_android_NativeVault_nativeAddressFill<
+    'local,
+>(
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     root_key: JByteArray<'local>,

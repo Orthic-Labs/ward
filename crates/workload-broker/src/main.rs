@@ -16,9 +16,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rightkit_vault_workload::broker::{
-    self, Event, Failure, Options, Source, StateDir, Verdict,
-};
+use rightkit_vault_workload::broker::{self, Event, Failure, Options, Source, StateDir, Verdict};
 use rightkit_vault_workload::signed::MAX_DOCUMENT_BYTES;
 
 mod enroll;
@@ -131,13 +129,20 @@ fn tell(event: Event) {
             eprintln!("rp-broker: a grant of agent \"{name}\" could not be renewed: {reason}");
         }
         Event::FileLeft { path, reason } => {
-            eprintln!("rp-broker: {} could not be removed: {reason}", path.display());
+            eprintln!(
+                "rp-broker: {} could not be removed: {reason}",
+                path.display()
+            );
         }
     }
 }
 
 /// Serves until the process is stopped.
-fn serve(state: StateDir, key_file: PathBuf, revocation_url: Option<&String>) -> Result<(), Failure> {
+fn serve(
+    state: StateDir,
+    key_file: PathBuf,
+    revocation_url: Option<&String>,
+) -> Result<(), Failure> {
     let revocations = match revocation_url {
         None => None,
         Some(url) => Some(Source::new(url).ok_or_else(|| {

@@ -530,7 +530,10 @@ pub unsafe extern "C" fn rpa_passkey_create(
 ///
 /// `options_json` is a NUL-terminated UTF-8 string valid for the call; `out` points to writable memory for one `RpaBuffer`.
 #[no_mangle]
-pub unsafe extern "C" fn rpa_generate_password(options_json: *const c_char, out: *mut RpaBuffer) -> i32 {
+pub unsafe extern "C" fn rpa_generate_password(
+    options_json: *const c_char,
+    out: *mut RpaBuffer,
+) -> i32 {
     // SAFETY: `out` is null or writable for one `RpaBuffer` by the caller's promise.
     unsafe { clear(out) };
     run(|| {
@@ -624,9 +627,8 @@ mod tests {
         let kit = CString::new(kit_text.as_str())?;
         let mut out = empty();
         // SAFETY: the three strings are NUL-terminated and outlive the call; `out` is writable for one buffer.
-        let status = unsafe {
-            rpa_vault_enrol(path.as_ptr(), password.as_ptr(), kit.as_ptr(), &mut out)
-        };
+        let status =
+            unsafe { rpa_vault_enrol(path.as_ptr(), password.as_ptr(), kit.as_ptr(), &mut out) };
         assert_eq!(status, Status::NotFound.code());
         assert!(out.data.is_null() && out.len == 0);
         Ok(())
@@ -652,6 +654,9 @@ mod tests {
         let bad = [0xffu8, 0xfe, 0x00];
         // SAFETY: `bad` is NUL-terminated and outlives the call.
         let result = unsafe { text(bad.as_ptr().cast::<c_char>()) };
-        assert_eq!(result.err().map(|f| f.status), Some(Status::InvalidArgument));
+        assert_eq!(
+            result.err().map(|f| f.status),
+            Some(Status::InvalidArgument)
+        );
     }
 }

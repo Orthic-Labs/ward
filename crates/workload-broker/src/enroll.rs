@@ -39,7 +39,8 @@ pub fn run(dir: &StateDir, key_file: &Path, label: &str) -> Result<(), String> {
     println!("Paste this request into RightPass (Agents, Workloads, Enroll a machine):");
     println!("{}", enrollment.request());
 
-    let (reveal, code) = enrollment.receive_offer(&read_line("Paste the offer RightPass shows:")?)?;
+    let (reveal, code) =
+        enrollment.receive_offer(&read_line("Paste the offer RightPass shows:")?)?;
     println!("Paste this reveal into RightPass:");
     println!("{reveal}");
     println!("This machine shows these six digits: {code}");

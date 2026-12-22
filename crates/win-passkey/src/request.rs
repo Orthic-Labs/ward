@@ -3,6 +3,6 @@
 //! It holds no logic.
 
 pub use rightkit_passkeys::plugin::request::{
-    decode_get_assertion, decode_make_credential, GetAssertionRequest, MakeCredentialRequest, RequestError,
-    UserEntity, MAX_REQUEST_BYTES,
+    decode_get_assertion, decode_make_credential, GetAssertionRequest, MakeCredentialRequest,
+    RequestError, UserEntity, MAX_REQUEST_BYTES,
 };

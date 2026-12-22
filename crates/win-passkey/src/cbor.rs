@@ -2,5 +2,6 @@
 //! ceremony and the COM glue keep their paths. It holds no logic.
 
 pub use rightkit_passkeys::plugin::cbor::{
-    array_header, bstr, boolean, decode, int, map_header, tstr, uint, CborError, Value, MAX_DEPTH, MAX_ITEMS,
+    array_header, boolean, bstr, decode, int, map_header, tstr, uint, CborError, Value, MAX_DEPTH,
+    MAX_ITEMS,
 };
