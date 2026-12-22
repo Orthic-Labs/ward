@@ -4,7 +4,7 @@
 //! ## Where the method is
 //!
 //! `vault.browser.lockdown` is the only method of [`rightpass_protocol::BROWSER_METHODS`], served on a service of its own,
-//! [`rightpass_protocol::BROWSER_SERVICE`], for the app label [`rightpass_protocol::BROWSER_APP`]. Every call checks that
+//! [`rightpass_protocol::browser_service`], for the app label [`rightpass_protocol::BROWSER_APP`]. Every call checks that
 //! the process on the other end is signed by the RightPass owner identity ([`crate::owner::policy`]) AND is the native
 //! messaging host executable installed beside this engine. Until the release identities in `owner.rs` are filled in,
 //! nothing is admitted, and the extension (which fails closed) stays locked.
@@ -36,7 +36,6 @@ use rightkit_daemon::{
 use rightkit_password_vault::engine::{AgentHook, Caller, Channel, VaultAccess, VaultHandle};
 use rightpass_protocol::{
     JobResult, BROWSER_APP, BROWSER_HOST_NAME, BROWSER_METHODS, BROWSER_METHOD_LOCKDOWN,
-    BROWSER_SERVICE,
 };
 use serde_json::{json, Value};
 
@@ -171,7 +170,7 @@ impl BrowserGuard {
             .local(
                 suite,
                 ServiceConfig::new(
-                    BROWSER_SERVICE,
+                    rightpass_protocol::browser_service(),
                     "browser",
                     1,
                     env!("CARGO_PKG_VERSION"),

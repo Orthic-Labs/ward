@@ -691,7 +691,7 @@ impl Join {
         rightkit_fs::atomic::atomic_write_private(&host.snapshot_path, &state)
             .map_err(|e| refuse("state", format!("the sync state could not be written: {e}")))?;
         let namespace =
-            Namespace::new(crate::VAULT_KEY_SERVICE).map_err(|e| key_store(e.to_string()))?;
+            Namespace::new(rightpass_protocol::credential_namespace_of(crate::VAULT_KEY_PART)).map_err(|e| key_store(e.to_string()))?;
         OsKeyStore::new(
             Store::open(StoreConfig::new(namespace)),
             crate::VAULT_KEY_ACCOUNT,

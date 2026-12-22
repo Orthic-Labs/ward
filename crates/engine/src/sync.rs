@@ -110,7 +110,7 @@ const JOIN_METHODS: &[&str] = &[
 const MAX_TOKEN_BYTES: usize = 4096;
 
 /// The OS credential store namespace and accounts for this device's sync keys and the sync bearer token.
-const CREDENTIAL_SERVICE: &str = "com.orthiclabs.rightpass.sync";
+const CREDENTIAL_PART: &str = "sync";
 const DEVICE_KEY_ACCOUNT: &str = "device-keys";
 const TOKEN_ACCOUNT: &str = "sync-token";
 
@@ -398,7 +398,7 @@ pub struct SyncHost {
 impl SyncHost {
     /// `vault_file` is the vault file (the state file sits beside it); `data` is the app data root.
     pub fn new(vault_file: &Path, data: &Path) -> Result<Arc<SyncHost>, String> {
-        let namespace = Namespace::new(CREDENTIAL_SERVICE).map_err(|e| e.to_string())?;
+        let namespace = Namespace::new(rightpass_protocol::credential_namespace_of(CREDENTIAL_PART)).map_err(|e| e.to_string())?;
         let store = Store::open(StoreConfig::new(namespace));
         let settings_path = data.join("sync").join(SETTINGS_FILE);
         let (server_host, config_error) = read_settings(&settings_path);

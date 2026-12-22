@@ -18,7 +18,7 @@ use rightkit_daemon::{HostExpectation, Suite};
 use rightkit_vault_mcp::{
     serve_stdio, AgentServerConfig, DaemonEngine, EngineOptions, SessionDeclaration,
 };
-use rightpass_protocol::{app_suite, ENGINE_NAME, VAULT_AGENT_APP, VAULT_SERVICE};
+use rightpass_protocol::{app_suite, vault_service, ENGINE_NAME, VAULT_AGENT_APP};
 use std::sync::Arc;
 
 const USAGE: &str = "usage: rp-mcp --principal <id> [--harness <name>] [--broker <state-dir>]";
@@ -59,7 +59,7 @@ fn run() -> Result<(), &'static str> {
     };
     let expect = HostExpectation::sibling_executable(host_file)
         .map_err(|_| "the host executable could not be located")?;
-    let options = EngineOptions::new(VAULT_SERVICE, VAULT_AGENT_APP, expect).suite(suite);
+    let options = EngineOptions::new(vault_service(), VAULT_AGENT_APP, expect).suite(suite);
     let engine = Arc::new(DaemonEngine::new(options));
     serve_stdio(AgentServerConfig::new(engine, declaration))
         .map_err(|_| "the MCP server stopped with an error")

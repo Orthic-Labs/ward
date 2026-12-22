@@ -20,7 +20,7 @@ use rightkit_daemon::HostExpectation;
 use rightkit_password_vault::client::{ClientOptions, Outcome, Status, VaultClient};
 use rightkit_password_vault::PasswordOptions;
 use rightpass_protocol::{
-    app_suite, ENGINE_NAME, VAULT_CLI_APP as CLI_APP, VAULT_SERVICE as SERVICE,
+    app_suite, ENGINE_NAME, vault_service, VAULT_CLI_APP as CLI_APP,
 };
 use serde_json::Value;
 
@@ -57,7 +57,7 @@ fn run() -> Outcome {
     let Ok(expect) = HostExpectation::sibling_executable(engine_file()) else {
         return local(Status::TransportFailure, "host_error");
     };
-    let options = ClientOptions::new(SERVICE, CLI_APP, expect).suite(suite);
+    let options = ClientOptions::new(vault_service(), CLI_APP, expect).suite(suite);
     let client = match VaultClient::connect(&options) {
         Ok(client) => client,
         Err(outcome) => return *outcome,

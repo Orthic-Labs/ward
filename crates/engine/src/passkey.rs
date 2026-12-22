@@ -6,7 +6,7 @@
 //! ## Where the methods are
 //!
 //! They are the four `vault.passkey.*` methods of [`rightpass_protocol::PASSKEY_METHODS`], served on a service of their
-//! own, [`rightpass_protocol::PASSKEY_SERVICE`], for the app label [`rightpass_protocol::PASSKEY_APP`]. They are not on
+//! own, [`rightpass_protocol::passkey_service`], for the app label [`rightpass_protocol::PASSKEY_APP`]. They are not on
 //! the vault broker: its window, CLI and agent method lists belong to the published vault crate, have no place for a
 //! provider, and the window list includes `reveal`. So they are on no CLI list, no agent list and no window list.
 //! Every call checks, per call, that the process on the other end is signed by the RightPass owner identity
@@ -57,7 +57,7 @@ use rightkit_password_vault::{
 };
 use rightpass_protocol::{
     JobError, JobResult, PASSKEY_APP, PASSKEY_METHODS, PASSKEY_METHOD_CREATE, PASSKEY_METHOD_GET,
-    PASSKEY_METHOD_LIST, PASSKEY_METHOD_STATUS, PASSKEY_PROVIDER_NAME, PASSKEY_SERVICE,
+    PASSKEY_METHOD_LIST, PASSKEY_METHOD_STATUS, PASSKEY_PROVIDER_NAME,
 };
 use serde_json::{json, Value};
 
@@ -111,7 +111,7 @@ impl PasskeyHost {
             .local(
                 suite,
                 ServiceConfig::new(
-                    PASSKEY_SERVICE,
+                    rightpass_protocol::passkey_service(),
                     "passkey",
                     1,
                     env!("CARGO_PKG_VERSION"),

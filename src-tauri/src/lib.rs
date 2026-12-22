@@ -53,30 +53,28 @@ pub fn engine_config(engine: PathBuf) -> Result<SupervisorConfig, String> {
 /// Packaged: Tauri places `externalBin` next to the executable (triple suffix stripped). There is one build, so QA
 /// launches the installed app and its bundled engine; no environment variable names another engine.
 fn engine_path(app: &tauri::AppHandle) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    let stem = rightpass_protocol::identity().engine;
     let name = if cfg!(windows) {
-        "rightpass-engine.exe"
+        format!("{stem}.exe")
     } else {
-        "rightpass-engine"
+        stem.to_string()
     };
     let exe_dir = std::env::current_exe()?
         .parent()
         .map(|p| p.to_path_buf())
         .ok_or("no exe dir")?;
-    let packaged = exe_dir.join(name);
+    let packaged = exe_dir.join(&name);
     if packaged.is_file() {
         return Ok(packaged);
     }
     Ok(app.path().resource_dir()?.join(name))
 }
 
-/// Keychain service for the device identity: the bundle identifier (`tauri.conf.json` `identifier`).
-/// Frozen per app; changing it orphans the stored identity.
-const DEVICE_SERVICE: &str = "com.orthiclabs.rightpass";
 const DEVICE_ACCOUNT: &str = "device-id";
 
 /// The app's credential store (namespace = bundle identifier): the device identity and the licence record.
 fn credential_store() -> Result<Store, String> {
-    let namespace = Namespace::new(DEVICE_SERVICE).map_err(|e| e.to_string())?;
+    let namespace = Namespace::new(rightpass_protocol::credential_namespace()).map_err(|e| e.to_string())?;
     Ok(Store::open(Config::new(namespace)))
 }
 
@@ -134,16 +132,32 @@ fn clipboard_clear_secret(
     guard.clear_if_unchanged(&Board::General)
 }
 
+pub type Builder = tauri::Builder<tauri::Wry>;
+
+/// What an entry point adds to the app before its window opens. The shipped executable adds nothing.
+pub trait StartupExtension {
+    fn attach(&self, builder: Builder) -> Builder;
+}
+
+/// The shipped entry point's extension.
+pub struct NoExtension;
+
+impl StartupExtension for NoExtension {
+    fn attach(&self, builder: Builder) -> Builder {
+        builder
+    }
+}
+
 /// Starts the app and runs it until the last window closes. A start that fails is reported on stderr and ends the
 /// process with exit code 1: there is no window yet to show it in.
-pub fn run() {
-    if let Err(error) = start() {
+pub fn run(extension: &dyn StartupExtension) {
+    if let Err(error) = start(extension) {
         eprintln!("RightPass could not start: {error}");
         std::process::exit(1);
     }
 }
 
-fn start() -> Result<(), Box<dyn std::error::Error>> {
+fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Error>> {
     // The release-or-test decision comes first (inside app_data_root), before any store, log or credential opens.
     let data_root = app_data_root()?;
     install_process_hook(
@@ -167,10 +181,8 @@ fn start() -> Result<(), Box<dyn std::error::Error>> {
     let license = services::license_setup(services::LICENSE.as_ref(), store, &data_root)
         .and_then(|setup| services::license_client(setup, device.clone()))?;
     let clipboard = Arc::new(ConcealedGuard::new());
-    // The control service ships in the one build (ADR-0005). Its owner endpoint binds only in a session rightkit-qa
-    // launched with a valid owner pass for this machine and account.
-    builder
-        .plugin(rightkit_control::builder::<tauri::Wry>("rightpass").build())
+    extension
+        .attach(builder)
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())

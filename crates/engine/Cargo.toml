@@ -5,6 +5,10 @@ edition = "2021"
 rust-version = "1.98.0"
 publish = false
 
+[lib]
+name = "rightpass_engine"
+path = "src/lib.rs"
+
 [[bin]]
 name = "rightpass-engine"
 path = "src/main.rs"

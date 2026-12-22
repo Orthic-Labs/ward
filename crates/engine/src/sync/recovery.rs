@@ -310,7 +310,7 @@ fn flag(params: &Value, name: &str) -> JobResult<bool> {
 
 fn key_store() -> JobResult<OsKeyStore> {
     let namespace =
-        Namespace::new(crate::VAULT_KEY_SERVICE).map_err(|e| refuse("key_store", e.to_string()))?;
+        Namespace::new(rightpass_protocol::credential_namespace_of(crate::VAULT_KEY_PART)).map_err(|e| refuse("key_store", e.to_string()))?;
     Ok(OsKeyStore::new(
         Store::open(StoreConfig::new(namespace)),
         crate::VAULT_KEY_ACCOUNT,

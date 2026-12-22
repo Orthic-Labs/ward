@@ -4346,7 +4346,6 @@ dependencies = [
  "rightkit-automation",
  "rightkit-child-process",
  "rightkit-clipboard",
- "rightkit-control",
  "rightkit-crash",
  "rightkit-credentials",
  "rightkit-daemon",
@@ -4413,6 +4412,18 @@ dependencies = [
  "rightkit-password-vault",
  "rightpass-protocol",
  "serde_json",
+]
+
+[[package]]
+name = "rightpass-dev"
+version = "0.0.0"
+dependencies = [
+ "rightkit-control",
+ "rightkit-roots",
+ "rightpass",
+ "rightpass-engine",
+ "rightpass-protocol",
+ "tauri",
 ]
 
 [[package]]

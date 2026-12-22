@@ -36,7 +36,7 @@ use rightkit_password_vault::engine::{
 use rightkit_password_vault::KdfParams;
 use rightkit_vault_agent::{AgentConfig, AgentEngine};
 use rightkit_vault_connectors::HttpTransport;
-use rightpass_protocol::{VAULT_AGENT_APP, VAULT_SERVICE};
+use rightpass_protocol::{vault_service, VAULT_AGENT_APP};
 use rightpass_workload::credential::Body;
 use rightpass_workload::gate::{admit, Admission};
 use rightpass_workload::package::Package;
@@ -714,7 +714,7 @@ pub fn run(options: Options) -> Result<(), Failure> {
         .local(
             &suite,
             ServiceConfig::new(
-                VAULT_SERVICE,
+                vault_service(),
                 "vault",
                 1,
                 env!("CARGO_PKG_VERSION"),

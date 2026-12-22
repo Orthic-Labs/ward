@@ -6,7 +6,7 @@
 //!
 //! ## Where it connects
 //!
-//! The engine hosts the endpoint as a second local service, [`rightpass_protocol::PASSKEY_SERVICE`], beside the vault
+//! The engine hosts the endpoint as a second local service, [`rightpass_protocol::passkey_service`], beside the vault
 //! broker. It is not a label on the broker: the broker's window, CLI and agent method lists belong to the published
 //! vault crate and have no place for a provider, and giving the provider the window label would hand it `reveal`.
 //! The engine admits only a caller signed by the RightPass owner identity that is also the provider executable
@@ -364,7 +364,7 @@ impl DaemonEngine {
         let expect = HostExpectation::sibling_executable(engine_file())
             .map_err(|_| EngineFailure::HostIdentity)?;
         let config = ClientConfig::new(
-            rightpass_protocol::PASSKEY_SERVICE.to_string(),
+            rightpass_protocol::passkey_service(),
             PASSKEY_APP.to_string(),
         )
         .deadline(Some(CALL_DEADLINE))
