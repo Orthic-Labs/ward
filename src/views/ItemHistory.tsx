@@ -107,7 +107,7 @@ function VersionSecret({ itemId, revision, field }: { itemId: string; revision: 
   const copy = () => {
     setNote("");
     void guard(async () => {
-      await copySecret(await records.versions.reveal(itemId, revision, field));
+      await copySecret(() => records.versions.reveal(itemId, revision, field));
       setNote(DETAIL.copySecretNote);
     }, setNote);
   };

@@ -29,7 +29,7 @@ export default function SecretRow({ id, field }: { id: string; field: string }) 
   const copy = () => {
     setNote("");
     void guard(async () => {
-      await copySecret(await records.reveal(id, field));
+      await copySecret(() => records.reveal(id, field));
       setNote(T.copySecretNote);
     }, setNote);
   };

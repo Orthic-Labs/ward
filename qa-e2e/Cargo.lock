@@ -4794,6 +4794,7 @@ dependencies = [
 name = "rightpass-contracts"
 version = "0.1.0"
 dependencies = [
+ "rightkit-job-queue",
  "rightkit-password-vault",
  "rightkit-vault-provider",
  "rightpass-android-ffi",
@@ -4802,6 +4803,8 @@ dependencies = [
  "rightpass-dev",
  "rightpass-engine",
  "rightpass-protocol",
+ "serde_json",
+ "zeroize",
 ]
 
 [[package]]

@@ -6,6 +6,14 @@ kind = "node"
 cmd = "node qa-e2e/extension/run.ts"
 reads = ["extension", "qa-e2e/extension"]
 
+# What the window does with a copied secret on a lock and after the timeout, and its half of one save (the engine's half
+# is in `rightpass-contracts`). A stand-in shell; no window opens.
+[[check]]
+id = "window-behaviour"
+kind = "node"
+cmd = "node qa-e2e/window/run.ts"
+reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "qa-e2e/window", "qa-e2e/extension/harness.ts", "package.json"]
+
 # The tester build carries no bundled helpers: it is its own engine. Without this, Tauri's build step asks for them.
 [workspace.rightpass-dev]
 clear_tauri_bundle = true

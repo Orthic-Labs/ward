@@ -101,10 +101,14 @@ fn device_get_or_create(
 /// stalls the window.
 #[tauri::command(async)]
 fn engine_call(
+    window: tauri::Window,
     engine: tauri::State<'_, Arc<EngineSupervisor>>,
     cmd: String,
     input: Value,
 ) -> Result<Value, String> {
+    if !services::TRUSTED_WINDOWS.contains(&window.label()) {
+        return Err("untrusted window".into());
+    }
     engine.call(&cmd, input).map_err(|e| e.to_string())
 }
 

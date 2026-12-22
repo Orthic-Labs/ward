@@ -55,7 +55,7 @@ export default function QuickAccess({ onClose }: { onClose: () => void }) {
       if (secret) {
         rows.push({
           id: `qa-secret:${item.id}`, label: item.title, sublabel, keywords, group: T.copyPassword, kind: kindLabel(item.kind, KIND_NAMES),
-          run: () => void guard(async () => { await copySecret(await vault.reveal(item.id, secret)); toast(T.copied, "success"); }, failed),
+          run: () => void guard(async () => { await copySecret(() => vault.reveal(item.id, secret)); toast(T.copied, "success"); }, failed),
         });
       }
       if (item.username) {
