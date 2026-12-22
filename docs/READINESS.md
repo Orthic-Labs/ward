@@ -12,7 +12,7 @@ The pack is a sound design and work-order pack, and RightKit already holds most 
 | --- | --- |
 | `schemas/account-do.sql`, `schemas/directory-d1.sql` load into SQLite | Pass (19 and 5 tables). Not run on D1 or a Durable Object |
 | SQL rejects invalid writes | 24 of 25 hand-written bad inserts rejected. The one accepted is the salt case below |
-| `schemas/core-types.rs` compiles, tests pass | Pass, 15 of 15, clippy clean |
+| `schemas/core-types.rs.txt` compiles, tests pass | Pass, 15 of 15, clippy clean |
 | `schemas/mcp-tools.json` meets the A5 rules in `08` | Pass, 8 tools, none forbidden |
 | RightKit desktop template scaffolds as RightPass | `right-release init --dry-run` rewrites 33 files cleanly |
 | Template frontend installs and builds from the public registries | Pass (`pnpm install`, `tsc`, `vite build`) |

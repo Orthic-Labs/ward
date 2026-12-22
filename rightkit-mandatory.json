@@ -3,7 +3,7 @@
   "M22": {
     "role": "host",
     "entrypoints": [
-      "crates/engine/src/lib.rs#contract",
+      "crates/engine/src/contract.rs#declaration",
       "crates/engine/src/lib.rs#run"
     ]
   }

@@ -25,8 +25,8 @@ The R3 pack itself was not available. Where the first review asked for R3's stru
 
 | Item in the review | What changed | Where |
 | --- | --- | --- |
-| `authorize()` skips `path_templates` | Fixed. `Request` has `canonical_path`. A connector call must match host, method and path. Three negative tests added | `core-types.rs` |
-| Tombstone nullability mismatch | Fixed. The log stores the canonical envelope whole, `envelope_hash` is defined for a tombstone, and a `CHECK` ties `is_tombstone` to an empty payload | `account-do.sql`, `core-types.rs`, `02` G.2 |
+| `authorize()` skips `path_templates` | Fixed. `Request` has `canonical_path`. A connector call must match host, method and path. Three negative tests added | `core-types.rs.txt` |
+| Tombstone nullability mismatch | Fixed. The log stores the canonical envelope whole, `envelope_hash` is defined for a tombstone, and a `CHECK` ties `is_tombstone` to an empty payload | `account-do.sql`, `core-types.rs.txt`, `02` G.2 |
 | Whether `server_seq` is bound into `chain_hash` | It is, and the docs and schema now say so | `02` G.3; `account-do.sql` |
 | Unexplained internal names | The README has a table of names and the role each plays in this pack, marked for you to confirm | `README.md` |
 | Email without case normalisation | `email_canonical` is unique and checked. The Worker must canonicalise before insert and lookup | `directory-d1.sql` |

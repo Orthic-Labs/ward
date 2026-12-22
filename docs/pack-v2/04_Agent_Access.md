@@ -86,7 +86,7 @@ The broker resolves `resource_alias` to a `resource_id` before the policy check.
 - Sensitive operations need fresh interactive verification whatever is cached.
 - Rate and budget caps, session cancellation and explicit revocation are always available.
 
-`authorize(context, request, policy) -> Decision` is a pure function with no model in the loop. `schemas/core-types.rs` holds starter types.
+`authorize(context, request, policy) -> Decision` is a pure function with no model in the loop. `schemas/core-types.rs.txt` holds starter types.
 
 ## 6. The CLI
 

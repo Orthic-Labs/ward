@@ -1,84 +1,37 @@
-//! The plugin's link to the RightPass engine: the wire contract of the passkey endpoint, strict parsing of the
-//! engine's answers, and the verified connection.
-//!
-//! The plugin holds no vault key, no private key and no stored credential. It sends what the OS asked for plus the
-//! proof it gathered (`user_proof`), and receives authenticator data and a signature, or a list of names.
-//!
-//! ## Where it connects
+//! The plugin's verified connection to the RightPass engine. What is asked and how an answer is read is
+//! `rightkit_passkeys::plugin::engine`; this file says which service that is and who may answer for it.
 //!
 //! The engine hosts the endpoint as a second local service, [`rightpass_protocol::passkey_service`], beside the vault
 //! broker. It is not a label on the broker: the broker's window, CLI and agent method lists belong to the published
 //! vault crate and have no place for a provider, and giving the provider the window label would hand it `reveal`.
 //! The engine admits only a caller signed by the RightPass owner identity that is also the provider executable
 //! installed beside it, and only the four methods below.
-//!
-//! ## Wire contract (the engine side is `crates/engine/src/passkey.rs`)
-//!
-//! `hello` app label [`PASSKEY_APP`]; the endpoint may be asked exactly [`PASSKEY_METHODS`].
-//!
-//! * `vault.passkey.status` params `{}` result `{unlocked: bool}`. No credential data.
-//! * `vault.passkey.list`   params `{rp_id: string, allow: [b64url], limit: number|null}`
-//!   result `{candidates: [{credential_id, user_name, user_display_name}]}`. No key material, no user handle.
-//! * `vault.passkey.create` params `{rp_id, client_data_hash, user: {id, name, display_name}, algorithms: [i64],
-//!   exclude: [b64url], user_proof}` result `{credential_id, authenticator_data}`.
-//! * `vault.passkey.get`    params `{rp_id, client_data_hash, allow: [b64url], credential_id, user_proof}`
-//!   result `{credential_id, authenticator_data, signature, user_handle: b64url|null}`.
-//!
-//! The transaction id is the plugin's replay guard only; it is never sent to the engine.
-//!
-//! Binary values are base64url without padding. `user_proof` is always `"verification"` from this plugin, and the
-//! engine refuses a create or get that carries anything else.
-
-#![forbid(unsafe_code)]
-
 use std::sync::Mutex;
 use std::time::Duration;
 
-use base64ct::{Base64UrlUnpadded, Encoding};
 use rightkit_daemon::{
     Client, ClientConfig, ConnectError, HostExpectation, ServiceError, ERROR_CONNECTION_CLOSED,
     ERROR_FORBIDDEN, ERROR_NOT_ALLOWED, ERROR_UNAUTHENTICATED, ERROR_UNAVAILABLE,
 };
-use rightkit_passkeys::plugin::answer::{
-    check_attested_credential, check_authenticator_data, check_der_signature,
-    check_requested_credential,
+use rightkit_passkeys::plugin::engine::{Engine, EngineFailure, Methods};
+use rightpass_protocol::{
+    PASSKEY_APP, PASSKEY_METHODS, PASSKEY_METHOD_CREATE, PASSKEY_METHOD_GET, PASSKEY_METHOD_LIST,
+    PASSKEY_METHOD_STATUS,
 };
-use serde_json::{json, Value};
+use serde_json::Value;
 
-use crate::request::UserEntity;
+/// The engine's names for the four calls a ceremony makes.
+pub const METHODS: Methods = Methods {
+    status: PASSKEY_METHOD_STATUS,
+    list: PASSKEY_METHOD_LIST,
+    create: PASSKEY_METHOD_CREATE,
+    get: PASSKEY_METHOD_GET,
+};
+// The endpoint serves these four and nothing else.
+const _: () = assert!(PASSKEY_METHODS.len() == 4);
 
-/// The `hello` app label of the passkey endpoint (from `rightpass-protocol`, where the engine reads it too).
-pub const PASSKEY_APP: &str = rightpass_protocol::PASSKEY_APP;
-pub const METHOD_STATUS: &str = rightpass_protocol::PASSKEY_METHOD_STATUS;
-pub const METHOD_LIST: &str = rightpass_protocol::PASSKEY_METHOD_LIST;
-pub const METHOD_CREATE: &str = rightpass_protocol::PASSKEY_METHOD_CREATE;
-pub const METHOD_GET: &str = rightpass_protocol::PASSKEY_METHOD_GET;
-/// Every method this crate can send. A method outside the list is refused before it reaches the wire.
-pub const PASSKEY_METHODS: &[&str] = rightpass_protocol::PASSKEY_METHODS;
-/// The only proof the plugin ever sends: Windows Hello verified the user for this operation.
-pub const PROOF_VERIFICATION: &str = "verification";
 /// Bound on connecting and on each call.
 pub const CALL_DEADLINE: Duration = Duration::from_secs(30);
-
-/// Why the engine did not give an answer. The engine's own message is dropped, never shown or logged.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EngineFailure {
-    /// The vault is locked or does not exist. The person must unlock RightPass; the plugin cannot.
-    Locked,
-    Excluded,
-    NoCredential,
-    UnsupportedAlgorithm,
-    /// The engine refused this caller, method or request.
-    Refused,
-    Invalid,
-    /// The engine is not running or the connection closed.
-    Unavailable,
-    /// Something answered at the endpoint and it was not the engine executable. Nothing was sent.
-    HostIdentity,
-    Transport,
-    /// The engine answered, but the answer is not consistent with the request. Nothing is released.
-    BadAnswer,
-}
 
 pub fn classify(error: &ServiceError) -> EngineFailure {
     match error.code.as_str() {
@@ -94,194 +47,6 @@ pub fn classify(error: &ServiceError) -> EngineFailure {
         _ => EngineFailure::Transport,
     }
 }
-
-/// The engine as the ceremonies see it.
-pub trait Engine: Send + Sync {
-    fn call(&self, method: &str, params: Value) -> Result<Value, EngineFailure>;
-}
-
-// --- requests -----------------------------------------------------------------------------------------------
-
-fn b64(bytes: &[u8]) -> String {
-    Base64UrlUnpadded::encode_string(bytes)
-}
-
-fn unb64(text: &str) -> Result<Vec<u8>, EngineFailure> {
-    Base64UrlUnpadded::decode_vec(text).map_err(|_| EngineFailure::BadAnswer)
-}
-
-/// `{unlocked: bool}` from `vault.passkey.status`. Anything else is a bad answer, never "unlocked".
-pub fn parse_status(answer: &Value) -> Result<bool, EngineFailure> {
-    answer
-        .get("unlocked")
-        .and_then(Value::as_bool)
-        .ok_or(EngineFailure::BadAnswer)
-}
-
-pub fn list_params(rp_id: Option<&str>, allow: &[Vec<u8>], limit: Option<u32>) -> Value {
-    json!({
-        "rp_id": rp_id,
-        "allow": allow.iter().map(|id| b64(id)).collect::<Vec<_>>(),
-        "limit": limit,
-    })
-}
-
-pub fn create_params(
-    rp_id: &str,
-    client_data_hash: &[u8; 32],
-    user: &UserEntity,
-    algorithms: &[i64],
-    exclude: &[Vec<u8>],
-) -> Value {
-    json!({
-        "rp_id": rp_id,
-        "client_data_hash": b64(client_data_hash),
-        "user": {
-            "id": b64(&user.id),
-            "name": user.name,
-            "display_name": user.display_name,
-        },
-        "algorithms": algorithms,
-        "exclude": exclude.iter().map(|id| b64(id)).collect::<Vec<_>>(),
-        "user_proof": PROOF_VERIFICATION,
-    })
-}
-
-pub fn get_params(
-    rp_id: &str,
-    client_data_hash: &[u8; 32],
-    allow: &[Vec<u8>],
-    credential_id: &[u8],
-) -> Value {
-    json!({
-        "rp_id": rp_id,
-        "client_data_hash": b64(client_data_hash),
-        "allow": allow.iter().map(|id| b64(id)).collect::<Vec<_>>(),
-        "credential_id": b64(credential_id),
-        "user_proof": PROOF_VERIFICATION,
-    })
-}
-
-// --- answers ------------------------------------------------------------------------------------------------
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Candidate {
-    pub credential_id: Vec<u8>,
-    pub user_name: String,
-    pub user_display_name: String,
-}
-
-/// At most this many candidates are read from an answer; more is a bad answer.
-pub const MAX_CANDIDATES: usize = 256;
-
-pub fn parse_candidates(answer: &Value) -> Result<Vec<Candidate>, EngineFailure> {
-    let items = answer
-        .get("candidates")
-        .and_then(Value::as_array)
-        .ok_or(EngineFailure::BadAnswer)?;
-    if items.len() > MAX_CANDIDATES {
-        return Err(EngineFailure::BadAnswer);
-    }
-    let mut out = Vec::with_capacity(items.len());
-    for item in items {
-        let id = item
-            .get("credential_id")
-            .and_then(Value::as_str)
-            .ok_or(EngineFailure::BadAnswer)?;
-        let text = |key: &str| {
-            item.get(key)
-                .and_then(Value::as_str)
-                .map(str::to_string)
-                .unwrap_or_default()
-        };
-        out.push(Candidate {
-            credential_id: unb64(id)?,
-            user_name: text("user_name"),
-            user_display_name: text("user_display_name"),
-        });
-    }
-    Ok(out)
-}
-
-/// The WebAuthn cross-check of an engine answer, in the package (`plugin::answer`): the RP ID, UP and UV, and the
-/// attested-credential flag. A failed check releases nothing. Returns the data it checked.
-fn check_auth_data(data: Vec<u8>, rp_id: &str, creation: bool) -> Result<Vec<u8>, EngineFailure> {
-    check_authenticator_data(&data, rp_id, creation).map_err(|_| EngineFailure::BadAnswer)?;
-    Ok(data)
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Created {
-    pub credential_id: Vec<u8>,
-    pub authenticator_data: Vec<u8>,
-}
-
-pub fn parse_created(answer: &Value, rp_id: &str) -> Result<Created, EngineFailure> {
-    let credential_id = unb64(
-        answer
-            .get("credential_id")
-            .and_then(Value::as_str)
-            .ok_or(EngineFailure::BadAnswer)?,
-    )?;
-    let data = unb64(
-        answer
-            .get("authenticator_data")
-            .and_then(Value::as_str)
-            .ok_or(EngineFailure::BadAnswer)?,
-    )?;
-    let data = check_auth_data(data, rp_id, true)?;
-    // The AAGUID must be the one this plugin registered with the OS, and the attested id the one reported.
-    check_attested_credential(&data, &crate::response::AAGUID, &credential_id)
-        .map_err(|_| EngineFailure::BadAnswer)?;
-    Ok(Created {
-        credential_id,
-        authenticator_data: data,
-    })
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Assertion {
-    pub credential_id: Vec<u8>,
-    pub authenticator_data: Vec<u8>,
-    /// ASN.1 DER ECDSA signature.
-    pub signature: Vec<u8>,
-    pub user_handle: Option<Vec<u8>>,
-}
-
-pub fn parse_assertion(
-    answer: &Value,
-    rp_id: &str,
-    requested_credential: &[u8],
-) -> Result<Assertion, EngineFailure> {
-    let field = |key: &str| -> Result<Vec<u8>, EngineFailure> {
-        unb64(
-            answer
-                .get(key)
-                .and_then(Value::as_str)
-                .ok_or(EngineFailure::BadAnswer)?,
-        )
-    };
-    let credential_id = field("credential_id")?;
-    // The engine signed with the credential the plugin asked for, or nothing is released.
-    check_requested_credential(&credential_id, requested_credential)
-        .map_err(|_| EngineFailure::BadAnswer)?;
-    let authenticator_data = check_auth_data(field("authenticator_data")?, rp_id, false)?;
-    let signature = field("signature")?;
-    check_der_signature(&signature).map_err(|_| EngineFailure::BadAnswer)?;
-    let user_handle = match answer.get("user_handle") {
-        None | Some(Value::Null) => None,
-        Some(Value::String(s)) => Some(unb64(s)?),
-        Some(_) => return Err(EngineFailure::BadAnswer),
-    };
-    Ok(Assertion {
-        credential_id,
-        authenticator_data,
-        signature,
-        user_handle,
-    })
-}
-
-// --- the verified connection --------------------------------------------------------------------------------
 
 /// One verified `rightkit-daemon` connection to the engine, one call at a time, reconnected on demand.
 pub struct DaemonEngine {
@@ -340,120 +105,5 @@ impl Engine for DaemonEngine {
             Some(client) => client.call(method, params).map_err(|e| classify(&e)),
             None => Err(EngineFailure::Unavailable),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use sha2::{Digest, Sha256};
-
-    fn auth_data(rp: &str, flags: u8, attested: Option<&[u8]>) -> Vec<u8> {
-        let mut out = Sha256::digest(rp.as_bytes()).to_vec();
-        out.push(flags);
-        out.extend_from_slice(&[0, 0, 0, 0]);
-        if let Some(id) = attested {
-            out.extend_from_slice(&[0u8; 16]);
-            out.extend_from_slice(&(id.len() as u16).to_be_bytes());
-            out.extend_from_slice(id);
-            out.extend_from_slice(&[0xa5]);
-        }
-        out
-    }
-
-    #[test]
-    fn creation_answer_must_bind_to_rp_flags_and_credential() {
-        let id = [7u8; 32];
-        let good = json!({
-            "credential_id": b64(&id),
-            "authenticator_data": b64(&auth_data("example.com", 0x45, Some(&id))),
-        });
-        assert!(parse_created(&good, "Example.com").is_ok());
-        // Wrong RP.
-        assert_eq!(
-            parse_created(&good, "evil.example"),
-            Err(EngineFailure::BadAnswer)
-        );
-        // No UV flag.
-        let no_uv = json!({
-            "credential_id": b64(&id),
-            "authenticator_data": b64(&auth_data("example.com", 0x41, Some(&id))),
-        });
-        assert_eq!(
-            parse_created(&no_uv, "example.com"),
-            Err(EngineFailure::BadAnswer)
-        );
-        // The attested id differs from the one reported.
-        let other = json!({
-            "credential_id": b64(&[8u8; 32]),
-            "authenticator_data": b64(&auth_data("example.com", 0x45, Some(&id))),
-        });
-        assert_eq!(
-            parse_created(&other, "example.com"),
-            Err(EngineFailure::BadAnswer)
-        );
-    }
-
-    #[test]
-    fn assertion_answer_must_name_the_requested_credential() {
-        let id = [7u8; 32];
-        let mut sig = vec![0x30, 0x44];
-        sig.extend_from_slice(&[0x02; 68]);
-        let answer = json!({
-            "credential_id": b64(&id),
-            "authenticator_data": b64(&auth_data("example.com", 0x05, None)),
-            "signature": b64(&sig),
-            "user_handle": null,
-        });
-        assert!(parse_assertion(&answer, "example.com", &id).is_ok());
-        assert_eq!(
-            parse_assertion(&answer, "example.com", &[9u8; 32]),
-            Err(EngineFailure::BadAnswer)
-        );
-        // An attested-credential flag on an assertion is wrong.
-        let with_at = json!({
-            "credential_id": b64(&id),
-            "authenticator_data": b64(&auth_data("example.com", 0x45, None)),
-            "signature": b64(&sig),
-        });
-        assert_eq!(
-            parse_assertion(&with_at, "example.com", &id),
-            Err(EngineFailure::BadAnswer)
-        );
-    }
-
-    #[test]
-    fn methods_are_the_four_and_only_the_four() {
-        assert_eq!(PASSKEY_METHODS.len(), 4);
-        assert!(PASSKEY_METHODS
-            .iter()
-            .all(|m| m.starts_with("vault.passkey.")));
-        assert!(PASSKEY_METHODS.contains(&METHOD_STATUS));
-    }
-
-    #[test]
-    fn create_and_get_params_carry_no_transaction_id() {
-        let user = UserEntity {
-            id: vec![5; 16],
-            name: "ada".into(),
-            display_name: "Ada".into(),
-        };
-        let created = create_params("example.com", &[9; 32], &user, &[-7], &[]);
-        assert!(created.get("transaction_id").is_none());
-        assert_eq!(created.get("user_proof"), Some(&json!("verification")));
-        let got = get_params("example.com", &[9; 32], &[], &[1; 32]);
-        assert!(got.get("transaction_id").is_none());
-        assert_eq!(got.get("user_proof"), Some(&json!("verification")));
-    }
-
-    #[test]
-    fn status_must_say_unlocked_in_so_many_words() {
-        assert_eq!(parse_status(&json!({"unlocked": true})), Ok(true));
-        assert_eq!(parse_status(&json!({"unlocked": false})), Ok(false));
-        assert_eq!(parse_status(&json!({})), Err(EngineFailure::BadAnswer));
-        assert_eq!(
-            parse_status(&json!({"unlocked": "yes"})),
-            Err(EngineFailure::BadAnswer)
-        );
     }
 }

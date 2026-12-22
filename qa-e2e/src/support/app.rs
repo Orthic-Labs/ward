@@ -32,7 +32,7 @@ fn canonical(path: &Path) -> Step<PathBuf> {
 }
 
 /// The tester build's executable, from the test operator's environment. Refused when it is the installed app.
-fn dev_ui_binary() -> Step<PathBuf> {
+pub fn dev_ui_binary() -> Step<PathBuf> {
     let named = rightpass_qa_env::var_os(DEV_UI_BINARY_ENV).ok_or_else(|| {
         format!(
             "BLOCKED: set {DEV_UI_BINARY_ENV} to the tester build's executable; \
@@ -86,6 +86,19 @@ impl DevApp {
             .dom(&locator, false, None)
             .map(|reply| reply.count)
             .map_err(|error| format!("read {}: {error}", locator.describe()))
+    }
+
+    /// The text of the first element at `css`. The caller decides what it does with the text; it is never printed here.
+    pub fn text_of(&self, css: &str) -> Step<String> {
+        let locator = Locator::css(css);
+        self.running
+            .dom(&locator, false, None)
+            .map_err(|error| format!("read {}: {error}", locator.describe()))?
+            .matches
+            .into_iter()
+            .next()
+            .map(|found| found.text)
+            .ok_or_else(|| format!("{} is not on the page", locator.describe()))
     }
 
     pub fn press(&self, css: &str) -> Step<()> {

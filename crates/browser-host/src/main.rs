@@ -9,7 +9,7 @@ use std::process::ExitCode;
 use rightkit_vault_native_host::frame::{
     read_frame, write_frame, FrameError, MAX_INBOUND_BYTES, MAX_OUTBOUND_BYTES,
 };
-use rightkit_vault_native_host::identity::{admit, load_allowlist, load_lockdown};
+use rightkit_vault_native_host::identity::{admit, load_allowlist, load_lockdown, manifest_dir};
 use rightkit_vault_native_host::protocol::Host;
 use rightkit_vault_native_host::upstream::{BrokerLockdown, BrokerUpstream, UpstreamConfig};
 use rightpass_protocol::{ENGINE_NAME, VAULT_EXTENSION_APP};
@@ -42,12 +42,13 @@ fn run() -> Result<(), (u8, String)> {
         EXIT_REFUSED,
         "the executable could not be located".to_string(),
     ))?;
-    // The allowlist and the lockdown upstream come from the host manifests next to the executable.
-    let allowlist = load_allowlist(&dir).map_err(|e| (EXIT_REFUSED, e.to_string()))?;
+    // The allowlist and the lockdown upstream come from the host manifests installed with this executable.
+    let manifests = manifest_dir(&dir);
+    let allowlist = load_allowlist(&manifests).map_err(|e| (EXIT_REFUSED, e.to_string()))?;
     let caller = admit(&args, &allowlist).map_err(|e| (EXIT_REFUSED, e.to_string()))?;
     // `rightkit_lockdown` in the manifests names the engine's browser service (protocol BROWSER_*); absent, the host
     // answers every lockdown as locked.
-    let lockdown = load_lockdown(&dir).map_err(|e| (EXIT_REFUSED, e.to_string()))?;
+    let lockdown = load_lockdown(&manifests).map_err(|e| (EXIT_REFUSED, e.to_string()))?;
     let engine = engine_file();
 
     let mut host = Host::new(

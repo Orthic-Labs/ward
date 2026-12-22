@@ -19,12 +19,13 @@ use windows::Win32::System::Com::{
     CLSCTX_LOCAL_SERVER, COINIT_MULTITHREADED, REGCLS_MULTIPLEUSE,
 };
 
-use crate::ceremony::{Deps, Registry};
-use crate::engine::DaemonEngine;
+use crate::engine::{DaemonEngine, METHODS};
+use crate::response::FRAMING;
 use crate::win::bcrypt::OsVerifier;
 use crate::win::com::{Activity, Factory, Shared};
 use crate::win::hello::HelloPrompter;
 use crate::CLSID_U128;
+use rightkit_passkeys::plugin::ceremony::{Deps, Registry};
 
 /// How long the server waits with nothing to do before it exits.
 pub const IDLE_EXIT: Duration = Duration::from_secs(60);
@@ -57,6 +58,8 @@ fn serve_initialised() -> Result<(), ServeError> {
     let shared = Arc::new(Shared {
         deps: Deps {
             engine: Box::new(engine),
+            methods: METHODS,
+            framing: FRAMING,
             verifier: Box::new(OsVerifier::new(clsid())),
             prompter: Box::new(HelloPrompter::new(clsid())),
         },

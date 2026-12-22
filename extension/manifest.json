@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "RightPass",
   "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArjitRUTwi2xUJHXTb0pfDqL0eqPDQMAnluLItvN/65TIOKBFzQ8huvEn3hKHejFM/UFDM1MsKlKXpjP76lS4QwyhEWJyrPfDnH/zzXDPyO1ldOlYoundlDaxPf8Spw9ve8L4YLXInW7lyUszoga5AGgk71DZtEgguBy6j066o568IaqnMCNthHv0N85j5dGU2DLqduKdWtTjBs3tjC3nqlXLVSwHWrPzFR61zLhe/gbMAXdEMWRzk0pP14wOF9+4VFNOFVFj/zdyN9coOGixW65zUAOEM9WWS8ZjK0Cm9NIRlZ5hZHLBxubNeSe1MIz8NaE2spmh8ZJJd9DThZ3wPQIDAQAB",
   "description": "Fill and save logins from your RightPass vault. Holds no keys and no vault; asks the RightPass app.",
   "minimum_chrome_version": "121",
   "incognito": "not_allowed",
@@ -30,7 +31,7 @@
   },
   "browser_specific_settings": {
     "gecko": {
-      "id": "rightpass@rightpass.example",
+      "id": "{5f81f3ff-d6f0-4077-a41b-757f94fdb93d}",
       "strict_min_version": "128.0",
       "data_collection_permissions": { "required": ["none"] }
     }

@@ -26,12 +26,5 @@ pub fn policy() -> PeerPolicy {
     )
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn policy_names_both_platforms() {
-        assert_eq!(policy().signers().len(), 2);
-    }
-}
+// An empty name would admit nobody, or be read as "any signer" by a later change.
+const _: () = assert!(!MAC_TEAM_ID.is_empty() && !WINDOWS_SIGNER_COMMON_NAME.is_empty());

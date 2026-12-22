@@ -90,6 +90,18 @@
         "package": "rightpass-browser-host",
         "bin": "rightkit-vault-native-host",
         "manifestPath": "crates/browser-host/Cargo.toml"
+      },
+      {
+        "kind": "cargo-bin",
+        "package": "rightpass-cli",
+        "bin": "rp",
+        "manifestPath": "crates/cli/Cargo.toml"
+      },
+      {
+        "kind": "cargo-bin",
+        "package": "rightpass-mcp",
+        "bin": "rp-mcp",
+        "manifestPath": "crates/mcp/Cargo.toml"
       }
     ]
   },
@@ -137,7 +149,9 @@
           "expectedInstalledPath": "{{localAppData}}/RightPass/rightpass.exe",
           "sidecars": [
             "rightpass-engine.exe",
-            "rightkit-vault-native-host.exe"
+            "rightkit-vault-native-host.exe",
+            "rp.exe",
+            "rp-mcp.exe"
           ]
         }
       },
@@ -255,7 +269,9 @@
       "externalBin": {
         "names": [
           "rightpass-engine",
-          "rightkit-vault-native-host"
+          "rightkit-vault-native-host",
+          "rp",
+          "rp-mcp"
         ],
         "arch": "aarch64"
       }
@@ -329,7 +345,9 @@
       "externalBin": {
         "names": [
           "rightpass-engine",
-          "rightkit-vault-native-host"
+          "rightkit-vault-native-host",
+          "rp",
+          "rp-mcp"
         ],
         "arch": "x86_64"
       }
