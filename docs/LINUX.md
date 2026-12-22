@@ -8,7 +8,7 @@ Scope comes from `docs/plans/2026-12-11-competitive/REGISTER.md` RP-C41 and RP-C
 
 | Piece | Where | Status |
 | --- | --- | --- |
-| Secret Service key storage | `wave2b/crates/rightkit-credentials/src/linux.rs`, selected by `backend.rs:213` | Written. Uses `secret-service` 5.2 over the session bus (`Cargo.toml:53-54`). Fails closed: no bus, no provider or no `default` collection is `Unavailable`, with no file or memory fallback. Locked items return `InteractionRequired` unless the caller asked for interaction. |
+| Secret Service key storage | `rightkit/crates/rightkit-credentials/src/linux.rs`, selected by `backend.rs:213` | Written. Uses `secret-service` 5.2 over the session bus (`Cargo.toml:53-54`). Fails closed: no bus, no provider or no `default` collection is `Unavailable`, with no file or memory fallback. Locked items return `InteractionRequired` unless the caller asked for interaction. |
 | Vault key on Linux | `rightkit-password-vault` `engine.rs:117-133` (`OsKeyStore`), used by `crates/engine/src/lib.rs:158-159` | Written through the same `Store`. Not run. |
 | Sealed service key for a headless host | `rightkit-credentials` `Store::sealed_service_key`, `store.rs:813` | Written, Linux only. Not used by RightPass. |
 | `rp` command line | `crates/cli/src/main.rs`, `crates/cli/README.md` | Written. Needs `rightpass-engine` beside it. Shell completions: `rp completions bash|zsh|fish`. |
@@ -19,7 +19,7 @@ Scope comes from `docs/plans/2026-12-11-competitive/REGISTER.md` RP-C41 and RP-C
 
 1. Peer admission refuses every Linux caller. This is the decisive gap.
    - The engine's policy names only the macOS team and the Windows signer (`crates/engine/src/owner.rs`).
-   - On Linux the signature check is `Unsupported` (`wave2b/crates/rightkit-daemon/src/peer_signature.rs`, the `platform` module for other systems, about line 1046). The policy's executable pins do not replace it, because the verifier always runs (`peer_signature.rs` `expectation`).
+   - On Linux the signature check is `Unsupported` (`rightkit/crates/rightkit-daemon/src/peer_signature.rs`, the `platform` module for other systems, about line 1046). The policy's executable pins do not replace it, because the verifier always runs (`peer_signature.rs` `expectation`).
    - Result: any peer that goes through this verifier, including `rp` and the native host, is refused. No Linux vault call can succeed on that path.
    - Fix belongs in `rightkit-daemon`: a Linux identity for the peer (the package decides it). Then one line in `owner.rs`. The app must not implement the check. The choice of identity is a security decision for Adrian or the crypto review (RP-D12), not for this packet.
 2. `glib` advisory. `deny.toml:17` and `.rightkit/advisory-exceptions.json` exempt `RUSTSEC-2024-0429` because GTK is Linux-only. The exemption ends when any Linux target ships. Upgrade past `glib 0.18.5` first (RP-C41, RP-C85).

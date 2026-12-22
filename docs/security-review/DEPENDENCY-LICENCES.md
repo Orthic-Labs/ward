@@ -83,6 +83,9 @@ The app's manifests pin RightKit crates by exact version. `APP/Cargo.lock` does 
 lock cannot be the source of the licence list for them until the integration owner regenerates it through `gate`. This
 pass did not change the lock.
 
+This table was made before the packages were published on 2026-12-22. The current pins are in the crate manifests and `Cargo.lock`:
+password-vault 0.3.2, vault-sync 0.1.6, vault-cli 0.1.1, vault-provider 0.1.0 (Android and Apple crates), vault-wasm 0.1.6.
+
 | Package | RightKit tree version | App manifest pin (file:line) | `APP/Cargo.lock` |
 |---|---|---|---|
 | `rightkit-password-vault` | 0.3.1 | `=0.3.1` (`crates/engine/Cargo.toml:31`; `crates/cli/Cargo.toml:19`) | 0.2.4 |

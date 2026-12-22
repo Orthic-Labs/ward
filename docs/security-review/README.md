@@ -38,11 +38,10 @@ None. This pack is documentation only. It adds no call to `src/lib/engine.ts`.
    (see `DEPENDENCY-LICENCES.md`, section 4).
 6. The attachment AAD, the Argon2 KDF parameter source and the password rule need the specialist's view
    (`CRYPTO-REVIEW-PACK.md`, section 5).
-7. `APP/Cargo.lock` does not yet carry the RightKit versions the app's manifests pin, and the web wasm pin (`=0.1.3`) differs from
-   the tree (`0.1.6`). The integration owner regenerates the lock through `gate`; `DEPENDENCY-LICENCES.md`, section 7 has the table.
+7. Closed on 2026-12-22: `APP/Cargo.lock` and `web/wasm/Cargo.lock` carry the published RightKit versions the manifests pin.
 8. The RightKit packages added in this round (split-key vault, sealed export, passkeys, provider, native host, SSH, health, import,
    agent and connectors) are listed in `CRYPTO-REVIEW-PACK.md`, section 7, with citations. None is reviewed beyond those lines.
-   `rightkit-vault-provider` is untracked in the RightKit tree and no app manifest names it yet.
+   All are published on crates.io; the last of them from RightKit commit `707dee49b`. The Android and Apple crates pin `rightkit-vault-provider`.
 9. RightKit source conflicts for the RightKit owner (not edited here): `RK/rightkit-vault-sync/src/driver/backup.rs:9` says the
    drill "writes nothing", but `driver/backup.rs:386-389` writes the record file; `rightkit-vault-native-host`'s description says a
    four-method surface, but `protocol.rs:372-405` handles six methods.

@@ -139,3 +139,11 @@ Setting the goal also approves deploying a staging sync Worker to the existing C
 ## Time
 
 Unmeasured for writing and building. The one measured run is the audit: 40 agents in 11 minutes. The first critical-path step is the Wave 0 `gate build` on both machines.
+
+## State on 22 December 2026, 12:45 IST
+
+* Waves 0 to 3 are written. The RightKit packages are published: 16 crates and 2 npm packages (RightKit pull requests 2545, 2547 and 2548).
+* On the Mac, 13 of the app's 15 workspaces built and passed their tests. The desktop app waits for a release tool that knows the new packages; the end-to-end tests had a lint error.
+* Dropped: a security key as a way into web recovery. Recovery uses the code only.
+* Not listable on Android: saved logins, because the platform gives a provider no export.
+* Not run: the Dell build of this version, signed installs, the secret canary, the 10,000-item run, the restore drill, the staging sync server.

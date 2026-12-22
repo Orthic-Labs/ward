@@ -24,7 +24,7 @@ use rightkit_qa::harness::Scenario;
 use rightpass_qa_e2e::*;
 
 use rightpass_qa_e2e::support::app::{DevApp, UNLOCK_ERROR, UNLOCK_PASSWORD, UNLOCK_SUBMIT};
-use rightpass_qa_e2e::support::canary::Canary;
+use rightpass_qa_e2e::support::canary::{self, Canary};
 use rightpass_qa_e2e::support::fresh::{locked_vault, open_fresh, Fresh};
 
 /// A fixed text with no secret in it. The pasteboard holds it before the copy chord, so the read must return it.

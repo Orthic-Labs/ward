@@ -13,7 +13,7 @@ use std::time::Instant;
 
 use rightkit_qa::harness::Scenario;
 use rightkit_qa::owner_launch::RunningApp;
-use rightpass_qa_e2e::support::synthetic;
+use rightpass_qa_e2e::support::{canary, synthetic};
 use rightpass_qa_e2e::*;
 use serde_json::Value;
 

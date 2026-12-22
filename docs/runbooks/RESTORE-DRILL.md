@@ -2,7 +2,7 @@
 
 Status: a drafted procedure. It has not been run. Nothing in this runbook has been tested against a built RightPass. Use
 synthetic data only and a disposable profile until `rightpass-dev` is qualified and the owner approves otherwise.
-Citations were checked against source on 2026-12-22 (second pass). `RK` is the RightKit tree under `wave2b/crates/`, and
+Citations were checked against source on 2026-12-22 (second pass). `RK` is the RightKit tree (`crates/`, published from commit `707dee49b`), and
 `APP` is this repository; the RightKit tree was read with uncommitted changes, so pin a commit before running the drill.
 
 ## What the source provides

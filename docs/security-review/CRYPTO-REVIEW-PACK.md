@@ -8,8 +8,8 @@ against source; corrections are listed in section 8.
 ## Roots and conventions
 
 * `RK` = `/Volumes/D/scratch/rightpass-20261222/wt/wave2b/crates/`. Paths written `rightkit-*/src/...` are under `RK`.
-  The RightKit tree was read as a working tree with uncommitted changes (for example `rightkit-vault-provider` is
-  untracked). It has no commit recorded here; the reviewer must pin a commit before relying on any line number.
+  It was read before it was committed. The packages were published from RightKit commit `707dee49b` (paths under `crates/`),
+  with later fixes to sync, recovery and the idle lock, so line numbers can be off. Review that commit, not these numbers.
 * `APP` = `/Volumes/D/scratch/rightpass-20261222/wt/app/`. Paths written `crates/...`, `docs/...` or `src/...` are under `APP`.
 * Bare file names are resolved by crate, because several crates share names (`keys.rs`, `vault.rs`, `engine.rs`, `owner.rs`):
   * `keys.rs`, `vault.rs`, `secret.rs`, `device.rs`, `attachment.rs`, `engine.rs`, `hotp.rs`, `totp.rs`, `vault/rotation.rs`

@@ -3,7 +3,7 @@
 Status: a drafted procedure, from source, on 2026-12-22. It has not been run. No app build rollback exists yet: the update
 rollback is packet P48 and is not built. Steps that need a person or a device are marked blocked until they are run.
 Use synthetic data until `rightpass-dev` is qualified and the owner approves otherwise. Citations were checked against
-source in a second pass on 2026-12-22; `RK` is the RightKit tree under `wave2b/crates/`, read with uncommitted changes.
+source in a second pass on 2026-12-22; `RK` is the RightKit tree (`crates/`, published from commit `707dee49b`), read with uncommitted changes.
 
 ## Principle
 

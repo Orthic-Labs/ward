@@ -54,7 +54,7 @@ These come from the completion plan's "Where it stands" table (`docs/plans/2026-
 checked each against source as stated below. A row marked "not confirmed" is a claim this pass could not find in source; it
 is not a finding that the gap is closed.
 
-* No signer identity is set, so the CLI, MCP server and browser host cannot be admitted to the vault (plan; `crates/engine/src/owner.rs`; packet P02).
+* The engine admits only programs signed by the macOS team or the Windows Authenticode signer in `crates/engine/src/owner.rs`. An unsigned build of the CLI, MCP server or browser host is refused. There is no signer identity for Linux.
   **Conflicts with source:** `APP/crates/engine/src/owner.rs:23-27` builds a broker policy with two signers (the macOS team and the
   Windows Authenticode signer). Whether a shipped build admits the CLI, MCP and browser host is not verified here.
 * Web recovery answers "not available in this build" (plan; `rightkit-vault-wasm/src/wasm.rs`; P22, P30).
