@@ -4683,9 +4683,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-sync"
-version = "0.1.6"
+version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e4f9fcec999dff1277ca8af68708749f7acc64a539458353b73767150f7339d3"
+checksum = "b0fb315b53ca9f3362541f1885eb9f03441c7bdb1a64795d9066c81d438e291b"
 dependencies = [
  "chacha20poly1305",
  "ed25519-dalek",

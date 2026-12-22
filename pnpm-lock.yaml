@@ -194,7 +194,7 @@ importers:
         version: 0.4.9(react@19.3.1)
       '@rightkit/legal':
         specifier: 0.6.4
-        version: 0.6.4(@rightkit/release@0.6.120-rc.30)
+        version: 0.6.4(@rightkit/release@0.6.120-rc.31)
       '@rightkit/legal-ui':
         specifier: 0.4.2
         version: 0.4.2(react@19.3.1)
@@ -263,8 +263,8 @@ importers:
         specifier: 0.1.12
         version: 0.1.12
       '@rightkit/release':
-        specifier: 0.6.120-rc.30
-        version: 0.6.120-rc.30
+        specifier: 0.6.120-rc.31
+        version: 0.6.120-rc.31
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.5(jiti@2.7.0))
@@ -396,8 +396,8 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/release@0.6.120-rc.30':
-    resolution: {integrity: sha512-9lnSZdtQTEiWM0y6YzM3h14qZUIE15UxlryjUzfk4bbR4iqKDvoBDPUijghoUdXECs1uCEbNC+aJIHxhgapvtw==}
+  '@rightkit/release@0.6.120-rc.31':
+    resolution: {integrity: sha512-rcOnrH8QFSY6pLBwZASw4l2Zs7F6+xpvdnD3upJUDLvmojALD+9lcl1jKLEwQbN0R3dBqEJASgVND1V4lTe0Xg==}
     hasBin: true
 
   '@rightkit/settings-ui@0.8.0':
@@ -1189,9 +1189,9 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@rightkit/legal@0.6.4(@rightkit/release@0.6.120-rc.30)':
+  '@rightkit/legal@0.6.4(@rightkit/release@0.6.120-rc.31)':
     optionalDependencies:
-      '@rightkit/release': 0.6.120-rc.30
+      '@rightkit/release': 0.6.120-rc.31
 
   '@rightkit/license@0.3.6(react@19.3.1)':
     optionalDependencies:
@@ -1235,7 +1235,7 @@ snapshots:
     optionalDependencies:
       '@tauri-apps/plugin-os': 2.4.0
 
-  '@rightkit/release@0.6.120-rc.30':
+  '@rightkit/release@0.6.120-rc.31':
     dependencies:
       '@rightkit/outdated': 0.3.1
       smol-toml: 1.9.1

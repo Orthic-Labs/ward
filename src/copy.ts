@@ -73,6 +73,7 @@ export const COPY = {
       offline: "The server could not be reached. Changes are kept here and sent when it is back.",
       auth: "The server did not accept this device's sign-in. Sign in again to resume.",
       server_refused: "The server refused a request. Changes are kept here.",
+      account_mismatch: "This sync token belongs to another account. Nothing is synced yet: store the token made for this vault's account.",
       inconsistent: "The server sent history that does not add up. Nothing from it was used.",
       error: "Sync hit a problem. Changes are kept here.",
       key_store: "This device's sync keys could not be read from the system key store.",
