@@ -332,17 +332,23 @@ function Pair() {
   useEffect(() => {
     if (!session || !pairPolls(step, relayed)) return undefined;
     let live = true;
+    // One question at a time: one still on its way when the pairing finishes would be told it is no longer open.
+    let asking = false;
     const tick = () => {
+      if (asking || !live) return;
+      asking = true;
       void guard(async () => {
         try {
           const r = await sync.pairPoll(session);
           if (!live) return;
           const to = r.step === "code" && r.code ? pairNext(step, relayed, { type: "polled", to: "code" }) : r.step === "done" ? pairNext(step, relayed, { type: "polled", to: "done" }) : undefined;
           if (r.step === "code" && r.code) setCode(r.code);
-          if (to) { setNotice(""); setStep(to); }
+          if (to) { live = to === step; setNotice(""); setStep(to); }
         } catch (e) {
           if (isLocked(e)) throw e;
           if (live) failure(e instanceof Error ? e.message : String(e), e);
+        } finally {
+          asking = false;
         }
       }, (m) => setNotice(m));
     };

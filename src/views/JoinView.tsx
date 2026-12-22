@@ -70,11 +70,15 @@ export default function JoinView({ onJoined, onCancel }: { onJoined: () => void;
   useEffect(() => {
     if (!polled || !session) return undefined;
     let live = true;
+    // One question at a time: one still on its way when the join moves on would be told it is no longer open.
+    let asking = false;
     const advance = (event: "offer" | "drafted" | "bundled") => {
       const to = joinNext(step, relayed, event);
-      if (live && to) { setNotice(""); setStep(to); }
+      if (live && to) { live = to === step; setNotice(""); setStep(to); }
     };
     const tick = async () => {
+      if (asking || !live) return;
+      asking = true;
       try {
         if (polled === "offer") {
           const r = await sync.join.offer(session);
@@ -88,6 +92,8 @@ export default function JoinView({ onJoined, onCancel }: { onJoined: () => void;
         }
       } catch (e) {
         if (live) failure(e);
+      } finally {
+        asking = false;
       }
     };
     void tick();

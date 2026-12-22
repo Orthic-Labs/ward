@@ -44,7 +44,7 @@ rightkit-vault-connectors = "=0.2.0"
 rightkit-vault-workload = { version = "=0.1.0", features = ["owner"] }
 # The broker's transport and caller-identity types (Suite, PeerPolicy, SigningIdentity) come from rightkit-daemon.
 rightkit-daemon = "=0.9.7"
-rightkit-credentials = "=0.5.14"
+rightkit-credentials = "=0.5.17"
 serde_json = "1"
 
 [lints]
