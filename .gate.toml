@@ -2,6 +2,7 @@
 # policy (permissions, CSP, no persistence, no network, the host manifests' ids). It reads files only.
 [[check]]
 id = "extension-policy"
+workspace = "rightpass-browser-host"
 kind = "node"
 cmd = "node qa-e2e/extension/run.ts"
 reads = ["extension", "qa-e2e/extension"]
@@ -10,6 +11,7 @@ reads = ["extension", "qa-e2e/extension"]
 # save checks are in the packages. A stand-in shell; no window opens.
 [[check]]
 id = "window-behaviour"
+workspace = "rightpass"
 kind = "node"
 cmd = "pnpm exec node qa-e2e/window/run.ts"
 reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "qa-e2e/window", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
