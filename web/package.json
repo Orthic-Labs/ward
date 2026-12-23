@@ -9,7 +9,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5191 --strictPort",
-    "wasm:build": "bash scripts/build-wasm.sh",
+    "wasm:build": "rightkit-vault-wasm-build",
     "build": "pnpm run typecheck && pnpm exec vite build",
     "build:release": "pnpm run wasm:build && pnpm exec vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5192 --strictPort",
