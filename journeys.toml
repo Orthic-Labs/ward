@@ -7,6 +7,10 @@
 # The release receipt must hold every release-critical journey of the platform, and one run builds one adapter, so J-002 and J-003 run
 # as one adapter over one target (qa-e2e/tests/release.rs, which includes both test files). Each stays declared on its own, not
 # release-critical, for running one alone. A skipped test makes the journey `skipped`, which is never a pass.
+#
+# The current journeys are the Go ones in qa-e2e/go (J-001 to J-007 and P46): use those, not the Rust entries below. Build them with
+# `gate build . --workspace qa-go`, then run the built test program with RIGHTPASS_QA_JOURNEYS=1 and -test.timeout=0. The entries below
+# still name the Rust versions because this runner can start only an adapter that speaks its protocol, and rightkit's qa/go has none yet.
 version = 1
 app = "rightpass"
 
