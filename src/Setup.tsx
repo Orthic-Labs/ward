@@ -1,6 +1,6 @@
 // First run (M14, M12): the legal agreement gate, recorded by the native receipt, then the licence step when licensing is
 // configured. `@rightkit/onboarding` owns the flow and its progress (settings key `onboarding.state`); the app supplies ports.
-import { isLegalAccepted, Onboarding, type PersistedOnboardingState } from "@rightkit/onboarding";
+import { isLegalAccepted, isStepSettled, Onboarding, type PersistedOnboardingState } from "@rightkit/onboarding";
 import "@rightkit/legal-ui/legal-ui.css";
 import "@rightkit/onboarding/onboarding.css";
 import { legalGate, receiptDocuments, requiredDocumentsHash, requiredVersion } from "./lib/legal";
@@ -10,8 +10,8 @@ import { shell } from "./lib/shell";
 /** True when the stored progress already covers every step this run would show. */
 export function setupComplete(state: PersistedOnboardingState | undefined, licensing: boolean): boolean {
   if (!state || !isLegalAccepted(state, requiredVersion, undefined, requiredDocumentsHash)) return false;
-  const done = [...state.completed, ...(state.skippedSteps ?? [])];
-  return !licensing || done.includes("license");
+  // Setting the whole setup aside does not settle the licence step here.
+  return !licensing || isStepSettled({ ...state, skipped: false }, "license");
 }
 
 export default function Setup({ licensing, onDone }: { licensing: boolean; onDone: () => void }) {

@@ -1,7 +1,6 @@
 package com.orthiclabs.rightpass.android
 
-import org.json.JSONException
-import org.json.JSONObject
+import com.orthiclabs.rightkit.android.provider.NativeCall
 
 /**
  * The JNI surface of `crates/android-ffi` (`src/jni_boundary.rs`): plain data in and out, no handle and no state. The symbols
@@ -72,33 +71,4 @@ internal object NativeVault {
         username: String,
         password: String,
     ): String?
-}
-
-/** One answer from [NativeVault]: `{"ok":true,...}` or `{"ok":false,"error":...,"detail":...}`. Never logs a value. */
-internal class NativeCall private constructor(
-    val ok: Boolean,
-    val error: String,
-    val detail: String,
-    val json: JSONObject,
-) {
-    /** A string field, or null when it is missing or JSON null (`optString` would turn JSON null into "null"). */
-    fun text(name: String): String? = if (json.isNull(name)) null else json.optString(name)
-
-    companion object {
-        /** A null or unreadable answer is a refusal, never a success. */
-        fun of(text: String?): NativeCall {
-            if (text == null) return NativeCall(false, "native_failure", "", JSONObject())
-            return try {
-                val json = JSONObject(text)
-                NativeCall(
-                    ok = json.optBoolean("ok", false),
-                    error = json.optString("error", ""),
-                    detail = json.optString("detail", ""),
-                    json = json,
-                )
-            } catch (e: JSONException) {
-                NativeCall(false, "native_failure", "unreadable answer", JSONObject())
-            }
-        }
-    }
 }

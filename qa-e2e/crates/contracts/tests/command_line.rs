@@ -1,16 +1,21 @@
 //! What an `rp` command line means, and what it refuses.
 use std::path::PathBuf;
 
-use rightpass_cli::{parse, Command};
+use rightkit_vault_cli::{parse, Invocation};
+use rightpass_cli::{SCHEME, WORDS};
 
 fn words(line: &str) -> Vec<String> {
     line.split(' ').map(str::to_string).collect()
 }
 
+fn read(line: &str) -> Option<Invocation> {
+    parse(&words(line), SCHEME, WORDS)
+}
+
 #[test]
 fn a_program_keeps_its_own_flags() -> Result<(), Box<dyn std::error::Error>> {
-    let parsed = parse(&words("run --env-file dev.env -- tool --env-file x -- y"));
-    let Some(Command::Run {
+    let parsed = read("run --env-file dev.env -- tool --env-file x -- y");
+    let Some(Invocation::Run {
         profile,
         program,
         args,
@@ -27,15 +32,15 @@ fn a_program_keeps_its_own_flags() -> Result<(), Box<dyn std::error::Error>> {
         "run --env-file -- tool",
         "run --keep x -- tool",
     ] {
-        assert!(parse(&words(refused)).is_none(), "{refused}");
+        assert!(read(refused).is_none(), "{refused}");
     }
     Ok(())
 }
 
 #[test]
 fn a_secret_is_named_by_a_reference_and_nothing_else() {
-    assert!(parse(&words("read rp://Work/Mail/password")).is_some());
-    assert!(parse(&words("totp Work/Mail")).is_some());
+    assert!(read("read rp://Work/Mail/password").is_some());
+    assert!(read("totp Work/Mail").is_some());
     for refused in [
         "read Mail",
         "read op://Mail/password",
@@ -43,8 +48,8 @@ fn a_secret_is_named_by_a_reference_and_nothing_else() {
         "totp",
         "inject --out x",
     ] {
-        assert!(parse(&words(refused)).is_none(), "{refused}");
+        assert!(read(refused).is_none(), "{refused}");
     }
-    assert!(parse(&words("inject --in a --force")).is_none());
-    assert!(parse(&words("inject --in a --out b --force")).is_some());
+    assert!(read("inject --in a --force").is_none());
+    assert!(read("inject --in a --out b --force").is_some());
 }

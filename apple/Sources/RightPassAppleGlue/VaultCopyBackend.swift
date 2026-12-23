@@ -3,18 +3,20 @@ import Foundation
 import RightKitVaultProvider
 import RightPassProviderCore
 
-// The vault-copy path: the extension opens the sealed vault file in the App Group container with the root key, through
-// the C ABI of crates/apple-ffi (rightkit-password-vault and rightkit-passkeys linked as a static library). It works cold,
-// with no engine. Every call opens the vault, does one thing and closes it: nothing stays resident in an extension that has
-// a small memory limit, and no key outlives the request that verified the person.
+// This app's side of the vault copy: the C ABI of crates/apple-ffi (rightkit-password-vault and rightkit-passkeys linked
+// as a static library) behind RightKitVaultProvider's `VaultCopyLibrary`. The sequence around the calls (refusals,
+// verification, open, close, zeroing) and the parsing are RightKit's `VaultCopyBackend` and `VaultWriter`.
 
-enum VaultCopyFFI {
+/// The C ABI as RightKit reads it. A failed status zeroes the answer and throws its mapped error.
+public struct VaultCopyFFI: VaultCopyLibrary {
+    public init() {}
+
     /// Refuses to run against a library built for another ABI.
-    static func checkABI() throws {
+    public func checkABI() throws {
         guard rpa_abi_version() == Int32(RPA_ABI_VERSION) else { throw ProviderError.failed("vault library version") }
     }
 
-    static func open(path: String, key: Data) throws -> OpaquePointer {
+    public func open(path: String, key: Data) throws -> OpaquePointer {
         var handle: OpaquePointer?
         let status: Int32 = key.withUnsafeBytes { raw in
             let base = raw.bindMemory(to: UInt8.self).baseAddress
@@ -24,190 +26,158 @@ enum VaultCopyFFI {
         return handle
     }
 
-    /// Copies a returned buffer out and has Rust zero and free it.
-    static func take(_ buffer: inout RpaBuffer) -> Data {
-        defer { rpa_buffer_free(&buffer) }
-        guard let bytes = buffer.data, buffer.len > 0 else { return Data() }
-        return Data(bytes: bytes, count: buffer.len)
+    public func close(_ vault: OpaquePointer) {
+        rpa_vault_close(vault)
     }
 
-    /// Decodes an answer the ABI returned. A failed status throws its mapped error and nothing is decoded; an answer that
-    /// does not decode is refused. The caller zeroes `json` afterwards.
-    static func decode<T: Decodable>(_ type: T.Type, status: Int32, json: Data) throws -> T {
-        guard status == 0 else { throw VaultCopyStatus.providerError(status) }
-        guard let value = try? JSONDecoder().decode(T.self, from: json) else {
-            throw ProviderError.refused("the vault's answer is not understood")
-        }
-        return value
-    }
-
-    static func identities(_ handle: OpaquePointer) throws -> VaultIdentities {
+    /// Runs one call that fills a buffer, copies it out and has Rust zero and free it.
+    private func answer(_ call: (inout RpaBuffer) -> Int32) throws -> Data {
         var out = RpaBuffer(data: nil, len: 0)
-        let status = rpa_vault_identities(handle, &out)
-        var json = take(&out)
-        defer { json.resetBytes(in: 0..<json.count) }
+        let status = call(&out)
+        defer { rpa_buffer_free(&out) }
         guard status == 0 else { throw VaultCopyStatus.providerError(status) }
-        return try VaultIdentities.decode(json)
-    }
-}
-
-/// The identities of the vault copy for the host app's sync, given a key the app already holds (it just unlocked the vault).
-/// No biometric prompt here: the host chooses when to call it. It cannot sign or fill; only the backend below can.
-public struct VaultCopyIdentitySource: IdentitySource {
-    private let vaultURL: URL
-    private let rootKey: @Sendable () async throws -> Data
-
-    public init(vaultURL: URL, rootKey: @escaping @Sendable () async throws -> Data) {
-        self.vaultURL = vaultURL
-        self.rootKey = rootKey
+        guard let bytes = out.data, out.len > 0 else { return Data() }
+        return Data(bytes: bytes, count: out.len)
     }
 
-    public func identities() async throws -> [IdentityRecord] {
-        try VaultCopyFFI.checkABI()
-        guard FileManager.default.fileExists(atPath: vaultURL.path) else { throw ProviderError.needsApp(.notEnrolled) }
-        var key = try await rootKey()
-        defer { key.resetBytes(in: 0..<key.count) }
-        let handle = try VaultCopyFFI.open(path: vaultURL.path, key: key)
-        defer { rpa_vault_close(handle) }
-        return IdentityRecord.records(from: try VaultCopyFFI.identities(handle))
-    }
-}
-
-public struct VaultCopyBackend: CredentialBackend {
-    private let vaultURL: URL
-    private let rootKeys: RootKeyStore
-
-    public init(vaultURL: URL, rootKeys: RootKeyStore) {
-        self.vaultURL = vaultURL
-        self.rootKeys = rootKeys
+    public func identities(_ vault: OpaquePointer) throws -> Data {
+        try answer { rpa_vault_identities(vault, &$0) }
     }
 
-    /// Opens the vault after the person was verified by the biometric read of the root key, runs `body`, and closes it.
-    /// Nothing is prompted when there is nothing to open.
-    private func withVault<T>(reason: String, _ body: (OpaquePointer) throws -> T) async throws -> T {
-        try VaultCopyFFI.checkABI()
-        guard FileManager.default.fileExists(atPath: vaultURL.path), rootKeys.exists() else {
-            throw ProviderError.needsApp(.notEnrolled)
-        }
-        // The verification of the person for THIS request. `user_verified` below is only ever 1 on this path.
-        var key = try await rootKeys.read(reason: reason)
-        defer { key.resetBytes(in: 0..<key.count) }
-        let handle = try VaultCopyFFI.open(path: vaultURL.path, key: key)
-        defer { rpa_vault_close(handle) }
-        return try body(handle)
-    }
-
-    public func fillPassword(_ request: PasswordFillRequest) async throws -> PasswordFill {
-        try await withVault(reason: "Fill your password") { handle in
-            var out = RpaBuffer(data: nil, len: 0)
-            let status: Int32 = request.recordID.withCString { record in
-                request.serviceURL.withCString { service in
-                    if let user = request.expectedUser {
-                        return user.withCString { rpa_password_fill(handle, record, service, $0, &out) }
+    public func passwordFill(_ vault: OpaquePointer, recordID: String, serviceURL: String,
+                             expectedUser: String?) throws -> Data {
+        try answer { out in
+            recordID.withCString { record in
+                serviceURL.withCString { service in
+                    if let user = expectedUser {
+                        return user.withCString { rpa_password_fill(vault, record, service, $0, &out) }
                     }
-                    return rpa_password_fill(handle, record, service, nil, &out)
+                    return rpa_password_fill(vault, record, service, nil, &out)
                 }
             }
-            var json = VaultCopyFFI.take(&out)
-            defer { json.resetBytes(in: 0..<json.count) }
-            guard status == 0 else { throw VaultCopyStatus.providerError(status) }
-            struct Answer: Decodable { let user: String; let password: String }
-            guard let answer = try? JSONDecoder().decode(Answer.self, from: json) else {
-                throw ProviderError.refused("the vault's answer is not understood")
-            }
-            return PasswordFill(user: answer.user, password: answer.password)
         }
     }
 
-    public func assertPasskey(_ request: PasskeyAssertRequest) async throws -> PasskeyAssertion {
-        try await withVault(reason: "Sign in with a passkey for \(request.rpID)") { handle in
-            var out = RpaBuffer(data: nil, len: 0)
-            let status: Int32 = request.rpID.withCString { rp in
-                request.clientDataHash.withUnsafeBytes { hash in
-                    request.credentialID.withUnsafeBytes { credential in
+    public func passkeyAssert(_ vault: OpaquePointer, rpID: String, clientDataHash: Data, credentialID: Data,
+                              userVerified: Bool) throws -> Data {
+        try answer { out in
+            rpID.withCString { rp in
+                clientDataHash.withUnsafeBytes { hash in
+                    credentialID.withUnsafeBytes { credential in
                         var asked = RpaAssertRequest(
                             rp_id: rp,
                             client_data_hash: hash.bindMemory(to: UInt8.self).baseAddress,
                             client_data_hash_len: hash.count,
                             credential_id: credential.bindMemory(to: UInt8.self).baseAddress,
                             credential_id_len: credential.count,
-                            user_verified: 1
+                            user_verified: userVerified ? 1 : 0
                         )
-                        return rpa_passkey_assert(handle, &asked, &out)
+                        return rpa_passkey_assert(vault, &asked, &out)
                     }
                 }
             }
-            let json = VaultCopyFFI.take(&out)
-            guard status == 0 else { throw VaultCopyStatus.providerError(status) }
-            struct Answer: Decodable {
-                let credential_id: String
-                let authenticator_data: String
-                let signature: String
-                let user_handle: String
-            }
-            guard let answer = try? JSONDecoder().decode(Answer.self, from: json),
-                  let id = Base64URL.decode(answer.credential_id),
-                  let data = Base64URL.decode(answer.authenticator_data),
-                  let signature = Base64URL.decode(answer.signature),
-                  let handleBytes = Base64URL.decode(answer.user_handle)
-            else { throw ProviderError.refused("the vault's answer is not understood") }
-            return PasskeyAssertion(credentialID: id, authenticatorData: data, signature: signature, userHandle: handleBytes)
         }
     }
 
-    public func registerPasskey(_ request: PasskeyRegistrationRequest) async throws -> PasskeyRegistration {
-        // A new passkey is a write to the vault, and the vault has one writer. On iOS that is the app (it also syncs); a
-        // second writer in the extension would lose updates to a stale copy. The app creates it with `VaultWriter`.
-        // Handing the request from this extension to the app is not built yet, so the extension says so.
-        throw ProviderError.needsApp(.registrationOnThisPath)
+    public func saveLogin(path: String, key: Data, targetJSON: String, title: String, username: String,
+                          password: String) throws -> Data {
+        try answer { out in
+            path.withCString { path in
+                key.withUnsafeBytes { raw in
+                    targetJSON.withCString { target in
+                        title.withCString { title in
+                            username.withCString { username in
+                                password.withCString { password in
+                                    rpa_save_login(path, raw.baseAddress?.assumingMemoryBound(to: UInt8.self), raw.count,
+                                                   target, title, username, password, &out)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
+    public func createPasskey(path: String, key: Data, callerJSON: String, creationJSON: String,
+                              userVerified: Bool) throws -> Data {
+        try answer { out in
+            path.withCString { path in
+                key.withUnsafeBytes { raw in
+                    callerJSON.withCString { caller in
+                        creationJSON.withCString { creation in
+                            rpa_passkey_create(path, raw.baseAddress?.assumingMemoryBound(to: UInt8.self), raw.count,
+                                               caller, creation, userVerified ? 1 : 0, &out)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// A generated password from the core's generator. Nothing is stored. The returned String cannot be wiped; keep it no
+    /// longer than the form that shows it.
+    public func generatePassword(_ options: PasswordGenerationOptions) throws -> String {
+        try checkABI()
+        guard let data = try? JSONEncoder().encode(options), let text = String(data: data, encoding: .utf8) else {
+            throw ProviderError.failed("request is not JSON")
+        }
+        struct Answer: Decodable { let password: String }
+        return try VaultCopyAnswer.decode(Answer.self) {
+            try answer { out in text.withCString { rpa_generate_password($0, &out) } }
+        }.password
+    }
+
+    // The reads of this app's own item kinds, used through `VaultCopyBackend.withVault`.
+
+    func fillItems(_ vault: OpaquePointer) throws -> Data {
+        try answer { rpa_vault_fill_items(vault, &$0) }
+    }
+
+    func cardFill(_ vault: OpaquePointer, recordID: String) throws -> Data {
+        try answer { out in recordID.withCString { rpa_card_fill(vault, $0, &out) } }
+    }
+
+    func addressFill(_ vault: OpaquePointer, recordID: String, addressID: String) throws -> Data {
+        try answer { out in
+            recordID.withCString { record in
+                addressID.withCString { address in rpa_address_fill(vault, record, address, &out) }
+            }
+        }
+    }
+}
+
+/// This app's wording for the verification prompts.
+public extension VaultCopyReasons {
+    static let rightPass = VaultCopyReasons(
+        fillPassword: "Fill your password",
+        chooseLogin: "Choose a login to fill",
+        saveLogin: "Save this login",
+        signIn: { "Sign in with a passkey for \($0)" },
+        createPasskey: { "Create a passkey for \($0)" }
+    )
+}
+
+public extension VaultCopyBackend where Library == VaultCopyFFI {
     /// The cards and addresses a chooser may offer. The vault is opened after the person is verified, as for any read.
-    public func fillItems() async throws -> FillItems {
-        try await withVault(reason: "Choose a card or address to fill") { (handle: OpaquePointer) throws -> FillItems in
-            var out = RpaBuffer(data: nil, len: 0)
-            let status = rpa_vault_fill_items(handle, &out)
-            var json = VaultCopyFFI.take(&out)
-            defer { json.resetBytes(in: 0..<json.count) }
-            return try VaultCopyFFI.decode(FillItems.self, status: status, json: json)
+    func fillItems() async throws -> FillItems {
+        try await withVault(reason: "Choose a card or address to fill") { vault in
+            try VaultCopyAnswer.decode(FillItems.self) { try library.fillItems(vault) }
         }
     }
 
     /// One card's fill values. Reading the root key is the person's verification for this request.
-    public func cardFill(recordID: String) async throws -> CardFill {
-        try await withVault(reason: "Fill a card") { (handle: OpaquePointer) throws -> CardFill in
-            var out = RpaBuffer(data: nil, len: 0)
-            let status: Int32 = recordID.withCString { record in
-                rpa_card_fill(handle, record, &out)
-            }
-            var json = VaultCopyFFI.take(&out)
-            defer { json.resetBytes(in: 0..<json.count) }
-            return try VaultCopyFFI.decode(CardFill.self, status: status, json: json)
+    func cardFill(recordID: String) async throws -> CardFill {
+        try await withVault(reason: "Fill a card") { vault in
+            try VaultCopyAnswer.decode(CardFill.self) { try library.cardFill(vault, recordID: recordID) }
         }
     }
 
     /// One address of an item. No secret.
-    public func addressFill(recordID: String, addressID: String) async throws -> AddressFill {
-        try await withVault(reason: "Fill an address") { (handle: OpaquePointer) throws -> AddressFill in
-            var out = RpaBuffer(data: nil, len: 0)
-            let status: Int32 = recordID.withCString { record in
-                addressID.withCString { address in
-                    rpa_address_fill(handle, record, address, &out)
-                }
-            }
-            var json = VaultCopyFFI.take(&out)
-            defer { json.resetBytes(in: 0..<json.count) }
-            return try VaultCopyFFI.decode(AddressFill.self, status: status, json: json)
-        }
-    }
-
-    public func passwordCandidates(forServiceURLs serviceURLs: [String]) async throws -> [PasswordIdentityRecord] {
-        let wanted = Set(serviceURLs.compactMap(ServiceOrigin.normalize))
-        guard !wanted.isEmpty else { return [] }
-        return try await withVault(reason: "Choose a login to fill") { handle in
-            // Display filter only. The vault compares the exact origin again when the chosen login is filled.
-            try VaultCopyFFI.identities(handle).passwords.filter { login in
-                login.origins.contains { wanted.contains($0) }
+    func addressFill(recordID: String, addressID: String) async throws -> AddressFill {
+        try await withVault(reason: "Fill an address") { vault in
+            try VaultCopyAnswer.decode(AddressFill.self) {
+                try library.addressFill(vault, recordID: recordID, addressID: addressID)
             }
         }
     }

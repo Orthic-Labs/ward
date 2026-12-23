@@ -2,17 +2,11 @@ import { useEffect, useState } from "react";
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { pickFile, pickSave } from "../lib/files";
-import { EngineError, type AttachmentInfo, type ItemSummary } from "@rightkit/vault-ui";
+import { replaceAttachment, saveAttachment, type AttachmentInfo, type ItemSummary, type PendingReplace } from "@rightkit/vault-ui";
 import { records, runAction } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
 const T = DETAIL.attachments;
-
-/** A save that found a file already at the chosen place, waiting for the user to choose Replace. */
-interface PendingReplace {
-  attachment: string;
-  path: string;
-}
 
 /**
  * Files sealed inside one item. Adding seals a file the user picks; saving writes a sealed file back out to a place the
@@ -45,21 +39,17 @@ export default function Attachments({ item, onChanged }: { item: ItemSummary; on
   const save = (file: AttachmentInfo) => runAction(guard, async () => {
     const path = await pickSave();
     if (!path) return undefined;
-    try {
-      await records.attachments.save(item.id, file.id, path, false);
-    } catch (e) {
-      if (e instanceof EngineError && e.code === "already_exists") {
-        setPending({ attachment: file.id, path });
-        return DETAIL.attachments.alreadyExists;
-      }
-      throw e;
+    const found = await saveAttachment(records.attachments, item.id, file.id, path);
+    if (found) {
+      setPending(found);
+      return T.alreadyExists;
     }
     setPending(undefined);
     return T.saved;
   }, setNote);
 
   const replace = (found: PendingReplace) => runAction(guard, async () => {
-    await records.attachments.save(item.id, found.attachment, found.path, true);
+    await replaceAttachment(records.attachments, item.id, found);
     setPending(undefined);
     return T.saved;
   }, setNote);

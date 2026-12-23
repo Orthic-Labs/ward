@@ -27,6 +27,7 @@ use rightkit_password_vault::engine::{AgentHook, OsKeyStore, VaultCommands};
 use rightkit_password_vault::KdfParams;
 use rightkit_vault_engine::browser::BrowserGuard;
 use rightkit_vault_engine::health::HealthHost;
+use rightkit_vault_engine::host;
 use rightkit_vault_engine::import::ImportHost;
 use rightkit_vault_engine::passkey::PasskeyHost;
 use rightkit_vault_engine::session::watch_session;
@@ -88,8 +89,7 @@ fn vault_commands(data: &Path, hook: Arc<dyn AgentHook>) -> Result<VaultCommands
 }
 
 /// Hosts the vault as the per-user local service on this user's suite. Every caller must carry the RightPass signing
-/// identity (`owner::policy`). Without the idle lock the keys could outlive their use, so a broker whose idle lock
-/// could not start is a failed start, not a degraded one.
+/// identity (`owner::policy`).
 fn start_broker(data: &Path, hook: Arc<dyn AgentHook>) -> Result<Arc<Broker>, String> {
     let suite = app_suite()?;
     // The third label: the agent endpoint (`rp-mcp`) may call the nine agent methods only (never decide, pair or reveal).
@@ -103,12 +103,7 @@ fn start_broker(data: &Path, hook: Arc<dyn AgentHook>) -> Result<Arc<Broker>, St
     .agent_app(owner::AGENT_APP)
     // The fourth: the browser native messaging host (`rp-extension`), EXTENSION_METHODS only (W2-06).
     .extension_app(owner::EXTENSION_APP);
-    let broker =
-        Broker::start(&suite, vault_commands(data, hook)?, config).map_err(|e| e.to_string())?;
-    if !broker.idle_lock_running() {
-        return Err("the vault's idle lock could not start".to_string());
-    }
-    Ok(Arc::new(broker))
+    host::start_broker(&suite, vault_commands(data, hook)?, config)
 }
 
 /// What runs beside the vault for as long as the engine does.
@@ -208,7 +203,7 @@ fn dispatcher(data: &Path, vault: Option<Arc<dyn CommandSet>>) -> Dispatcher {
             })
         },
     ));
-    let dispatcher = dispatcher.with(Arc::new(browsers::Browsers::new(data, vault.is_some())));
+    let dispatcher = dispatcher.with(Arc::new(browsers::commands(data, vault.is_some())));
     match vault {
         Some(vault) => dispatcher.with(vault),
         None => dispatcher,
@@ -261,18 +256,12 @@ pub fn run(args: Vec<String>) {
             io::stdout(),
             false,
         );
-        // Drop the keys before the process ends, whatever ended the serve loop.
-        let locked = vault.broker.lock_now();
-        // `exit` runs no destructors: remove the SSH sockets and close their connections first.
-        vault.ssh.shutdown();
-        for service in &vault.siblings {
-            service.shutdown();
-        }
-        std::process::exit(if served.is_ok() && locked.is_ok() {
-            0
-        } else {
-            1
-        });
+        std::process::exit(host::end_host(
+            served.is_ok(),
+            &vault.broker,
+            &vault.ssh,
+            &vault.siblings,
+        ));
     }
 
     // One-shot CLI: no vault. Only the supervised engine holds vault keys; `rp` reaches them through the broker.

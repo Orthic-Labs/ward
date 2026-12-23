@@ -13,18 +13,30 @@
 //!   engine have exactly one matching credential, did Windows verify the person for this very request. Only then
 //!   does it ask the engine to create or sign, and it checks the engine's answer against the request before
 //!   returning it.
-//! * Everything that decides is in `rightkit_passkeys::plugin`, tested there without Windows. `win` is the glue:
-//!   COM, CNG signature verification, the run-time bound plugin API, registration. On other platforms the crate
-//!   builds without it and the binary is a stub.
+//! * The ceremonies, the rules of the host process, the engine connection and the Windows glue (COM, CNG signature
+//!   verification, the run-time bound plugin API, registration) are `rightkit_passkeys::plugin`. This crate holds what
+//!   is RightPass's own: the class id, names, engine values and wording. On other platforms the binary is a stub.
 //!
 //! Compile status: written without a toolchain. Nothing here has been built or run. The README lists every API shape
 //! and platform behaviour that must be confirmed on a Windows 11 device with a signed MSIX.
 
-pub mod cbor;
+#![forbid(unsafe_code)]
+#![deny(clippy::indexing_slicing)]
+
+use std::time::Duration;
+
+use rightkit_passkeys::plugin::response::ResponseFraming;
+
 pub mod engine;
-pub mod request;
-pub mod response;
-pub mod verify;
+
+/// The name shown in Settings and in the passkey chooser.
+pub const DISPLAY_NAME: &str = "RightPass";
+
+/// How long the server waits with nothing to do before it exits.
+pub const IDLE_EXIT: Duration = Duration::from_secs(60);
+
+/// The response framing this build uses. One place to flip after the first device test (ASSUMPTION A2 in the package).
+pub const FRAMING: ResponseFraming = ResponseFraming::Bare;
 
 /// The plugin's COM class id. Generated for this crate. It must be the same in the MSIX manifest
 /// (`packaging/windows/AppxManifest.passkey-provider.fragment.xml`), in the registration call and in
@@ -32,9 +44,6 @@ pub mod verify;
 pub const CLSID_TEXT: &str = "7c3e9a52-5b1d-4f0e-9a64-3d2b8e1f6c07";
 /// The numeric form of [`CLSID_TEXT`].
 pub const CLSID_U128: u128 = 0x7c3e_9a52_5b1d_4f0e_9a64_3d2b_8e1f_6c07;
-
-#[cfg(windows)]
-pub mod win;
 
 /// The number a class id's text names, dashes skipped. Hexadecimal digits only.
 const fn class_number(text: &str) -> u128 {

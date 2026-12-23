@@ -17,7 +17,7 @@ default = []
 [dependencies]
 # The service and agent labels, shared with the engine.
 rightpass-protocol = { path = "../protocol" }
-rightkit-vault-workload = { version = "=0.1.0", features = ["broker"] }
+rightkit-vault-workload = { version = "=0.1.1", features = ["broker"] }
 
 [lints]
 workspace = true

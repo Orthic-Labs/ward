@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Button, Notice, useShortcuts } from "@rightkit/react-shell/react";
-import { matchCapture, planCapturedLogin, type CapturedLogin, type Collection, type ItemSummary, type VaultStatus } from "@rightkit/vault-ui";
+import { matchCapture, saveCapturedLogin, type CapturedLogin, type Collection, type ItemSummary, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
 import { COPY } from "../copy";
 import { VaultSessionProvider, errorText } from "../lib/session";
@@ -107,11 +107,9 @@ function CaptureBanner({
   const confirm = async () => {
     setBusy(true); setError("");
     try {
-      // The write is planned by @rightkit/vault-ui; this only sends it after the owner's confirmation.
-      const plan = planCapturedLogin(capture, matched, matched ? undefined : await defaults.newItemCollection(collections));
-      if ("error" in plan) throw new Error("No vault collection available.");
-      if (plan.op === "update" && matched) await vault.update(matched, plan.edit);
-      else if (plan.op === "create") await vault.save(plan.input);
+      // Sent only here, after the owner's confirmation.
+      const saved = await saveCapturedLogin(capture, items, collections, { update: vault.update, save: vault.save, newItemCollection: defaults.newItemCollection });
+      if ("error" in saved) throw new Error("No vault collection available.");
       onSaved();
     } catch (e) {
       setError(errorText(e));

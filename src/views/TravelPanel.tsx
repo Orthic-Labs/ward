@@ -3,7 +3,7 @@ import { Button, Checkbox, Field, FormStack, Input, Notice, SectionTitle } from 
 import { securityCopy } from "../copy/recovery";
 import { pickFolder } from "../lib/files";
 import { errorText, useVaultGuard } from "../lib/session";
-import type { TravelStatus, Collection } from "@rightkit/vault-ui";
+import { toggleChosen, travelAvailable, travelLeaveRequest, type Collection, type TravelStatus } from "@rightkit/vault-ui";
 import { travel, vault } from "../lib/clients";
 
 const T = securityCopy.travel;
@@ -35,11 +35,11 @@ export default function TravelPanel() {
   useEffect(() => { void load(); }, [load]);
 
   const awayIds = status?.collections ?? [];
-  const available = collections.filter((c) => !awayIds.includes(c.id));
+  const available = travelAvailable(collections, awayIds);
   const nameOf = (id: string): string => collections.find((c) => c.id === id)?.name ?? id;
 
   const toggle = (id: string, on: boolean) => {
-    setChosen((current) => (on ? [...current.filter((x) => x !== id), id] : current.filter((x) => x !== id)));
+    setChosen((current) => toggleChosen(current, id, on));
   };
 
   const browse = async (setter: (path: string) => void) => {
@@ -54,11 +54,10 @@ export default function TravelPanel() {
 
   const leave = async () => {
     setNotice(undefined);
-    const folder = leaveFolder.trim();
-    const ids = chosen.filter((id) => available.some((c) => c.id === id));
-    if (ids.length === 0 || folder === "") { setNotice({ tone: "bad", text: T.chooseOne }); return; }
+    const request = travelLeaveRequest(leaveFolder, chosen, available);
+    if (!request) { setNotice({ tone: "bad", text: T.chooseOne }); return; }
     setBusy(true);
-    const result = await guard(() => travel.leave(folder, ids), (m) => setNotice({ tone: "bad", text: m || securityCopy.failed }));
+    const result = await guard(() => travel.leave(request.folder, request.collections), (m) => setNotice({ tone: "bad", text: m || securityCopy.failed }));
     setBusy(false);
     if (result) {
       const text = result.sync_state ? `${T.left(result.away.length)} ${T.stateMoved}` : T.left(result.away.length);

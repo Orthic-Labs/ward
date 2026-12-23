@@ -13,9 +13,10 @@ import android.service.autofill.SaveInfo
 import android.service.autofill.SaveRequest
 import android.view.autofill.AutofillId
 import android.widget.RemoteViews
+import com.orthiclabs.rightkit.android.autofill.AutofillRules
 import com.orthiclabs.rightkit.android.autofill.FormParser
 import com.orthiclabs.rightkit.android.autofill.PendingSave
-import com.orthiclabs.rightpass.android.CallerFacts
+import com.orthiclabs.rightkit.android.provider.CallerFacts
 import com.orthiclabs.rightpass.android.PrivilegedAllowlist
 import com.orthiclabs.rightpass.android.R
 import com.orthiclabs.rightpass.android.deviceUnlock
@@ -47,8 +48,9 @@ class RightPassAutofillService : AutofillService() {
     override fun onFillRequest(request: FillRequest, cancellationSignal: CancellationSignal, callback: FillCallback) {
         val structure = request.fillContexts.lastOrNull()?.structure
         val form = structure?.let { FormParser.parse(it) }
-        // Never fill RightPass into itself; and nothing to offer before the device is set up.
-        if (form == null || form.packageName == packageName || !deviceUnlock(this).isEnrolled()) {
+        if (form == null ||
+            !AutofillRules.mayOffer(form.packageName, packageName) { deviceUnlock(this).isEnrolled() }
+        ) {
             callback.onSuccess(null)
             return
         }
@@ -83,7 +85,7 @@ class RightPassAutofillService : AutofillService() {
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
         val structure = request.fillContexts.lastOrNull()?.structure
         val form = structure?.let { FormParser.parse(it) }
-        if (form == null || form.password.isEmpty() || form.packageName == packageName) {
+        if (form == null || !AutofillRules.maySave(form.packageName, packageName, form.password)) {
             callback.onFailure(null)
             return
         }
@@ -93,8 +95,7 @@ class RightPassAutofillService : AutofillService() {
             callback.onFailure(null)
             return
         }
-        // The title is only a label: the page host or the package name, never a value the app chose.
-        val title = form.webOrigin?.removePrefix("https://") ?: form.packageName
+        val title = AutofillRules.loginTitle(form.webOrigin, form.packageName)
         PendingSave.put(targetJson, title, form.username, form.password)
         val sender = PendingIntent.getActivity(
             this,

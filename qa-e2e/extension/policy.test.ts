@@ -24,13 +24,14 @@ async function loadBuild(): Promise<BuildHelpers> {
   return (await import(BUILD)) as BuildHelpers;
 }
 
-// A stand-in for the core's compiled page.js: the four rules, each an export function or const.
+// A stand-in for the core's compiled page.js: the rules and the page agent, each an export function or const.
 const CORE_PAGE_JS = [
   "export const MIN_VISIBLE_OPACITY = 0.1;",
   'export function visibleToPerson(facts) { return facts.hit === "self"; }',
   "export function originOf(url) { return url; }",
   "export function submitTargetOf(formAction, buttons) { return formAction; }",
   "export function capturedPassword(values) { return values[0] ?? null; }",
+  "export function startPageAgent(options) {}",
   "",
 ].join("\n");
 
@@ -41,6 +42,17 @@ function code(source: string): string {
     .replace(/^\s*\/\/.*$/gm, "")
     .replace(/\s\/\/\s.*$/gm, "");
 }
+
+// A compiled module of the core this extension vendors, as it ships.
+function core(name: string): string {
+  return code(readFileSync(new URL(`../../extension/node_modules/@rightkit/vault-extension-core/dist/${name}`, import.meta.url), "utf8"));
+}
+
+// What the source bans read: this app's scripts, and the core modules that run in the worker and the page.
+const SHIPPED: [string, () => string][] = [
+  ...SOURCES.map((name): [string, () => string] => [name, () => code(read(`src/${name}`))]),
+  ...["background.js", "page.js", "wire.js"].map((name): [string, () => string] => [`core ${name}`, () => core(name)]),
+];
 
 // The text from `from` up to the next `to`; both must be there.
 function between(where: string, from: string, to: string): string {
@@ -89,8 +101,8 @@ check("manifest: the background is a module and the popup is the only page", () 
 });
 
 check("sources: no remote code, no dynamic code, no HTML injection", () => {
-  for (const name of SOURCES) {
-    const text = code(read(`src/${name}`));
+  for (const [name, source] of SHIPPED) {
+    const text = source();
     assert.equal(/\beval\s*\(/.test(text), false, `${name}: eval`);
     assert.equal(/new\s+Function\b/.test(text), false, `${name}: new Function`);
     assert.equal(/\bimportScripts\b/.test(text), false, `${name}: importScripts`);
@@ -103,15 +115,15 @@ check("sources: no remote code, no dynamic code, no HTML injection", () => {
 });
 
 check("sources: no persistence of any kind (no chrome.storage, no web storage, no IndexedDB, no cookies)", () => {
-  for (const name of SOURCES) {
-    const text = code(read(`src/${name}`));
+  for (const [name, source] of SHIPPED) {
+    const text = source();
     assert.equal(/\.storage\b|localStorage|sessionStorage|indexedDB|caches\b|document\.cookie|\.cookies\b/.test(text), false, name);
   }
 });
 
 check("sources: nothing injects into the page's own world", () => {
-  for (const name of SOURCES) {
-    const text = code(read(`src/${name}`));
+  for (const [name, source] of SHIPPED) {
+    const text = source();
     assert.equal(/executeScript|registerContentScripts|\.scripting\b|world\s*:/.test(text), false, name);
   }
 });
@@ -119,22 +131,22 @@ check("sources: nothing injects into the page's own world", () => {
 check("content script: a classic script, with no imports and no exports", () => {
   const text = code(read("src/content.ts"));
   assert.equal(/^\s*(import|export)\b/m.test(text), false);
-  assert.equal(/window\.top\s*!==\s*window/.test(text), true);
 });
 
-check("content script: the page rules come from the core, and no copy of them remains", () => {
+// The top-frame and https guard and the fill, write and capture rules are the core's page agent and its own tests. This app
+// check proves that the content script starts it and does nothing to the page or the background beside it.
+check("content script: it only starts the core's page agent, with the runtime and the banner", () => {
   const text = code(read("src/content.ts"));
-  for (const rule of ["submitTargetOf", "visibleToPerson", "capturedPassword"]) {
-    assert.equal(text.includes(`pageRules.${rule}(`), true, rule);
-  }
-  assert.equal(/const originOf\b|new Set\(values\)|parseFloat\(|MIN_VISIBLE/.test(text), false);
+  assert.equal(text.match(/pageRules\./g)?.length, 1);
+  assert.match(text, /pageRules\.startPageAgent\(\{ runtime: api\.runtime, showBanner \}\);/);
+  assert.equal(/onMessage|sendMessage|addEventListener|querySelector|elementFromPoint|document\.forms|\.value\b/.test(text), false);
 });
 
 check("build: the core's page rules go ahead of content.js as one const, with the export keywords stripped", async () => {
   const build = await loadBuild();
   const rules = build.pageRulesSource(CORE_PAGE_JS);
   assert.match(rules, /^const pageRules = \(\(\) => \{/);
-  assert.match(rules, /return \{ originOf, submitTargetOf, visibleToPerson, capturedPassword \};/);
+  assert.match(rules, /return \{ originOf, submitTargetOf, visibleToPerson, capturedPassword, startPageAgent \};/);
   assert.match(rules, /^function visibleToPerson\(facts\)/m);
   assert.equal(/^\s*export\b/m.test(rules), false);
   // Parsed as a classic script: an import or an export anywhere in it would be a syntax error here.
@@ -171,6 +183,7 @@ check("build: an export other than export function or export const is refused, a
   assert.throws(() => build.pageRulesSource(`${CORE_PAGE_JS}\nexport { originOf };`), /exports something other than/);
   assert.throws(() => build.pageRulesSource(`${CORE_PAGE_JS}\nexport class Extra {}`), /exports something other than/);
   assert.throws(() => build.pageRulesSource(CORE_PAGE_JS.replace("export function capturedPassword", "export function other")), /does not define capturedPassword/);
+  assert.throws(() => build.pageRulesSource(CORE_PAGE_JS.replace("export function startPageAgent", "export function other")), /does not define startPageAgent/);
 });
 
 check("build: a content script that is not classic is refused", async () => {
@@ -181,74 +194,78 @@ check("build: a content script that is not classic is refused", async () => {
 });
 
 check("background: every host call that reaches the vault is behind a lockdown check in the same function, or inside the fill transaction", () => {
-  const text = code(read("src/background.ts"));
-  const pieces = text.split(/^(?:async )?function /m);
+  const pieces = `${core("background.js")}\n${core("wire.js")}`.split(/^\s*(?:export )?(?:async )?function /m);
   let seen = 0;
   for (const piece of pieces) {
-    if (/hostCall\(\s*"(fill|capture|matches|status)"/.test(piece)) {
+    if (/(?:hostCall|wire\.call)\(\s*"(fill|profile_fill|capture|matches|status)"/.test(piece)) {
       seen += 1;
       assert.equal(/requireOpen\(|guard\(|fillTransaction\(/.test(piece), true, piece.slice(0, 60));
     }
   }
-  assert.equal(seen >= 3, true); // popupState, fillLogin, saveCaptured
+  assert.equal(seen >= 5, true); // popupState, saveCaptured, fillLogin, fillCard, fillAddress
 });
 
 // The order of a fill (engine before and after the host, the place re-read before delivery) is the core's fill transaction,
-// and its own test in @rightkit/vault-extension-core proves that order. This app check proves the wiring: the transaction is
-// handed the engine's confirmation and the browser's place, and every fill goes through it.
+// and its own test proves that order. This check proves the wiring of the core this extension ships.
 check("background: each fill runs through the core's fill transaction, whose ports read the engine, the tab and the page", () => {
-  const text = code(read("src/background.ts"));
-  assert.match(text, /const ports: FillPorts = \{\s*now,\s*confirm,\s*activeTab: requireActiveTab,\s*target: fillTarget,\s*describePage,\s*\};/);
-  assert.match(text, /function requireOpen\(operation: Operation\): Promise<LockState> \{\s*return requireOpenFor\(ports, operation\);\s*\}/);
+  const background = core("background.js");
+  const wire = core("wire.js");
+  assert.match(background, /const ports = \{\s*now,\s*confirm,\s*activeTab: requireActiveTab,\s*target: fillTarget,\s*describePage,?\s*\};/);
+  assert.match(background, /function requireOpen\(operation\) \{\s*return requireOpenFor\(ports, operation\);\s*\}/);
   const count = (where: string, pattern: RegExp): number => where.match(new RegExp(pattern, "g"))?.length ?? 0;
-  // The host calls that yield a secret, and the login write, exist only as often as they are placed below.
-  assert.equal(count(text, /hostCall\(\s*"fill"/), 1);
-  assert.equal(count(text, /hostCall\(\s*"profile_fill"/), 2);
-  assert.equal(count(text, /"profile_fill"/), 2);
-  assert.equal(count(text, /"rp:fill"/), 1);
-  const revealAsk = /untilApproved\(ports, "reveal", tabId, target, \(\) =>\s*hostCall\("profile_fill",/;
+  // The host calls that yield a secret exist only in the three fills.
+  assert.equal(count(background, /"(fill|profile_fill)"/), 0);
+  assert.equal(count(wire, /wire\.call\(\s*"fill"/), 1);
+  assert.equal(count(wire, /wire\.call\(\s*"profile_fill"/), 2);
   const fills = [
-    { name: "fillLogin", operation: "fill", ask: /^ask: \(target\) => hostCall\("fill",/ },
-    { name: "fillCard", operation: "reveal", ask: revealAsk },
-    { name: "fillAddress", operation: "reveal", ask: revealAsk },
+    { name: "fillLogin", operation: "fill", approved: 0 },
+    { name: "fillCard", operation: "reveal", approved: 1 },
+    { name: "fillAddress", operation: "reveal", approved: 1 },
   ];
   for (const fill of fills) {
-    const body = between(text, `async function ${fill.name}(`, "\n}");
+    const body = between(wire, `async function ${fill.name}(`, "\n}");
     assert.equal(count(body, /fillTransaction\(/), 1, fill.name);
-    assert.equal(body.includes(`await fillTransaction(ports, tabId, "${fill.operation}", {`), true, fill.name);
-    const ask = between(body, "\n    ask:", "\n    check:").trimStart();
-    const deliver = between(body, "\n    deliver:", "\n  });");
+    assert.equal(body.includes(`await fillTransaction(wire.ports, tabId, "${fill.operation}", {`), true, fill.name);
     // The one host call of a fill is the transaction's ask, and the one page write is its delivery.
-    assert.equal(count(body, /hostCall\(/), 1, fill.name);
-    assert.match(ask, fill.ask, fill.name);
-    if (fill.name === "fillLogin") {
-      assert.equal(count(body, /tabs\.sendMessage\(/), 1);
-      assert.equal(count(deliver, /tabs\.sendMessage\(/), 1);
-      assert.equal(count(deliver, /"rp:fill"/), 1);
-      assert.match(deliver, /\{\s*documentId:\s*target\.documentId\s*\}/);
-    } else {
-      assert.equal(count(body, /tabs\.sendMessage\(/), 0, fill.name);
-      assert.equal(count(body, /\bdeliver\(tabId,/), 1, fill.name);
-      assert.equal(count(deliver, /\bdeliver\(tabId, target, plan\)/), 1, fill.name);
-    }
+    const ask = between(body, "ask:", "check:");
+    const deliver = body.slice(body.indexOf("deliver:"));
+    assert.equal(count(body, /wire\.call\(/), 1, fill.name);
+    assert.equal(count(ask, /wire\.call\(/), 1, fill.name);
+    assert.equal(count(ask, /untilApproved\(wire\.ports, "reveal", tabId, target,/), fill.approved, fill.name);
+    assert.equal(count(body, /\b(?:written|deliverPlan)\(wire, tabId, target,/), 1, fill.name);
+    assert.equal(count(deliver, /\b(?:written|deliverPlan)\(wire, tabId, target,/), 1, fill.name);
   }
 });
 
 check("background: a capture is kept only after the lockdown check, and only from the top frame content script", () => {
-  const text = code(read("src/background.ts"));
-  const start = text.indexOf('case "rp:captured"');
-  const body = text.slice(start, text.indexOf("default:", start));
+  const body = between(core("background.js"), "case PAGE_MESSAGES.captured:", "default:");
   assert.equal(body.indexOf("fromTopFrameContent(sender)") >= 0, true);
   assert.equal(body.indexOf('requireOpen("capture")') > body.indexOf("fromTopFrameContent(sender)"), true);
   assert.equal(body.indexOf("pending.set(") > body.indexOf('requireOpen("capture")'), true);
 });
 
 check("background: the fill message names the document, never a frame id beside it (Chromium refuses both)", () => {
-  const text = code(read("src/background.ts"));
-  // Every message that carries a value: the shared writer here, and the login write in the fill test above.
-  const writer = between(text, "async function deliver(", "\n}");
-  assert.match(writer, /"rp:write"[\s\S]*\{\s*documentId:\s*target\.documentId\s*\}/);
-  assert.equal(/documentId:\s*\w+\.documentId\s*,\s*frameId/.test(text), false);
+  const background = core("background.js");
+  assert.match(background, /send: \(tabId, documentId, message\) => api\.tabs\.sendMessage\(tabId, message, \{ documentId \}\)/);
+  assert.match(core("wire.js"), /wire\.send\(tabId, target\.documentId, message\)/);
+  assert.equal(/documentId(?::\s*[\w.]+)?\s*,\s*frameId\b[^:]*\}\)/.test(background), false);
+});
+
+// The lockdown, the fill order, the capture order and the document each value is written to are the core's background
+// controller and its own tests. This app check proves the whole background is one call of it, with these values.
+check("background: it only starts the core's background controller, with this app's names, limits and words", () => {
+  const text = code(read("src/background.ts")).replace(/\s+/g, " ").trim();
+  assert.equal(
+    text,
+    [
+      'import { startBackground } from "@rightkit/vault-extension-core";',
+      'import { ADDRESS_LABELS, CARD_LABELS } from "./copy.ts";',
+      "const api: ExtApi = globalThis.browser ?? globalThis.chrome;",
+      'startBackground(api, { hostName: "com.rightpass.vault", popupPage: "popup.html", requestTimeoutMs: 15000,',
+      'pollAlarm: "rp-lock-poll", pollMinutes: 0.5, maxMatches: 50, maxChoices: 50, maxItemIdChars: 128,',
+      'badge: { locked: "LOCK", unconfirmed: "!", pending: "1" }, cardLabels: CARD_LABELS, addressLabels: ADDRESS_LABELS, });',
+    ].join(" "),
+  );
 });
 
 check("native host manifests: this extension's own ids, one family each, the path left to the installer", () => {

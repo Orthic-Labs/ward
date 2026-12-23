@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Checkbox, ConfirmDialog, EmptyState, Field, FormStack, Input, Notice, SectionTitle, Select, Textarea } from "@rightkit/react-shell/react";
-import { classifyEnrollError, enrollNext, issueReady, newAgentDraft, newServiceDraft, parseMessage, toAgentInput, wireText, type AgentDraft, type ConnectorInfo, type EnrollEvent, type EnrollStep, type ServiceDraft, type Workload, EngineError, isLocked, type ItemSummary } from "@rightkit/vault-ui";
+import { useEnrollment, type AgentDraft, type PairingReason, type ServiceDraft, type Workload } from "@rightkit/vault-ui";
 import { vault, workloads } from "../lib/clients";
 import { COPY } from "../copy";
 import { copyText } from "../lib/clipboard";
@@ -11,10 +11,7 @@ const T = COPY.workloads;
 const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
 
 /** The words for a refusal that ends the enrollment. */
-const ENDED_TEXT: Partial<Record<string, string>> = { burned: T.burned, unknown: T.unknown };
-
-/** Where an enrollment is: the step machine and the form rules live in @rightkit/vault-ui. */
-type Step = EnrollStep;
+const ENDED_TEXT: Partial<Record<PairingReason, string>> = { burned: T.burned, unknown: T.unknown };
 
 /**
  * Workloads: the machines enrolled to run agents unattended. Enrolling is a short-code ceremony, as pairing a device is;
@@ -99,70 +96,27 @@ function WorkloadList() {
 
 function Enroll() {
   const guard = useVaultGuard();
-  const [step, setStep] = useState<Step>("list");
-  const [session, setSession] = useState("");
-  const [label, setLabel] = useState("");
-  const [input, setInput] = useState("");
-  const [out, setOut] = useState("");
-  const [code, setCode] = useState("");
-  const [typed, setTyped] = useState("");
-  const [days, setDays] = useState("30");
-  const [grace, setGrace] = useState("60");
-  const [agents, setAgents] = useState<AgentDraft[]>([]);
-  const [connectors, setConnectors] = useState<readonly ConnectorInfo[]>([]);
-  const [items, setItems] = useState<readonly ItemSummary[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [copied, setCopied] = useState(false);
-
-  const reset = useCallback(() => { setStep("list"); setSession(""); setLabel(""); setInput(""); setOut(""); setCode(""); setTyped(""); setAgents([]); setNotice(""); setCopied(false); }, []);
-
-  /** A refusal that ends the session sends the person back to the start with the reason. */
-  const failure = useCallback((message: string, e?: unknown) => {
-    const { ends, reason } = classifyEnrollError(step, e instanceof EngineError ? e.code : "", message);
-    if (ends) reset();
-    setNotice(ENDED_TEXT[reason] ?? (errorText(message) || T.failed));
-  }, [reset, step]);
-
-  const run = async (work: () => Promise<void>) => {
-    setBusy(true); setNotice("");
-    try {
-      // A `locked` refusal goes to the guard (back to the unlock screen); any other refusal is shown here.
-      await guard(async () => { try { await work(); } catch (e) { if (isLocked(e)) throw e; failure(e instanceof Error ? e.message : String(e), e); } }, (m) => setNotice(m));
-    } finally { setBusy(false); }
-  };
-
-  const next = (to: Step) => { setInput(""); setCopied(false); setStep(to); };
-  /** Moves by the shared step rule. An event that does not apply in this step changes nothing. */
-  const advance = (event: EnrollEvent) => { const to = enrollNext(step, event); if (to) next(to); };
-
-  const start = () => void run(async () => {
-    const [known, all] = await Promise.all([workloads.catalog(), vault.list()]);
-    setConnectors(known);
-    setItems(all.filter((i) => i.kind === "api_credential"));
-    setAgents([newAgentDraft(known)]);
-    advance("started");
+  const [state, enrollment] = useEnrollment({
+    workloads,
+    vault,
+    guard,
+    words: { notJson: T.notJson, refusal: (reason, error) => ENDED_TEXT[reason] ?? (errorText(error) || T.failed) },
+    copyText,
   });
-  const begin = () => {
-    const request = parseMessage(input);
-    if (!request) { setNotice(T.notJson); return; }
-    void run(async () => { const r = await workloads.begin(request); setSession(r.session); setLabel(r.label); setOut(wireText(r.offer)); advance("begun"); });
-  };
-  const reveal = () => {
-    const message = parseMessage(input);
-    if (!message) { setNotice(T.notJson); return; }
-    void run(async () => { const r = await workloads.reveal(session, message); setCode(r.code); advance("revealed"); });
-  };
-  const ready = issueReady(typed, agents, days, grace);
-  const issue = () => void run(async () => {
-    const r = await workloads.issue({ session, code: typed.trim(), days: Number(days), grace_minutes: Number(grace), principals: agents.map(toAgentInput) });
-    setTyped(""); setOut(r.package); advance("issued");
-  });
-  const copy = () => void guard(async () => { await copyText(out); setCopied(true); });
-
-  const patchAgent = (index: number, patch: Partial<AgentDraft>) => setAgents((list) => list.map((a, i) => (i === index ? { ...a, ...patch } : a)));
-  const patchService = (agent: number, service: number, patch: Partial<ServiceDraft>) =>
-    setAgents((list) => list.map((a, i) => (i === agent ? { ...a, services: a.services.map((s, j) => (j === service ? { ...s, ...patch } : s)) } : a)));
+  const { step, label, input, out, code, typed, days, grace, agents, connectors, items, busy, notice, copied } = state;
+  const { reset, edit } = enrollment;
+  const setInput = (value: string) => enrollment.type("input", value);
+  const setTyped = (value: string) => enrollment.type("typed", value);
+  const setDays = (value: string) => enrollment.type("days", value);
+  const setGrace = (value: string) => enrollment.type("grace", value);
+  const ready = enrollment.ready();
+  const start = () => void enrollment.open();
+  const begin = () => void enrollment.begin();
+  const reveal = () => void enrollment.reveal();
+  const issue = () => void enrollment.issue();
+  const copy = () => void enrollment.copy();
+  const patchAgent = (agent: number, patch: Partial<Omit<AgentDraft, "services">>) => edit({ type: "patch_agent", agent, patch });
+  const patchService = (agent: number, service: number, patch: Partial<ServiceDraft>) => edit({ type: "patch_service", agent, service, patch });
 
   return (
     <>
@@ -195,7 +149,7 @@ function Enroll() {
             <div className="flex justify-end gap-2">
               <Button variant="secondary" data-testid="enroll-copy" onClick={copy}>{copied ? T.copied : T.copy}</Button>
               <Button variant="secondary" data-testid="enroll-cancel" onClick={reset}>{T.cancel}</Button>
-              <Button variant="primary" data-testid="enroll-next" onClick={() => advance("offer_shown")}>{T.next}</Button>
+              <Button variant="primary" data-testid="enroll-next" onClick={enrollment.offerShown}>{T.next}</Button>
             </div>
           </>
         ) : null}
@@ -242,28 +196,28 @@ function Enroll() {
                     <div key={s} className="rp-panel flex flex-col gap-3 p-3" data-testid="enroll-service">
                       <FormStack>
                         <Field label={T.alias}>{(f) => (<Input {...f} data-testid="service-alias" className="rp-mono" spellCheck={false} value={service.alias} onChange={(e) => patchService(a, s, { alias: e.target.value })} />)}</Field>
-                        <Field label={T.connector}>{(f) => (<Select {...f} data-testid="service-connector" label={T.connector} value={service.connector} onChange={(v: string) => patchService(a, s, { connector: v, actions: [] })} options={connectors.map((c) => ({ value: c.id, label: c.id }))} />)}</Field>
-                        <Field label={T.item}>{(f) => (<Select {...f} data-testid="service-item" label={T.item} value={service.itemId} onChange={(v: string) => patchService(a, s, { itemId: v, field: "" })} options={[{ value: "", label: T.pick }, ...items.map((i) => ({ value: i.id, label: i.title }))]} />)}</Field>
+                        <Field label={T.connector}>{(f) => (<Select {...f} data-testid="service-connector" label={T.connector} value={service.connector} onChange={(v: string) => patchService(a, s, { connector: v })} options={connectors.map((c) => ({ value: c.id, label: c.id }))} />)}</Field>
+                        <Field label={T.item}>{(f) => (<Select {...f} data-testid="service-item" label={T.item} value={service.itemId} onChange={(v: string) => patchService(a, s, { itemId: v })} options={[{ value: "", label: T.pick }, ...items.map((i) => ({ value: i.id, label: i.title }))]} />)}</Field>
                         <Field label={T.field}>{(f) => (<Select {...f} data-testid="service-field" label={T.field} value={service.field} onChange={(v: string) => patchService(a, s, { field: v })} options={[{ value: "", label: T.pick }, ...(item?.secret_fields ?? []).map((name) => ({ value: name, label: name }))]} />)}</Field>
                         <Field label={T.uses}>{(f) => (<Input {...f} data-testid="service-uses" inputMode="numeric" value={service.uses} onChange={(e) => patchService(a, s, { uses: e.target.value })} />)}</Field>
                       </FormStack>
                       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
                         <legend className="rp-muted mb-1 p-0 text-sm">{T.actions}</legend>
                         {(connector?.actions ?? []).map((action) => (
-                          <Checkbox key={action} label={action} checked={service.actions.includes(action)} onChange={(on: boolean) => patchService(a, s, { actions: on ? [...service.actions, action] : service.actions.filter((x) => x !== action) })} />
+                          <Checkbox key={action} label={action} checked={service.actions.includes(action)} onChange={(on: boolean) => edit({ type: "toggle_action", agent: a, service: s, action, on })} />
                         ))}
                       </fieldset>
-                      {agent.services.length > 1 ? <div><Button variant="secondary" size="sm" data-testid="service-remove" onClick={() => patchAgent(a, { services: agent.services.filter((_, j) => j !== s) })}>{T.removeService}</Button></div> : null}
+                      {agent.services.length > 1 ? <div><Button variant="secondary" size="sm" data-testid="service-remove" onClick={() => edit({ type: "remove_service", agent: a, service: s })}>{T.removeService}</Button></div> : null}
                     </div>
                   );
                 })}
                 <div className="flex gap-2">
-                  <Button variant="secondary" size="sm" data-testid="service-add" onClick={() => patchAgent(a, { services: [...agent.services, newServiceDraft(connectors)] })}>{T.addService}</Button>
-                  {agents.length > 1 ? <Button variant="secondary" size="sm" data-testid="agent-remove" onClick={() => setAgents((list) => list.filter((_, i) => i !== a))}>{T.removeAgent}</Button> : null}
+                  <Button variant="secondary" size="sm" data-testid="service-add" onClick={() => edit({ type: "add_service", agent: a })}>{T.addService}</Button>
+                  {agents.length > 1 ? <Button variant="secondary" size="sm" data-testid="agent-remove" onClick={() => edit({ type: "remove_agent", agent: a })}>{T.removeAgent}</Button> : null}
                 </div>
               </div>
             ))}
-            <div><Button variant="secondary" size="sm" data-testid="agent-add" onClick={() => setAgents((list) => [...list, newAgentDraft(connectors)])}>{T.addAgent}</Button></div>
+            <div><Button variant="secondary" size="sm" data-testid="agent-add" onClick={() => edit({ type: "add_agent" })}>{T.addAgent}</Button></div>
 
             <FormStack>
               <Field label={T.days} note={T.daysNote}>{(f) => (<Input {...f} data-testid="enroll-days" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />)}</Field>
@@ -271,7 +225,7 @@ function Enroll() {
             </FormStack>
             <Notice tone="info">{T.promise}</Notice>
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" data-testid="enroll-cancel" onClick={reset}>{T.cancel}</Button>
+              <Button variant="secondary" data-testid="enroll-cancel" disabled={busy} onClick={reset}>{T.cancel}</Button>
               <Button variant="primary" data-testid="enroll-issue" disabled={busy || !ready} onClick={issue}>{T.issue}</Button>
             </div>
           </>

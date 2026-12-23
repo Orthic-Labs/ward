@@ -2,18 +2,29 @@ package com.orthiclabs.rightpass.android
 
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.FragmentActivity
+import com.orthiclabs.rightkit.android.unlock.OperationThreads
 import com.orthiclabs.rightkit.android.unlock.UnlockFailure
+import com.orthiclabs.rightkit.android.unlock.VerifiedRunner
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
 /**
  * Base of the activities the system launches for the person to be verified: no screen of its own (see
- * `Theme.RightPass.Prompt`), a worker thread for the native calls and the network, and the single rule that a root key
- * never outlives the call it was released for.
+ * `Theme.RightPass.Prompt`) and a worker thread for the native calls and the network. That a root key never outlives the
+ * call it was released for is RightKit's [VerifiedRunner].
  */
 internal abstract class PromptActivity : AppCompatActivity() {
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
+
+    protected val threads: OperationThreads by lazy {
+        OperationThreads(worker, { block -> runOnUiThread { block() } }, { isFinishing || isDestroyed })
+    }
+
+    protected val verified: VerifiedRunner<FragmentActivity> by lazy {
+        VerifiedRunner(deviceUnlock(this), this, threads)
+    }
 
     /** Runs [block] off the main thread. A task that arrives after the activity is gone is dropped. */
     protected fun background(block: () -> Unit) {

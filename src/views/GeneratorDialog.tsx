@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Button, Checkbox, Dialog, Field, Input, Notice, SegmentedControl, Slider } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
 import { copySecret, copyText } from "../lib/clipboard";
-import { type GeneratedKind, type KeptValue, type UsernameStyle, useTimedSecret } from "@rightkit/vault-ui";
+import { type GeneratedKind, type GeneratorSettings, type UsernameStyle, useGenerator } from "@rightkit/vault-ui";
 import { generators, kept, vault } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
@@ -19,7 +19,16 @@ const STYLE_OPTIONS: readonly { value: UsernameStyle; label: string }[] = [
   { value: "random", label: L.styleRandom },
 ];
 
-interface Generated { value: string; bits?: number }
+/** What the generator opens with. */
+const INITIAL: GeneratorSettings = {
+  mode: "password",
+  length: 24, lower: true, upper: true, digits: true, symbols: true,
+  words: 6, separator: "-", capitalize: false, addDigit: false,
+  style: "words",
+};
+const NOTES = { copied: COPY.vault.copied, copiedSecret: COPY.vault.copySecretNote, kept: L.kept, forgotten: L.forgotten, cleared: L.cleared };
+const ERRORS = { generate: L.generateFailed, keep: L.keepFailed, copy: L.actionFailed };
+const KEPT_ERRORS = { list: L.listFailed, show: L.showFailed, change: L.actionFailed };
 
 /**
  * Generator over the engine: a password (`vault.generate`), a passphrase (`vault.generate.passphrase`) or a user name
@@ -30,112 +39,19 @@ interface Generated { value: string; bits?: number }
  */
 export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: string) => void; onClose: () => void }) {
   const guard = useVaultGuard();
-  const [mode, setMode] = useState<GeneratedKind>("password");
-  // Password options. The sliders move freely; the engine is asked once the gesture ends.
-  const [length, setLength] = useState(24);
-  const [draftLength, setDraftLength] = useState(24);
-  const [lower, setLower] = useState(true);
-  const [upper, setUpper] = useState(true);
-  const [digits, setDigits] = useState(true);
-  const [symbols, setSymbols] = useState(true);
-  // Passphrase options.
-  const [words, setWords] = useState(6);
-  const [draftWords, setDraftWords] = useState(6);
-  const [separator, setSeparator] = useState("-");
-  const [capitalize, setCapitalize] = useState(false);
-  const [addDigit, setAddDigit] = useState(false);
-  // User name options.
-  const [style, setStyle] = useState<UsernameStyle>("words");
-
-  const [generated, setGenerated] = useState<Generated | undefined>();
-  const [error, setError] = useState("");
-  const [note, setNote] = useState("");
-  const { value: shownValue, show: showValue, hide: hideValue } = useTimedSecret();
-  const ticket = useRef(0);
-  const noClass = mode === "password" && !lower && !upper && !digits && !symbols;
-
-  const [keptValues, setKeptValues] = useState<readonly KeptValue[] | undefined>();
-  const [keptError, setKeptError] = useState("");
-  const [revealedId, setRevealedId] = useState<string | undefined>();
+  const {
+    settings, generated, noClass, keptValues, revealedId, error, keptError, note,
+    shownValue, shownKept, toggleValue, hideKept, generate, change, copy, keep, show, forget, clearKept,
+  } = useGenerator({ vault, generators, kept, guard, copyText, copySecret, initial: INITIAL });
+  const { mode, lower, upper, digits, symbols, separator, capitalize, addDigit, style } = settings;
+  // The sliders move freely; the engine is asked once the gesture ends.
+  const [draftLength, setDraftLength] = useState(INITIAL.length);
+  const [draftWords, setDraftWords] = useState(INITIAL.words);
   const [clearAsk, setClearAsk] = useState(false);
-  const { value: shownKept, show: showKept, hide: hideKept } = useTimedSecret();
-
-  const generate = useCallback(async () => {
-    const mine = ++ticket.current;
-    setError(""); setNote("");
-    hideValue();
-    if (noClass) { setGenerated(undefined); return; }
-    const next = await guard(async (): Promise<Generated> => {
-      if (mode === "password") return { value: await vault.generate({ length, lower, upper, digits, symbols }) };
-      if (mode === "passphrase") {
-        const made = await generators.passphrase({ words, separator, capitalize, number: addDigit });
-        return { value: made.value, bits: made.entropy_bits };
-      }
-      return { value: await generators.username(style) };
-    }, () => setError(L.generateFailed));
-    if (mine === ticket.current && next !== undefined) setGenerated(next);
-  }, [guard, hideValue, noClass, mode, length, lower, upper, digits, symbols, words, separator, capitalize, addDigit, style]);
-
-  useEffect(() => { void generate(); }, [generate]);
-  // Dropped on close: the dialog unmounts and this state goes with it.
-  useEffect(() => () => { ticket.current += 1; }, []);
-
-  const loadKept = useCallback(async () => {
-    const list = await guard(() => kept.list(), () => setKeptError(L.listFailed));
-    if (list !== undefined) { setKeptError(""); setKeptValues(list); }
-  }, [guard]);
-  useEffect(() => { void loadKept(); }, [loadKept]);
 
   const chooseMode = (next: GeneratedKind) => {
     setClearAsk(false);
-    setGenerated(undefined);
-    hideValue();
-    setMode(next);
-  };
-
-  const copy = () => {
-    if (generated === undefined) return;
-    const value = generated.value;
-    void guard(async () => {
-      if (mode === "username") { await copyText(value); setNote(COPY.vault.copied); }
-      else { await copySecret(value); setNote(COPY.vault.copySecretNote); }
-    }, () => setError(L.actionFailed));
-  };
-
-  const keep = () => {
-    if (generated === undefined) return;
-    const value = generated.value;
-    void guard(async () => {
-      await kept.keep(mode, value);
-      setNote(L.kept);
-      await loadKept();
-    }, () => setError(L.keepFailed));
-  };
-
-  const show = async (id: string) => {
-    const value = await guard(() => kept.reveal(id), () => setKeptError(L.showFailed));
-    if (value === undefined) return;
-    setRevealedId(id);
-    showKept(async () => value);
-  };
-
-  const forget = (id: string) => {
-    void guard(async () => {
-      await kept.forget(id);
-      if (revealedId === id) { hideKept(); setRevealedId(undefined); }
-      setNote(L.forgotten);
-      await loadKept();
-    }, () => setKeptError(L.actionFailed));
-  };
-
-  const clearKept = () => {
-    setClearAsk(false);
-    void guard(async () => {
-      await kept.clear();
-      hideKept(); setRevealedId(undefined);
-      setNote(L.cleared);
-      await loadKept();
-    }, () => setKeptError(L.actionFailed));
+    change({ mode: next });
   };
 
   // A user name is shown as text; a password or passphrase is masked until Show.
@@ -159,28 +75,28 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
 
         {mode === "password" ? (
           <>
-            <Slider label={T.length} min={8} max={64} value={draftLength} onChange={setDraftLength} onChangeEnd={setLength} format={(n) => `${n} characters`} data-testid="generator-length" />
+            <Slider label={T.length} min={8} max={64} value={draftLength} onChange={setDraftLength} onChangeEnd={(length) => change({ length })} format={(n) => `${n} characters`} data-testid="generator-length" />
             <div className="grid grid-cols-2 gap-2">
-              <Checkbox label={T.lower} checked={lower} onChange={setLower} />
-              <Checkbox label={T.upper} checked={upper} onChange={setUpper} />
-              <Checkbox label={T.digits} checked={digits} onChange={setDigits} />
-              <Checkbox label={T.symbols} checked={symbols} onChange={setSymbols} />
+              <Checkbox label={T.lower} checked={lower} onChange={(lower) => change({ lower })} />
+              <Checkbox label={T.upper} checked={upper} onChange={(upper) => change({ upper })} />
+              <Checkbox label={T.digits} checked={digits} onChange={(digits) => change({ digits })} />
+              <Checkbox label={T.symbols} checked={symbols} onChange={(symbols) => change({ symbols })} />
             </div>
           </>
         ) : mode === "passphrase" ? (
           <>
-            <Slider label={L.words} min={3} max={12} value={draftWords} onChange={setDraftWords} onChangeEnd={setWords} format={(n) => `${n} words`} data-testid="generator-words" />
+            <Slider label={L.words} min={3} max={12} value={draftWords} onChange={setDraftWords} onChangeEnd={(words) => change({ words })} format={(n) => `${n} words`} data-testid="generator-words" />
             <Field label={L.separator} note={L.separatorNote}>
-              {(props) => <Input {...props} data-testid="generator-separator" value={separator} maxLength={4} autoComplete="off" spellCheck={false} onChange={(e) => setSeparator(e.target.value)} />}
+              {(props) => <Input {...props} data-testid="generator-separator" value={separator} maxLength={4} autoComplete="off" spellCheck={false} onChange={(e) => change({ separator: e.target.value })} />}
             </Field>
             <div className="grid grid-cols-2 gap-2">
-              <Checkbox label={L.capitalize} checked={capitalize} onChange={setCapitalize} />
-              <Checkbox label={L.addDigit} checked={addDigit} onChange={setAddDigit} />
+              <Checkbox label={L.capitalize} checked={capitalize} onChange={(capitalize) => change({ capitalize })} />
+              <Checkbox label={L.addDigit} checked={addDigit} onChange={(addDigit) => change({ addDigit })} />
             </div>
           </>
         ) : (
           <>
-            <SegmentedControl<UsernameStyle> label={L.styleLabel} value={style} options={STYLE_OPTIONS} onChange={setStyle} />
+            <SegmentedControl<UsernameStyle> label={L.styleLabel} value={style} options={STYLE_OPTIONS} onChange={(style) => change({ style })} />
             <div className="rp-muted text-xs">{L.userNameNote}</div>
           </>
         )}
@@ -190,15 +106,15 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
             {masked ? (shownValue ?? COPY.vault.hidden) : (generated?.value ?? "")}
           </div>
           {masked ? (
-            <Button variant="ghost" size="sm" data-testid="generator-toggle" disabled={generated === undefined} onClick={() => (shownValue !== undefined ? hideValue() : void showValue(async () => generated?.value ?? ""))}>
+            <Button variant="ghost" size="sm" data-testid="generator-toggle" disabled={generated === undefined} onClick={toggleValue}>
               {shownValue !== undefined ? T.hide : T.show}
             </Button>
           ) : null}
           <Button variant="ghost" size="sm" data-testid="generator-copy" disabled={generated === undefined} onClick={copy}>{T.copy}</Button>
         </div>
         {generated?.bits !== undefined ? <div className="rp-muted text-xs" data-testid="generator-bits">{L.bits(generated.bits)}</div> : null}
-        {note ? <div className="rp-muted text-xs" role="status">{note}</div> : null}
-        {error ? <Notice tone="bad">{error}</Notice> : null}
+        {note ? <div className="rp-muted text-xs" role="status">{NOTES[note]}</div> : null}
+        {error ? <Notice tone="bad">{ERRORS[error]}</Notice> : null}
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" data-testid="generator-again" disabled={noClass} onClick={() => void generate()}>{T.regenerate}</Button>
           <Button variant="secondary" size="sm" data-testid="generator-keep" disabled={generated === undefined} onClick={keep}>{L.keep}</Button>
@@ -211,7 +127,7 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
               clearAsk ? (
                 <span className="flex items-center gap-2">
                   <span className="rp-muted text-xs">{L.clearTitle}</span>
-                  <Button variant="danger" size="sm" data-testid="generator-clear-confirm" onClick={clearKept}>{L.clearConfirm}</Button>
+                  <Button variant="danger" size="sm" data-testid="generator-clear-confirm" onClick={() => { setClearAsk(false); clearKept(); }}>{L.clearConfirm}</Button>
                   <Button variant="ghost" size="sm" onClick={() => setClearAsk(false)}>{COPY.vault.cancel}</Button>
                 </span>
               ) : (
@@ -219,7 +135,7 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
               )
             ) : null}
           </div>
-          {keptError ? <Notice tone="bad">{keptError}</Notice> : null}
+          {keptError ? <Notice tone="bad">{KEPT_ERRORS[keptError]}</Notice> : null}
           {keptValues === undefined ? null : keptValues.length === 0 ? (
             <div className="rp-muted text-sm" data-testid="generator-kept-empty">{L.keptEmpty}</div>
           ) : (

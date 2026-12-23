@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { COPY } from "../ui/copy";
 import RecoveryFlow from "../ui/RecoveryFlow";
 import { useSession } from "../ui/session";
@@ -6,7 +6,7 @@ import UnlockScreen from "../ui/UnlockScreen";
 import { enrollClient } from "./client";
 import { E } from "./copy";
 import { enrollMessage } from "./messages";
-import { ENROLL_LIMITS, type EnrollStatus } from "@rightkit/vault-web";
+import { ENROLL_LIMITS, createPairing } from "@rightkit/vault-web";
 
 type Mode = "choose" | "create" | "pair" | "recover";
 
@@ -35,71 +35,26 @@ export default function EnrollScreen() {
   );
 }
 
-/** After the worker wrote the joined vault: open it in the vault worker with the same password and Secret Key. */
-function useFinishUnlock() {
-  const { call, opened } = useSession();
-  return useCallback(async (password: string, secretKey: string) => {
-    try {
-      const status = await call("unlock", { password, secretKey: secretKey.trim() });
-      opened(status.account);
-    } catch {
-      // The vault was written and is complete. Whatever stopped the unlock (memory, storage), a reload lands on the
-      // normal unlock screen for it. No pairing or recovery state is needed any more.
-      enrollClient.stop();
-      window.location.reload();
-    }
-  }, [call, opened]);
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 
 function PairFlow({ onBack }: { onBack: () => void }) {
-  const finishUnlock = useFinishUnlock();
-  const [status, setStatus] = useState<EnrollStatus | undefined>();
+  const session = useSession();
+  // Polling, the finishing order and the unlock that follows are the package's.
+  const [pairing] = useState(() => createPairing({ client: enrollClient, session, describe: enrollMessage }));
+  const { status, step, busy, error } = useSyncExternalStore(pairing.subscribe, pairing.getState);
   const [invitation, setInvitation] = useState("");
   const [typed, setTyped] = useState("");
   const [password, setPassword] = useState("");
   const [secretKey, setSecretKey] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const polling = useRef(false);
-  const step = status?.pair.step ?? "idle";
+  useEffect(() => pairing.watch(), [pairing]);
 
-  // Poll the relay while a step is waiting on the other device. One read at a time.
-  useEffect(() => {
-    if (step !== "waiting_offer" && step !== "compare" && step !== "waiting_draft" && step !== "waiting_bundle") return;
-    const timer = window.setInterval(() => {
-      if (polling.current) return;
-      polling.current = true;
-      enrollClient.call("pair_poll", {}).then(setStatus, (e: unknown) => setError(enrollMessage(e))).finally(() => { polling.current = false; });
-    }, ENROLL_LIMITS.pollMs);
-    return () => window.clearInterval(timer);
-  }, [step]);
-
-  const guard = async (work: () => Promise<void>) => {
-    setError("");
-    setBusy(true);
-    try { await work(); } catch (e) { setError(enrollMessage(e)); } finally { setBusy(false); }
-  };
-
-  const start = (e: FormEvent) => { e.preventDefault(); void guard(async () => { setStatus(await enrollClient.call("pair_start", { invitation })); setInvitation(""); }); };
-  const confirm = (e: FormEvent) => { e.preventDefault(); void guard(async () => { setStatus(await enrollClient.call("pair_confirm", { typed })); setTyped(""); }); };
+  const start = (e: FormEvent) => { e.preventDefault(); void pairing.begin(invitation).then((ok) => { if (ok) setInvitation(""); }); };
+  const confirm = (e: FormEvent) => { e.preventDefault(); void pairing.confirm(typed).then((ok) => { if (ok) setTyped(""); }); };
   const finish = (e: FormEvent) => {
     e.preventDefault();
-    void guard(async () => {
-      try {
-        await enrollClient.call("pair_finish", { password, secretKey });
-      } catch (err) {
-        // The worker may have ended the session; read its step so the start-over screen shows.
-        await enrollClient.call("status", {}).then(setStatus, () => undefined);
-        throw err;
-      }
-      await finishUnlock(password, secretKey);
-      setPassword(""); setSecretKey("");
-      enrollClient.stop();
-    });
+    void pairing.finish(password, secretKey).then((ok) => { if (ok) { setPassword(""); setSecretKey(""); } });
   };
-  const cancel = () => { void enrollClient.call("pair_cancel", {}).catch(() => undefined); onBack(); };
+  const cancel = () => { pairing.cancel(); onBack(); };
 
   if (step === "idle" || (step === "failed" && !status?.pair.error)) {
     return (
@@ -127,7 +82,7 @@ function PairFlow({ onBack }: { onBack: () => void }) {
           <h1>{E.failedTitle}</h1>
           <p className="rp-notice" data-tone="bad" role="alert">{enrollMessage({ code: status?.pair.error })}</p>
           <div className="rp-row-plain">
-            <button className="rp-btn" data-variant="primary" onClick={() => { void enrollClient.call("pair_cancel", {}).then(setStatus, () => undefined); setError(""); }}>{E.startOver}</button>
+            <button className="rp-btn" data-variant="primary" onClick={pairing.startOver}>{E.startOver}</button>
             <button className="rp-btn" data-variant="ghost" onClick={onBack}>{E.back}</button>
           </div>
         </div>

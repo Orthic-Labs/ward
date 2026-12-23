@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { syncRefusal } from "@rightkit/vault-web";
+import { runSyncPass } from "@rightkit/vault-web";
 import { VAULT_WEB_COPY } from "../copy/vault-web";
 import { revocation } from "../enroll/revocation";
 import { messageOf, useSession } from "./session";
@@ -24,25 +24,16 @@ export default function SyncPanel() {
     setDone(false);
     setError("");
     try {
-      const { status, serverRefused, roster } = await call("sync.pass", {});
-      const checked = await revocation.reconcilePass(roster, () => lock(T.revoked));
-      if (checked === "revoked") return;
-      const refusal = syncRefusal({ status, serverRefused });
-      if (refusal === "self_revoked") {
-        lock(T.revoked);
-      } else if (refusal === "server_contradicts_roster") {
-        setError(T.contradicts);
-      } else if (refusal === "auth") {
-        // A refused pass verifies no roster, so there is none to re-read and this ends "unverified".
-        await revocation.serverSaysRevoked(
-          () => Promise.reject(new Error("roster unavailable")),
-          () => lock(T.signInRefused),
-        );
-      } else if (status["code"] === "ok" && checked !== "unverified") {
-        setDone(true);
-      } else {
-        setError(status["code"] === "rollback" ? T.rollback : T.failed);
-      }
+      // The order and what each answer means are the package's; this maps the outcome to wording.
+      const outcome = await runSyncPass({
+        pass: () => call("sync.pass", {}),
+        revocation,
+        lock: (why) => lock(why === "revoked" ? T.revoked : T.signInRefused),
+      });
+      if (outcome === "done") setDone(true);
+      else if (outcome === "contradicted") setError(T.contradicts);
+      else if (outcome === "rollback") setError(T.rollback);
+      else if (outcome === "failed") setError(T.failed);
     } catch (e) {
       setError(messageOf(e));
     } finally {

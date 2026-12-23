@@ -11,13 +11,13 @@
 //! On a workload machine (W4-08) the host is the workload broker instead of the desktop engine: `--broker` names the
 //! broker's state directory (the `--state-dir` of `rp-broker run`), and the OS must identify the `rp-broker` installed
 //! beside this program before any byte is sent. The broker serves the same agent methods; see `docs/WORKLOAD_BROKER.md`.
-use std::path::PathBuf;
 use std::process::ExitCode;
 
-use rightkit_daemon::{HostExpectation, Suite};
+use rightkit_daemon::{executable_name, HostExpectation, Suite};
 use rightkit_vault_mcp::{
     serve_stdio, AgentServerConfig, DaemonEngine, EngineOptions, SessionDeclaration,
 };
+use rightkit_vault_workload::broker::StateDir;
 use rightpass_protocol::{app_suite, vault_service, ENGINE_NAME, VAULT_AGENT_APP};
 use std::sync::Arc;
 
@@ -42,19 +42,21 @@ fn run() -> Result<(), &'static str> {
         .map(|arg| arg.into_string().ok())
         .collect::<Option<Vec<String>>>()
         .ok_or(USAGE)?;
-    let broker = take_flag(&mut args, "--broker")?;
+    let broker = SessionDeclaration::take_flag(&mut args, "--broker").map_err(|_| USAGE)?;
     let declaration = SessionDeclaration::from_args(&args).map_err(|_| USAGE)?;
     // The host is the program installed beside `rp-mcp`: the desktop engine, or on a workload machine the workload broker.
     // The OS must identify that executable before any byte is sent.
     let (suite, host_file) = match &broker {
         None => (
             app_suite().map_err(|_| "the RightPass suite could not be resolved")?,
-            engine_file(),
+            executable_name(ENGINE_NAME),
         ),
         Some(state_dir) => (
-            Suite::at(PathBuf::from(state_dir).join("suite"))
-                .map_err(|_| "--broker must be the absolute state directory of rp-broker")?,
-            broker_file(),
+            StateDir::new(state_dir)
+                .ok()
+                .and_then(|state| Suite::at(state.suite_dir()).ok())
+                .ok_or("--broker must be the absolute state directory of rp-broker")?,
+            executable_name(BROKER_NAME),
         ),
     };
     let expect = HostExpectation::sibling_executable(host_file)
@@ -63,33 +65,4 @@ fn run() -> Result<(), &'static str> {
     let engine = Arc::new(DaemonEngine::new(options));
     serve_stdio(AgentServerConfig::new(engine, declaration))
         .map_err(|_| "the MCP server stopped with an error")
-}
-
-/// Removes `--name value` from `args` and returns the value. A name without a value is a usage error.
-fn take_flag(args: &mut Vec<String>, name: &str) -> Result<Option<String>, &'static str> {
-    let Some(at) = args.iter().position(|a| a == name) else {
-        return Ok(None);
-    };
-    if at + 1 >= args.len() {
-        return Err(USAGE);
-    }
-    let value = args.remove(at + 1);
-    args.remove(at);
-    Ok(Some(value))
-}
-
-fn broker_file() -> String {
-    if cfg!(windows) {
-        format!("{BROKER_NAME}.exe")
-    } else {
-        BROKER_NAME.to_string()
-    }
-}
-
-fn engine_file() -> String {
-    if cfg!(windows) {
-        format!("{ENGINE_NAME}.exe")
-    } else {
-        ENGINE_NAME.to_string()
-    }
 }

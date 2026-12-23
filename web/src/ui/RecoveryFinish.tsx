@@ -1,77 +1,27 @@
-import { useEffect, useRef, useState } from "react";
-import { finishRecovery } from "@rightkit/vault-web";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { createRecoveryFinishing } from "@rightkit/vault-web";
 import { VAULT_WEB_COPY } from "../copy/vault-web";
-import { VaultCallError } from "../lib/vault-web";
 import { messageOf, useSession } from "./session";
 
 const T = VAULT_WEB_COPY.recovery;
 
-type Stage = "working" | "missing" | "newcode";
-
 /**
- * Finishes a recovery the unlocked vault holds. Repeats `recovery.finish` until it reports finished (the package bounds the
- * repeats), stops at missing keys, then shows the new code until the person says it is saved, and only then calls
- * `recovery.saved`. The worker returns the same code on every call until then, so this also resumes a recovery begun
- * before a restart.
+ * Finishes a recovery the unlocked vault holds. The package repeats `recovery.finish` (bounded), stops at missing keys,
+ * holds the new code until the person says it is saved, and only then calls `recovery.saved`. The worker returns the same
+ * code on every call until then, so this also resumes a recovery begun before a restart.
  */
 export default function RecoveryFinish({ onSaved }: { onSaved: () => void }) {
-  const { call } = useSession();
-  const [stage, setStage] = useState<Stage>("working");
-  const [missingKeys, setMissingKeys] = useState(0);
-  const [newCode, setNewCode] = useState("");
-  const [acceptMissing, setAcceptMissing] = useState(false);
-  const [error, setError] = useState("");
-  // Starts busy: the first run begins on mount, so no retry button shows before it.
-  const [busy, setBusy] = useState(true);
-  // `recovery.finish` is repeatable, but two runs at once would contend for the sync step, so the first mount starts it.
-  const started = useRef(false);
+  const session = useSession();
+  const [finishing] = useState(() =>
+    createRecoveryFinishing({ session, describe: messageOf, exhaustedMessage: T.finishing, onSaved }),
+  );
+  const { stage, busy, error, missingKeys, newCode } = useSyncExternalStore(finishing.subscribe, finishing.getState);
 
-  const finish = async (accept: boolean) => {
-    const outcome = await finishRecovery((skipMissing) => call("recovery.finish", { acceptMissing: skipMissing }), accept);
-    if (outcome.kind === "missing") {
-      setMissingKeys(outcome.missingKeys);
-      setStage("missing");
-      return;
-    }
-    if (outcome.kind === "newcode") {
-      setNewCode(outcome.newCode);
-      setStage("newcode");
-      return;
-    }
-    throw new VaultCallError("sync", T.finishing);
-  };
+  useEffect(() => { void finishing.start(); }, [finishing]);
 
-  const guard = async (work: () => Promise<void>) => {
-    setError("");
-    setBusy(true);
-    try {
-      await work();
-    } catch (e) {
-      setError(messageOf(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    void guard(() => finish(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only: one run per mount, see `started`.
-  }, []);
-
-  const retry = () => void guard(() => finish(acceptMissing));
-
-  const continueWithMissing = () => void guard(async () => {
-    setAcceptMissing(true);
-    await finish(true);
-  });
-
-  const saved = () => void guard(async () => {
-    await call("recovery.saved", {});
-    setNewCode("");
-    onSaved();
-  });
+  const retry = () => void finishing.retry();
+  const continueWithMissing = () => void finishing.continueWithMissing();
+  const saved = () => void finishing.saved();
 
   const err = error ? <p className="rp-notice" data-tone="bad" role="alert" data-testid="recover-error">{error}</p> : null;
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Checkbox, ConfirmDialog, DescriptionList, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { recoveryCopy } from "../copy/recovery";
-import { EngineError, type BackupWritten, type EmergencyKit, type IssuedCode, type RecoveryStatus, useTimedSecret } from "@rightkit/vault-ui";
+import { EngineError, recoveryAction, recoveryReady, type BackupWritten, type EmergencyKit, type IssuedCode, type RecoveryStatus, useTimedSecret } from "@rightkit/vault-ui";
 import { recovery } from "../lib/clients";
 import { pickSave } from "../lib/files";
 import { errorText, useVaultGuard } from "../lib/session";
@@ -80,7 +80,7 @@ function Code() {
     { label: T.generation, value: String(status.generation) },
     { label: T.confirmedAt, value: status.registered_at ? stamp(status.registered_at) : <span className="rp-muted">{T.never}</span> },
   ] : [];
-  const ready = status?.configured === true && status.token_present;
+  const ready = recoveryReady(status);
 
   if (issued) {
     return (
@@ -112,7 +112,7 @@ function Code() {
             {rows.length ? <DescriptionList dense items={rows} /> : null}
             {ready ? null : <Notice tone="info" data-testid="recovery-need-server">{T.needServer}</Notice>}
             <div className="flex gap-2">
-              {status.state === "not_set" ? (
+              {recoveryAction(status) === "setup" ? (
                 <Button variant="primary" data-testid="recovery-setup" disabled={busy || !ready} onClick={() => void issue(false)}>{busy ? T.working : T.setup}</Button>
               ) : (
                 <Button variant={status.state === "stale" ? "primary" : "secondary"} data-testid="recovery-rotate" disabled={busy || !ready} onClick={() => setConfirm(true)}>{busy ? T.working : T.rotate}</Button>

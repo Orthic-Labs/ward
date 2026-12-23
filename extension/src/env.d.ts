@@ -63,11 +63,12 @@ interface ExtApi {
 declare var chrome: ExtApi;
 declare var browser: ExtApi | undefined;
 
-// The core's page rules. scripts/build.mjs puts them ahead of content.js as one const, so the script stays classic.
+// The core's page rules and page agent. scripts/build.mjs puts them ahead of content.js as one const, so the script stays classic.
 // Typed from the core, so a change to a core signature is a type error here.
 declare const pageRules: {
   originOf: typeof import("@rightkit/vault-extension-core").originOf;
   submitTargetOf: typeof import("@rightkit/vault-extension-core").submitTargetOf;
   visibleToPerson: typeof import("@rightkit/vault-extension-core").visibleToPerson;
   capturedPassword: typeof import("@rightkit/vault-extension-core").capturedPassword;
+  startPageAgent: typeof import("@rightkit/vault-extension-core").startPageAgent;
 };

@@ -12,14 +12,12 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialUnknownException
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.credentials.provider.ProviderGetCredentialRequest
+import com.orthiclabs.rightkit.android.provider.NativeCall
 import com.orthiclabs.rightkit.android.unlock.UnlockFailure
-import com.orthiclabs.rightpass.android.CallerFacts
-import com.orthiclabs.rightpass.android.NativeCall
 import com.orthiclabs.rightpass.android.NativeVault
 import com.orthiclabs.rightpass.android.PrivilegedAllowlist
 import com.orthiclabs.rightpass.android.PromptActivity
 import com.orthiclabs.rightpass.android.R
-import com.orthiclabs.rightpass.android.deviceUnlock
 
 /**
  * The activity behind one entry the person chose: a passkey sign-in or a password.
@@ -75,60 +73,50 @@ internal class GetCredentialActivity : PromptActivity() {
                     finishWithUnknown()
                     return@foreground
                 }
-                unlock { key ->
-                    background {
-                        val answer = try {
-                            NativeCall.of(
-                                NativeVault.nativeGetAssertion(
-                                    key, callerJson, requestJson, credentialId, NativeVault.PROOF_VERIFICATION,
-                                ),
-                            )
-                        } finally {
-                            key.fill(0)
+                unlock(
+                    call = { key ->
+                        NativeCall.of(
+                            NativeVault.nativeGetAssertion(
+                                key, callerJson, requestJson, credentialId, NativeVault.PROOF_VERIFICATION,
+                            ),
+                        )
+                    },
+                    onAnswer = { answer ->
+                        val responseJson = answer.okText("response_json")
+                        if (responseJson == null) {
+                            finishWithUnknown()
+                        } else {
+                            deliver(GetCredentialResponse(PublicKeyCredential(responseJson)))
                         }
-                        foreground {
-                            val responseJson = answer.takeIf { it.ok }?.text("response_json")
-                            if (responseJson == null) {
-                                finishWithUnknown()
-                            } else {
-                                deliver(GetCredentialResponse(PublicKeyCredential(responseJson)))
-                            }
-                        }
-                    }
-                }
+                    },
+                )
             }
         }
     }
 
     private fun startPassword(request: ProviderGetCredentialRequest, itemId: String, allowlist: String) {
-        val targetJson = CallerFacts.targetJson(request.callingAppInfo, allowlist)
-        unlock { key ->
-            background {
-                val answer = try {
-                    NativeCall.of(NativeVault.nativeRevealLogin(key, itemId, targetJson))
-                } finally {
-                    key.fill(0)
+        val targetJson = RightPassCaller.of(request.callingAppInfo, allowlist).targetJson()
+        unlock(
+            call = { key -> NativeCall.of(NativeVault.nativeRevealLogin(key, itemId, targetJson)) },
+            onAnswer = { answer ->
+                val username = answer.okText("username")
+                val password = answer.okText("password")
+                if (username == null || password == null) {
+                    finishWithUnknown()
+                } else {
+                    deliver(GetCredentialResponse(PasswordCredential(username, password)))
                 }
-                foreground {
-                    val username = answer.takeIf { it.ok }?.text("username")
-                    val password = answer.takeIf { it.ok }?.text("password")
-                    if (username == null || password == null) {
-                        finishWithUnknown()
-                    } else {
-                        deliver(GetCredentialResponse(PasswordCredential(username, password)))
-                    }
-                }
-            }
-        }
+            },
+        )
     }
 
-    private fun unlock(onKey: (ByteArray) -> Unit) {
-        deviceUnlock(this).unlock(
-            activity = this,
+    private fun unlock(call: (ByteArray) -> NativeCall, onAnswer: (NativeCall) -> Unit) {
+        verified.run(
             title = getString(R.string.prompt_title_sign_in),
             subtitle = null,
             negative = getString(R.string.prompt_negative),
-            onKey = onKey,
+            call = call,
+            onResult = onAnswer,
             onFailure = { failure ->
                 explain(failure)
                 if (failure == UnlockFailure.CANCELLED) finishWithCancel() else finishWithUnknown()

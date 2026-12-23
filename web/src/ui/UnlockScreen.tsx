@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { enrollClient } from "../enroll/client";
+import { needsSecretKey } from "@rightkit/vault-web";
 import { COPY } from "./copy";
 import RecoveryFinish from "./RecoveryFinish";
 import { messageOf, useSession } from "./session";
-import { VaultCallError } from "../lib/vault-web";
 
 const T = COPY.unlock;
 
@@ -12,7 +11,7 @@ const T = COPY.unlock;
  * call returns. The Secret Key kit is shown once, held in state only until the person confirms they saved it.
  */
 export default function UnlockScreen({ creating }: { creating: boolean }) {
-  const { call, opened, notice } = useSession();
+  const { call, opened, notice, unlock, resume, resumed } = useSession();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [secretKey, setSecretKey] = useState("");
@@ -21,11 +20,9 @@ export default function UnlockScreen({ creating }: { creating: boolean }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [kit, setKit] = useState<{ account: string; kit: string } | undefined>();
-  const [resuming, setResuming] = useState<{ account: string | undefined } | undefined>();
 
-  if (resuming) {
-    return <RecoveryFinish onSaved={() => { enrollClient.stop(); opened(resuming.account); }} />;
-  }
+  // A recovery begun before a restart is finished here, before the vault opens.
+  if (resume) return <RecoveryFinish onSaved={resumed} />;
   if (kit) {
     return (
       <main className="rp-center" data-testid="emergency-kit">
@@ -50,15 +47,11 @@ export default function UnlockScreen({ creating }: { creating: boolean }) {
         const made = await call("enroll", { password });
         setKit({ account: made.account, kit: made.kit });
       } else {
-        const status = await call("unlock", needKey ? { password, secretKey: secretKey.trim() } : { password });
-        // A recovery begun before a restart is finished here, before the vault opens: its new code is shown until saved.
-        const pending = await enrollClient.call("recovery_pending", {});
-        if (pending.pending) setResuming({ account: status.account });
-        else opened(status.account);
+        await unlock(password, needKey ? secretKey : undefined);
       }
       setPassword(""); setConfirm(""); setSecretKey("");
     } catch (err) {
-      if (err instanceof VaultCallError && err.code === "secret_key_needed") setNeedKey(true);
+      if (needsSecretKey(err)) setNeedKey(true);
       setError(messageOf(err));
     } finally {
       setBusy(false);

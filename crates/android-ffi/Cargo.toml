@@ -16,7 +16,7 @@ crate-type = ["cdylib", "rlib"]
 # The Android bridge (W2-05 reuses it instead of its own JNI context capture): `RightKit.init` captures the JavaVM, the
 # application Context and the app-private paths, and `handle()` hands the files directory to this crate. Its exported JNI
 # symbol is re-exported from `src/jni_boundary.rs` so the linker keeps it in this cdylib.
-rightkit-android = "=0.3.8"
+rightkit-android = "=0.3.9"
 # The decisions both phone providers share: opening, fills, saves and passkeys.
 rightkit-vault-provider = "=0.1.0"
 # The exports of `src/jni_boundary.rs`. rightkit-android does not re-export it. DECISION for the integration owner: the
@@ -28,7 +28,7 @@ zeroize = "1.9"
 
 # This crate cannot take `[lints] workspace = true`: the workspace table sets `unsafe_code = "forbid"`, and the JNI
 # exports need `#[no_mangle]`, which that lint counts as unsafe code. So the table is the workspace's own without that one
-# line (the same way `crates/win-passkey` does), and the unsafe-code ban is kept structurally: every module file except
+# line, and the unsafe-code ban is kept structurally: every module file except
 # `src/jni_boundary.rs` opens with `#![forbid(unsafe_code)]`, and `lib.rs` holds only declarations. The boundary module
 # contains no `unsafe` block at all (jni 0.22's `EnvUnowned::with_env` is the safe API); it is the only file with
 # `#[no_mangle]`. No lint is waived with `allow` or `expect` anywhere.

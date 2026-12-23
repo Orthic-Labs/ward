@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Button, Checkbox, ConfirmDialog, DescriptionList, Field, FormStack, Input, Notice, SectionTitle, Select } from "@rightkit/react-shell/react";
 import { migrationCopy as T } from "../copy/migration";
-import { IMPORT_FORMATS, KEY_FILE_FORMATS, PASSWORD_FORMATS, type DuplicateMode, type ExportResult, type FolderMode, type ImportCommitResult, type ImportFormat, type ImportPlan, type ImportPreviewResult, type ImportReport, type ImportSource, type PlaintextKind, type SourceRef, type Collection } from "@rightkit/vault-ui";
+import { IMPORT_FORMATS, importNeeds, useImport, type Collection, type DuplicateMode, type ExportResult, type FolderMode, type ImportFormat, type ImportPlan, type ImportReport, type PlaintextKind, type SourceRef } from "@rightkit/vault-ui";
 import { defaults, SEALED_FORMAT, migration } from "../lib/clients";
 import { pickFile, pickSave } from "../lib/files";
 import { useVaultGuard } from "../lib/session";
@@ -63,76 +63,14 @@ interface FlowProps {
  */
 function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
   const guard = useVaultGuard();
-  const [format, setFormat] = useState<ImportFormat>("nordpass_csv");
-  const [path, setPath] = useState("");
-  const [keyFile, setKeyFile] = useState("");
-  const [password, setPassword] = useState("");
-  const [collection, setCollection] = useState(collections[0]?.id ?? "");
-
-  // Imports start in the default collection, unless another one was picked first.
-  useEffect(() => {
-    let live = true;
-    defaults.newItemCollection(collections).then((id) => {
-      if (live && id) setCollection((now) => (now === (collections[0]?.id ?? "") ? id : now));
-    }, () => undefined);
-    return () => { live = false; };
-  }, []);
-  const [folders, setFolders] = useState<FolderMode>("tags");
-  const [duplicates, setDuplicates] = useState<DuplicateMode>("skip");
-  const [preview, setPreview] = useState<ImportPreviewResult | undefined>();
-  const [done, setDone] = useState<ImportCommitResult | undefined>();
-  const [busy, setBusy] = useState<"preview" | "commit" | undefined>();
-  const [error, setError] = useState("");
-  /** Bumped by every change, so a preview still running for old inputs never lands on new ones. */
-  const generation = useRef(0);
+  const sealedFormat = sealed ? SEALED_FORMAT : undefined;
+  const [state, flow] = useImport({ migration, defaults, guard, collections, sealedFormat, onImported });
+  const { format, path, keyFile, password, collection, folders, duplicates, preview, done, busy, error } = state;
+  const { password: usesPassword, keyFile: usesKeyFile, ready } = importNeeds(state, sealedFormat);
 
   const ids = sealed
     ? { path: "sealed-import-path", choose: "sealed-import-choose", unlockField: "sealed-import-passphrase", preview: "sealed-import-preview", run: "sealed-import-run", error: "sealed-import-error", message: "sealed-import-message" }
     : { path: "import-path", choose: "import-choose", unlockField: "import-password", preview: "import-preview", run: "import-commit", error: "import-error", message: "import-message" };
-
-  const effectiveFormat: string = sealed ? SEALED_FORMAT : format;
-  const usesPassword = sealed || PASSWORD_FORMATS.includes(format);
-  const usesKeyFile = !sealed && KEY_FILE_FORMATS.includes(format);
-  const ready = path.trim() !== "" && (!sealed || password !== "");
-
-  const changed = () => {
-    generation.current += 1;
-    setPreview(undefined); setDone(undefined); setError("");
-  };
-
-  const source = (): ImportSource => ({
-    format: effectiveFormat,
-    path: path.trim(),
-    ...(usesPassword && password !== "" ? { password } : {}),
-    ...(usesKeyFile && keyFile.trim() !== "" ? { keyFile: keyFile.trim() } : {}),
-    place: { collection: collection || undefined, folders, duplicates },
-  });
-
-  const choose = async (apply: (picked: string) => void) => {
-    const picked = await guard(() => pickFile(), setError);
-    if (picked) { apply(picked); changed(); }
-  };
-
-  const runPreview = async () => {
-    const mine = generation.current;
-    setBusy("preview"); setError(""); setDone(undefined);
-    const res = await guard(() => migration.preview(source()), setError);
-    setBusy(undefined);
-    if (res && mine === generation.current) setPreview(res);
-  };
-
-  const runCommit = async () => {
-    if (!preview) return;
-    setBusy("commit"); setError("");
-    const res = await guard(() => migration.commit(source()), setError);
-    setBusy(undefined);
-    if (res) {
-      setPreview(undefined);
-      setPassword("");
-      setDone(res);
-      onImported();
-    }
-  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -144,27 +82,27 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
               data-testid="import-format"
               label={T.format}
               value={format}
-              onChange={(v) => { setFormat(v); changed(); }}
+              onChange={(v) => flow.change({ format: v })}
               options={IMPORT_FORMATS.map((fmt) => ({ value: fmt, label: T.formats[fmt] ?? fmt }))}
             />
           )}</Field>
         )}
         <Field label={sealed ? T.sealedImportPath : T.filePath} note={sealed ? undefined : T.filePathNote}>{(f) => (
           <div className="flex gap-2">
-            <Input {...f} className="min-w-0 flex-1" data-testid={ids.path} spellCheck={false} autoComplete="off" value={path} onChange={(e) => { setPath(e.target.value); changed(); }} />
-            <Button variant="secondary" data-testid={ids.choose} onClick={() => void choose((p) => setPath(p))}>{T.choose}</Button>
+            <Input {...f} className="min-w-0 flex-1" data-testid={ids.path} spellCheck={false} autoComplete="off" value={path} onChange={(e) => flow.change({ path: e.target.value })} />
+            <Button variant="secondary" data-testid={ids.choose} onClick={() => void flow.choose("path", pickFile)}>{T.choose}</Button>
           </div>
         )}</Field>
         {usesPassword ? (
           <Field label={sealed ? T.sealedImportPassword : T.password} note={sealed ? T.sealedImportNote : T.passwordNote}>{(f) => (
-            <Input {...f} type="password" autoComplete="off" data-testid={ids.unlockField} value={password} onChange={(e) => { setPassword(e.target.value); changed(); }} />
+            <Input {...f} type="password" autoComplete="off" data-testid={ids.unlockField} value={password} onChange={(e) => flow.change({ password: e.target.value })} />
           )}</Field>
         ) : null}
         {usesKeyFile ? (
           <Field label={T.keyFile} note={T.keyFileNote}>{(f) => (
             <div className="flex gap-2">
-              <Input {...f} className="min-w-0 flex-1" data-testid="import-key-file" spellCheck={false} autoComplete="off" value={keyFile} onChange={(e) => { setKeyFile(e.target.value); changed(); }} />
-              <Button variant="secondary" data-testid="import-key-file-choose" onClick={() => void choose((p) => setKeyFile(p))}>{T.choose}</Button>
+              <Input {...f} className="min-w-0 flex-1" data-testid="import-key-file" spellCheck={false} autoComplete="off" value={keyFile} onChange={(e) => flow.change({ keyFile: e.target.value })} />
+              <Button variant="secondary" data-testid="import-key-file-choose" onClick={() => void flow.choose("keyFile", pickFile)}>{T.choose}</Button>
             </div>
           )}</Field>
         ) : null}
@@ -175,7 +113,7 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
               data-testid={sealed ? "sealed-import-collection" : "import-collection"}
               label={T.targetVault}
               value={collection}
-              onChange={(v) => { setCollection(v); changed(); }}
+              onChange={(v) => flow.change({ collection: v })}
               options={collections.map((c) => ({ value: c.id, label: c.name }))}
             />
           )}</Field>
@@ -186,7 +124,7 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
             data-testid={sealed ? "sealed-import-folder-mode" : "import-folder-mode"}
             label={T.folderMode}
             value={folders}
-            onChange={(v) => { setFolders(v); changed(); }}
+            onChange={(v) => flow.change({ folders: v })}
             options={(["tags", "folder", "collections", "ignore"] as const).map((m) => ({ value: m, label: T.folderModes[m] ?? m }))}
           />
         )}</Field>
@@ -196,7 +134,7 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
             data-testid={sealed ? "sealed-import-duplicates" : "import-duplicates"}
             label={T.duplicateMode}
             value={duplicates}
-            onChange={(v) => { setDuplicates(v); changed(); }}
+            onChange={(v) => flow.change({ duplicates: v })}
             options={(["skip", "keep_both"] as const).map((m) => ({ value: m, label: T.duplicateModes[m] ?? m }))}
           />
         )}</Field>
@@ -230,10 +168,10 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
       ) : null}
 
       <div className="flex gap-2">
-        <Button variant="secondary" data-testid={ids.preview} disabled={busy !== undefined || !ready} onClick={() => void runPreview()}>
+        <Button variant="secondary" data-testid={ids.preview} disabled={busy !== undefined || !ready} onClick={() => void flow.preview()}>
           {busy === "preview" ? T.previewing : sealed ? T.sealedPreview : T.preview}
         </Button>
-        <Button variant="primary" data-testid={ids.run} disabled={busy !== undefined || preview === undefined} onClick={() => void runCommit()}>
+        <Button variant="primary" data-testid={ids.run} disabled={busy !== undefined || preview === undefined} onClick={() => void flow.commit()}>
           {busy === "commit" ? T.committing : sealed ? T.sealedImport : T.commit}
         </Button>
       </div>

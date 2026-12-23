@@ -1,41 +1,35 @@
 import { useState } from "react";
 import { Button, Field, FormStack, Input, Notice } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
-import { EngineError, type VaultStatus } from "@rightkit/vault-ui";
+import { useUnlock, type DeviceRefusal, type UnlockError, type VaultStatus } from "@rightkit/vault-ui";
 import { vault } from "../lib/clients";
 import JoinView from "./JoinView";
 import RestoreForm from "./RestoreForm";
-import { errorText } from "../lib/session";
 
 const T = COPY.unlock;
+const DEVICE_WORDS: Readonly<Record<DeviceRefusal, string>> = {
+  cancelled: T.deviceCancelled,
+  denied: T.deviceDenied,
+  invalidated: T.deviceInvalidated,
+  busy: T.deviceBusy,
+  unavailable: T.deviceUnavailable,
+};
 
-function deviceErrorText(e: unknown): string {
-  if (e instanceof EngineError) {
-    switch (e.code) {
-      case "device_cancelled": return T.deviceCancelled;
-      case "device_denied": return T.deviceDenied;
-      case "device_invalidated": return T.deviceInvalidated;
-      case "device_busy": return T.deviceBusy;
-      case "device_unavailable":
-      case "device_not_enabled":
-      case "device_no_verification":
-      case "device_unsupported":
-        return T.deviceUnavailable;
-    }
+function errorWords(error: UnlockError): string {
+  switch (error.reason) {
+    case "mismatch": return T.mismatch;
+    case "wrong": return T.wrong;
+    case "device": return DEVICE_WORDS[error.refusal];
+    case "other": return error.message;
   }
-  return errorText(e);
 }
 
-/** Create or unlock. The password goes straight to the engine and is dropped here as soon as the call returns. */
+/** Create or unlock. The password goes straight to the engine; @rightkit/vault-ui decides how long the field keeps it. */
 export default function UnlockView({ status, onUnlocked }: { status: VaultStatus; onUnlocked: () => void }) {
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [secretKey, setSecretKey] = useState("");
-  const [needKey, setNeedKey] = useState(status.exists && !status.has_secret_key);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [deviceBusy, setDeviceBusy] = useState(false);
-  const [kit, setKit] = useState<{ account: string; secret_key: string } | undefined>();
+  const {
+    password, confirm, secretKey, needKey, error, busy, deviceBusy, kit,
+    setPassword, setConfirm, setSecretKey, submit, unlockWithDevice, acknowledgeKit,
+  } = useUnlock({ vault, status, onUnlocked });
   const [joining, setJoining] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const creating = !status.exists;
@@ -52,7 +46,7 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
           <div><div className="rp-muted text-xs">{T.kitAccount}</div><div className="rp-mono">{kit.account}</div></div>
           <div><div className="rp-muted text-xs">{T.secretKey}</div><div className="rp-mono break-all" data-testid="secret-key">{kit.secret_key}</div></div>
         </div>
-        <div><Button variant="primary" data-testid="kit-done" onClick={() => { setKit(undefined); onUnlocked(); }}>{T.kitDone}</Button></div>
+        <div><Button variant="primary" data-testid="kit-done" onClick={acknowledgeKit}>{T.kitDone}</Button></div>
       </div>
     );
   }
@@ -69,41 +63,8 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
     );
   }
 
-  const submit = async () => {
-    setError("");
-    if (creating && password !== confirm) { setError(T.mismatch); return; }
-    setBusy(true);
-    try {
-      if (creating) {
-        setKit(await vault.create(password));
-      } else {
-        await vault.unlock(password, needKey ? secretKey.trim() : undefined);
-        onUnlocked();
-      }
-      setPassword(""); setConfirm(""); setSecretKey("");
-    } catch (e) {
-      if (e instanceof EngineError && e.code === "secret_key_needed") setNeedKey(true);
-      setError(e instanceof EngineError && e.code === "unlock_failed" ? T.wrong : errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const unlockWithDevice = async () => {
-    setError("");
-    setDeviceBusy(true);
-    try {
-      await vault.unlockDevice();
-      onUnlocked();
-    } catch (e) {
-      setError(deviceErrorText(e));
-    } finally {
-      setDeviceBusy(false);
-    }
-  };
-
   return (
-    <form className="mx-auto flex max-w-md flex-col gap-4 p-8" data-testid="unlock-view" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+    <form className="mx-auto flex max-w-md flex-col gap-4 p-8" data-testid="unlock-view" onSubmit={(e) => { e.preventDefault(); void submit(creating); }}>
       <h1 className="m-0 text-xl font-semibold">{creating ? T.createTitle : T.unlockTitle}</h1>
       <p className="rp-muted m-0">{creating ? T.createBody : T.unlockBody}</p>
       {!creating && deviceUnlock?.state === "invalidated" ? (
@@ -130,7 +91,7 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
           <Field label={T.secretKey} note={T.secretKeyNote}>{(f) => (<Input {...f} data-testid="unlock-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={secretKey} onChange={(e) => setSecretKey(e.target.value)} />)}</Field>
         ) : null}
       </FormStack>
-      {error ? <Notice tone="bad" data-testid="unlock-error">{error}</Notice> : null}
+      {error ? <Notice tone="bad" data-testid="unlock-error">{errorWords(error)}</Notice> : null}
       <div><Button variant={canDeviceUnlock ? "secondary" : "primary"} type="submit" data-testid="unlock-submit" disabled={busy || deviceBusy || password.length === 0}>{creating ? T.create : T.unlock}</Button></div>
       {creating ? <div className="flex flex-wrap gap-2"><Button variant="secondary" type="button" data-testid="join-link" onClick={() => setJoining(true)}>{COPY.join.link}</Button><Button variant="secondary" type="button" data-testid="restore-link" onClick={() => setRestoring(true)}>{COPY.recovery.restoreLink}</Button></div> : null}
       <p className="rp-faint m-0 text-xs">{T.review}</p>

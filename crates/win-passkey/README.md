@@ -4,7 +4,8 @@ The RightPass Windows 11 passkey provider (W2-03). Binary `rightpass-passkey-pro
 
 Windows 11 lets a password manager register as a passkey provider through the WebAuthn plugin authenticator API. The OS
 then activates the provider's COM server for passkey requests from browsers and apps and calls `MakeCredential`,
-`GetAssertion` and `CancelOperation` with the CTAP2 request. This crate is that COM server.
+`GetAssertion` and `CancelOperation` with the CTAP2 request. This crate builds that COM server's program. The server
+itself is `rightkit_passkeys::plugin`; this crate supplies the class id, names, engine values, framing and wording.
 
 Nothing here has been built or run. It was written against the Windows SDK 10.0.26100.0 headers and Microsoft's
 PasskeyManager sample, and has never run on a device.
@@ -12,7 +13,7 @@ PasskeyManager sample, and has never run on a device.
 ## How it fits
 
 ```
-browser or app -> Windows -> IPluginAuthenticator (this crate, COM server)
+browser or app -> Windows -> IPluginAuthenticator (this program, COM server)
                                    |  OS signature check, CBOR decode, Windows Hello (OS prompt)
                                    v
                        rightpass-passkey service of the engine  (rightkit-passkeys runs here)
@@ -68,7 +69,7 @@ To remove it: `rightpass-passkey-provider --unregister`, then uninstall the pack
 
 ## The Windows API surface, and how each name was confirmed
 
-All of it is declared by hand in `src/win/ffi.rs`, because the `windows` crate 0.62.2 in Cargo.lock has no plugin API.
+All of it is declared by hand in `rightkit-passkeys` (`src/plugin/win/ffi.rs`), because the `windows` crate 0.62.2 in Cargo.lock has no plugin API.
 The functions are looked up in `webauthn.dll` at run time, so an older build gives a clean "unsupported". Confirmed
 against `webauthnplugin.h` and `pluginauthenticator.h` of Windows SDK 10.0.26100.0 on this machine, and against the
 sample's source where noted.
@@ -87,21 +88,21 @@ sample's source where noted.
 
 Not used: the `_2` functions (`WebAuthNPluginAddAuthenticator2` and others) need OS build 26100.8524 or later
 (microsoft/webauthn README); `EXPERIMENTAL_` names (a different, older interface IID); `WebAuthNPluginAuthenticator*Credentials`
-(autofill metadata, see below); `WebAuthNDecode*`/`WebAuthNEncode*` (the CBOR is read and written by `rightkit_passkeys::plugin::cbor`, re-exported by `src/cbor.rs`).
+(autofill metadata, see below); `WebAuthNDecode*`/`WebAuthNEncode*` (the CBOR is read and written by `rightkit_passkeys::plugin::cbor`).
 
 ## What needs a signed MSIX and a Windows 11 device
 
 None of this can be checked here. In the order a first device test should look at it:
 
 * **A1** the request in `pbEncodedRequest` is the CTAP2 CBOR map; a leading command byte is also accepted.
-* **A2** the response is the bare CTAP2 CBOR map with no status byte (`response::FRAMING` flips it).
+* **A2** the response is the bare CTAP2 CBOR map with no status byte (`FRAMING` in `src/lib.rs` flips it).
 * **A5** the OS signature is RSA-PSS (or ECDSA P-256) over SHA-256 of `pbEncodedRequest`, under the key
   `WebAuthNPluginGetOperationSigningPublicKey` returns. Any other key shape is refused, so a P-384 key would refuse every
   request.
 * **A6** the user-verification result verifies over SHA-256 of the same request bytes under the user-verification key. The
   sample records but does not enforce this; this build refuses a result that does not verify.
 * Registration without a plugin RP ID, without a logo, with an all-zero AAGUID and with the `authenticatorGetInfo` in
-  `response::authenticator_info`: the sample registers with an AAGUID and a logo. Whether the OS accepts these is unknown.
+  `rightkit_passkeys::plugin::response::authenticator_info`: the sample registers with an AAGUID and a logo. Whether the OS accepts these is unknown.
 * The hand-written struct layouts and vtable order against a real call (a wrong layout fails closed at the signature check).
 * `GetLockStatus` answers locked when the engine says so; what the OS does with "locked" is untested.
 * The provider and the engine finding each other: the engine admits only the signed, sibling provider, and the release
@@ -119,16 +120,10 @@ None of this can be checked here. In the order a first device test should look a
 * A new passkey reaches sync on the next pass, not at once; calls do not reset the vault's idle lock clock (both in
   `crates/engine/src/passkey.rs`).
 * Internationalised RP IDs are refused (the plugin and the engine accept plain ASCII host names only).
-* **The codec and the answer checks are in the package.** The CTAP2 CBOR reader and writer, the request decoding, the response
-  encoding, the key-blob classification, the request digest, the signature bound and the checks on the engine's answers are
-  in `rightkit_passkeys::plugin`. `src/cbor.rs`, `src/request.rs`, `src/response.rs` and `src/verify.rs` re-export it. The
-  ceremony order stays in `src/ceremony.rs`, and the `FRAMING` choice in `src/response.rs`, as platform configuration.
 
-## Lints and unsafe code
+## Where the code is, and unsafe code
 
-The workspace table forbids unsafe code and `forbid` cannot be lifted for one module, so this crate keeps a lint table of
-its own (the workspace's, without that line), the way `crates/env` does. Unsafe code is confined by structure: every module
-file outside `src/win` (and `main.rs`) opens with `#![forbid(unsafe_code)]`, `lib.rs` holds only declarations, and
-`src/win/hello.rs` and `register.rs` hold none either. No
-lint is waived with `allow` or `expect`. If the ownership scanner insists on `[lints] workspace = true`, this crate needs
-a scanner exception.
+`rightkit_passkeys::plugin` holds the CTAP2 codec, the checks on the engine's answers and the ceremony order. Its `host`
+module holds the idle exit, the OS buffer bounds, the key cache and the verification order, `daemon` the engine
+connection, and `win` the COM server, the CNG signature check, the Windows Hello prompt, the `webauthn.dll` binding and
+registration. This crate holds no unsafe code and takes the workspace lint table.
