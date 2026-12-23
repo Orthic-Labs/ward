@@ -9,13 +9,13 @@ cmd = "node qa-e2e/extension/run.ts"
 reads = ["extension", "qa-e2e/extension"]
 
 # What the window does with a copied secret after the timeout, and that only the main window reaches the vault. The lock and
-# save checks are in the packages. A stand-in shell; no window opens.
+# save checks are in the packages. Also that the generated legal contract fits the bundled manifest. A stand-in shell; no window opens.
 [[check]]
 id = "window-behaviour"
 workspace = "rightpass"
 kind = "node"
 cmd = "pnpm exec node qa-e2e/window/run.ts"
-reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "qa-e2e/window", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
+reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "src/generated", "legal", "qa-e2e/window", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
 
 # The tester build carries no bundled helpers: it is its own engine. Without this, Tauri's build step asks for them.
 [workspace.rightpass-dev]
