@@ -36,8 +36,7 @@ UI thread (React)                     vault worker (web/src/vault.worker.ts)
   edit (untouched secrets are carried over inside the worker), generator (runs in the worker), lock button and a
   devices page stub. Text is rendered as text; origins are never links.
 - Wording is shared from the desktop `src/copy.ts` (a plain object with no imports) through the `@desktop/copy` alias.
-  `web/src/ui/clipboard.ts` is a copy of the desktop file, not an import (`reveal.ts` was removed): importing `../src/lib/clipboard.ts` would
-  resolve a second copy of React from the desktop `node_modules`. `@rightkit/react-shell` and `platform-ui` are not
+  `web/src/ui/clipboard.ts` binds the browser's clipboard to the rule in `@rightkit/vault-ui`. `@rightkit/react-shell` and `platform-ui` are not
   used (react-shell has Tauri peer dependencies); the UI is plain HTML and bundled CSS using the desktop `--rk-*` names.
   `@rightkit/theme` is a dev dependency only for `pnpm run brand:sync`.
 
