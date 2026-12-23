@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { LIST } from "../copy/list";
-import { kindLabel, type TrashedItem } from "@rightkit/vault-ui";
+import { createLatest, kindLabel, type TrashedItem } from "@rightkit/vault-ui";
 import { KIND_NAMES, trash } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
@@ -20,17 +20,16 @@ export default function TrashView({ onChanged }: { onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
   const [purgeAsk, setPurgeAsk] = useState(false);
   // Replies to a request that has been overtaken are dropped.
-  const latest = useRef(0);
+  const [latest] = useState(createLatest);
 
-  const load = useCallback(async () => {
-    const mine = ++latest.current;
-    const found = await guard(() => trash.list(), () => setError(T.loadFailed));
-    if (mine !== latest.current || found === undefined) return;
-    setError("");
-    setEntries(found);
-  }, [guard]);
+  const load = useCallback(() => {
+    latest.run(
+      () => guard(() => trash.list(), () => setError(T.loadFailed)),
+      (found) => { setError(""); setEntries(found); },
+    );
+  }, [latest, guard]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { load(); }, [load]);
 
   const restore = async (id: string) => {
     setBusy(true); setNotice(""); setError("");
@@ -39,7 +38,7 @@ export default function TrashView({ onChanged }: { onChanged: () => void }) {
     if (done === undefined) return;
     setNotice(T.restored);
     onChanged();
-    await load();
+    load();
   };
 
   const purge = async () => {
@@ -50,7 +49,7 @@ export default function TrashView({ onChanged }: { onChanged: () => void }) {
     if (result === undefined) return;
     setNotice(T.purged(result.purged));
     if (result.purged > 0) onChanged();
-    await load();
+    load();
   };
 
   return (

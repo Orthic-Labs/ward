@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ITEM_KINDS, parseHttpsOrigins, type ItemDraft, type ItemKind, type ItemSummary } from "@rightkit/vault-web";
+import { ITEM_KINDS, buildItemDraft, type ItemKind, type ItemSummary } from "@rightkit/vault-web";
 import { COPY } from "./copy";
 import Generator from "./Generator";
 import { messageOf, useSession } from "./session";
@@ -28,20 +28,12 @@ export default function ItemForm({ item, collection, onSaved, onCancel }: { item
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const parsed = parseHttpsOrigins(origins);
-    if (parsed.bad) { setError(V.websiteNote); return; }
+    // Which stored secrets are carried over is the package's rule; the UI never fetches them for a save.
+    const built = buildItemDraft({ item, collection, kind, title, username, origins, secrets: { password } });
+    if (!built.ok) { setError(V.websiteNote); return; }
     setBusy(true); setError("");
     try {
-      const secrets: Record<string, string> = {};
-      if (password !== "") secrets["password"] = password;
-      // Untouched secrets of an existing item are carried over inside the worker; the UI never fetches them for a save.
-      const keepSecrets = item ? item.secretFields.filter((name) => !(name in secrets)) : [];
-      const draft: ItemDraft = {
-        ...(item ? { id: item.id } : {}), collection: item?.collection ?? collection, kind, title: title.trim(),
-        ...(username.trim() !== "" ? { username: username.trim() } : {}),
-        origins: parsed.origins, fields: item?.fields ?? {}, secrets,
-      };
-      const saved = await call("save_item", { draft, keepSecrets });
+      const saved = await call("save_item", { draft: built.draft, keepSecrets: built.keepSecrets });
       setPassword("");
       onSaved(saved);
     } catch (err) {

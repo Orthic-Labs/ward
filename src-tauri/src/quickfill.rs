@@ -1,8 +1,8 @@
 //! Quick Access fill (W2-07): a global hotkey opens a native picker that fills the app in front.
 //!
-//! The order, the browser trust table, the page-origin decision and the reply reading are RightKit's
-//! (`rightkit-automation::desktop::quick_fill`); this file supplies the app's side of that flow: the chord, the
-//! engine calls, the native menu labels, the notice words and the window. Nothing is ever typed into RightPass,
+//! The order, the browser trust table, the page-origin decision, the engine methods and the reply reading are
+//! RightKit's (`rightkit-automation::desktop::quick_fill`); this file supplies the app's side of that flow: the
+//! chord, the shell's engine, the native menu labels, the notice words and the window. Nothing is ever typed into RightPass,
 //! into the picker, or into an elevated app, and there is no clipboard fallback.
 //!
 //! A page origin is what the app reports through UI Automation, so it is trusted only from a browser whose
@@ -24,7 +24,7 @@ pub fn shutdown(_app: &tauri::AppHandle) {}
 #[cfg(windows)]
 mod imp {
     use std::path::Path;
-    use std::sync::{Arc, Mutex};
+    use std::sync::Mutex;
 
     use rightkit_automation::desktop::quick_fill::{
         self, End, Failure, Login, Notice, Offer, Pick, QuickFillPorts,
@@ -34,8 +34,8 @@ mod imp {
     };
     use rightkit_hotkeys::parse_chord;
     use rightkit_hotkeys::windows::GlobalHotkeys;
-    use rightkit_job_queue::EngineSupervisor;
-    use serde_json::{json, Value};
+    use rightkit_tauri_shell::ShellState;
+    use serde_json::Value;
     use tauri::Manager;
 
     /// The default chord. Configurable later through settings; the registration is replaced, never doubled.
@@ -99,20 +99,17 @@ mod imp {
         }
     }
 
-    /// The engine's failure, as its stable error code: a locked vault is `locked` on the wire.
-    fn failure_of(code: &str) -> Failure {
-        match code {
-            "locked" => Failure::Locked,
-            _ => Failure::Failed,
-        }
-    }
-
     impl Desk<'_> {
-        fn engine(&self) -> Result<Arc<EngineSupervisor>, Failure> {
-            self.app
-                .try_state::<Arc<EngineSupervisor>>()
-                .map(|state| Arc::clone(state.inner()))
-                .ok_or(Failure::NotReady)
+        /// The shell's engine, by method name. `Err(None)`: there is none; else the engine's error code.
+        fn call(&self, method: &str, params: Value) -> Result<Value, Option<String>> {
+            let engine = self
+                .app
+                .try_state::<ShellState>()
+                .and_then(|state| state.engine.clone())
+                .ok_or(None)?;
+            engine
+                .call(self.app, method, params)
+                .map_err(|error| Some(error.code))
         }
     }
 
@@ -121,12 +118,8 @@ mod imp {
             rightkit_daemon::verify_authenticode(image, Some(signer)).is_ok()
         }
 
-        /// `vault.matches` for the page origin. The engine owns the decision (exact origin, https, saved bindings).
         fn matches(&mut self, origin: &str) -> Result<Value, Failure> {
-            let engine = self.engine()?;
-            engine
-                .call("vault.matches", json!({ "url": origin }))
-                .map_err(|error| failure_of(&error.code))
+            quick_fill::engine_matches(&|method, params| self.call(method, params), origin)
         }
 
         fn pick(&mut self, offer: &Offer<'_>) -> Pick {
@@ -175,12 +168,8 @@ mod imp {
             }
         }
 
-        /// The password, asked of the engine only after the target was re-proven.
         fn reveal(&mut self, id: &str) -> Result<Value, Failure> {
-            let engine = self.engine()?;
-            engine
-                .call("vault.reveal", json!({ "id": id, "field": "password" }))
-                .map_err(|error| failure_of(&error.code))
+            quick_fill::engine_reveal(&|method, params| self.call(method, params), id)
         }
 
         fn notify(&mut self, notice: Notice) {

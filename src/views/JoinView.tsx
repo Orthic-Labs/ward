@@ -1,15 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
 import { Button, Field, FormStack, Input, Notice, Textarea } from "@rightkit/react-shell/react";
-import { classifyPairingError, joinNext, joinPolls, parseBundle, parseMessage, wireText, type PairingReason, type JoinStep, EngineError } from "@rightkit/vault-ui";
+import { useJoin, type PairingReason } from "@rightkit/vault-ui";
 import { sync } from "../lib/clients";
 import { COPY } from "../copy";
 import { copyText } from "../lib/clipboard";
 import { errorText } from "../lib/session";
 
 const T = COPY.join;
-
-/** How often the engine is asked for the approving device's next message while the sync server carries the join. */
-export const JOIN_POLL_MS = 2_000;
 
 /** The words for each reason a refusal ends or stalls the join. Reasons without words here show the engine's message. */
 const REASON_TEXT: Partial<Record<PairingReason, string>> = {
@@ -21,8 +17,6 @@ const REASON_TEXT: Partial<Record<PairingReason, string>> = {
   wrong_password: T.wrong,
 };
 
-const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-
 /**
  * Joining an existing account from a new device, before any vault exists here. Either the sync server carries the
  * messages (the other device shows an invitation) or the person carries them by hand, and the person compares a
@@ -30,122 +24,29 @@ const messageOf = (e: unknown): string => (e instanceof Error ? e.message : Stri
  * the Secret Key, and drops the last two as soon as the call returns.
  */
 export default function JoinView({ onJoined, onCancel }: { onJoined: () => void; onCancel: () => void }) {
-  const [step, setStep] = useState<JoinStep>("start");
-  const [session, setSession] = useState("");
-  const [relayed, setRelayed] = useState(false);
-  const [invitation, setInvitation] = useState("");
-  const [account, setAccount] = useState("");
-  const [host, setHost] = useState("");
-  const [token, setToken] = useState("");
-  const [input, setInput] = useState("");
-  const [typed, setTyped] = useState("");
-  const [out, setOut] = useState("");
-  const [code, setCode] = useState("");
-  const [password, setPassword] = useState("");
-  const [secretKey, setSecretKey] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [copied, setCopied] = useState(false);
-
-  const reset = useCallback(() => {
-    setStep("start"); setSession(""); setRelayed(false); setInput(""); setTyped(""); setOut(""); setCode("");
-    setPassword(""); setSecretKey(""); setToken(""); setNotice(""); setCopied(false);
-  }, []);
-
-  /** A refusal that ends the join sends the person back to the start with the reason. */
-  const failure = useCallback((e: unknown) => {
-    const { ends, reason } = classifyPairingError(e instanceof EngineError ? e.code : "", messageOf(e));
-    if (ends) reset();
-    setNotice(REASON_TEXT[reason] ?? (errorText(e) || T.failed));
-  }, [reset]);
-
-  const run = async (work: () => Promise<void>) => {
-    setBusy(true); setNotice("");
-    try { await work(); } catch (e) { failure(e); } finally { setBusy(false); }
-  };
-
-  // Through the sync server the engine does the sending: these steps only ask it whether the approving device's next
-  // message has arrived.
-  const polled = joinPolls(step, relayed);
-  useEffect(() => {
-    if (!polled || !session) return undefined;
-    let live = true;
-    // One question at a time: one still on its way when the join moves on would be told it is no longer open.
-    let asking = false;
-    const advance = (event: "offer" | "drafted" | "bundled") => {
-      const to = joinNext(step, relayed, event);
-      if (live && to) { live = to === step; setNotice(""); setStep(to); }
-    };
-    const tick = async () => {
-      if (asking || !live) return;
-      asking = true;
-      try {
-        if (polled === "offer") {
-          const r = await sync.join.offer(session);
-          if (live && !r.pending && r.code) { setCode(r.code); advance("offer"); }
-        } else if (polled === "draft") {
-          const r = await sync.join.countersign(session);
-          if (live && !r.pending && r.countersignature) advance("drafted");
-        } else {
-          const r = await sync.join.accept(session);
-          if (live && !r.pending && r.accepted) advance("bundled");
-        }
-      } catch (e) {
-        if (live) failure(e);
-      } finally {
-        asking = false;
-      }
-    };
-    void tick();
-    const timer = window.setInterval(() => void tick(), JOIN_POLL_MS);
-    return () => { live = false; window.clearInterval(timer); };
-  }, [polled, relayed, session, step, failure]);
-
-  const next = (to: JoinStep) => { setInput(""); setStep(to); };
-  /** Moves by the shared rule. An event that does not apply in this step changes nothing. */
-  const advance = (event: Parameters<typeof joinNext>[2]) => { const to = joinNext(step, relayed, event); if (to) next(to); };
-
-  const begin = () => void run(async () => {
-    const invited = invitation.trim();
-    // The host and the token go to the engine's settings first: the relay and every later sync use them. The typed
-    // token leaves state whether or not the engine accepted it.
-    try {
-      if (host.trim() !== "") await sync.configure(host.trim());
-      if (token.trim() !== "") await sync.setToken(token.trim());
-    } finally {
-      setToken("");
-    }
-    const r = await sync.join.begin(invited !== "" ? { invitation: invited } : { account: account.trim() });
-    setSession(r.session); setRelayed(r.relay); setOut(wireText(r.request)); setCopied(false);
-    const to = joinNext("start", r.relay, "begun");
-    if (to) next(to);
+  const [state, join] = useJoin({
+    sync,
+    words: { notJson: T.notJson, refusal: (reason, error) => REASON_TEXT[reason] ?? (errorText(error) || T.failed) },
+    copyText,
+    onJoined,
   });
-  const offer = () => {
-    const message = parseMessage(input);
-    if (!message) { setNotice(T.notJson); return; }
-    void run(async () => { const r = await sync.join.offer(session, message); setCode(r.code ?? ""); setOut(wireText(r.reveal ?? {})); setCopied(false); advance("offer"); });
-  };
-  const confirm = () => void run(async () => {
-    await sync.join.confirm(session, typed);
-    setTyped("");
-    advance("confirmed");
-  });
-  const draft = () => {
-    const message = parseMessage(input);
-    if (!message) { setNotice(T.notJson); return; }
-    void run(async () => { const r = await sync.join.countersign(session, message); setOut(r.countersignature ?? ""); setCopied(false); advance("drafted"); });
-  };
-  const bundle = () => {
-    const parsed = parseBundle(input);
-    if (!parsed) { setNotice(T.notJson); return; }
-    void run(async () => { await sync.join.accept(session, parsed); advance("bundled"); });
-  };
-  const open = () => void run(async () => {
-    // The password and Secret Key leave state on success and on refusal alike.
-    const r = await sync.join.finish(session, password, secretKey.trim()).finally(() => { setPassword(""); setSecretKey(""); });
-    if (r.joined) onJoined();
-  });
-  const copy = () => void run(async () => { await copyText(out); setCopied(true); });
+  const { step, relayed, invitation, account, host, token, input, typed, out, code, password, secretKey, busy, notice, copied } = state;
+  const { reset } = join;
+  const setInvitation = (value: string) => join.type("invitation", value);
+  const setAccount = (value: string) => join.type("account", value);
+  const setHost = (value: string) => join.type("host", value);
+  const setToken = (value: string) => join.type("token", value);
+  const setInput = (value: string) => join.type("input", value);
+  const setTyped = (value: string) => join.type("typed", value);
+  const setPassword = (value: string) => join.type("password", value);
+  const setSecretKey = (value: string) => join.type("secretKey", value);
+  const begin = () => void join.begin();
+  const offer = () => void join.offer();
+  const confirm = () => void join.confirm();
+  const draft = () => void join.draft();
+  const bundle = () => void join.bundle();
+  const open = () => void join.open();
+  const copy = () => void join.copy();
 
   return (
     <div className="mx-auto flex max-w-md flex-col gap-4 p-8" data-testid="join-view" data-step={step}>
@@ -236,7 +137,7 @@ export default function JoinView({ onJoined, onCancel }: { onJoined: () => void;
           <Field label={T.signature}>{(f) => (<Textarea {...f} data-testid="join-signature" className="rp-mono" rows={2} readOnly spellCheck={false} value={out} />)}</Field>
           <div className="flex gap-2">
             <Button variant="secondary" data-testid="join-copy" onClick={copy}>{copied ? T.copied : T.copy}</Button>
-            <Button variant="primary" data-testid="join-signature-next" onClick={() => { setOut(""); advance("signed"); }}>{T.continue}</Button>
+            <Button variant="primary" data-testid="join-signature-next" onClick={join.signed}>{T.continue}</Button>
           </div>
         </FormStack>
       ) : null}

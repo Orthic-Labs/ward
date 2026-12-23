@@ -12,14 +12,13 @@ import androidx.credentials.exceptions.CreateCredentialCancellationException
 import androidx.credentials.exceptions.CreateCredentialUnknownException
 import androidx.credentials.provider.CallingAppInfo
 import androidx.credentials.provider.PendingIntentHandler
+import com.orthiclabs.rightkit.android.autofill.AutofillRules
+import com.orthiclabs.rightkit.android.provider.NativeCall
 import com.orthiclabs.rightkit.android.unlock.UnlockFailure
-import com.orthiclabs.rightpass.android.CallerFacts
-import com.orthiclabs.rightpass.android.NativeCall
 import com.orthiclabs.rightpass.android.NativeVault
 import com.orthiclabs.rightpass.android.PrivilegedAllowlist
 import com.orthiclabs.rightpass.android.PromptActivity
 import com.orthiclabs.rightpass.android.R
-import com.orthiclabs.rightpass.android.deviceUnlock
 
 /**
  * The activity behind the "Save to RightPass" create entry: a new passkey or a new password.
@@ -72,57 +71,48 @@ internal class CreateCredentialActivity : PromptActivity() {
                     finishWithUnknown()
                     return@foreground
                 }
-                unlock(R.string.prompt_title_create) { key ->
-                    background {
-                        val answer = try {
-                            NativeCall.of(
-                                NativeVault.nativeCreatePasskey(
-                                    key, callerJson, requestJson, NativeVault.PROOF_VERIFICATION,
-                                ),
-                            )
-                        } finally {
-                            key.fill(0)
+                unlock(
+                    title = R.string.prompt_title_create,
+                    call = { key ->
+                        NativeCall.of(
+                            NativeVault.nativeCreatePasskey(
+                                key, callerJson, requestJson, NativeVault.PROOF_VERIFICATION,
+                            ),
+                        )
+                    },
+                    onAnswer = { answer ->
+                        val responseJson = answer.okText("response_json")
+                        if (responseJson == null) {
+                            finishWithUnknown()
+                        } else {
+                            deliver(CreatePublicKeyCredentialResponse(responseJson))
                         }
-                        foreground {
-                            val responseJson = answer.takeIf { it.ok }?.text("response_json")
-                            if (responseJson == null) {
-                                finishWithUnknown()
-                            } else {
-                                deliver(CreatePublicKeyCredentialResponse(responseJson))
-                            }
-                        }
-                    }
-                }
+                    },
+                )
             }
         }
     }
 
     private fun savePassword(appInfo: CallingAppInfo, allowlist: String, username: String, password: String) {
-        val targetJson = CallerFacts.targetJson(appInfo, allowlist)
-        // The title is only a label: the page host, or the package name. Never a value the calling app chose.
-        val origin = CallerFacts.privilegedOrigin(appInfo, allowlist)
-        val title = origin?.removePrefix("https://") ?: appInfo.packageName
-        unlock(R.string.prompt_title_save) { key ->
-            background {
-                val answer = try {
-                    NativeCall.of(NativeVault.nativeSaveLogin(key, targetJson, title, username, password))
-                } finally {
-                    key.fill(0)
-                }
-                foreground {
-                    if (answer.ok) deliver(CreatePasswordResponse()) else finishWithUnknown()
-                }
-            }
-        }
+        val caller = RightPassCaller.of(appInfo, allowlist)
+        val targetJson = caller.targetJson()
+        val title = AutofillRules.loginTitle(caller.privilegedOrigin, caller.packageName)
+        unlock(
+            title = R.string.prompt_title_save,
+            call = { key -> NativeCall.of(NativeVault.nativeSaveLogin(key, targetJson, title, username, password)) },
+            onAnswer = { answer ->
+                if (answer.ok) deliver(CreatePasswordResponse()) else finishWithUnknown()
+            },
+        )
     }
 
-    private fun unlock(title: Int, onKey: (ByteArray) -> Unit) {
-        deviceUnlock(this).unlock(
-            activity = this,
+    private fun unlock(title: Int, call: (ByteArray) -> NativeCall, onAnswer: (NativeCall) -> Unit) {
+        verified.run(
             title = getString(title),
             subtitle = null,
             negative = getString(R.string.prompt_negative),
-            onKey = onKey,
+            call = call,
+            onResult = onAnswer,
             onFailure = { failure ->
                 explain(failure)
                 if (failure == UnlockFailure.CANCELLED) finishWithCancel() else finishWithUnknown()

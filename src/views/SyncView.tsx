@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, ConfirmDialog, DescriptionList, EmptyState, Field, FormStack, Input, Notice, SectionTitle, Textarea } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
-import { classifyPairingError, pairNext, pairPolls, parseMessage, syncNowAllowed, syncSeverity, wireText, type PairEvent, type PairStep, EngineError, isLocked, type ConflictHead, type SyncDevice, type SyncStatus, type VaultConflict } from "@rightkit/vault-ui";
+import { syncIssues, syncNowAllowed, syncSeverity, usePairing, type ConflictHead, type PairingReason, type SyncDevice, type SyncIssue, type SyncStatus, type VaultConflict } from "@rightkit/vault-ui";
 import { sync } from "../lib/clients";
 import { copyText } from "../lib/clipboard";
 import { errorText, useVaultGuard } from "../lib/session";
@@ -16,6 +16,18 @@ const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
 const codeText = (status: SyncStatus): string => (T.codes as Record<string, string>)[status.code] ?? status.message;
 const stateText = (status: SyncStatus): string => (T.states as Record<string, string>)[status.state] ?? status.state;
 const short = (id: string) => `${id.slice(0, 8)}…`;
+const issueText = ({ id, count }: SyncIssue): string => {
+  switch (id) {
+    case "not_member": return T.notMember;
+    case "conflicts": return T.counts.conflicts(count);
+    case "delete_conflicts": return T.counts.deleteConflicts(count);
+    case "deferred_exports": return T.counts.deferred(count);
+    case "diverged_exports": return T.counts.diverged(count);
+    case "rotation_owed": return T.counts.rotation(count);
+    case "rejected_ops": return T.counts.rejected(count);
+    case "refused": return T.counts.refused(count);
+  }
+};
 
 /** Sync status, conflicts, devices and pairing. No key, secret or vault content crosses this view except the non-secret summaries a conflict shows. */
 export default function SyncView({ section }: { section: SyncSection }) {
@@ -63,18 +75,7 @@ function Status() {
     { label: T.devices, value: String(status.active_devices ?? 0) },
     { label: T.thisDevice, value: status.device_id ? <span className="rp-mono">{short(status.device_id)}</span> : "" },
   ] : [];
-  const counts: string[] = [];
-  if (status && !off) {
-    if (status.member === false) counts.push(T.notMember);
-    if (status.conflicts) counts.push(T.counts.conflicts(status.conflicts));
-    if (status.delete_conflicts) counts.push(T.counts.deleteConflicts(status.delete_conflicts));
-    if (status.deferred_exports) counts.push(T.counts.deferred(status.deferred_exports));
-    if (status.diverged_exports) counts.push(T.counts.diverged(status.diverged_exports));
-    if (status.rotation_owed) counts.push(T.counts.rotation(status.rotation_owed));
-    if (status.rejected_ops) counts.push(T.counts.rejected(status.rejected_ops));
-    const refused = (status.refused_ops ?? 0) + (status.import_refused ?? 0);
-    if (refused) counts.push(T.counts.refused(refused));
-  }
+  const counts = syncIssues(status).map(issueText);
 
   return (
     <>
@@ -240,9 +241,7 @@ function Devices() {
 
   const load = useCallback(async () => {
     // A device with no sync server is a normal state, not a fault: say so calmly. Every other reason stays an error.
-    const next = await guard(async () => {
-      try { return await sync.devices(); } catch (e) { if (e instanceof EngineError && e.code === "sync_off" && (await sync.status()).code === "not_configured") return "off"; throw e; }
-    }, setNotice);
+    const next = await guard(() => sync.devicesOrOff(), setNotice);
     if (next === undefined) return;
     setNotice(""); setOff(next === "off"); setList(next === "off" ? [] : next); setLoaded(true);
   }, [guard]);
@@ -289,8 +288,8 @@ function Devices() {
   );
 }
 
-/** How often the engine is asked for the new device's next message while the relay carries the pairing. */
-export const PAIR_POLL_MS = 2_000;
+/** The words for each reason a refusal ends or stalls the pairing. Reasons without words here show the engine's message. */
+const PAIR_REFUSALS: Partial<Record<PairingReason, string>> = { burned: T.pair.burned, unknown: T.pair.unknown, expired: T.pair.expired, no_host: T.pair.noHost };
 
 /**
  * Pairing, approver side. Either the sync server carries the messages (the new device pastes an invitation) or the
@@ -299,92 +298,20 @@ export const PAIR_POLL_MS = 2_000;
  */
 function Pair() {
   const guard = useVaultGuard();
-  const [step, setStep] = useState<PairStep>("request");
-  const [session, setSession] = useState("");
-  const [relayed, setRelayed] = useState(false);
-  const [input, setInput] = useState("");
-  const [typed, setTyped] = useState("");
-  const [out, setOut] = useState("");
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [copied, setCopied] = useState(false);
-
-  const reset = useCallback(() => { setStep("request"); setSession(""); setRelayed(false); setInput(""); setTyped(""); setOut(""); setCode(""); setNotice(""); setCopied(false); }, []);
-
-  /** A refusal that ends the session sends the person back to the start with the reason. */
-  const failure = useCallback((message: string, e?: unknown) => {
-    const { ends, reason } = classifyPairingError(e instanceof EngineError ? e.code : "", message);
-    if (ends) reset();
-    const words: Partial<Record<string, string>> = { burned: T.pair.burned, unknown: T.pair.unknown, expired: T.pair.expired, no_host: T.pair.noHost };
-    setNotice(words[reason] ?? (errorText(message) || T.failed));
-  }, [reset]);
-
-  const run = async (work: () => Promise<void>) => {
-    setBusy(true); setNotice("");
-    try {
-      // A `locked` refusal goes to the guard (back to the unlock screen); any other refusal is shown here.
-      await guard(async () => { try { await work(); } catch (e) { if (isLocked(e)) throw e; failure(e instanceof Error ? e.message : String(e), e); } }, (m) => setNotice(m));
-    } finally { setBusy(false); }
-  };
-
-  // Through the sync server the engine does the sending; this only asks it to move on and shows what it reports.
-  useEffect(() => {
-    if (!session || !pairPolls(step, relayed)) return undefined;
-    let live = true;
-    // One question at a time: one still on its way when the pairing finishes would be told it is no longer open.
-    let asking = false;
-    const tick = () => {
-      if (asking || !live) return;
-      asking = true;
-      void guard(async () => {
-        try {
-          const r = await sync.pairPoll(session);
-          if (!live) return;
-          const to = r.step === "code" && r.code ? pairNext(step, relayed, { type: "polled", to: "code" }) : r.step === "done" ? pairNext(step, relayed, { type: "polled", to: "done" }) : undefined;
-          if (r.step === "code" && r.code) setCode(r.code);
-          if (to) { live = to === step; setNotice(""); setStep(to); }
-        } catch (e) {
-          if (isLocked(e)) throw e;
-          if (live) failure(e instanceof Error ? e.message : String(e), e);
-        } finally {
-          asking = false;
-        }
-      }, (m) => setNotice(m));
-    };
-    tick();
-    const timer = window.setInterval(tick, PAIR_POLL_MS);
-    return () => { live = false; window.clearInterval(timer); };
-  }, [relayed, session, step, guard, failure]);
-
-  const next = (to: PairStep) => { setInput(""); setStep(to); };
-  /** Moves by the shared rule. An event that does not apply in this step changes nothing. */
-  const advance = (event: PairEvent) => { const to = pairNext(step, relayed, event); if (to) next(to); };
-
-  const invite = () => void run(async () => { const r = await sync.pairInvite(); setSession(r.session); setRelayed(true); setOut(r.invitation); setCopied(false); advance({ type: "invited" }); });
-  const begin = () => {
-    const request = parseMessage(input);
-    if (!request) { setNotice(T.pair.notJson); return; }
-    void run(async () => { const r = await sync.pairBegin(request); setSession(r.session); setOut(wireText(r.offer)); advance({ type: "begun" }); });
-  };
-  const reveal = () => {
-    const message = parseMessage(input);
-    if (!message) { setNotice(T.pair.notJson); return; }
-    void run(async () => { const r = await sync.pairReveal(session, message); setCode(r.code); advance({ type: "revealed" }); });
-  };
-  const check = () => void run(async () => {
-    const r = await sync.pairCode(session, typed);
-    setTyped(""); setCopied(false);
-    if (!relayed) setOut(wireText(r.draft));
-    advance({ type: "checked" });
+  const [state, pairing] = usePairing({
+    sync,
+    guard,
+    words: { notJson: T.pair.notJson, refusal: (reason, error) => PAIR_REFUSALS[reason] ?? (errorText(error) || T.failed) },
+    copyText,
   });
-  const finish = () => void run(async () => {
-    const r = await sync.pairFinish(session, input.trim());
-    setCopied(false);
-    if (r.bundle) setOut(wireText(r.bundle)); else setOut("");
-    advance({ type: "finished", hasBundle: r.bundle !== undefined });
-  });
-  const copy = () => void guard(async () => { await copyText(out); setCopied(true); });
+  const { step, input, typed, out, code, busy, notice, copied } = state;
+  const { reset, setInput, setTyped } = pairing;
+  const invite = () => void pairing.invite();
+  const begin = () => void pairing.begin();
+  const reveal = () => void pairing.reveal();
+  const check = () => void pairing.check();
+  const finish = () => void pairing.finish();
+  const copy = () => void pairing.copy();
 
   return (
     <>
@@ -431,7 +358,7 @@ function Pair() {
             <Field label={T.pair.offer}>{(f) => (<Textarea {...f} data-testid="pair-offer" className="rp-mono" rows={3} readOnly spellCheck={false} value={out} />)}</Field>
             <div className="flex gap-2">
               <Button variant="secondary" data-testid="pair-copy" onClick={copy}>{copied ? T.pair.copied : T.pair.copy}</Button>
-              <Button variant="primary" data-testid="pair-next" onClick={() => { setCopied(false); advance({ type: "offer_shown" }); }}>{T.pair.begin}</Button>
+              <Button variant="primary" data-testid="pair-next" onClick={pairing.offerShown}>{T.pair.begin}</Button>
             </div>
           </FormStack>
         ) : null}
@@ -467,7 +394,7 @@ function Pair() {
             <div><Button variant="secondary" data-testid="pair-copy" onClick={copy}>{copied ? T.pair.copied : T.pair.copy}</Button></div>
             <Field label={T.pair.signature}>{(f) => (<Input {...f} data-testid="pair-signature" className="rp-mono" autoComplete="off" spellCheck={false} value={input} onChange={(e) => setInput(e.target.value)} />)}</Field>
             <div className="flex gap-2">
-              <Button variant="secondary" data-testid="pair-cancel" onClick={reset}>{T.pair.cancel}</Button>
+              <Button variant="secondary" data-testid="pair-cancel" disabled={busy} onClick={reset}>{T.pair.cancel}</Button>
               <Button variant="primary" data-testid="pair-finish" disabled={busy || input.trim() === ""} onClick={finish}>{T.pair.finish}</Button>
             </div>
           </FormStack>
@@ -479,7 +406,7 @@ function Pair() {
             <Field label={T.pair.bundle}>{(f) => (<Textarea {...f} data-testid="pair-bundle" className="rp-mono" rows={4} readOnly spellCheck={false} value={out} />)}</Field>
             <div className="flex gap-2">
               <Button variant="secondary" data-testid="pair-copy" onClick={copy}>{copied ? T.pair.copied : T.pair.copy}</Button>
-              <Button variant="primary" data-testid="pair-bundle-done" onClick={() => { setOut(""); advance({ type: "bundle_done" }); }}>{T.pair.begin}</Button>
+              <Button variant="primary" data-testid="pair-bundle-done" onClick={pairing.bundleDone}>{T.pair.begin}</Button>
             </div>
           </FormStack>
         ) : null}

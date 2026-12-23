@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
 import { Button, Checkbox, ConfirmDialog, Field, FormStack, Input, Notice, Select, Textarea } from "@rightkit/react-shell/react";
-import { buildItemEdit, type ItemEditError, type RecordTemplate, type TemplateField, type TemplateFieldKind, type Collection, type ItemKind, type ItemSummary } from "@rightkit/vault-ui";
+import { addRow, extraRows as extraRowsOf, fixedValue as fixedValueOf, formAttempt, itemFormShape, loadedForm, managedNames, patchRow, saveItemForm, secretFieldName, setFixedRow, toggleName, useDefaultCollection, withTemplateRows, type Collection, type FieldRow, type ItemEditError, type ItemKind, type ItemSummary, type RecordTemplate, type TemplateFieldKind } from "@rightkit/vault-ui";
 import { defaults, checkItem, editItem, listTemplates, trashItem, vault } from "../lib/clients";
 import { FIELD_LABELS, FORM, TEMPLATE_LABELS } from "../copy/form";
 import { useVaultGuard } from "../lib/session";
 import GeneratorDialog from "./GeneratorDialog";
-
-interface FieldRow { key: number; name: string; value: string }
 
 /** The words for the first thing wrong with a form's field names. */
 const EDIT_ERROR: Record<ItemEditError, string> = {
@@ -20,26 +18,6 @@ const INPUT_TYPES: Partial<Record<TemplateFieldKind, string>> = { date: "date", 
 const labelFor = (name: string): string => FIELD_LABELS[name] ?? (name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()));
 const templateNameOf = (t: RecordTemplate): string => TEMPLATE_LABELS[t.id] ?? t.id.replace(/_/g, " ");
 const withRequired = (label: string, required: boolean): string => (required ? `${label} (${FORM.required})` : label);
-/** Plain fields the engine writes itself, across every record type it knows. */
-const managedNames = (list: readonly RecordTemplate[]): Set<string> => new Set(list.flatMap((t) => t.managed_fields));
-
-/** The record type an item follows when it names none: its kind's own, or the login type for a new item. */
-function defaultTemplateId(list: readonly RecordTemplate[], item?: ItemSummary): string {
-  if (item) return list.find((t) => t.kind === item.kind)?.id ?? "";
-  return list.find((t) => t.kind === "login")?.id ?? list[0]?.id ?? "";
-}
-
-/**
- * The rows for a record type's plain fields come first, one per field, even when empty. Rows that are not part of the
- * type stay after them, unchanged.
- */
-function withTemplateRows(rows: readonly FieldRow[], fields: readonly TemplateField[]): FieldRow[] {
-  let key = Math.max(-1, ...rows.map((r) => r.key));
-  const plain = fields.filter((f) => !f.secret).map((f) => f.name);
-  const fixed = plain.map((name) => rows.find((r) => r.name === name) ?? { key: ++key, name, value: "" });
-  return [...fixed, ...rows.filter((r) => !plain.includes(r.name))];
-}
-
 /**
  * Create or edit an item. The record type sets which details and secrets it has. Secrets are typed or generated here
  * and sent once on Save; an existing secret is never loaded into the form (leave its box empty to keep it, tick Delete
@@ -54,17 +32,8 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
   const [templateId, setTemplateId] = useState<string | undefined>(item?.meta.template);
   const [title, setTitle] = useState(item?.title ?? "");
   const [kind, setKind] = useState<ItemKind>(item?.kind ?? "login");
-  const [collection, setCollection] = useState(item?.collection ?? collections[0]?.id ?? "");
-
   // New items start in the default collection, unless another one was picked first.
-  useEffect(() => {
-    if (item) return;
-    let live = true;
-    defaults.newItemCollection(collections).then((id) => {
-      if (live && id) setCollection((now) => (now === (collections[0]?.id ?? "") ? id : now));
-    }, () => undefined);
-    return () => { live = false; };
-  }, []);
+  const [collection, setCollection] = useDefaultCollection(defaults, collections, item?.collection);
   const [username, setUsername] = useState(item?.username ?? "");
   const [origins, setOrigins] = useState(item?.origins.join("\n") ?? "");
   const [favorite, setFavorite] = useState(item?.meta.favorite ?? false);
@@ -86,14 +55,10 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
     void (async () => {
       const list = await guard(listTemplates, setLoadError);
       if (!live || !list) return;
-      const id = templateId ?? defaultTemplateId(list, item);
-      const picked = list.find((t) => t.id === id);
+      const loaded = loadedForm(list, templateId, item, []);
       setTemplates(list);
-      setTemplateId(id);
-      setRows((all) => {
-        const kept = all.filter((r) => !managedNames(list).has(r.name));
-        return picked ? withTemplateRows(kept, picked.fields) : kept;
-      });
+      setTemplateId(loaded.templateId);
+      setRows((all) => loadedForm(list, loaded.templateId, item, all).rows);
       setReady(true);
     })();
     return () => { live = false; };
@@ -102,27 +67,15 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
   }, []);
 
   const template = templates.find((t) => t.id === templateId);
-  const templateFields = template?.fields ?? [];
-  const plainNames = new Set(templateFields.filter((f) => !f.secret).map((f) => f.name));
-  const templateSecrets = templateFields.filter((f) => f.secret);
+  const shape = itemFormShape(template, item, extraSecrets);
+  const { plainFields, plainNames, storedSecrets, secretNames: names } = shape;
   const managed = managedNames(templates);
-  // Secrets the engine marks hidden (files, recovery codes, one-time seeds) have their own blocks; a record type that
-  // names one still lists it here, so it can be replaced or removed.
-  const storedSecrets = item?.secret_fields ?? [];
-  const hidden = new Set(item?.hidden_fields ?? []);
-  const stored = storedSecrets.filter((name) => !hidden.has(name));
-  const names = [...new Set([...templateSecrets.map((f) => f.name), ...stored, ...extraSecrets])];
-  const requiredSecret = new Set(templateSecrets.filter((f) => f.required).map((f) => f.name));
-  const generatable = (name: string): boolean => templateSecrets.find((f) => f.name === name)?.generate ?? false;
-
-  // The first row for a plain field of the type is shown as that field; any other row is an extra detail. No rows
-  // are listed before the record types are known, so the managed fields never show.
-  const isFixed = (row: FieldRow) => plainNames.has(row.name) && rows.find((r) => r.name === row.name) === row;
-  const fixedValue = (name: string) => rows.find((r) => r.name === name)?.value ?? "";
-  const extraRows = ready ? rows.filter((r) => !isFixed(r)) : [];
+  const fixedValue = (name: string) => fixedValueOf(rows, name);
+  // No rows are listed before the record types are known, so the managed fields never show.
+  const extraRows = ready ? extraRowsOf(rows, plainNames) : [];
 
   const addSecretField = () => {
-    const clean = newSecretName.trim().toLowerCase().replace(/\s+/g, "_");
+    const clean = secretFieldName(newSecretName);
     if (!clean) { setError(FORM.secretNameMissing); return; }
     if (names.includes(clean)) return;
     setExtraSecrets((all) => [...all, clean]);
@@ -130,14 +83,10 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
     setError("");
   };
 
-  const setFixed = (name: string, value: string) => setRows((all) => {
-    const hit = all.find((r) => r.name === name);
-    if (hit) return all.map((r) => (r === hit ? { ...r, value } : r));
-    return [...all, { key: Math.max(-1, ...all.map((x) => x.key)) + 1, name, value }];
-  });
-  const setRow = (key: number, patch: Partial<FieldRow>) => setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const setFixed = (name: string, value: string) => setRows((all) => setFixedRow(all, name, value));
+  const setRow = (key: number, patch: Partial<FieldRow>) => setRows((all) => patchRow(all, key, patch));
   const setDraft = (name: string, value: string) => setDrafts((all) => ({ ...all, [name]: value }));
-  const toggleRemoved = (name: string, on: boolean) => setRemoved((all) => { const next = new Set(all); if (on) next.add(name); else next.delete(name); return next; });
+  const toggleRemoved = (name: string, on: boolean) => setRemoved((all) => toggleName(all, name, on));
 
   const chooseTemplate = (id: string) => {
     setTemplateId(id);
@@ -148,34 +97,24 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
     }
   };
 
-  const onFail = (message: string) => setError(message.startsWith("conflict:") ? FORM.conflictError : message);
+  const writes = { guard, fail: setError, conflictText: FORM.conflictError };
 
   const save = async () => {
     setError("");
-    // The save is built by @rightkit/vault-ui: what is sent, what is kept, and the first thing wrong with the names.
-    const built = buildItemEdit({
-      kind, collection, title, username, rows, managed, stored: item, storedSecrets, secretNames: names, drafts, removed,
-      templateId, favorite, tagsText, folder, originsText: origins,
-    });
-    if ("error" in built) { setError(EDIT_ERROR[built.error]); return; }
-    const { base, fields, meta, setSecrets, removeSecrets, keptSecrets } = built;
-
-    // The record type is checked before anything is written. Stored secrets this save keeps count as present.
-    const checked = await guard(() => checkItem({ kind: base.kind, meta, fields, secrets: setSecrets, stored: keptSecrets }), onFail);
-    if (!checked) return;
-
-    setBusy(true);
-    const saved = item
-      ? await guard(() => editItem(item, { ...base, username: username.trim(), set_secrets: setSecrets, remove_secrets: removeSecrets }), onFail)
-      : await guard(() => vault.save({ ...base, ...(username.trim() ? { username: username.trim() } : {}), secrets: setSecrets }), onFail);
-    setBusy(false);
-    if (saved) { setDrafts({}); onSaved(saved); }
+    // @rightkit/vault-ui builds the save, checks it against the record type, and only then writes.
+    const result = await saveItemForm(
+      { kind, collection, title, username, rows, managed, secretNames: names, drafts, removed, templateId, favorite, tagsText, folder, originsText: origins },
+      item,
+      { ...writes, checkItem, editItem, save: vault.save, writing: setBusy },
+    );
+    if ("error" in result) { setError(EDIT_ERROR[result.error]); return; }
+    if (result.saved) { setDrafts({}); onSaved(result.saved); }
   };
 
   const trash = async () => {
     if (!item) return;
     setConfirmDelete(false);
-    const done = await guard(() => trashItem(item.id), onFail);
+    const done = await formAttempt(writes, () => trashItem(item.id));
     if (done) onSaved(undefined);
   };
 
@@ -213,10 +152,10 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
             const exists = storedSecrets.includes(name);
             return (
               <div key={name} className="flex flex-col gap-1" data-testid={`secret-edit-${name}`}>
-                <Field label={withRequired(labelFor(name), requiredSecret.has(name))} note={exists ? FORM.replaceNote : undefined}>{(f) => (
+                <Field label={withRequired(labelFor(name), shape.isRequiredSecret(name))} note={exists ? FORM.replaceNote : undefined}>{(f) => (
                   <div className="flex gap-2">
                     <Input {...f} data-testid={`secret-input-${name}`} className="rp-mono min-w-0 flex-1" type="password" autoComplete="new-password" spellCheck={false} disabled={removed.has(name)} value={drafts[name] ?? ""} onChange={(e) => setDraft(name, e.target.value)} placeholder={exists ? FORM.unchanged : ""} />
-                    {generatable(name) ? <Button variant="secondary" data-testid={`secret-generate-${name}`} disabled={removed.has(name)} onClick={() => setGeneratingFor(name)}>{FORM.generate}</Button> : null}
+                    {shape.isGeneratable(name) ? <Button variant="secondary" data-testid={`secret-generate-${name}`} disabled={removed.has(name)} onClick={() => setGeneratingFor(name)}>{FORM.generate}</Button> : null}
                   </div>
                 )}</Field>
                 {exists ? <Checkbox label={FORM.removeSecret} checked={removed.has(name)} onChange={(on) => toggleRemoved(name, on)} /> : null}
@@ -230,7 +169,7 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
         </fieldset>
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0" data-testid="item-details">
           <legend className="rp-muted p-0 text-sm font-medium">{FORM.detailsLabel}</legend>
-          {templateFields.filter((f) => !f.secret).map((f) => (
+          {plainFields.map((f) => (
             <Field key={f.name} label={withRequired(labelFor(f.name), f.required)}>{(p) => (
               f.kind === "multiline" ? (
                 <Textarea {...p} data-testid={`field-input-${f.name}`} rows={3} value={fixedValue(f.name)} onChange={(e) => setFixed(f.name, e.target.value)} />
@@ -247,7 +186,7 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
               <Button variant="ghost" aria-label={FORM.removeField} data-testid="field-remove" onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}>×</Button>
             </div>
           ))}
-          <div><Button variant="secondary" size="sm" data-testid="field-add" onClick={() => setRows((all) => [...all, { key: Math.max(-1, ...all.map((x) => x.key)) + 1, name: "", value: "" }])}>{FORM.addField}</Button></div>
+          <div><Button variant="secondary" size="sm" data-testid="field-add" onClick={() => setRows(addRow)}>{FORM.addField}</Button></div>
         </fieldset>
         {error ? <Notice tone="bad" data-testid="item-error">{error}</Notice> : null}
         <div className="flex gap-2">

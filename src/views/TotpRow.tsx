@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { copySecret } from "../lib/clipboard";
-import type { TotpCode } from "@rightkit/vault-ui";
+import { useTotp } from "@rightkit/vault-ui";
 import { records } from "../lib/clients";
 import { errorText, useVaultGuard } from "../lib/session";
 
@@ -21,42 +21,8 @@ function formatCode(code: string): string {
  */
 export default function TotpRow({ id }: { id: string }) {
   const guard = useVaultGuard();
-  const [totp, setTotp] = useState<TotpCode | undefined>();
-  const [loaded, setLoaded] = useState<"pending" | "ok" | "none">("pending");
-  const [remaining, setRemaining] = useState(0);
+  const { code: totp, loaded, secondsLeft: remaining, failed } = useTotp(records.totp, id, guard);
   const [note, setNote] = useState("");
-  const [error, setError] = useState("");
-
-  const refresh = useCallback(async () => {
-    setError("");
-    const next = await guard(() => records.totp(id), () => setError(T.totpUnavailable));
-    if (next) {
-      setTotp(next);
-      setRemaining(Math.max(1, next.valid_for_seconds));
-      setLoaded("ok");
-      return;
-    }
-    setTotp(undefined);
-    setRemaining(0);
-    setLoaded((prev) => (prev === "ok" ? "ok" : "none"));
-  }, [guard, id]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  // Counts the code down while it is shown; the refresh below replaces it when the count ends.
-  useEffect(() => {
-    if (!totp) return;
-    const timer = window.setInterval(() => {
-      setRemaining((prev) => Math.max(0, prev - 1));
-    }, 1_000);
-    return () => window.clearInterval(timer);
-  }, [totp]);
-
-  useEffect(() => {
-    if (totp && remaining === 0) void refresh();
-  }, [totp, remaining, refresh]);
 
   const copy = async () => {
     if (!totp) return;
@@ -84,7 +50,7 @@ export default function TotpRow({ id }: { id: string }) {
             </span>
           ) : null}
         </div>
-        {error ? <div className="rp-muted text-xs" role="alert">{error}</div> : null}
+        {failed ? <div className="rp-muted text-xs" role="alert">{T.totpUnavailable}</div> : null}
         {note ? <div className="rp-muted text-xs" role="status">{note}</div> : null}
       </div>
       <Button variant="ghost" size="sm" data-testid="copy-totp" disabled={!totp} onClick={() => void copy()}>

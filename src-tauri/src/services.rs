@@ -130,6 +130,8 @@ pub fn host_services(data_root: &Path, license: LicenseClient) -> Result<HostSer
         .legal(trust(), legal_service(data_root)?)
         .license_client(trust(), license)
         .logs(trust())
+        // The `rk_shell_*` commands, the engine call among them, answer the trusted windows only.
+        .guard_shell_commands(trust())
         .build()
         .map_err(|e| e.to_string())
 }

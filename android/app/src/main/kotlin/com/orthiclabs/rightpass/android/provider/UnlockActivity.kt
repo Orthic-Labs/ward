@@ -16,15 +16,13 @@ import androidx.credentials.provider.CredentialEntry
 import androidx.credentials.provider.PasswordCredentialEntry
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.credentials.provider.PublicKeyCredentialEntry
-import com.orthiclabs.rightkit.android.provider.AssetLinks
+import com.orthiclabs.rightkit.android.provider.CredentialListing
+import com.orthiclabs.rightkit.android.provider.NativeCall
 import com.orthiclabs.rightkit.android.unlock.UnlockFailure
-import com.orthiclabs.rightpass.android.CallerFacts
-import com.orthiclabs.rightpass.android.NativeCall
 import com.orthiclabs.rightpass.android.NativeVault
 import com.orthiclabs.rightpass.android.PrivilegedAllowlist
 import com.orthiclabs.rightpass.android.PromptActivity
 import com.orthiclabs.rightpass.android.R
-import com.orthiclabs.rightpass.android.deviceUnlock
 
 /**
  * The activity behind "Unlock RightPass" (the [androidx.credentials.provider.AuthenticationAction] the service returns for
@@ -55,12 +53,13 @@ internal class UnlockActivity : PromptActivity() {
             finishWithUnknown()
             return
         }
-        deviceUnlock(this).unlock(
-            activity = this,
+        val allowlist = PrivilegedAllowlist.load(this)
+        verified.run(
             title = getString(R.string.prompt_title_unlock),
             subtitle = null,
             negative = getString(R.string.prompt_negative),
-            onKey = { key -> listAndReturn(request, appInfo, key) },
+            call = { key -> entriesFor(request, appInfo, allowlist, key) },
+            onResult = ::returnEntries,
             onFailure = { failure ->
                 explain(failure)
                 if (failure == UnlockFailure.CANCELLED) finishWithCancel() else finishWithUnknown()
@@ -68,72 +67,52 @@ internal class UnlockActivity : PromptActivity() {
         )
     }
 
-    private fun listAndReturn(request: BeginGetCredentialRequest, appInfo: CallingAppInfo, key: ByteArray) {
-        val allowlist = PrivilegedAllowlist.load(this)
-        background {
-            val entries = try {
-                buildEntries(request, appInfo, allowlist, key)
-            } finally {
-                key.fill(0)
-            }
-            foreground {
-                val result = Intent()
-                PendingIntentHandler.setBeginGetCredentialResponse(
-                    result,
-                    BeginGetCredentialResponse.Builder().setCredentialEntries(entries).build(),
-                )
-                setResult(Activity.RESULT_OK, result)
-                finish()
-            }
-        }
+    private fun returnEntries(entries: List<CredentialEntry>) {
+        val result = Intent()
+        PendingIntentHandler.setBeginGetCredentialResponse(
+            result,
+            BeginGetCredentialResponse.Builder().setCredentialEntries(entries).build(),
+        )
+        setResult(Activity.RESULT_OK, result)
+        finish()
     }
 
     /** Off the main thread: the network (assetlinks) and the vault file. */
-    private fun buildEntries(
+    private fun entriesFor(
         request: BeginGetCredentialRequest,
         appInfo: CallingAppInfo,
         allowlist: String,
         key: ByteArray,
     ): List<CredentialEntry> {
         val entries = mutableListOf<CredentialEntry>()
-        val privileged = CallerFacts.privilegedOrigin(appInfo, allowlist) != null
+        val caller = RightPassCaller.of(appInfo, allowlist)
         for (option in request.beginGetCredentialOptions) {
             when (option) {
                 is BeginGetPublicKeyCredentialOption -> {
-                    val requestJson = option.requestJson
-                    val rpId = NativeCall.of(NativeVault.nativeRelyingParty(NativeVault.PURPOSE_GET, requestJson))
-                        .takeIf { it.ok }?.text("rp_id")
-                    val links = if (!privileged && rpId != null) AssetLinks.fetch(rpId) else null
-                    // The `Begin*` request carries no client data hash: this is a listing, nothing is signed.
-                    val callerJson = CallerFacts.callerJson(appInfo, allowlist, null, links)
-                    val listed = NativeCall.of(NativeVault.nativeListPasskeys(key, callerJson, requestJson))
-                    if (!listed.ok) continue
-                    val candidates = listed.json.optJSONArray("candidates") ?: continue
-                    for (i in 0 until candidates.length()) {
-                        val candidate = candidates.optJSONObject(i) ?: continue
-                        val id = candidate.optString("credential_id", "")
-                        if (id.isEmpty()) continue
-                        val rp = candidate.optString("rp_id", "")
-                        val user = candidate.optString("user_name", "").ifBlank { rp }
-                        val display = candidate.optString("user_display_name", "").ifBlank { user }
-                        entries += PublicKeyCredentialEntry.Builder(
-                            this, user, entryIntent(GetCredentialActivity.KIND_PASSKEY, id), option,
-                        ).setDisplayName(display).build()
+                    val rows = CredentialListing.passkeys(
+                        caller = caller,
+                        requestJson = option.requestJson,
+                        relyingParty = { json ->
+                            NativeCall.of(NativeVault.nativeRelyingParty(NativeVault.PURPOSE_GET, json))
+                        },
+                        list = { callerJson ->
+                            NativeCall.of(NativeVault.nativeListPasskeys(key, callerJson, option.requestJson))
+                        },
+                    )
+                    for (row in rows) {
+                        val intent = entryIntent(GetCredentialActivity.KIND_PASSKEY, row.credentialId)
+                        entries += PublicKeyCredentialEntry.Builder(this, row.userName, intent, option)
+                            .setDisplayName(row.displayName)
+                            .build()
                     }
                 }
                 is BeginGetPasswordOption -> {
-                    val targetJson = CallerFacts.targetJson(appInfo, allowlist)
-                    val listed = NativeCall.of(NativeVault.nativeListLogins(key, targetJson))
-                    if (!listed.ok) continue
-                    val logins = listed.json.optJSONArray("logins") ?: continue
-                    for (i in 0 until logins.length()) {
-                        val login = logins.optJSONObject(i) ?: continue
-                        val id = login.optString("id", "")
-                        if (id.isEmpty()) continue
-                        val user = login.optString("username", "").ifBlank { login.optString("title", "RightPass") }
-                        entries += PasswordCredentialEntry.Builder(
-                            this, user, entryIntent(GetCredentialActivity.KIND_PASSWORD, id), option,
-                        ).build()
+                    val rows = CredentialListing.logins(caller, "RightPass") { targetJson ->
+                        NativeCall.of(NativeVault.nativeListLogins(key, targetJson))
+                    }
+                    for (row in rows) {
+                        val intent = entryIntent(GetCredentialActivity.KIND_PASSWORD, row.id)
+                        entries += PasswordCredentialEntry.Builder(this, row.userName, intent, option).build()
                     }
                 }
                 else -> Unit

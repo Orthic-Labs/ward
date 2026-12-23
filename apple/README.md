@@ -140,10 +140,10 @@ All return a status `i32` (0 ok); on non-zero the output is empty. Rust allocate
 | `rpa_vault_enrol(path, password, secret_key, &root_key)` | enrolment: the 32-byte root key, once; seal it under the platform key |
 | `rpa_save_login(path, root_key, len, target, title, user, password, &buf)` | writes `{id}`; a new login only, never an overwrite; the host app calls it (`VaultWriter.saveLogin`) |
 | `rpa_passkey_create(path, root_key, len, caller, request, user_verified, &buf)` | writes `{response_json}`, the registration response; `user_verified` must be 1 (`VaultWriter.createPasskey`) |
-| `rpa_generate_password(options, &buf)` | `{password}` from the generator options; no vault (`VaultWriter.generatePassword`) |
+| `rpa_generate_password(options, &buf)` | `{password}` from the generator options; no vault (`VaultCopyFFI.generatePassword`) |
 | `rpa_buffer_free(&buf)` | zero and free |
 
-Swift writes (host app only): `VaultWriter` in `Sources/RightPassAppleGlue`. A save or a create takes the root key after a
+Swift writes (host app only): RightKitVaultProvider's `VaultWriter` over `VaultCopyFFI`. A save or a create takes the root key after a
 fresh verification and holds no vault handle, so the thread is never one that the ABI would refuse. A save origin and a
 create origin must be a `PlatformVerifiedOrigin`, which the platform reported; the host app has no such source yet.
 
@@ -152,7 +152,7 @@ Status codes (never renumbered): 1 invalid argument, 2 no file, 3 unlock failed,
 
 Unsafe code is in `crates/apple-ffi/src/ffi.rs` only. The crate has its own lint table (the workspace's, without
 `unsafe_code = "forbid"`, plus `undocumented_unsafe_blocks` and `missing_safety_doc`), every other module opens with
-`#![forbid(unsafe_code)]`, and no lint is waived. As with `crates/win-passkey`, the ownership scanner may want an exception for
+`#![forbid(unsafe_code)]`, and no lint is waived. The ownership scanner may want an exception for
 the missing `[lints] workspace = true`.
 
 ## Apple APIs used, and how sure I am

@@ -2,14 +2,13 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { enrollClient } from "./client";
 import { E } from "./copy";
 import { enrollMessage } from "./messages";
-import { assertPrf, createPrfCredential, webauthnAvailable, type EnrollStatus } from "@rightkit/vault-web";
+import { enrollPrf, webauthnAvailable, type EnrollStatus } from "@rightkit/vault-web";
 import { PRF_UNLOCK_WIRED } from "./config";
 
 /**
  * Turn passkey (PRF) unlock on or off. Shown on the devices page, so only while the vault is unlocked, and it still asks
  * for the password and Secret Key: the worker opens its own core with them, and a PRF record can only be made from that.
- * Order: validate (password + Secret Key), create the passkey, get a real PRF output, seal, get a SECOND fresh output,
- * and only when it opens the canary and the real envelope is anything stored.
+ * The order of the ceremony is the package's (`enrollPrf`).
  */
 export default function PrfPanel() {
   const [status, setStatus] = useState<EnrollStatus | undefined>();
@@ -28,17 +27,10 @@ export default function PrfPanel() {
     setBusy(true);
     void (async () => {
       try {
-        const options = await enrollClient.call("prf_begin", { password, secretKey });
-        setPassword(""); setSecretKey("");
-        const { credentialId } = await createPrfCredential(options);
-        const first = await assertPrf(credentialId, options.prfSalt);
-        await enrollClient.call("prf_register", { credentialId, output: first }, [first]);
-        const second = await assertPrf(credentialId, options.prfSalt);
-        await enrollClient.call("prf_verify", { output: second }, [second]);
+        await enrollPrf({ client: enrollClient, password, secretKey, accepted: () => { setPassword(""); setSecretKey(""); } });
         setAsking(false);
         refresh();
       } catch (err) {
-        await enrollClient.call("prf_abort", {}).catch(() => undefined);
         const code = (err as { code?: string }).code;
         setError(code === "unsupported" ? E.prfUnsupported : enrollMessage(err));
       } finally {

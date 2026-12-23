@@ -1,23 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { startAutoLock, type AutoLock } from "@rightkit/vault-web";
-import { LOCK_CHANNEL, VaultCallError, isLockedError, newVaultClient, type CommandMap, type CommandName } from "../lib/vault-web";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createVaultSession, type SessionState, type VaultSession } from "@rightkit/vault-web";
+import { enrollClient } from "../enroll/client";
+import { LOCK_CHANNEL, VaultCallError, newVaultClient } from "../lib/vault-web";
 import { COPY } from "./copy";
 import { clearIfOurs } from "./clipboard";
 
 /** Auto-lock after this long without input (03_Web_Vault.md section 5.6). */
 export const AUTO_LOCK_MS = 5 * 60_000;
 
-export type Phase = "loading" | "unenrolled" | "locked" | "unlocked" | "unsupported";
-
-interface Session {
-  phase: Phase;
-  account: string | undefined;
-  notice: string;
-  call<C extends CommandName>(command: C, params: CommandMap[C]["params"]): Promise<CommandMap[C]["result"]>;
-  /** Mark the vault unlocked after a successful `unlock` or `enroll` call. */
-  opened(account: string | undefined): void;
-  lock(reason?: string): void;
-}
+type Session = SessionState & Pick<VaultSession, "call" | "opened" | "hold" | "lock" | "unlock" | "resumed">;
 
 const Ctx = createContext<Session | undefined>(undefined);
 
@@ -41,72 +32,23 @@ export function messageOf(error: unknown): string {
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const client = useRef(newVaultClient()).current;
-  const [phase, setPhase] = useState<Phase>("loading");
-  const [account, setAccount] = useState<string | undefined>();
-  const [notice, setNotice] = useState("");
-  const phaseRef = useRef<Phase>("loading");
-  phaseRef.current = phase;
-  // The auto-lock controller of this page, started below. It owns the idle clock, the page and tab locks.
-  const autoLock = useRef<AutoLock | undefined>(undefined);
-
-  const lockLocal = useCallback((reason = "") => {
-    if (phaseRef.current !== "unlocked") return;
-    // Order matters: end the reveal/clipboard exposure, then terminate the worker (which discards keys and index).
-    void clearIfOurs();
-    client.lock();
-    setAccount(undefined);
-    setNotice(reason);
-    setPhase("locked");
-  }, [client]);
-
-  // Locks this tab and tells the other tabs to lock too.
-  const lock = useCallback((reason = "") => {
-    autoLock.current?.lockEverywhere(reason);
-  }, []);
-
-  const call = useCallback(async <C extends CommandName>(command: C, params: CommandMap[C]["params"]) => {
-    autoLock.current?.touch();
-    try {
-      return await client.call(command, params);
-    } catch (error) {
-      if (isLockedError(error)) lockLocal();
-      throw error;
-    }
-  }, [client, lockLocal]);
-
-  const opened = useCallback((id: string | undefined) => {
-    autoLock.current?.touch();
-    setAccount(id);
-    setNotice("");
-    setPhase("unlocked");
-  }, []);
-
-  // First load: is there a vault in this browser?
-  useEffect(() => {
-    if (typeof Worker === "undefined" || typeof indexedDB === "undefined" || !globalThis.crypto?.subtle) { setPhase("unsupported"); return; }
-    client.call("status", {}).then(
-      (s) => setPhase(s.hasVault ? "locked" : "unenrolled"),
-      () => setPhase("unsupported"),
-    );
-  }, [client]);
-
-  // Locks: idle, resume, page hide, back-forward restore, and the other tabs.
-  useEffect(() => {
-    const auto = startAutoLock({
+  // The state machine is the package's. This names the worker, the idle time, the tab channel and the wording.
+  const [session] = useState(() =>
+    createVaultSession({
+      client: newVaultClient(),
       idleMs: AUTO_LOCK_MS,
       channel: LOCK_CHANNEL,
-      isUnlocked: () => phaseRef.current === "unlocked",
-      lockHere: (reason) => lockLocal(reason),
       idleReason: COPY.web.lockedIdle,
-    });
-    autoLock.current = auto;
-    return () => {
-      auto.dispose();
-      autoLock.current = undefined;
-    };
-  }, [lockLocal]);
+      beforeLock: clearIfOurs,
+      recovery: { pending: () => enrollClient.call("recovery_pending", {}), end: () => enrollClient.stop() },
+    }),
+  );
+  const state = useSyncExternalStore(session.subscribe, session.getState);
+  useEffect(() => session.start(), [session]);
 
-  const value = useMemo<Session>(() => ({ phase, account, notice, call, opened, lock }), [phase, account, notice, call, opened, lock]);
+  const value = useMemo<Session>(() => {
+    const { call, opened, hold, lock, unlock, resumed } = session;
+    return { ...state, call, opened, hold, lock, unlock, resumed };
+  }, [session, state]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

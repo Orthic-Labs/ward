@@ -1,14 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, DescriptionList, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { OWNER_COPY as T } from "../copy/agents";
-import { EngineError, type OwnerRequest } from "@rightkit/vault-ui";
+import { isKnownOwnerAction, secondsLeft, useOwnerQueue, type OwnerAction, type OwnerRequest } from "@rightkit/vault-ui";
 import { owner } from "../lib/clients";
 
-/** How often the waiting requests are read while the window is visible. Requests lapse after about two minutes. */
-export const OWNER_POLL_MS = 2_000;
-
 /** A map, so an action such as "constructor" is never read from the prototype chain. */
-const TITLES = new Map<string, string>([
+const TITLES = new Map<OwnerAction, string>([
   ["read", T.readTitle],
   ["run", T.runTitle],
   ["inject", T.injectTitle],
@@ -17,51 +14,14 @@ const TITLES = new Map<string, string>([
 
 /** Waiting requests the owner answers. Shows nothing when none wait. Deny has the focus: nothing is given unless the owner allows it. */
 export default function OwnerRequests() {
-  const [requests, setRequests] = useState<readonly OwnerRequest[]>([]);
-  const [now, setNow] = useState(() => Date.now());
-  const [busy, setBusy] = useState<string | undefined>();
-  const [notice, setNotice] = useState("");
+  const [{ requests, now, busy, problem }, queue] = useOwnerQueue({ owner });
   const [announce, setAnnounce] = useState("");
-
-  // The engine answers "locked" when the vault is closed; nothing can be waiting then, so a failed read shows nothing.
-  // A notice belongs to the requests on screen: once none wait, it goes too, so nothing is left behind.
-  const load = useCallback(async () => {
-    try {
-      const next = await owner.pending();
-      setRequests(next);
-      if (next.length === 0) setNotice("");
-      setNow(Date.now());
-    } catch {
-      setRequests([]);
-      setNotice("");
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, OWNER_POLL_MS);
-    const onVisible = () => { if (document.visibilityState === "visible") void load(); };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
-  }, [load]);
+  const notice = problem === "gone" ? T.gone : problem === "failed" ? T.failed : "";
 
   useEffect(() => {
     if (requests.length > 0) setAnnounce(`${T.title}: ${requests.length}`);
     else setAnnounce("");
   }, [requests.length]);
-
-  const answer = async (req: OwnerRequest, approve: boolean) => {
-    setBusy(req.request);
-    setNotice("");
-    try {
-      await owner.decide(req.request, approve);
-    } catch (e) {
-      setNotice(e instanceof EngineError && e.code === "not_found" ? T.gone : T.failed);
-    } finally {
-      setBusy(undefined);
-    }
-    await load();
-  };
 
   if (requests.length === 0) return null;
 
@@ -78,7 +38,7 @@ export default function OwnerRequests() {
           now={now}
           first={index === 0}
           busy={busy === req.request}
-          onAnswer={(approve) => void answer(req, approve)}
+          onAnswer={(approve) => void queue.answer(req, approve)}
         />
       ))}
     </section>
@@ -92,10 +52,10 @@ function OwnerCard({ req, now, first, busy, onAnswer }: {
   busy: boolean;
   onAnswer: (approve: boolean) => void;
 }) {
-  const actionTitle = TITLES.get(req.action);
+  const actionTitle = isKnownOwnerAction(req.action) ? TITLES.get(req.action) : undefined;
   const known = actionTitle !== undefined;
   const title = actionTitle ?? T.unknownTitle;
-  const left = Math.max(0, Math.round(req.expires_in - (Date.now() - now) / 1000));
+  const left = secondsLeft(req.expires_in, now, Date.now());
   const items = [
     ...(req.action === "run" ? [
       { label: T.program, value: <span className="rp-mono">{req.program ?? ""}</span> },

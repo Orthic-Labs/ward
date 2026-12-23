@@ -51,7 +51,7 @@ physical-device and OEM tests."
 | `app/src/main/assets/privileged_browsers.json` | **Placeholder** (`{"apps": []}`) for the privileged-browser allowlist. Fetch before a release (below). |
 | `app/src/main/kotlin/.../provider/` | `RightPassCredentialProviderService`, `UnlockActivity`, `GetCredentialActivity`, `CreateCredentialActivity`, `RightPassCaller` (this app's facts and engine calls for the caller check). |
 | `app/src/main/kotlin/.../autofill/` | `RightPassAutofillService`, `AutofillAuthActivity`, `SaveLoginActivity`. |
-| `app/src/main/kotlin/.../` | `RightPassApplication`, `MainActivity` (the launcher screen: views and strings), `RightPassDeviceUnlock` (key alias, blob location, associated data), `PrivilegedAllowlist`, `NativeVault` (the JNI object), `CallerFacts`, `PromptActivity`. |
+| `app/src/main/kotlin/.../` | `RightPassApplication`, `MainActivity` (the launcher screen: views and strings), `RightPassDeviceUnlock` (key alias, blob location, associated data), `PrivilegedAllowlist`, `NativeVault` (the JNI object), `PromptActivity`. |
 | `../crates/android-ffi` | The Rust half. Library `rightpass_android_ffi`, a `cdylib` plus `rlib`. |
 
 ## Reuse of rightkit-android
@@ -104,7 +104,7 @@ catches a panic instead of unwinding into the JVM. The workspace `[profile.relea
 
 ## Verified calling app (the part where a mistake looks right)
 
-Collected by Kotlin (`CallerFacts`), decided by Rust (`caller.rs`, `assetlinks.rs`, `logins.rs`), decided again by the passkey
+Collected by rightkit-android's `CallerFacts`, decided by Rust (`caller.rs`, `assetlinks.rs`, `logins.rs`), decided again by the passkey
 core before any key is read.
 
 | Caller | Believed as | How |

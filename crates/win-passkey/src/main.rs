@@ -10,17 +10,19 @@
 //! supported by this Windows build). Anywhere else it builds as a stub that does nothing and exits 2.
 
 #![forbid(unsafe_code)]
+#![deny(clippy::indexing_slicing)]
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 #[cfg(windows)]
 mod windows_main {
     use std::process::ExitCode;
 
-    use rightpass_win_passkey::win::ffi::show_notice;
-    use rightpass_win_passkey::win::register::{
-        register, status, unregister, PluginState, RegisterError,
+    use rightkit_passkeys::plugin::host::{PluginState, RegisterError};
+    use rightkit_passkeys::plugin::win::{
+        register, serve, show_notice, status, unregister, ServerOptions,
     };
-    use rightpass_win_passkey::win::server::serve;
+    use rightpass_win_passkey::engine::{engine, METHODS};
+    use rightpass_win_passkey::{CLSID_U128, DISPLAY_NAME, FRAMING, IDLE_EXIT};
 
     const TITLE: &str = "RightPass passkey provider";
     const SETTINGS_PATH: &str = "Settings > Accounts > Passkeys > Advanced options";
@@ -63,7 +65,7 @@ mod windows_main {
     }
 
     fn report_status() -> ExitCode {
-        match status() {
+        match status(CLSID_U128) {
             Ok(state) => {
                 show_notice(TITLE, &state_text(state), false);
                 ExitCode::SUCCESS
@@ -72,18 +74,32 @@ mod windows_main {
         }
     }
 
-    pub fn run(args: &[String]) -> ExitCode {
-        match args.first().map(String::as_str) {
-            Some("-PluginActivated") => match serve() {
+    /// Runs the COM server to its idle exit.
+    fn activated() -> ExitCode {
+        let options = ServerOptions {
+            clsid: CLSID_U128,
+            idle_exit: IDLE_EXIT,
+            methods: METHODS,
+            framing: FRAMING,
+        };
+        match engine() {
+            Ok(engine) => match serve(&options, Box::new(engine)) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(_) => ExitCode::from(EXIT_FAILED),
             },
+            Err(_) => ExitCode::from(EXIT_FAILED),
+        }
+    }
+
+    pub fn run(args: &[String]) -> ExitCode {
+        match args.first().map(String::as_str) {
+            Some("-PluginActivated") => activated(),
             // Started from the Start menu or the alias with no argument: registering is the only useful thing to do.
-            None | Some("--register") => match register() {
+            None | Some("--register") => match register(CLSID_U128, DISPLAY_NAME) {
                 Ok(_) => report_status(),
                 Err(error) => failure(error),
             },
-            Some("--unregister") => match unregister() {
+            Some("--unregister") => match unregister(CLSID_U128) {
                 Ok(()) => {
                     show_notice(
                         TITLE,

@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { CommandPalette, useToast, type Command } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
 import { copySecret, copyText } from "../lib/clipboard";
-import { hostOf, kindLabel, primarySecretField, type ItemSummary } from "@rightkit/vault-ui";
+import { hostOf, kindLabel, primarySecretField, useVaultSearch } from "@rightkit/vault-ui";
 import { KIND_NAMES, search, vault } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
@@ -27,28 +27,12 @@ export default function QuickAccess({ onClose }: { onClose: () => void }) {
   const guard = useVaultGuard();
   const toast = useToast();
   const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<readonly ItemSummary[]>([]);
-  const [status, setStatus] = useState<"searching" | "ready" | "failed">("searching");
-  const latest = useRef(0);
-
-  useEffect(() => {
-    const mine = ++latest.current;
-    setStatus("searching");
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        const found = await guard(() => search.items({ text: query, sort: "relevance", favoritesOnly: false, limit: HITS }), () => setStatus("failed"));
-        if (mine !== latest.current || found === undefined) return;
-        setHits(found);
-        setStatus("ready");
-      })();
-    }, SETTLE_MS);
-    return () => window.clearTimeout(timer);
-  }, [query, guard]);
+  const { hits, status } = useVaultSearch({ search, guard, request: { text: query, sort: "relevance", favoritesOnly: false, limit: HITS }, delayMs: SETTLE_MS });
 
   const commands = useMemo<Command[]>(() => {
     const failed = () => toast(L.actionFailed, "error");
     const rows: Command[] = [];
-    for (const item of hits) {
+    for (const item of hits ?? []) {
       const keywords = [item.username ?? "", ...item.origins.map(hostOf)].filter(Boolean);
       const sublabel = item.username ?? (item.origins[0] ? hostOf(item.origins[0]) : kindLabel(item.kind, KIND_NAMES));
       const secret = primarySecretField(item);

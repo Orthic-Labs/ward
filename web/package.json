@@ -10,14 +10,15 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5191 --strictPort",
     "wasm:build": "bash scripts/build-wasm.sh",
-    "build": "pnpm exec vite build",
+    "build": "pnpm run typecheck && pnpm exec vite build",
     "build:release": "pnpm run wasm:build && pnpm exec vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5192 --strictPort",
     "typecheck": "tsc --noEmit",
     "brand:sync": "rightkit-theme generate ../assets/brand/brand.json --out src/brand.css --format suite"
   },
   "dependencies": {
-    "@rightkit/vault-web": "0.2.0",
+    "@rightkit/vault-ui": "0.2.0",
+    "@rightkit/vault-web": "0.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

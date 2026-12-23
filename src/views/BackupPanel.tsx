@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, DescriptionList, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { recoveryCopy } from "../copy/recovery";
-import { EngineError, type BackupCounts, type BackupRun, type BackupStatus } from "@rightkit/vault-ui";
+import { EngineError, backupForm, parseBackupForm, useBackupSecrets, type BackupCounts, type BackupRun, type BackupStatus } from "@rightkit/vault-ui";
 import { backup } from "../lib/clients";
 import { pickFile, pickFolder } from "../lib/files";
 import { errorText, useVaultGuard } from "../lib/session";
@@ -12,14 +12,6 @@ const A = recoveryCopy.backupAuto;
 type Note = { tone: "info" | "warn" | "bad"; text: string };
 
 const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
-
-/** A whole number typed in a form field. Empty means the engine's usual value. Anything else is refused here. */
-function wholeOrEmpty(text: string): number | null | "bad" {
-  const t = text.trim();
-  if (t === "") return null;
-  if (!/^\d+$/.test(t)) return "bad";
-  return Number(t);
-}
 
 /**
  * Automatic backups and the restore check. The engine makes every backup, reads it back, opens it with the vault's own
@@ -37,40 +29,39 @@ export default function BackupPanel() {
   const [ran, setRan] = useState<BackupRun | undefined>();
 
   const [drillPath, setDrillPath] = useState("");
-  const [drillPassword, setDrillPassword] = useState("");
-  const [drillSecret, setDrillSecret] = useState("");
+  const secrets = useBackupSecrets();
+  const { password: drillPassword, secretKey: drillSecret, setPassword: setDrillPassword, setSecretKey: setDrillSecret } = secrets;
   const [drillBusy, setDrillBusy] = useState(false);
   const [drillNotice, setDrillNotice] = useState<Note | undefined>();
   const [drillResult, setDrillResult] = useState<BackupCounts | undefined>();
+
+  const fillForm = (saved: BackupStatus) => {
+    const form = backupForm(saved);
+    setFolder(form.folder);
+    setEveryHours(form.everyHours);
+    setKeep(form.keep);
+  };
 
   /** Reads the status. `fill` also copies the saved settings into the form. */
   const load = useCallback(async (fill: boolean) => {
     const next = await guard(() => backup.status(), (m) => setNotice({ tone: "bad", text: m || T.failed }));
     if (!next) return;
     setStatus(next);
-    if (fill) {
-      setFolder(next.folder ?? "");
-      setEveryHours(next.every_hours === null ? "" : String(next.every_hours));
-      setKeep(next.keep === null ? "" : String(next.keep));
-    }
+    if (fill) fillForm(next);
   }, [guard]);
 
   useEffect(() => { void load(true); }, [load]);
 
   const save = async () => {
     setNotice(undefined);
-    const hours = wholeOrEmpty(everyHours);
-    if (hours === "bad") { setNotice({ tone: "bad", text: A.notWholeHours }); return; }
-    const kept = wholeOrEmpty(keep);
-    if (kept === "bad") { setNotice({ tone: "bad", text: A.notWholeKeep }); return; }
+    const form = parseBackupForm({ folder, everyHours, keep });
+    if ("error" in form) { setNotice({ tone: "bad", text: form.error === "every_hours" ? A.notWholeHours : A.notWholeKeep }); return; }
     setBusy(true);
-    const next = await guard(() => backup.configure(folder.trim(), hours, kept), (m) => setNotice({ tone: "bad", text: m || T.failed }));
+    const next = await guard(() => backup.configure(form.folder, form.everyHours, form.keep), (m) => setNotice({ tone: "bad", text: m || T.failed }));
     setBusy(false);
     if (!next) return;
     setStatus(next);
-    setFolder(next.folder ?? "");
-    setEveryHours(next.every_hours === null ? "" : String(next.every_hours));
-    setKeep(next.keep === null ? "" : String(next.keep));
+    fillForm(next);
     setNotice({ tone: "info", text: next.configured ? A.saved : A.turnedOff });
   };
 
@@ -113,7 +104,7 @@ export default function BackupPanel() {
     const counts = await guard(
       async () => {
         try {
-          return await backup.drill(drillPath.trim(), drillPassword, drillSecret.trim());
+          return await secrets.spend((password, secretKey) => backup.drill(drillPath.trim(), password, secretKey));
         } catch (e) {
           refused = e instanceof EngineError && e.code === "unlock_failed" ? T.restoreWrong : errorText(e);
           throw e;
@@ -121,7 +112,6 @@ export default function BackupPanel() {
       },
       () => setDrillNotice({ tone: "bad", text: refused || T.failed }),
     );
-    setDrillPassword(""); setDrillSecret("");
     setDrillBusy(false);
     if (counts) {
       setDrillResult(counts);
@@ -198,7 +188,7 @@ export default function BackupPanel() {
             <Field label={A.drillSecretKey}>{(f) => (<Input {...f} data-testid="backup-drill-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={drillSecret} onChange={(e) => setDrillSecret(e.target.value)} />)}</Field>
           </FormStack>
           <div>
-            <Button variant="primary" data-testid="backup-drill-run" disabled={drillBusy || drillPath.trim() === "" || drillPassword === "" || drillSecret.trim() === ""} onClick={() => void runDrill()}>{drillBusy ? A.drillRunning : A.drillRun}</Button>
+            <Button variant="primary" data-testid="backup-drill-run" disabled={drillBusy || drillPath.trim() === "" || !secrets.ready} onClick={() => void runDrill()}>{drillBusy ? A.drillRunning : A.drillRun}</Button>
           </div>
         </div>
       </section>

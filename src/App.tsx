@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { NavGroup } from "@rightkit/react-shell";
 import { AppShell, Button, StatusRow } from "@rightkit/react-shell/react";
 import type { PersistedOnboardingState } from "@rightkit/onboarding";
@@ -6,7 +6,7 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { SettingsPanel, standardSections, type SettingsSection } from "@rightkit/settings-ui";
 import "@rightkit/settings-ui/settings.css";
 import { clearIfOurs } from "./lib/clipboard";
-import { kindLabel, syncSeverity, type SyncStatus, ITEM_KINDS, isLocked, type CapturedLogin, type Collection, type ItemSummary, type VaultStatus } from "@rightkit/vault-ui";
+import { itemsIn, kindLabel, syncSeverity, useVaultSession, ITEM_KINDS, type Collection, type ItemSummary } from "@rightkit/vault-ui";
 import { engineDoctor, KIND_NAMES, agents, sync, vault } from "./lib/clients";
 import { legalDocuments } from "./lib/legal";
 import { detectPlatform } from "./lib/platform";
@@ -23,8 +23,6 @@ import Workspace from "./views/Workspace";
 import { version } from "../package.json";
 
 const N = COPY.nav;
-/** How often the window asks the engine whether it is still unlocked (an OS lock or an idle lock happens outside this window). */
-const STATUS_POLL_MS = 10_000;
 const count = (n: number) => (n > 0 ? String(n) : undefined);
 
 // Composition: which destinations exist and their order. The shell draws the fused sidebar, titlebar and active row.
@@ -59,100 +57,31 @@ function titleFor(nav: readonly NavGroup[], id: string): string {
   return COPY.app;
 }
 
-function itemsFor(items: readonly ItemSummary[], id: string): readonly ItemSummary[] {
-  if (id.startsWith("vault:")) return items.filter((i) => `vault:${i.collection}` === id);
-  if (id.startsWith("kind:")) return items.filter((i) => `kind:${i.kind}` === id);
-  return items;
-}
-
 type Phase = { kind: "loading" } | { kind: "setup" | "app"; licensing: boolean } | { kind: "error"; message: string };
 
 export default function App() {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [active, setActive] = useState("all");
   const [doctor, setDoctor] = useState<string>("");
-  const [status, setStatus] = useState<VaultStatus | undefined>();
-  const [collections, setCollections] = useState<readonly Collection[]>([]);
-  const [items, setItems] = useState<readonly ItemSummary[]>([]);
-  const [vaultError, setVaultError] = useState("");
-  const [notice, setNotice] = useState("");
   const [quickOpen, setQuickOpen] = useState(false);
-  const [pending, setPending] = useState(0);
-  const [captures, setCaptures] = useState<readonly CapturedLogin[]>([]);
-  const [syncStatus, setSyncStatus] = useState<SyncStatus | undefined>();
   const platform = detectPlatform();
-  const inApp = phase.kind === "app";
-  const unlocked = status?.unlocked === true;
 
-  // Locked: this window holds no items, and a secret this window copied is taken off the clipboard (if still there).
-  const drop = useCallback(() => {
-    setCollections([]); setItems([]); setCaptures([]); setQuickOpen(false);
+  // What the window holds, when it is read and when it is dropped is @rightkit/vault-ui's. On a drop the app closes its
+  // overlay and takes a secret this window copied off the clipboard (if still there).
+  const onDrop = useCallback(() => {
+    setQuickOpen(false);
     void clearIfOurs();
   }, []);
-  const markLocked = useCallback(() => {
-    setStatus((s) => (s ? { ...s, unlocked: false } : s));
-    drop();
-  }, [drop]);
-
-  // The vault's state is the engine's: read it on entry and after every change.
-  const refresh = useCallback(async () => {
-    try {
-      const next = await vault.status();
-      setStatus(next);
-      if (next.unlocked) {
-        const [c, i] = await Promise.all([vault.collections(), vault.list()]);
-        setCollections(c); setItems(i);
-      } else {
-        drop();
-      }
-      setVaultError("");
-    } catch (e) {
-      if (isLocked(e)) { markLocked(); setVaultError(""); }
-      else setVaultError(errorText(e));
-    }
-  }, [drop, markLocked]);
-  useEffect(() => { if (inApp) void refresh(); }, [inApp, refresh]);
-
-  // Notice a lock that happened elsewhere (sleep, idle, another process): status only, never the item list.
-  useEffect(() => {
-    if (!inApp || !unlocked) return;
-    const timer = window.setInterval(() => {
-      void vault.status().then((s) => { if (!s.unlocked) { setStatus(s); drop(); } }, (e) => { if (isLocked(e)) markLocked(); });
-    }, STATUS_POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [inApp, unlocked, drop, markLocked]);
-
-  // The Approvals badge: how many agent requests wait. A count only; the view itself reads the details.
-  useEffect(() => {
-    if (!inApp || !unlocked) { setPending(0); return; }
-    const read = () => { if (document.visibilityState === "visible") void agents.approvals().then((r) => setPending(r.length), () => undefined); };
-    read();
-    const timer = window.setInterval(read, 3_000);
-    return () => window.clearInterval(timer);
-  }, [inApp, unlocked]);
-
-  // Browser-extension captured logins waiting for explicit owner confirmation (never auto-saved; cleared on lock).
-  useEffect(() => {
-    if (!inApp || !unlocked) { setCaptures([]); return; }
-    const poll = () => {
-      if (document.visibilityState !== "visible") return;
-      void vault.takeCaptures().then((fresh) => {
-        if (fresh.length > 0) setCaptures((prev) => [...prev, ...fresh]);
-      }, () => undefined);
-    };
-    poll();
-    const timer = window.setInterval(poll, 4_000);
-    return () => window.clearInterval(timer);
-  }, [inApp, unlocked]);
-
-  // The footer's sync row: the engine's own status (a read, never a sync pass).
-  useEffect(() => {
-    if (!inApp || !unlocked) { setSyncStatus(undefined); return; }
-    const read = () => { if (document.visibilityState === "visible") void sync.status().then(setSyncStatus, () => undefined); };
-    read();
-    const timer = window.setInterval(read, 10_000);
-    return () => window.clearInterval(timer);
-  }, [inApp, unlocked]);
+  const { status, collections, items, captures, pending, syncStatus, error: vaultError, lockError: notice, refresh, lock, locked, dismissCapture } = useVaultSession({
+    enabled: phase.kind === "app",
+    vault,
+    approvals: agents.approvals,
+    syncStatus: sync.status,
+    onDrop,
+  });
+  const unlocked = status?.unlocked === true;
+  // The list views search again when this changes identity, so it changes only with the items or the destination.
+  const shownItems = useMemo(() => itemsIn(items, active), [items, active]);
 
   useEffect(() => {
     let live = true;
@@ -174,12 +103,6 @@ export default function App() {
 
   const openExternal = (url: string) => shell?.openExternal(url);
   const nav = navFor(collections, items, pending, syncStatus?.conflicts ?? 0);
-  // Lock: the engine drops its keys first. If it refuses, say so and keep showing the truth (still unlocked).
-  const lock = async () => {
-    setNotice("");
-    try { await vault.lock(); } catch (e) { if (!isLocked(e)) setNotice(errorText(e)); }
-    await refresh();
-  };
   return (
     <AppShell
       title={active === "settings" ? "Settings" : titleFor(nav, active)}
@@ -224,16 +147,16 @@ export default function App() {
         active={active}
         status={status}
         collections={collections}
-        items={itemsFor(items, active)}
+        items={shownItems}
         allItems={items}
         captures={captures}
-        onDismissCapture={(id) => setCaptures((all) => all.filter((c) => c.id !== id))}
+        onDismissCapture={dismissCapture}
         vaultError={vaultError}
         notice={notice}
         quickOpen={quickOpen}
         onQuickOpen={setQuickOpen}
         onRefresh={() => void refresh()}
-        onLocked={() => { markLocked(); void refresh(); }}
+        onLocked={locked}
         settings={
           <SettingsPanel
             backend={settings}
@@ -243,7 +166,7 @@ export default function App() {
                 label: COPY.security.sectionLabel,
                 order: 50,
                 keywords: ["biometric", "touch id", "windows hello", "password", "master password"],
-                render: () => <SecuritySettings status={status} onChanged={() => void refresh()} onLocked={() => { markLocked(); void refresh(); }} />,
+                render: () => <SecuritySettings status={status} onChanged={() => void refresh()} onLocked={locked} />,
               } satisfies SettingsSection,
               {
                 id: "browsers",

@@ -2,25 +2,20 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, ConfirmDialog, EmptyState, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { healthCopy as T } from "../copy/health";
 import { pickFolder } from "../lib/files";
-import { MAX_DEV_FOLDERS, type Advice, type DevFinding, type FindingKind, type HealthReport, type ItemHealth, type ItemSummary } from "@rightkit/vault-ui";
+import { MAX_DEV_FOLDERS, adviceParts, filterHealth, findingParts, type Advice, type DevFinding, type FindingKind, type HealthFilter, type HealthReport, type ItemSummary } from "@rightkit/vault-ui";
 import { health } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
-type Filter = "all" | "breached" | "weak" | "reused" | "old" | "2fa";
-
-function hasIssue(h: ItemHealth): boolean {
-  return h.weak || Boolean(h.reused_group) || Boolean(h.duplicate_group) || h.old || h.missing_2fa_hint || h.breached === true;
+/** The words for the engine's advice. */
+function adviceText(advice: Advice): { step: string; reason: string } {
+  const { step, reason } = adviceParts(advice);
+  return { step: T.advice[step] ?? step, reason: T.adviceReasons[reason] ?? reason };
 }
 
-/** The step and its reason from the engine's externally tagged `Advice`. */
-function adviceParts(advice: Advice): { step: string; reason: string } {
-  const [step, reason] = Object.entries(advice)[0] ?? ["none", "nothing_due"];
-  return { step: T.advice[step] ?? step, reason: T.adviceReasons[String(reason)] ?? String(reason) };
-}
-
-function findingText(kind: FindingKind): string {
-  if (typeof kind === "string") return T.devKinds[kind] ?? kind;
-  return `${T.devKinds.expired_token} · ${T.devExpired(new Date(kind.expired_token.at * 1000).toLocaleDateString())}`;
+function findingText(finding: FindingKind): string {
+  const { kind, expiredAt } = findingParts(finding);
+  if (expiredAt === undefined) return T.devKinds[kind] ?? kind;
+  return `${T.devKinds.expired_token} · ${T.devExpired(new Date(expiredAt * 1000).toLocaleDateString())}`;
 }
 
 /**
@@ -30,7 +25,7 @@ function findingText(kind: FindingKind): string {
 export default function HealthView({ items }: { items: readonly ItemSummary[] }) {
   const guard = useVaultGuard();
   const [report, setReport] = useState<HealthReport | undefined>();
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<HealthFilter>("all");
   const [busy, setBusy] = useState(false);
   const [breaching, setBreaching] = useState(false);
   const [confirmBreach, setConfirmBreach] = useState(false);
@@ -86,17 +81,7 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
     if (next) setFindings(next.findings);
   };
 
-  const rows = useMemo(() => {
-    if (!report) return [];
-    return report.items.filter((h) => {
-      if (filter === "breached") return h.breached === true;
-      if (filter === "weak") return h.weak;
-      if (filter === "reused") return Boolean(h.reused_group) || Boolean(h.duplicate_group);
-      if (filter === "old") return h.old;
-      if (filter === "2fa") return h.missing_2fa_hint;
-      return hasIssue(h);
-    });
-  }, [report, filter]);
+  const rows = useMemo(() => (report ? filterHealth(report.items, filter) : []), [report, filter]);
 
   const s = report?.summary;
 
@@ -157,7 +142,7 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
           <div className="rp-panel divide-y" style={{ borderColor: "var(--rk-line)" }} data-testid="health-list">
             {rows.map((h) => {
               const item = byId.get(h.item_id);
-              const advice = adviceParts(h.advice);
+              const advice = adviceText(h.advice);
               return (
                 <div key={h.item_id} className="rp-line flex flex-col gap-1.5 px-4 py-3" data-testid="health-row">
                   <div className="flex flex-wrap items-center justify-between gap-2">

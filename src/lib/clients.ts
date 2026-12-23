@@ -1,5 +1,5 @@
 // The one door from the webview to the engine, and the typed clients bound to it. The Tauri side exposes a single
-// `engine_call(cmd, input)` command; this module is the only place in the UI that names it, and it accepts only the
+// `rk_shell_engine_call(method, params)` command; this module is the only place in the UI that names it, and it accepts only the
 // commands listed here. There is no generic passthrough. The calls, their shapes and their rules are in
 // @rightkit/vault-ui; views import its helpers and types directly. The words this app shows for them are bound here.
 import { COPY } from "../copy";
@@ -142,7 +142,7 @@ export type EngineCommand =
   | "vault.versions.clear";
 
 /** Internal to the typed clients. Nothing is logged here: inputs and results may hold secrets. */
-const engineCall = createEngineCall<EngineCommand>((cmd, input) => invoke<unknown>("engine_call", { cmd, input }));
+const engineCall = createEngineCall<EngineCommand>((cmd, input) => invoke<unknown>("rk_shell_engine_call", { method: cmd, params: input }));
 
 /** Engine health check behind the status footer. Returns the engine's reply as text. */
 export async function engineDoctor(): Promise<string> {

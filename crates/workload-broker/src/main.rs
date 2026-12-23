@@ -10,14 +10,12 @@
 //! The environment is never read: every setting is an argument, so a unit file or a service definition is the whole
 //! configuration. See `docs/WORKLOAD_BROKER.md` for the threat model, the per-system setup and the offline behaviour.
 use std::collections::BTreeMap;
-use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rightkit_vault_workload::broker::{self, Event, Failure, Options, Source, StateDir, Verdict};
-use rightkit_vault_workload::signed::MAX_DOCUMENT_BYTES;
 
 mod enroll;
 
@@ -32,19 +30,7 @@ fn unix_now() -> u64 {
 
 /// `--name value` pairs, each name allowed and given once.
 fn flags(rest: &[String], allowed: &[&str]) -> Result<BTreeMap<String, String>, String> {
-    let mut out = BTreeMap::new();
-    let mut items = rest.iter();
-    while let Some(name) = items.next() {
-        let key = name.strip_prefix("--").ok_or(USAGE)?;
-        if !allowed.contains(&key) {
-            return Err(USAGE.to_string());
-        }
-        let value = items.next().ok_or(USAGE)?;
-        if out.insert(key.to_string(), value.clone()).is_some() {
-            return Err(USAGE.to_string());
-        }
-    }
-    Ok(out)
+    broker::flags(rest, allowed).ok_or_else(|| USAGE.to_string())
 }
 
 fn required(map: &BTreeMap<String, String>, name: &str) -> Result<String, String> {
@@ -94,25 +80,7 @@ fn status(dir: &StateDir) -> Result<(), String> {
 
 /// Takes a signed revocation list from a file or standard input and keeps it if it verifies and is not older.
 fn apply_revocations(dir: &StateDir, file: Option<&String>) -> Result<(), String> {
-    let limit = u64::try_from(MAX_DOCUMENT_BYTES).unwrap_or(u64::MAX);
-    let mut text = String::new();
-    match file {
-        Some(path) => {
-            let opened =
-                std::fs::File::open(path).map_err(|e| format!("{path} could not be read: {e}"))?;
-            opened
-                .take(limit)
-                .read_to_string(&mut text)
-                .map_err(|e| format!("{path} could not be read: {e}"))?;
-        }
-        None => {
-            std::io::stdin()
-                .lock()
-                .take(limit)
-                .read_to_string(&mut text)
-                .map_err(|e| format!("standard input could not be read: {e}"))?;
-        }
-    }
+    let text = broker::read_document(file.map(Path::new))?;
     let seq = broker::apply_revocations(dir, &text, unix_now())?;
     println!("revocation list kept: sequence {seq}");
     Ok(())

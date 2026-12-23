@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, DescriptionList } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
-import { type AgentPrincipal, shownSecrets, type HotpCode, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { agentsForItem, type AgentPrincipal, shownSecrets, visibleHotp, type HotpCode, type Collection, type ItemSummary } from "@rightkit/vault-ui";
 import { agents, records, runAction } from "../lib/clients";
 import { copySecret, copyText } from "../lib/clipboard";
 import { errorText, useVaultGuard } from "../lib/session";
@@ -69,7 +69,7 @@ function AgentUse({ itemId }: { itemId: string }) {
   }, [itemId]);
   if (principals === undefined) return <span className="rp-muted">…</span>;
   if (principals === "failed") return <span className="rp-muted" data-testid="agent-use">{T.agentUnknown}</span>;
-  const names = principals.filter((p) => p.status === "active" && p.item_ids.includes(itemId)).map((p) => p.display_name);
+  const names = agentsForItem(principals, itemId).map((p) => p.display_name);
   return <span className={names.length ? undefined : "rp-muted"} data-testid="agent-use">{names.length ? names.join(", ") : T.noAgent}</span>;
 }
 
@@ -97,7 +97,7 @@ function HotpRow({ item, onChanged }: { item: ItemSummary; onChanged: () => void
   const guard = useVaultGuard();
   const [made, setMade] = useState<HotpCode | undefined>();
   const [note, setNote] = useState("");
-  const shown = made && item.revision <= made.revision ? made : undefined;
+  const shown = visibleHotp(made, item.revision);
 
   const next = () => runAction(guard, async () => {
     const code = await records.hotp(item.id, item.revision);

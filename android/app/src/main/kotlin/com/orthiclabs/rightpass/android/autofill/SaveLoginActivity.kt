@@ -5,11 +5,10 @@ import android.os.Bundle
 import androidx.appcompat.app.AlertDialog
 import com.orthiclabs.rightkit.android.autofill.PendingSave
 import com.orthiclabs.rightkit.android.autofill.PendingSaveSlot
-import com.orthiclabs.rightpass.android.NativeCall
+import com.orthiclabs.rightkit.android.provider.NativeCall
 import com.orthiclabs.rightpass.android.NativeVault
 import com.orthiclabs.rightpass.android.PromptActivity
 import com.orthiclabs.rightpass.android.R
-import com.orthiclabs.rightpass.android.deviceUnlock
 
 /**
  * The confirmation behind an Autofill save request: shows where the login would be saved (the page host or the package
@@ -35,30 +34,23 @@ internal class SaveLoginActivity : PromptActivity() {
     }
 
     private fun verifyAndSave(entry: PendingSaveSlot.Entry) {
-        deviceUnlock(this).unlock(
-            activity = this,
+        verified.run(
             title = getString(R.string.prompt_title_save),
             subtitle = entry.title,
             negative = getString(R.string.prompt_negative),
-            onKey = { key ->
-                background {
-                    val answer = try {
-                        NativeCall.of(
-                            NativeVault.nativeSaveLogin(key, entry.targetJson, entry.title, entry.username, entry.password),
-                        )
-                    } finally {
-                        key.fill(0)
-                    }
-                    foreground {
-                        if (answer.ok) {
-                            setResult(Activity.RESULT_OK)
-                        } else {
-                            tell(R.string.save_failed)
-                            setResult(Activity.RESULT_CANCELED)
-                        }
-                        finish()
-                    }
+            call = { key ->
+                NativeCall.of(
+                    NativeVault.nativeSaveLogin(key, entry.targetJson, entry.title, entry.username, entry.password),
+                )
+            },
+            onResult = { answer ->
+                if (answer.ok) {
+                    setResult(Activity.RESULT_OK)
+                } else {
+                    tell(R.string.save_failed)
+                    setResult(Activity.RESULT_CANCELED)
                 }
+                finish()
             },
             onFailure = { failure ->
                 explain(failure)

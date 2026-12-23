@@ -16,7 +16,7 @@ crate-type = ["staticlib", "rlib"]
 [dependencies]
 # The same pins as the engine. The vault is opened with `root-key` only: no engine, broker or OS key store is linked
 # into the extension (an iOS extension has a small memory limit and no engine).
-rightkit-password-vault = { version = "=0.3.3", default-features = false, features = ["root-key"] }
+rightkit-password-vault = { version = "=0.3.4", default-features = false, features = ["root-key"] }
 # The decisions both phone providers share: opening, fills, saves and passkeys.
 rightkit-vault-provider = "=0.1.0"
 serde_json = "1"
@@ -24,7 +24,7 @@ zeroize = "1.9"
 
 # This crate cannot take `[lints] workspace = true`: the workspace table sets `unsafe_code = "forbid"`, and a C ABI needs
 # unsafe code (raw pointers in, a buffer handed out). So the table is the workspace's own, without that one line (the
-# same way `crates/win-passkey` and `crates/env` keep a table of their own), and the unsafe code is confined
+# same way `crates/env` keeps a table of its own), and the unsafe code is confined
 # structurally: every module outside `src/ffi.rs` opens with `#![forbid(unsafe_code)]`, `lib.rs` holds only
 # declarations, and `src/ffi.rs` is the only place a SAFETY comment is needed. `undocumented_unsafe_blocks` and
 # `missing_safety_doc` make an unexplained unsafe block, or a public unsafe function without a `# Safety` section, an

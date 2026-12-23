@@ -24,67 +24,17 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
-use rightkit_daemon::HostExpectation;
+use rightkit_daemon::{executable_name, HostExpectation};
 use rightkit_password_vault::client::{search_list, ClientOptions, Outcome, Status, VaultClient};
 use rightkit_password_vault::search::{Query, MAX_LIMIT};
 use rightkit_vault_cli::{
-    ask, completions, envfile, Action, Command as Word, Engine, EngineError, InjectError, Output,
-    OwnerError, Profile, Reference, Request,
+    ask, completions, envfile, inject_failure, owner_failure, parse, Action, Engine, InjectError,
+    Invocation, Output, OwnerError, Profile, Reference, Request,
 };
-use rightpass_cli::{parse, Command, SCHEME};
+use rightpass_cli::{SCHEME, WORDS};
 use rightpass_protocol::{app_suite, vault_service, ENGINE_NAME, VAULT_CLI_APP as CLI_APP};
-use serde_json::Value;
-
-/// Printed only if an outcome cannot be serialised, which its field types rule out. It keeps the one-line contract
-/// without a panic. Its exit code is transport_failure (15).
-const FALLBACK_LINE: &str =
-    r#"{"version":1,"request_id":"0","status":"transport_failure","error_code":"host_error"}"#;
-
-/// The commands, for shell completions.
-const WORDS: &[Word] = &[
-    Word {
-        name: "status",
-        summary: "Whether the vault is unlocked",
-    },
-    Word {
-        name: "lock",
-        summary: "Lock the vault now",
-    },
-    Word {
-        name: "list",
-        summary: "List items without their secrets",
-    },
-    Word {
-        name: "match",
-        summary: "Items that fill on a site",
-    },
-    Word {
-        name: "generate",
-        summary: "Make a new password",
-    },
-    Word {
-        name: "read",
-        summary: "Print one field, once approved",
-    },
-    Word {
-        name: "totp",
-        summary: "Print a one-time code, once approved",
-    },
-    Word {
-        name: "run",
-        summary: "Run a program with secrets in its environment",
-    },
-    Word {
-        name: "inject",
-        summary: "Fill a template with secrets",
-    },
-    Word {
-        name: "completions",
-        summary: "Print a shell completion script",
-    },
-];
 
 /// A command that did not finish: the outcome to print on stderr. Its exit code is the outcome's.
 struct Refusal(Box<Outcome>);
@@ -94,61 +44,38 @@ fn refusal(status: Status, code: &str) -> Refusal {
     Refusal(Box::new(local(status, code)))
 }
 
-/// The owner's calls over the verified connection to the engine.
-struct Broker(VaultClient);
-
-impl Engine for Broker {
-    fn call(&self, method: &str, params: Value) -> Result<Value, EngineError> {
-        self.0
-            .owner_call(method, params)
-            .map_err(|(status, code)| EngineError {
-                code: code.to_owned(),
-                exit_code: status.exit_code(),
-            })
-    }
-}
-
 impl From<OwnerError> for Refusal {
     fn from(error: OwnerError) -> Refusal {
-        match error {
-            OwnerError::Engine(error) => refusal(
-                Status::from_exit_code(error.exit_code).unwrap_or(Status::TransportFailure),
-                &error.code,
-            ),
-            OwnerError::Denied => refusal(Status::Denied, "denied"),
-            OwnerError::Expired => refusal(Status::Expired, "expired"),
-            OwnerError::Cancelled => refusal(Status::Expired, "cancelled"),
-            OwnerError::ProgramNotFound => refusal(Status::InvalidRequest, "program_not_found"),
-            OwnerError::Spawn(_) => refusal(Status::InvalidRequest, "program_not_started"),
-            _ => refusal(Status::TransportFailure, "host_error"),
-        }
+        let failure = owner_failure(&error);
+        refusal(failure.status, &failure.code)
     }
 }
 
 fn main() -> ExitCode {
-    let Some(command) = arguments().as_deref().and_then(parse) else {
+    let command = arguments().and_then(|args| parse(&args, SCHEME, WORDS));
+    let Some(command) = command else {
         return emit(&local(Status::InvalidRequest, "invalid"));
     };
     let done = match command {
-        Command::Status => return emit(&answer(VaultClient::status)),
-        Command::Lock => return emit(&answer(VaultClient::lock)),
-        Command::List { query } => {
+        Invocation::Status => return emit(&answer(VaultClient::status)),
+        Invocation::Lock => return emit(&answer(VaultClient::lock)),
+        Invocation::List { query } => {
             return emit(&filter_list(answer(VaultClient::list), query.as_deref()))
         }
-        Command::Match { target } => return emit(&answer(|client| client.matches(&target))),
-        Command::Generate { options } => return emit(&answer(|client| client.generate(options))),
-        Command::Read { reference } => read(reference),
-        Command::Run {
+        Invocation::Match { target } => return emit(&answer(|client| client.matches(&target))),
+        Invocation::Generate { options } => return emit(&answer(|client| client.generate(options))),
+        Invocation::Read { reference } => read(reference),
+        Invocation::Run {
             profile,
             program,
             args,
         } => run(profile.as_deref(), &program, &args),
-        Command::Inject {
+        Invocation::Inject {
             template,
             out,
             overwrite,
         } => inject(&template, out.as_deref(), overwrite),
-        Command::Completions { shell } => print(completions(shell, CLI_APP, WORDS).as_bytes()),
+        Invocation::Completions { shell } => print(completions(shell, CLI_APP, WORDS).as_bytes()),
     };
     match done {
         Ok(code) => code,
@@ -165,8 +92,8 @@ fn main() -> ExitCode {
 fn connect() -> Result<VaultClient, Box<Outcome>> {
     let failed = |code| Box::new(local(Status::TransportFailure, code));
     let suite = app_suite().map_err(|_| failed("suite_unresolved"))?;
-    let expect =
-        HostExpectation::sibling_executable(engine_file()).map_err(|_| failed("host_error"))?;
+    let expect = HostExpectation::sibling_executable(executable_name(ENGINE_NAME))
+        .map_err(|_| failed("host_error"))?;
     VaultClient::connect(&ClientOptions::new(&vault_service(), CLI_APP, expect).suite(suite))
 }
 
@@ -179,8 +106,8 @@ fn answer(call: impl FnOnce(&VaultClient) -> Outcome) -> Outcome {
 }
 
 /// The owner's engine for one command. A failed connection is refused with the outcome it carries.
-fn broker() -> Result<Broker, Refusal> {
-    connect().map(Broker).map_err(Refusal)
+fn broker() -> Result<VaultClient, Refusal> {
+    connect().map_err(Refusal)
 }
 
 fn waiting() {
@@ -239,16 +166,14 @@ fn inject(template: &Path, out: Option<&Path>, overwrite: bool) -> Result<ExitCo
         Ok(engine)
     };
     let filled = rightkit_vault_cli::inject(template, SCHEME, output, connect, &CANCEL, &pause)
-        .map_err(|error| match error {
-            InjectError::Unreadable => refusal(Status::InvalidRequest, "file_not_read"),
-            InjectError::Template(error) => {
-                eprintln!("rp: {error}");
-                refusal(Status::InvalidRequest, "invalid")
+        .map_err(|error| {
+            if let InjectError::Template(reason) = &error {
+                eprintln!("rp: {reason}");
             }
-            InjectError::FileExists => refusal(Status::InvalidRequest, "file_exists"),
-            InjectError::NotWritten => refusal(Status::InvalidRequest, "file_not_written"),
-            InjectError::Connect(failure) => failure,
-            InjectError::Owner(error) => error.into(),
+            match inject_failure(error) {
+                Ok(failure) => refusal(failure.status, &failure.code),
+                Err(refused) => refused,
+            }
         })?;
     match filled {
         Some(text) => print(text.as_bytes()),
@@ -278,43 +203,14 @@ fn arguments() -> Option<Vec<String>> {
         .collect()
 }
 
-/// The engine's file name: the protocol's `ENGINE_NAME`, with the Windows executable suffix on Windows.
-fn engine_file() -> String {
-    if cfg!(windows) {
-        format!("{ENGINE_NAME}.exe")
-    } else {
-        ENGINE_NAME.to_string()
-    }
-}
-
-/// A failure decided here, before any call. Its request id is local, for correlating log lines only.
+/// A failure decided here, before any call.
 fn local(status: Status, code: &str) -> Outcome {
-    Outcome::failure(local_request_id(), status, code)
+    Outcome::local(status, code)
 }
 
-fn local_request_id() -> String {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    format!("{nanos:x}-{:x}", std::process::id())
-}
-
-/// Print the outcome as the single JSON line and return its exit code. A write failure means the caller never saw
-/// the answer, so it is a transport failure.
+/// Print the outcome as the single JSON line and return its exit code.
 fn emit(outcome: &Outcome) -> ExitCode {
-    let (line, code) = match outcome.to_json() {
-        Some(line) => (line, outcome.exit_code()),
-        None => (
-            FALLBACK_LINE.to_string(),
-            Status::TransportFailure.exit_code(),
-        ),
-    };
-    let mut out = io::stdout().lock();
-    let written = writeln!(out, "{line}").and_then(|()| out.flush());
-    match written {
-        Ok(()) => ExitCode::from(code),
-        Err(_) => ExitCode::from(Status::TransportFailure.exit_code()),
-    }
+    ExitCode::from(outcome.write_line(&mut io::stdout().lock()))
 }
 
 /// `vault.list` takes no parameters, so `--query` searches its items here, with the shared search over each item's

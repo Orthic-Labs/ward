@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, Field, FormStack, Input, Notice } from "@rightkit/react-shell/react";
-import { EngineError } from "@rightkit/vault-ui";
+import { EngineError, useBackupSecrets } from "@rightkit/vault-ui";
 import { recovery } from "../lib/clients";
 import { pickFile } from "../lib/files";
 import { recoveryCopy } from "../copy/recovery";
@@ -22,8 +22,8 @@ function restoreMessage(e: unknown): string {
  */
 export default function RestoreForm({ onRestored }: { onRestored?: () => void }) {
   const [path, setPath] = useState("");
-  const [password, setPassword] = useState("");
-  const [secretKey, setSecretKey] = useState("");
+  const secrets = useBackupSecrets();
+  const { password, secretKey, setPassword, setSecretKey } = secrets;
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [done, setDone] = useState<{ movedOldState: boolean } | undefined>();
@@ -41,14 +41,13 @@ export default function RestoreForm({ onRestored }: { onRestored?: () => void })
   const run = async () => {
     setBusy(true); setNotice(""); setDone(undefined);
     try {
-      const restored = await recovery.restoreBackup(path.trim(), password, secretKey.trim());
+      const restored = await secrets.spend((typed, key) => recovery.restoreBackup(path.trim(), typed, key));
       setDone({ movedOldState: restored.old_sync_state !== null });
       setPath("");
       onRestored?.();
     } catch (e) {
       setNotice(restoreMessage(e));
     } finally {
-      setPassword(""); setSecretKey("");
       setBusy(false);
     }
   };
@@ -73,7 +72,7 @@ export default function RestoreForm({ onRestored }: { onRestored?: () => void })
         <Field label={T.restoreSecretKey}>{(f) => (<Input {...f} data-testid="restore-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={secretKey} onChange={(e) => setSecretKey(e.target.value)} />)}</Field>
       </FormStack>
       <div className="flex items-center gap-3">
-        <Button variant="primary" data-testid="restore-run" disabled={busy || path.trim() === "" || password === "" || secretKey.trim() === ""} onClick={() => void run()}>{busy ? T.restoreBusy : T.restoreRun}</Button>
+        <Button variant="primary" data-testid="restore-run" disabled={busy || path.trim() === "" || !secrets.ready} onClick={() => void run()}>{busy ? T.restoreBusy : T.restoreRun}</Button>
       </div>
     </section>
   );

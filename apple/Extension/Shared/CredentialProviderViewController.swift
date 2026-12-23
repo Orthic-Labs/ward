@@ -25,7 +25,8 @@ final class CredentialProviderViewController: RightPassProviderController {
         guard let vaultURL = configuration.vaultFileURL(),
               let rootKeys = try? RightKitRootKeyStore(configuration: configuration)
         else { return nil }
-        let vaultCopy = VaultCopyBackend(vaultURL: vaultURL, rootKeys: rootKeys)
+        let vaultCopy = VaultCopyBackend(library: VaultCopyFFI(), vaultURL: vaultURL, rootKeys: rootKeys,
+                                         reasons: .rightPass)
 
         #if os(macOS)
         var backend: CredentialBackend = vaultCopy
@@ -53,7 +54,8 @@ final class CredentialProviderViewController: RightPassProviderController {
         // The extension never reads the vault to list identities on its own; it only forgets a stale one. The host app owns
         // the sync (README, "Identity-store sync").
         let sync = IdentitySyncCoordinator(
-            source: VaultCopyIdentitySource(vaultURL: vaultURL, rootKey: { throw ProviderError.needsApp(.notEnrolled) }),
+            source: VaultCopyIdentitySource(library: VaultCopyFFI(), vaultURL: vaultURL,
+                                            rootKey: { throw ProviderError.needsApp(.notEnrolled) }),
             store: ASIdentityStoreClient(),
             clearPolicy: configuration.identityClearPolicy
         )

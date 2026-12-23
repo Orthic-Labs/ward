@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ConfirmDialog, DescriptionList, EmptyState, Notice, SectionTitle } from "@rightkit/react-shell/react";
-import { ONCE_APPROVAL_SECONDS, approveDecision, approveOnceDecision, isOneTimeApproval, isTruncatedExact, receiptOutcome, type AgentGrant, type AgentPrincipal, type AgentReceipt, type ApprovalRequest, type DecideInput } from "@rightkit/vault-ui";
+import { ONCE_APPROVAL_SECONDS, approveDecision, approveOnceDecision, isOneTimeApproval, isTruncatedExact, receiptOutcome, useApprovalQueue, type AgentGrant, type AgentPrincipal, type AgentReceipt, type ApprovalRequest, type DecideInput } from "@rightkit/vault-ui";
 import { agents } from "../lib/clients";
 import { AGENT_COPY as T } from "../copy/agents";
 import { useVaultGuard } from "../lib/session";
@@ -8,9 +8,6 @@ import PairAgent from "./PairAgent";
 import WorkloadsPanel from "./WorkloadsPanel";
 
 export type AgentsSection = "approvals" | "principals" | "workloads" | "activity";
-
-/** How often the pending list is read while this view is visible. */
-export const APPROVALS_POLL_MS = 3_000;
 
 const DURATIONS = [
   { label: T.min15, seconds: 15 * 60 },
@@ -97,34 +94,9 @@ function KillSwitch() {
 
 function Approvals() {
   const guard = useVaultGuard();
-  const [requests, setRequests] = useState<readonly ApprovalRequest[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
-  const [announce, setAnnounce] = useState("");
-  const [notice, setNotice] = useState("");
-  const seen = useRef<Set<string> | undefined>(undefined);
-
-  const load = useCallback(async () => {
-    const next = await guard(() => agents.approvals(), setNotice);
-    if (!next) return;
-    setNotice("");
-    setRequests(next);
-    setNow(Date.now());
-    setLoaded(true);
-    const known = seen.current;
-    seen.current = new Set(next.map((r) => r.request_id));
-    const fresh = known ? next.filter((r) => !known.has(r.request_id)) : [];
-    if (fresh.length) setAnnounce(`${T.newRequest}: ${fresh.map((r) => r.principal.display_name).join(", ")}`);
-  }, [guard]);
-
-  // Poll only while the window is visible; catch up at once when it becomes visible again.
-  useEffect(() => {
-    void load();
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, APPROVALS_POLL_MS);
-    const onVisible = () => { if (document.visibilityState === "visible") void load(); };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
-  }, [load]);
+  // Polled only while the window is visible; it catches up at once when it becomes visible again.
+  const [{ requests, loaded, now, fresh, notice }, queue] = useApprovalQueue({ agents, guard });
+  const announce = fresh.length ? `${T.newRequest}: ${fresh.join(", ")}` : "";
 
   return (
     <>
@@ -133,7 +105,7 @@ function Approvals() {
       {notice ? <Notice tone="bad" data-testid="agents-notice">{notice}</Notice> : null}
       {loaded && requests.length === 0 ? <EmptyState title={T.none}>{T.noneBody}</EmptyState> : null}
       {requests.map((req, index) => (
-        <ApprovalCard key={req.request_id} req={req} now={now} first={index === 0} onDecided={() => void load()} />
+        <ApprovalCard key={req.request_id} req={req} now={now} first={index === 0} onDecided={() => void queue.load()} />
       ))}
     </>
   );

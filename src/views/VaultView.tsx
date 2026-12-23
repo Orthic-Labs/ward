@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import { Button, Checkbox, EmptyState, Input, Notice, PromptDialog, Select } from "@rightkit/react-shell/react";
+import { useWindowedList } from "@rightkit/platform-ui/headless";
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
-import { kindLabel, scopeFor, SEARCH_LIMIT, SORT_KEYS, type SortKey, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { kindLabel, scopeFor, SEARCH_LIMIT, SORT_KEYS, useVaultSearch, type SortKey, type Collection, type ItemSummary } from "@rightkit/vault-ui";
 import { KIND_NAMES, search, vault } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 import GeneratorDialog from "./GeneratorDialog";
@@ -37,60 +38,23 @@ export default function VaultView({ destination, items, collections, onChanged }
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("relevance");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [hits, setHits] = useState<readonly ItemSummary[] | undefined>();
-  const [searchError, setSearchError] = useState("");
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [editing, setEditing] = useState<ItemSummary | "new" | undefined>();
   const [newVault, setNewVault] = useState(false);
   const [generator, setGenerator] = useState(false);
   const [notice, setNotice] = useState("");
-  const [scrollTop, setScrollTop] = useState(0);
-  const [viewHeight, setViewHeight] = useState(600);
-  const listRef = useRef<HTMLDivElement>(null);
-  const latest = useRef(0);
-  const pendingFocus = useRef<number | undefined>(undefined);
 
-  // The search. Each run takes a ticket; a reply that is not the newest ticket is dropped, and a run that is
-  // overtaken before it starts is cancelled by the cleanup.
-  useEffect(() => {
-    const mine = ++latest.current;
-    setSearchError("");
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        const found = await guard(() => search.items({ text: query, sort, favoritesOnly, ...scopeFor(destination) }), () => setSearchError(L.failed));
-        if (mine !== latest.current || found === undefined) return;
-        setHits(found);
-      })();
-    }, query.trim() === "" ? 0 : SETTLE_MS);
-    return () => window.clearTimeout(timer);
-  }, [guard, destination, query, sort, favoritesOnly, items]);
+  const { hits, status } = useVaultSearch({
+    search,
+    guard,
+    request: { text: query, sort, favoritesOnly, ...scopeFor(destination) },
+    delayMs: query.trim() === "" ? 0 : SETTLE_MS,
+    revision: items,
+  });
+  const searchError = status === "failed" ? L.failed : "";
 
   const shown = hits ?? [];
   const current = shown.find((i) => i.id === selectedId) ?? shown[0];
-  const listShown = shown.length > 0;
-
-  // Measure the list's height so the window covers the visible rows.
-  useEffect(() => {
-    const box = listRef.current;
-    if (!box) return;
-    const measure = () => setViewHeight(box.clientHeight);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, [listShown]);
-
-  // Keyboard moves can target a row that is not drawn yet. Scroll it into view, then focus it once it exists.
-  useEffect(() => {
-    const index = pendingFocus.current;
-    const box = listRef.current;
-    if (index === undefined || !box) return;
-    const top = index * ROW_H;
-    if (top < box.scrollTop) box.scrollTop = top;
-    else if (top + ROW_H > box.scrollTop + box.clientHeight) box.scrollTop = top + ROW_H - box.clientHeight;
-    const row = box.querySelector<HTMLElement>(`[data-index="${index}"]`);
-    if (row) { pendingFocus.current = undefined; row.focus(); }
-  });
 
   const choose = (id: string) => {
     setSelectedId(id);
@@ -98,34 +62,20 @@ export default function VaultView({ destination, items, collections, onChanged }
     setNotice("");
   };
 
-  const onListKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (shown.length === 0) return;
-    const at = Math.max(0, shown.findIndex((i) => i.id === current?.id));
-    const page = Math.max(1, Math.floor(viewHeight / ROW_H) - 1);
-    let next: number | undefined;
-    if (e.key === "ArrowDown") next = Math.min(shown.length - 1, at + 1);
-    else if (e.key === "ArrowUp") next = Math.max(0, at - 1);
-    else if (e.key === "PageDown") next = Math.min(shown.length - 1, at + page);
-    else if (e.key === "PageUp") next = Math.max(0, at - page);
-    else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = shown.length - 1;
-    if (next === undefined) return;
-    e.preventDefault();
-    choose(shown[next].id);
-    pendingFocus.current = next;
-  };
+  const list = useWindowedList({
+    count: shown.length,
+    rowHeight: ROW_H,
+    overscan: OVERSCAN,
+    selectedIndex: shown.findIndex((i) => i.id === current?.id),
+    onSelect: (index) => { const item = shown[index]; if (item) choose(item.id); },
+  });
 
   const addVault = (name: string) => {
     setNewVault(false);
     void guard(async () => { await vault.addCollection(name.trim()); onChanged(); }, () => setNotice(L.addFailed));
   };
 
-  const first = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
-  const last = Math.min(shown.length, Math.ceil((scrollTop + viewHeight) / ROW_H) + OVERSCAN);
-  const windowed = shown.slice(first, last);
-  // One Tab stop for the whole list: the selected row, or the first one in view when that is scrolled away.
-  const at = shown.findIndex((i) => i.id === current?.id);
-  const tabStop = at >= first && at < last ? at : Math.min(shown.length - 1, Math.ceil(scrollTop / ROW_H));
+  const windowed = shown.slice(list.first, list.last);
   const capped = shown.length >= SEARCH_LIMIT && items.length > shown.length;
 
   return (
@@ -151,26 +101,26 @@ export default function VaultView({ destination, items, collections, onChanged }
           items.length === 0 ? <EmptyState title={T.empty}>{T.emptyBody}</EmptyState> : <EmptyState title={T.noResults}>{T.noResultsBody}</EmptyState>
         ) : (
           <div
-            ref={listRef}
+            ref={list.ref}
             role="listbox"
             aria-label={L.searchLabel}
             aria-describedby="vault-list-keys"
             data-testid="item-list"
             className="relative min-h-0 flex-1 overflow-y-auto px-2 pb-3"
-            onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-            onKeyDown={onListKey}
+            onScroll={list.onScroll}
+            onKeyDown={list.onKeyDown}
           >
             <span id="vault-list-keys" className="sr-only">{L.keys}</span>
-            <div style={{ height: shown.length * ROW_H, position: "relative" }}>
+            <div style={{ height: list.totalHeight, position: "relative" }}>
               {windowed.map((item, k) => {
-                const index = first + k;
+                const index = list.first + k;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     role="option"
                     aria-selected={item.id === current?.id}
-                    tabIndex={index === tabStop ? 0 : -1}
+                    tabIndex={index === list.tabStop ? 0 : -1}
                     aria-posinset={index + 1}
                     aria-setsize={shown.length}
                     data-index={index}
