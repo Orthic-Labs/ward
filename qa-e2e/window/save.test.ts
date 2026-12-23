@@ -2,11 +2,11 @@
 // trip is tested in @rightkit/vault-ui and rightkit-password-vault.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { check } from "../extension/harness.ts";
+import { test } from "node:test";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-check("only the main window may reach the vault or the clipboard", () => {
+test("only the main window may reach the vault or the clipboard", () => {
   const windows = JSON.parse(read("../../src-tauri/tauri.conf.json")).app.windows.map((w: { label: string }) => w.label);
   assert.deepEqual(windows, ["main"]);
   assert.deepEqual(JSON.parse(read("../../src-tauri/capabilities/default.json")).windows, ["main"]);

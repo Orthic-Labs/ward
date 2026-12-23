@@ -1,8 +1,7 @@
 // The window's copy of a secret goes to the shell's clipboard commands. The shell's side (clear only what is still ours)
 // is a stand-in with the same rule. The lock and overtaken-copy rules are tested in @rightkit/vault-ui.
 import assert from "node:assert/strict";
-import { mock } from "node:test";
-import { check } from "../extension/harness.ts";
+import { mock, test } from "node:test";
 import { answer } from "@rightkit/tauri-shell/test-support";
 
 const { copySecret } = await import("../../src/lib/clipboard.ts");
@@ -20,7 +19,7 @@ answer("clipboard_clear_secret", () => {
 });
 const settle = () => new Promise<void>((done) => setImmediate(done));
 
-check("the clipboard clears after 30 seconds, and only what was copied here", async () => {
+test("the clipboard clears after 30 seconds, and only what was copied here", async () => {
   mock.timers.enable({ apis: ["setTimeout"] });
   try {
     await copySecret("synthetic-three");
