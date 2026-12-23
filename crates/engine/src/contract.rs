@@ -43,28 +43,28 @@ fn tools() -> Vec<AppTool> {
             "doctor",
             "Report engine version, data directory, contract version and registered methods.",
             none(),
-            object(),
+            doctor(),
             ToolUse::Read,
         ),
         AppTool::for_use(
             "browser.status",
             "Report for each browser whether the RightPass extension can reach the app.",
             none(),
-            object(),
+            browsers(),
             ToolUse::Read,
         ),
         AppTool::for_use(
             "rp status",
-            "Report vault lock state, account and item count through the signed broker.",
+            "Report through the signed broker whether a vault exists and is unlocked, its account and its device unlock.",
             none(),
-            object(),
+            outcome(vault_status()),
             ToolUse::Read,
         ),
         AppTool::for_use(
             "rp lock",
             "Lock the running vault immediately and drop all decrypted keys from memory.",
             none(),
-            object(),
+            outcome(vault_status()),
             ToolUse::Lock,
         ),
         AppTool::for_use(
@@ -78,21 +78,21 @@ fn tools() -> Vec<AppTool> {
                     { "prefixItems": [{ "const": "--query" }, { "type": "string" }], "minItems": 2, "maxItems": 2 },
                 ],
             }),
-            object(),
+            outcome(items()),
             ToolUse::Read,
         ),
         AppTool::for_use(
             "rp match",
             "Find non-secret vault items matching an exact https origin.",
             one("a URL or an https origin"),
-            object(),
+            outcome(items()),
             ToolUse::Read,
         ),
         AppTool::for_use(
             "rp generate",
             "Generate a fresh random password using the vault engine's CSPRNG.",
             json!({ "type": "array", "description": "--length <n> and --no-symbols, each at most once", "maxItems": 3 }),
-            object(),
+            outcome(generated()),
             ToolUse::Generate,
         ),
         AppTool::for_use(
@@ -126,8 +126,136 @@ fn tools() -> Vec<AppTool> {
     ]
 }
 
-fn object() -> Value {
-    json!({ "type": "object" })
+/// An object whose `required` members are always there.
+fn object(properties: Value, required: &[&str]) -> Value {
+    json!({ "type": "object", "properties": properties, "required": required })
+}
+
+/// The line `rp` prints for a command that prints no secret of the vault: `result` when it is ok, `error_code` when not.
+fn outcome(result: Value) -> Value {
+    object(
+        json!({
+            "version": { "type": "integer" },
+            "request_id": { "type": "string" },
+            "status": { "enum": [
+                "ok", "approval_required", "denied", "unavailable", "expired", "invalid_request", "transport_failure",
+            ] },
+            "error_code": { "type": "string" },
+            "result": result,
+        }),
+        &["version", "request_id", "status"],
+    )
+}
+
+fn doctor() -> Value {
+    object(
+        json!({
+            "ok": { "type": "boolean" },
+            "engine": { "type": "string" },
+            "identity": { "type": "string" },
+            "version": { "type": "string" },
+            "contract_version": { "type": "integer" },
+            "app_data": { "type": "string" },
+            "dry_run": { "type": "boolean" },
+            "methods": strings(),
+        }),
+        &[
+            "ok",
+            "engine",
+            "identity",
+            "version",
+            "contract_version",
+            "app_data",
+            "dry_run",
+            "methods",
+        ],
+    )
+}
+
+fn browsers() -> Value {
+    let browser = object(
+        json!({ "browser": { "type": "string" }, "state": { "type": "string" } }),
+        &["browser", "state"],
+    );
+    object(
+        json!({ "browsers": { "type": "array", "items": browser } }),
+        &["browsers"],
+    )
+}
+
+fn vault_status() -> Value {
+    let device = object(
+        json!({
+            "state": { "type": "string" },
+            "mechanism": { "type": "string" },
+            "less_protected": { "type": "boolean" },
+        }),
+        &["state", "mechanism", "less_protected"],
+    );
+    object(
+        json!({
+            "exists": { "type": "boolean" },
+            "unlocked": { "type": "boolean" },
+            "has_secret_key": { "type": "boolean" },
+            "device_unlock": device,
+            "account": { "type": "string" },
+        }),
+        &["exists", "unlocked", "has_secret_key", "device_unlock"],
+    )
+}
+
+fn items() -> Value {
+    let codes = object(
+        json!({ "totp": { "type": "boolean" }, "hotp": { "type": "boolean" }, "recovery": { "type": "boolean" } }),
+        &["totp", "hotp", "recovery"],
+    );
+    let item = object(
+        json!({
+            "id": { "type": "string" },
+            "collection": { "type": "string" },
+            "kind": { "type": "string" },
+            "title": { "type": "string" },
+            "username": { "type": ["string", "null"] },
+            "origins": strings(),
+            "fields": { "type": "object", "additionalProperties": { "type": "string" } },
+            "secret_fields": strings(),
+            "hidden_fields": strings(),
+            "codes": codes,
+            "revision": { "type": "integer" },
+            "updated_at": { "type": "integer" },
+            "meta": { "type": "object" },
+        }),
+        &[
+            "id",
+            "collection",
+            "kind",
+            "title",
+            "username",
+            "origins",
+            "fields",
+            "secret_fields",
+            "hidden_fields",
+            "codes",
+            "revision",
+            "updated_at",
+            "meta",
+        ],
+    );
+    object(
+        json!({ "items": { "type": "array", "items": item } }),
+        &["items"],
+    )
+}
+
+fn generated() -> Value {
+    object(
+        json!({ "value": { "type": "string" }, "entropy_bits": { "type": "number" } }),
+        &["value", "entropy_bits"],
+    )
+}
+
+fn strings() -> Value {
+    json!({ "type": "array", "items": { "type": "string" } })
 }
 
 fn plain() -> Value {
