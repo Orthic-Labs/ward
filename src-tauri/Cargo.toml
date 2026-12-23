@@ -16,7 +16,7 @@ path = "src/main.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
-# The environment owner: build scripts see Cargo features only through the environment.
+rightkit-build-script = "=0.1.0"
 
 [dependencies]
 rightpass-protocol = { path = "../crates/protocol" }
@@ -44,7 +44,7 @@ rightkit-device = { version = "=0.5.3", features = ["credentials", "license-clie
 rightkit-credentials = "=0.5.17"
 rightkit-child-process = "=0.5.18"
 # M6 the release-or-test decision (rightkit_daemon::mode) is reached through rightpass-protocol; M8 safe file writes likewise.
-rightkit-daemon = "=0.9.10"
+rightkit-daemon = "=0.9.11"
 rightkit-fs = { version = "=0.5.4", features = ["fs"] }
 # M16 crash reporting: the window host installs the process hook first thing.
 rightkit-crash = { version = "=0.4.5", default-features = false }
