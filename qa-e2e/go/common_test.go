@@ -1,35 +1,76 @@
-// RightPass's native journeys. Every journey drives the app through the owner door of its rightkit-control service
-// (ADR-0005): eyes (DOM, accessibility, screenshot) and hands (pointer, keys) only, no script and no private command.
-// State the window cannot show is read from the app's data folder, which the snapshot covers and restores.
+// RightPass's native journeys, in two kinds.
+//
+// J-002 and J-003 drive the installed, signed app through the owner door of its rightkit-control service, on the owner's
+// real data under a snapshot and restore (rightkit qa/go/owner): packaging matters in them.
+//
+// J-004, J-005, P46 and J-006 are about the dev entry, rightpass-dev, through `right-ctl qa` (rightkit qa/go/rightctl).
+// Each journey names a new data folder for it (RIGHTPASS_DEV_RUN), and before anything is typed its engine must report
+// the tester identity and that folder, apart from the owner's. Around the session a journey holds the run lock the owner
+// door takes and a snapshot of the owner's data, and afterwards it shows that no tester process is left and that the
+// owner's data did not change. They only look and act as a person would: DOM, accessibility, screenshot, pointer and
+// keys, no script and no private command.
+//
+// The test binary runs without a timeout (-test.timeout=0), or not at all: a killed binary closes no session and restores
+// nothing, the clipboard included, and `go test` kills after ten minutes by default.
+//
+// The test operator sets RIGHTPASS_QA_DEV_UI_BINARY (rightpass-dev), RIGHTPASS_QA_RIGHT_CTL (right-ctl) and, to keep the
+// screenshots, RIGHTPASS_QA_EVIDENCE (a folder).
 package journeys
 
 import (
+	"encoding/json"
+	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/bogusyogi/rightkit/qa/go/appdriver"
 	"github.com/bogusyogi/rightkit/qa/go/disposable"
+	"github.com/bogusyogi/rightkit/qa/go/legalgate"
 	"github.com/bogusyogi/rightkit/qa/go/owner"
+	"github.com/bogusyogi/rightkit/qa/go/rightctl"
 	"github.com/bogusyogi/rightkit/qa/go/vaultscreen"
 )
 
+// TestMain refuses a test timeout before anything is touched.
+func TestMain(m *testing.M) {
+	flag.Parse()
+	if timeout := flag.Lookup("test.timeout"); timeout == nil || timeout.Value.String() != "0s" {
+		fmt.Fprintln(os.Stderr, "BLOCKED: run these journeys with -test.timeout=0 (go test -timeout=0). A test binary "+
+			"killed by its timeout closes no session and restores neither the owner's data nor the clipboard. "+
+			"Nothing was touched.")
+		os.Exit(1)
+	}
+	os.Exit(m.Run())
+}
+
 const (
 	ui = 30 * time.Second
-	// appID is the app id the owner door reports (rightkit_control::builder("rightpass")).
+	// appID is the app id the control service reports (rightkit_control::builder("rightpass")).
 	appID = "rightpass"
 	root  = "#root"
 	// dataDir is the folder under the app's data folder that holds its private data.
 	dataDir = "data"
+	// runLock is the lock every native journey of this app holds, one at a time on this machine.
+	runLock = "rightpass-native-e2e.lock"
 )
 
-var legal = appdriver.LegalGate{
-	Gate:        `[data-testid="onboarding-legal"]`,
-	Agree:       `[data-testid="onboarding-legal"] .rk-legal-gate__agree`,
-	Eligibility: `input[name="rk-legal-gate-eligibility"][value="individual"]`,
-	Checkbox:    `.rk-legal-gate__checkbox-row input`,
+const (
+	legalScreen = `[data-testid="onboarding-legal"]`
+	legalAgree  = `[data-testid="onboarding-legal"] .rk-legal-gate__agree`
+)
+
+var legal = legalgate.Gate{
+	Screen: legalScreen,
+	// The eligibility choice, then the agreement box.
+	Boxes: []string{
+		`input[name="rk-legal-gate-eligibility"][value="individual"]`,
+		`.rk-legal-gate__checkbox-row input`,
+	},
+	Agree: legalAgree,
 }
 
 const (
@@ -41,10 +82,14 @@ const (
 
 const (
 	unlockPassword = `[data-testid="unlock-password"]`
+	unlockConfirm  = `[data-testid="unlock-confirm"]`
 	unlockSubmit   = `[data-testid="unlock-submit"]`
 	unlockError    = `[data-testid="unlock-error"]`
-	vaultSearch    = `[data-testid="vault-search"]`
-	itemRow        = `[data-testid="item-row"]`
+	// The lock button is always drawn; it is enabled only while the vault is open.
+	lockButton  = `[data-testid="lock"]`
+	lockEnabled = `[data-testid="lock"]:not([disabled])`
+	vaultSearch = `[data-testid="vault-search"]`
+	itemRow     = `[data-testid="item-row"]`
 	// The sidebar buttons carry the destination's id in data-nav-id.
 	navAll = `button[data-nav-id="all"]`
 	// itemCount is the item count of the main view, as the window words it.
@@ -56,11 +101,11 @@ const canaryPrefix = "rpqa"
 
 var vault = vaultscreen.Screen{
 	UnlockPassword:        unlockPassword,
-	UnlockConfirm:         `[data-testid="unlock-confirm"]`,
+	UnlockConfirm:         unlockConfirm,
 	UnlockSubmit:          unlockSubmit,
 	RecoveryKey:           `[data-testid="secret-key"]`,
 	RecoveryDone:          `[data-testid="kit-done"]`,
-	Lock:                  `[data-testid="lock"]`,
+	Lock:                  lockButton,
 	NewItem:               `[data-testid="new-item"]`,
 	ItemForm:              `[data-testid="item-form"]`,
 	ItemTemplate:          `[data-testid="item-template"]`,
@@ -115,52 +160,14 @@ func qaConfig(t testing.TB) owner.QaConfig {
 	return config
 }
 
-// journey runs one scenario on the owner's real data under a snapshot, one at a time on this machine. A skipped
-// scenario fails the test.
-func journey(t *testing.T, name string, body func(t *testing.T, sc *owner.Scenario)) {
-	t.Helper()
-	platform := "platform:windows"
-	if runtime.GOOS == "darwin" {
-		platform = "platform:darwin"
-	}
-	config := owner.NewLiveAppConfig(appID, repoRoot(t), "", "", appID)
-	config.LockPath = filepath.Join(os.TempDir(), "rightpass-native-e2e.lock")
-	config.LockTimeout = 60 * time.Minute
-	harness := owner.TestHarness(t, config, "rightpass-qa-")
-	harness.RunScenario(t, name, "fast", []string{platform}, func(sc *owner.Scenario) {
-		body(t, sc)
-	}).RequireRan(t)
-}
-
-// dataFile is the text of a file in the app's data root; present is false when it does not exist.
-func dataFile(t testing.TB, name string) (string, bool, error) {
-	t.Helper()
-	return qaConfig(t).ReadRealDataFile(dataDir, name)
-}
-
-// launchApp is the installed app, hidden and muted, ready once #root has content. The caller defers QuitIfRunning.
-func launchApp(t testing.TB, sc *owner.Scenario) *appdriver.Driver {
-	t.Helper()
-	config := qaConfig(t)
-	binary, err := owner.InstalledBinary(config)
-	must(t, "launch the app: resolve the installed app", err)
-	spec := owner.LaunchFromConfig(config, binary, sc.Scratch("run")).
-		WithHidden(true).
-		WithMute(true).
-		WithFreshStart(false).
-		WithReady(owner.Css("#root *"))
-	app, err := appdriver.Launch(spec, sc.Tracker(), owner.DefaultGuards(), ui)
-	must(t, "launch the app", err)
-	return app.PageTextInErrors()
-}
-
 const (
-	// dataRootEnv names the data folder. Only the tester build reads it; the installed app ignores it and would use the
-	// owner's real data, so the installed app is never driven with a disposable target.
-	dataRootEnv = "RIGHTKIT_QA_DATA_ROOT"
-	// devIdentity is the identity the tester build reports. A disposable engine must report it before any vault is written.
-	devIdentity    = "rightpass-dev"
+	// devIdentity is the identity the dev entry's engine reports, and the name of the tester's folder.
+	devIdentity = "rightpass-dev"
+	// runEnv names one run's data folder to the dev entry (crates/dev RUN_ENV).
+	runEnv         = "RIGHTPASS_DEV_RUN"
 	devUIBinaryEnv = "RIGHTPASS_QA_DEV_UI_BINARY"
+	rightCtlEnv    = "RIGHTPASS_QA_RIGHT_CTL"
+	evidenceEnv    = "RIGHTPASS_QA_EVIDENCE"
 	doctorTimeout  = 60 * time.Second
 )
 
@@ -187,49 +194,184 @@ func devEngine(t testing.TB) string {
 	return engine
 }
 
-func dataRoot(t testing.TB) string {
+func realDataRoot(t testing.TB) string {
 	t.Helper()
 	found, err := qaConfig(t).RealDataDir(dataDir)
-	must(t, "resolve the app's data folder", err)
+	must(t, "resolve the installed app's data folder", err)
 	return found
 }
 
-func proofFor(t testing.TB, envKey string) disposable.IdentityProof {
+// newRun names a new data folder to the dev entry and returns the name. Every process the test starts inherits it, so a
+// close and a second open stay on the same folder.
+func newRun(t *testing.T) string {
 	t.Helper()
-	return disposable.IdentityProof{
-		EnvKey:       envKey,
+	run := fmt.Sprintf("run-%x-%d", time.Now().UnixNano(), os.Getpid())
+	t.Setenv(runEnv, run)
+	return run
+}
+
+func testerProof(t testing.TB, run string) disposable.TesterProof {
+	t.Helper()
+	return disposable.TesterProof{
 		Identity:     devIdentity,
+		Folder:       run,
 		DoctorArgs:   doctor,
-		RealDataRoot: dataRoot(t),
+		RealDataRoot: realDataRoot(t),
 		Timeout:      doctorTimeout,
 	}
 }
 
-// openFresh is a new disposable folder under the run's scratch, proved before it is returned.
-func openFresh(t testing.TB, sc *owner.Scenario, label string) *disposable.Disposable {
+// proveFolder is the data folder the tester engine serves for this run: `<tester root>/<run>/data`.
+func proveFolder(t testing.TB, exe, run string) string {
 	t.Helper()
-	engine := devEngine(t)
-	target, err := disposable.Create(sc.Scratch("disposable"), label)
-	must(t, "create the disposable folder", err)
-	must(t, "prove the disposable folder", disposable.Prove(t, engine, target, proofFor(t, dataRootEnv)))
-	return target
+	data, err := disposable.ProveTester(t, exe, testerProof(t, run))
+	must(t, "prove the tester build", err)
+	if filepath.Base(filepath.Dir(filepath.Dir(data))) != devIdentity {
+		t.Fatalf("BLOCKED: the run's data folder %s is not under the tester's own folder; nothing was typed", data)
+	}
+	return data
 }
 
-// launchDevApp is the tester build, hidden and muted, on target's folder. Nothing is typed before the folder is proved.
-// Page text is kept out of errors: a wait that fails while a secret is on screen must not print it. The caller defers
-// QuitIfRunning.
-func launchDevApp(t testing.TB, sc *owner.Scenario, target *disposable.Disposable) *appdriver.Driver {
+// guard holds, around a tester session: the run lock, a snapshot of the owner's data, and after the session closed the
+// checks that no tester process is left and that the owner's data did not change. It is called before the session opens,
+// so its cleanups run after the close: the checks, then the restore, then the lock's release. The close itself fails on a
+// process the app started that is still running; the check by name here also sees the engine of an app that crashed
+// before the close, which the close cannot.
+func guard(t testing.TB, journey, exe string) {
 	t.Helper()
+	lock, err := owner.AcquireRunLock(filepath.Join(os.TempDir(), runLock), appID+":"+journey, owner.LockOptions{
+		Timeout: 60 * time.Minute, Stale: owner.DefaultLockOptions().Stale, Poll: owner.DefaultLockOptions().Poll})
+	must(t, "take the run lock", err)
+	t.Cleanup(lock.Release)
+
+	name := []string{filepath.Base(exe)}
+	left, err := owner.RunningProcesses(name)
+	must(t, "list the processes", err)
+	if len(left) > 0 {
+		t.Fatalf("BLOCKED: the tester build is already running (%s); quit it first", strings.Join(left, ", "))
+	}
+
 	config := qaConfig(t)
-	spec := owner.NewOwnerLaunch(appID, devUIBinary(t), sc.Scratch("run"))
-	spec.ProductDirs = config.InstalledProductDirs()
-	spec = spec.
-		WithHidden(true).
-		WithMute(true).
-		WithFreshStart(false).
-		WithReady(owner.Css("#root *")).
-		WithEnv(target.Env(dataRootEnv), nil)
-	app, err := appdriver.Launch(spec, sc.Tracker(), owner.DefaultGuards(), ui)
-	must(t, "launch the app", err)
-	return app
+	snapshot, err := config.RequireSnapshot()
+	must(t, "read [snapshot]", err)
+	armed, err := owner.ArmSnapshot(appID, snapshot, "")
+	must(t, "snapshot the owner's data", err)
+	t.Cleanup(func() {
+		if _, err := armed.Restore(); err != nil {
+			t.Errorf("restore the owner's data (marker %s is kept for the next run): %v", armed.MarkerPath(), err)
+		}
+	})
+
+	before, err := config.ReadDataState()
+	must(t, "read the owner's data before the session", err)
+	t.Cleanup(func() {
+		err := vaultscreen.WaitUntil("no process of the tester build", 10*time.Second, func() (bool, error) {
+			left, err := owner.RunningProcesses(name)
+			if err == nil && len(left) > 0 {
+				err = fmt.Errorf("still running: %s", strings.Join(left, ", "))
+			}
+			return err == nil, err
+		})
+		if err != nil {
+			t.Errorf("after the close: %v", err)
+		}
+		after, err := config.ReadDataState()
+		if err != nil {
+			t.Errorf("read the owner's data after the session: %v", err)
+			return
+		}
+		if changed := before.Changed(after); len(changed) > 0 {
+			t.Errorf("the owner's data changed during the journey:\n%s", strings.Join(changed, "\n"))
+		}
+	})
+}
+
+// tester is the dev entry, proved: its executable and the data folder its engine serves.
+type tester struct {
+	exe    string
+	data   string
+	config rightctl.Config
+}
+
+// startTester runs before any session opens: the guards, a new data folder and the proof of it, so nothing is typed
+// before the identity and the folder are known.
+func startTester(t *testing.T, journey string) tester {
+	t.Helper()
+	exe := devEngine(t)
+	rightCtl := os.Getenv(rightCtlEnv)
+	if rightCtl == "" {
+		t.Fatalf("BLOCKED: set %s to the right-ctl executable", rightCtlEnv)
+	}
+	guard(t, journey, exe)
+	data := proveFolder(t, exe, newRun(t))
+	evidence := os.Getenv(evidenceEnv)
+	if evidence == "" {
+		var err error
+		evidence, err = os.MkdirTemp("", "rightpass-qa-evidence-")
+		must(t, "create the evidence folder", err)
+		t.Logf("screenshots: %s", evidence)
+	}
+	return tester{exe: exe, data: data, config: rightctl.Config{App: appID, RightCtl: rightCtl, AppExe: exe, EvidenceRoot: evidence}}
+}
+
+// open is a hidden session on the dev entry, its window answering for this app and showing text.
+func (d tester) open(t testing.TB, journey string) *rightctl.Session {
+	t.Helper()
+	s := rightctl.Open(t, d.config, journey)
+	healthy(t, s)
+	s.WaitFor(map[string]any{"selector": root, "state": "text", "nonEmpty": true}, ui)
+	return s
+}
+
+// healthy is the control service answering in an owner session, for this app.
+func healthy(t testing.TB, s *rightctl.Session) {
+	t.Helper()
+	answer, err := s.Do("health", nil)
+	must(t, "the control service reports health", err)
+	var health struct {
+		App          string `json:"app"`
+		OwnerSession bool   `json:"ownerSession"`
+	}
+	must(t, "read the health answer", json.Unmarshal(answer, &health))
+	if !health.OwnerSession {
+		t.Fatal("the control service did not report an owner session")
+	}
+	if health.App != appID {
+		t.Fatalf("the control service answers for `%s`, not `%s`", health.App, appID)
+	}
+}
+
+// passGate accepts the first-run agreement when the folder has none, once the gate or the vault is on the page.
+func passGate(t testing.TB, s *rightctl.Session) {
+	t.Helper()
+	s.WaitFor(map[string]any{
+		"anyOf": []map[string]any{{"selector": legalAgree}, {"selector": unlockPassword}, {"selector": lockEnabled}},
+		"state": "present",
+	}, ui)
+	t.Logf("first-run agreement shown: %t", legalgate.AcceptIfShown(t, s, legal, setupFinish, ui))
+}
+
+// emptyVault ends a journey that creates a vault unless the window offers to create one. Nothing here removes a vault.
+func (d tester) emptyVault(t testing.TB, s *rightctl.Session) {
+	t.Helper()
+	// The create form and a locked vault both show the password field; an open vault enables the lock button.
+	s.WaitFor(map[string]any{
+		"anyOf": []map[string]any{{"selector": unlockPassword}, {"selector": lockEnabled}},
+		"state": "present",
+	}, ui)
+	offered, err := vaultscreen.Count(s, unlockConfirm)
+	must(t, "read the vault's form", err)
+	if offered == 0 {
+		t.Fatalf("BLOCKED: the run's new data folder %s already holds a vault", d.data)
+	}
+}
+
+// closed closes the session, which stops the app, and ends the journey if the close or its restore failed.
+func closed(t testing.TB, s *rightctl.Session) {
+	t.Helper()
+	// Close reports its own failures on the test.
+	s.Close()
+	if t.Failed() {
+		t.FailNow()
+	}
 }
