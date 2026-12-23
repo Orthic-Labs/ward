@@ -35,7 +35,7 @@ physical-device and OEM tests."
 * **No resident state.** Each native call opens the vault file, unlocks it with the root key it was handed, works, persists
   what changed, and drops everything. There is no unlocked singleton, no key cache and no handle across the boundary.
 * **Auth per use.** The root key is wrapped by an AES-GCM key in the Android Keystore that needs a strong biometric for
-  every use (`DeviceUnlockKey`). A get request therefore prompts twice (once to list, once to sign); see "Decisions".
+  every use (RightKit's `DeviceUnlockKey`, configured in `RightPassDeviceUnlock.kt`). A get request therefore prompts twice (once to list, once to sign); see "Decisions".
 * **No accessibility service** is declared or used (gate A6). `verifyNoAccessibilityService` in `app/build.gradle.kts`
   fails the build if the manifest ever declares one.
 
@@ -49,9 +49,9 @@ physical-device and OEM tests."
 | `app/src/main/res/xml/provider.xml` | Provider capabilities: `androidx.credentials.TYPE_PUBLIC_KEY_CREDENTIAL`, `android.credentials.TYPE_PASSWORD_CREDENTIAL`. |
 | `app/src/main/res/xml/{backup_rules,data_extraction_rules}.xml` | Keeps the device-unlock blob and the Keystore-backed store out of backup and device transfer. |
 | `app/src/main/assets/privileged_browsers.json` | **Placeholder** (`{"apps": []}`) for the privileged-browser allowlist. Fetch before a release (below). |
-| `app/src/main/kotlin/.../provider/` | `RightPassCredentialProviderService`, `UnlockActivity`, `GetCredentialActivity`, `CreateCredentialActivity`, `CallerPreparation`. |
-| `app/src/main/kotlin/.../autofill/` | `RightPassAutofillService`, `FormParser`, `AutofillAuthActivity`, `SaveLoginActivity`, `PendingSave`. |
-| `app/src/main/kotlin/.../` | `RightPassApplication`, `MainActivity` (the launcher: enrol, unlock, lock, re-enrol, searchable list), `ItemIndex` (list rows and search, no Android types), `NativeVault` (the JNI object), `CallerFacts`, `AssetLinks` (and `PrivilegedAllowlist`), `DeviceUnlockKey`, `PromptActivity`. |
+| `app/src/main/kotlin/.../provider/` | `RightPassCredentialProviderService`, `UnlockActivity`, `GetCredentialActivity`, `CreateCredentialActivity`, `RightPassCaller` (this app's facts and engine calls for the caller check). |
+| `app/src/main/kotlin/.../autofill/` | `RightPassAutofillService`, `AutofillAuthActivity`, `SaveLoginActivity`. |
+| `app/src/main/kotlin/.../` | `RightPassApplication`, `MainActivity` (the launcher screen: views and strings), `RightPassDeviceUnlock` (key alias, blob location, associated data), `PrivilegedAllowlist`, `NativeVault` (the JNI object), `CallerFacts`, `PromptActivity`. |
 | `../crates/android-ffi` | The Rust half. Library `rightpass_android_ffi`, a `cdylib` plus `rlib`. |
 
 ## Reuse of rightkit-android
@@ -60,13 +60,20 @@ The JNI context capture, the app-private paths and the Keystore bridge for `righ
 (capability `android-bridge`); this work order writes none of that. `RightPassApplication` calls
 `RightKit.init(this, libraryName = "rightpass_android_ffi")`; `crates/android-ffi` re-exports the bridge's
 `Java_com_orthiclabs_rightkit_android_RightKitNative_nativeInit` so the one `.so` carries both, and reads the files directory
-from `rightkit_android::handle()`. What `rightkit-android` does **not** give is an auth-per-use key (its Keystore key needs
-no user authentication so background callers never prompt), which is why `DeviceUnlockKey` is this app's own.
+from `rightkit_android::handle()`. The credentials Keystore key needs no user authentication (background callers never
+prompt), so the auth-per-use key is a separate class in the module's `unlock` package.
 
-Version note: the work order names `rightkit-android` 0.2.0 and `Cargo.toml` pins `=0.2.0`. The source tree at
-`D:\Claude\rightkit` is at 0.3.5. 0.2.0 takes `rightkit-credentials` 0.2.1, so the lockfile will carry a second copy next to
-the 0.5.12 the engine uses. Bumping is the integration owner's call; the surface used here (`handle`, `ContextHandle::paths`,
-`jni_entry`, `RightKit.init(libraryName)`) is the same in 0.2.0 and 0.3.5.
+The app also uses these Kotlin packages of the module (`com.orthiclabs.rightkit.android.*`):
+
+| Package | Used for |
+| --- | --- |
+| `autofill` | `FormParser` and `PendingSave`, in the Autofill service and the save confirmation. |
+| `items` | `ItemIndex`, `ListItem`, `RowKind`, for the searchable list. |
+| `provider` | `AssetLinks` and `CallerPreparation`, behind the Credential Manager activities. |
+| `unlock` | `DeviceUnlockKey` and `UnlockController`, for the biometric key and the launcher's lock state. |
+
+Version note: `crates/android-ffi/Cargo.toml` pins `rightkit-android` `=0.3.8`, the version whose Android module carries the
+four packages above.
 
 ## The JNI surface (`crates/android-ffi/src/jni_boundary.rs`)
 
@@ -159,7 +166,7 @@ the `rightkit-android` crate list the pins; they are the same pins used in `app/
 
 ### Pins that are guesses
 
-`androidx.credentials:credentials:1.5.0`, `androidx.biometric:biometric:1.1.0`, `androidx.appcompat:appcompat:1.7.0`, AGP
+`androidx.credentials:credentials:1.5.0`, `androidx.appcompat:appcompat:1.7.0`, AGP
 8.7.3, Kotlin 2.0.21, compileSdk and targetSdk 35, minSdk 28. The provider guide's current artifact version may be newer;
 bump it and re-read each `API NAME TO CONFIRM`. minSdk 28 is the floor of the rightkit-android module, not a choice made here.
 
@@ -190,8 +197,8 @@ bump it and re-read each `API NAME TO CONFIRM`. minSdk 28 is the floor of the ri
 
 ## Decisions and seams this order leaves open
 
-* **Enrolment of device unlock.** `MainActivity` (the launcher) takes the password and Secret Key, calls `nativeEnrol` for the
-  root key, and seals it with `DeviceUnlockKey.enroll`, wiping the key in both callbacks. The same screen serves re-enrolment
+* **Enrolment of device unlock.** `MainActivity` (the launcher) takes the password and Secret Key and calls `nativeEnrol` for the
+  root key; RightKit's `UnlockController` seals it with `DeviceUnlockKey.enroll` and wipes it in both callbacks. The same screen serves re-enrolment
   after `INVALIDATED` (a biometric change retires the blob). It works only where a vault file already exists at the app's
   vault path: vault creation is not in this app, so a fresh install refuses with "could not check those details".
   "Turn device unlock off" is not built. Until enrolment succeeds the services answer "not set up".
@@ -234,7 +241,7 @@ Needs a build: all of it. Specific risks, most likely first:
    returning `JObject`), read from the crate source, never compiled; and the `pub use` of the bridge's `nativeInit` keeping its
    symbol in this `.so` (rightkit-android's README lists the same doubt).
 3. The `rightkit-passkeys`, `rightkit-password-vault` and `rightkit-android` APIs as read from source, with the `root-key`
-   feature of the vault crate enabled together with `rightkit-android` 0.2.0's older `rightkit-credentials`.
+   feature of the vault crate enabled together with `rightkit-android`'s `rightkit-credentials`.
 4. Gradle: plugin pins, the dependency lock of the included module, and `-Prightkit.android.dir`.
 
 ## Test matrix

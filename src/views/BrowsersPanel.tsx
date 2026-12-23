@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Button, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { browsersCopy as T } from "../copy/browsers";
-import { browsers, type Browser } from "../lib/browsers";
+import type { Browser } from "@rightkit/vault-ui";
+import { browsers } from "../lib/clients";
 import { errorText } from "../lib/session";
 
 /** Connects the browser extension to this app, for each browser on this computer. Works while the vault is locked. */

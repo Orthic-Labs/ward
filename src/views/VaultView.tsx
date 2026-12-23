@@ -2,10 +2,9 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button, Checkbox, EmptyState, Input, Notice, PromptDialog, Select } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
-import { kindLabel } from "../lib/items";
-import { scopeFor, searchItems, SEARCH_LIMIT, SORT_KEYS, type SortKey } from "../lib/search";
+import { kindLabel, scopeFor, SEARCH_LIMIT, SORT_KEYS, type SortKey, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { KIND_NAMES, search, vault } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
-import { vault, type Collection, type ItemSummary } from "../lib/vault";
 import GeneratorDialog from "./GeneratorDialog";
 import ItemDetail from "./ItemDetail";
 import ItemForm from "./ItemForm";
@@ -58,7 +57,7 @@ export default function VaultView({ destination, items, collections, onChanged }
     setSearchError("");
     const timer = window.setTimeout(() => {
       void (async () => {
-        const found = await guard(() => searchItems({ text: query, sort, favoritesOnly, ...scopeFor(destination) }), () => setSearchError(L.failed));
+        const found = await guard(() => search.items({ text: query, sort, favoritesOnly, ...scopeFor(destination) }), () => setSearchError(L.failed));
         if (mine !== latest.current || found === undefined) return;
         setHits(found);
       })();
@@ -124,7 +123,10 @@ export default function VaultView({ destination, items, collections, onChanged }
   const first = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
   const last = Math.min(shown.length, Math.ceil((scrollTop + viewHeight) / ROW_H) + OVERSCAN);
   const windowed = shown.slice(first, last);
-  const capped = shown.length >= SEARCH_LIMIT;
+  // One Tab stop for the whole list: the selected row, or the first one in view when that is scrolled away.
+  const at = shown.findIndex((i) => i.id === current?.id);
+  const tabStop = at >= first && at < last ? at : Math.min(shown.length - 1, Math.ceil(scrollTop / ROW_H));
+  const capped = shown.length >= SEARCH_LIMIT && items.length > shown.length;
 
   return (
     <div className="grid h-full min-h-0 grid-cols-[minmax(260px,340px)_1fr]" data-testid="vault-view">
@@ -168,6 +170,7 @@ export default function VaultView({ destination, items, collections, onChanged }
                     type="button"
                     role="option"
                     aria-selected={item.id === current?.id}
+                    tabIndex={index === tabStop ? 0 : -1}
                     aria-posinset={index + 1}
                     aria-setsize={shown.length}
                     data-index={index}
@@ -180,7 +183,7 @@ export default function VaultView({ destination, items, collections, onChanged }
                     <span className="rp-glyph" aria-hidden="true">{item.title.slice(0, 1)}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{item.title}</span>
-                      <span className="rp-muted block truncate text-sm">{item.username ?? kindLabel(item.kind)}</span>
+                      <span className="rp-muted block truncate text-sm">{item.username ?? kindLabel(item.kind, KIND_NAMES)}</span>
                     </span>
                   </button>
                 );

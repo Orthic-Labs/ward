@@ -13,10 +13,12 @@ import android.service.autofill.SaveInfo
 import android.service.autofill.SaveRequest
 import android.view.autofill.AutofillId
 import android.widget.RemoteViews
+import com.orthiclabs.rightkit.android.autofill.FormParser
+import com.orthiclabs.rightkit.android.autofill.PendingSave
 import com.orthiclabs.rightpass.android.CallerFacts
-import com.orthiclabs.rightpass.android.DeviceUnlockKey
 import com.orthiclabs.rightpass.android.PrivilegedAllowlist
 import com.orthiclabs.rightpass.android.R
+import com.orthiclabs.rightpass.android.deviceUnlock
 
 /**
  * The Autofill service: passwords, for Android 8 to 13 and for apps that have not adopted Credential Manager.
@@ -46,7 +48,7 @@ class RightPassAutofillService : AutofillService() {
         val structure = request.fillContexts.lastOrNull()?.structure
         val form = structure?.let { FormParser.parse(it) }
         // Never fill RightPass into itself; and nothing to offer before the device is set up.
-        if (form == null || form.packageName == packageName || !DeviceUnlockKey(this).isEnrolled()) {
+        if (form == null || form.packageName == packageName || !deviceUnlock(this).isEnrolled()) {
             callback.onSuccess(null)
             return
         }

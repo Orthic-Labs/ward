@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Button, Field, FormStack, Input, Notice, Select, SectionTitle } from "@rightkit/react-shell/react";
 import { securityCopy } from "../copy/recovery";
-import { defaults } from "../lib/defaults";
+import { isLocked, type Collection, type VaultStatus } from "@rightkit/vault-ui";
+import { defaults, vault } from "../lib/clients";
 import { errorText, useVaultGuard } from "../lib/session";
-import { isLocked, vault, type Collection, type VaultStatus } from "../lib/vault";
 import EventsPanel from "./EventsPanel";
 import TravelPanel from "./TravelPanel";
 

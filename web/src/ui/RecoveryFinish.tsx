@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from "react";
+import { finishRecovery } from "@rightkit/vault-web";
 import { VAULT_WEB_COPY } from "../copy/vault-web";
 import { VaultCallError } from "../lib/vault-web";
 import { messageOf, useSession } from "./session";
 
 const T = VAULT_WEB_COPY.recovery;
-const MAX_FINISH_STEPS = 20;
 
 type Stage = "working" | "missing" | "newcode";
 
 /**
- * Finishes a recovery the unlocked vault holds. Repeats `recovery.finish` until it reports finished, stops at missing
- * keys, then shows the new code until the person says it is saved, and only then calls `recovery.saved`. The worker
- * returns the same code on every call until then, so this also resumes a recovery begun before a restart.
+ * Finishes a recovery the unlocked vault holds. Repeats `recovery.finish` until it reports finished (the package bounds the
+ * repeats), stops at missing keys, then shows the new code until the person says it is saved, and only then calls
+ * `recovery.saved`. The worker returns the same code on every call until then, so this also resumes a recovery begun
+ * before a restart.
  */
 export default function RecoveryFinish({ onSaved }: { onSaved: () => void }) {
   const { call } = useSession();
@@ -26,18 +27,16 @@ export default function RecoveryFinish({ onSaved }: { onSaved: () => void }) {
   const started = useRef(false);
 
   const finish = async (accept: boolean) => {
-    for (let step = 0; step < MAX_FINISH_STEPS; step++) {
-      const report = await call("recovery.finish", { acceptMissing: accept });
-      if (report.missingKeys > 0 && !accept) {
-        setMissingKeys(report.missingKeys);
-        setStage("missing");
-        return;
-      }
-      if (report.finished && report.newCode) {
-        setNewCode(report.newCode);
-        setStage("newcode");
-        return;
-      }
+    const outcome = await finishRecovery((skipMissing) => call("recovery.finish", { acceptMissing: skipMissing }), accept);
+    if (outcome.kind === "missing") {
+      setMissingKeys(outcome.missingKeys);
+      setStage("missing");
+      return;
+    }
+    if (outcome.kind === "newcode") {
+      setNewCode(outcome.newCode);
+      setStage("newcode");
+      return;
     }
     throw new VaultCallError("sync", T.finishing);
   };

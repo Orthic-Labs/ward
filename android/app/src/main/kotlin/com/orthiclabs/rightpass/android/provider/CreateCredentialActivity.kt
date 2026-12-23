@@ -12,14 +12,14 @@ import androidx.credentials.exceptions.CreateCredentialCancellationException
 import androidx.credentials.exceptions.CreateCredentialUnknownException
 import androidx.credentials.provider.CallingAppInfo
 import androidx.credentials.provider.PendingIntentHandler
+import com.orthiclabs.rightkit.android.unlock.UnlockFailure
 import com.orthiclabs.rightpass.android.CallerFacts
-import com.orthiclabs.rightpass.android.DeviceUnlockKey
 import com.orthiclabs.rightpass.android.NativeCall
 import com.orthiclabs.rightpass.android.NativeVault
 import com.orthiclabs.rightpass.android.PrivilegedAllowlist
 import com.orthiclabs.rightpass.android.PromptActivity
 import com.orthiclabs.rightpass.android.R
-import com.orthiclabs.rightpass.android.UnlockFailure
+import com.orthiclabs.rightpass.android.deviceUnlock
 
 /**
  * The activity behind the "Save to RightPass" create entry: a new passkey or a new password.
@@ -64,7 +64,7 @@ internal class CreateCredentialActivity : PromptActivity() {
         clientDataHash: ByteArray?,
     ) {
         background {
-            val callerJson = CallerPreparation.prepare(
+            val callerJson = RightPassCaller.prepare(
                 appInfo, allowlist, NativeVault.PURPOSE_CREATE, requestJson, clientDataHash,
             )
             foreground {
@@ -117,7 +117,7 @@ internal class CreateCredentialActivity : PromptActivity() {
     }
 
     private fun unlock(title: Int, onKey: (ByteArray) -> Unit) {
-        DeviceUnlockKey(this).unlock(
+        deviceUnlock(this).unlock(
             activity = this,
             title = getString(title),
             subtitle = null,

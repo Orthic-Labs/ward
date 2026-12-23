@@ -4,6 +4,7 @@
 /* RightPass brand on the RightKit shell: celadon actions, ink text. Unlayered so it wins over the shell defaults. */
 :root {
   color-scheme: light dark;
+  scrollbar-color: var(--rk-scrollbar-thumb) transparent;
   --rk-brand: #2F6B57;
   --rk-brand-dark: #8FB9A8;
   --rp-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;

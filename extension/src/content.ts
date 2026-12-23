@@ -17,18 +17,15 @@
   const formActionGetter = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "action")?.get;
   if (!inputValueSetter || !formActionGetter) return;
 
-  // Where the form would send its fields. A submit button may name a target of its own (`formaction`): one on another
-  // origin is reported in place of the form's, so the core refuses the form.
+  // Where the form would send its fields. The page's facts go to the core, which decides: a submit button may name a
+  // target of its own (`formaction`), and one on another origin is reported in place of the form's, so the core refuses it.
   const submitTarget = (form: HTMLFormElement): string => {
-    const action = String(formActionGetter.call(form));
-    for (const el of Array.from(document.querySelectorAll<HTMLButtonElement | HTMLInputElement>("button[formaction], input[formaction]"))) {
-      if (el.form !== form || (el.type !== "submit" && el.type !== "image")) continue;
-      if (originOf(el.formAction) !== originOf(action)) return el.formAction;
-    }
-    return action;
-  };
-  const originOf = (url: string): string => {
-    try { return new URL(url).origin; } catch { return ""; }
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement | HTMLInputElement>("button, input")).map((el) => ({
+      inForm: el.form === form,
+      type: el.type,
+      formAction: el.hasAttribute("formaction") ? el.formAction : null,
+    }));
+    return pageRules.submitTargetOf(String(formActionGetter.call(form)), buttons);
   };
 
   const MAX_FIELDS = 300;
@@ -78,16 +75,29 @@
 
   // ---- what is visible and writable -----------------------------------------------------------------------------
 
-  // Visible to a person: shown, opaque, and the topmost thing at its centre (no overlay or transparent trap field). The
-  // size of a fill target is the core's rule (MIN_FILL_SIDE, reported as the box), not this file's. Hidden fields are
-  // never read as usable and never written.
-  function shown(el: HTMLInputElement): boolean {
-    if (el.type === "hidden" || el.getAttribute("aria-hidden") === "true") return false;
-    const style = getComputedStyle(el);
-    if (style.display === "none" || style.visibility !== "visible" || parseFloat(style.opacity) < 0.1) return false;
+  // What is topmost at the centre of a field, named as the core's HitKind. The browser reports the facts; the core
+  // decides whether a person sees the field. The size of a fill target is the core's rule (MIN_FILL_SIDE, reported as the
+  // box), not this file's. Hidden fields are never read as usable and never written.
+  function hitAtCentre(el: HTMLInputElement): "self" | "inside" | "label" | "other" | "none" {
     const box = el.getBoundingClientRect();
     const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-    return hit === el || (hit !== null && el.contains(hit)) || (hit !== null && hit.closest("label")?.control === el);
+    if (hit === null) return "none";
+    if (hit === el) return "self";
+    if (el.contains(hit)) return "inside";
+    if (hit.closest("label")?.control === el) return "label";
+    return "other";
+  }
+
+  function shown(el: HTMLInputElement): boolean {
+    const style = getComputedStyle(el);
+    return pageRules.visibleToPerson({
+      inputType: el.type,
+      ariaHidden: el.getAttribute("aria-hidden") === "true",
+      display: style.display,
+      visibility: style.visibility,
+      opacity: style.opacity,
+      hit: hitAtCentre(el),
+    });
   }
 
   function usable(el: HTMLInputElement): boolean {
@@ -300,9 +310,10 @@
       const form = event.target;
       const passwords = Array.from(form.querySelectorAll<HTMLInputElement>('input[type="password"]')).filter((el) => el.value && usable(el));
       const values = passwords.map((el) => el.value);
-      // One password (sign in), or two equal ones (sign up with confirmation). Anything else is not a capture.
+      // The core decides whether these are a capture: one password (sign in), or two equal ones (sign up with confirmation).
+      const captured = pageRules.capturedPassword(values);
       const first = passwords[0];
-      if (first === undefined || values.length > 2 || new Set(values).size !== 1) return;
+      if (captured === null || first === undefined) return;
       // The submitted form as the core reads it. The background chooses the user name from this description and keeps only
       // the one text value the core names; the other typed values are dropped with the message.
       const scoped = Array.from(form.querySelectorAll("input")).filter((el) => !SKIPPED_INPUT_TYPES.includes(el.type)).slice(0, MAX_FIELDS);
@@ -313,7 +324,7 @@
       api.runtime
         .sendMessage({
           type: "rp:captured",
-          password: first.value,
+          password: captured,
           passwordKey: handleOf(first),
           viewport: { width: window.innerWidth, height: window.innerHeight },
           fields: scoped.map((el) => fieldReport(el)),

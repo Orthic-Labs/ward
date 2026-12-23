@@ -4,8 +4,8 @@
 //! * M10 settings: one `rightkit_app_settings` document under the data root, behind the
 //!   `rightkit_settings_*` commands that `@rightkit/settings-ui/shell-adapter` and `@rightkit/onboarding` call.
 //! * M14 legal acceptance: the native legal receipt (`rightkit_legal_receipt_*`). The renderer declares what the
-//!   gate showed; the service compares it with the manifest compiled in here (`legal/legal-manifest.json` and the
-//!   generated `src/generated/legal-contract.json`), stamps the time itself and stores the receipt.
+//!   gate showed; the service compares it with the manifest compiled in here (`legal/legal-manifest.json`),
+//!   stamps the time itself and stores the receipt.
 //! * M12/M13 licence: `rightkit_license::LicenseClient` behind the `rightkit_license_*` commands
 //!   (`@rightkit/license`). Until the app registers its appKey, licence host and public key ([`LICENSE`]), the client
 //!   is `LicenseSetup::Disabled`: `status` answers `mode: disabled`, nothing touches the network, and the app runs.
@@ -20,14 +20,11 @@ use std::sync::Arc;
 use rightkit_app_settings::Document;
 use rightkit_credentials::Store;
 use rightkit_device::{credentials::CredentialStore, DeviceService};
-use rightkit_license::{
-    DeviceIdError, DeviceIdSource, LicenseClient, LicenseClientConfig, LicenseSetup,
-};
+use rightkit_license::{LicenseClient, LicenseClientConfig, LicenseSetup};
 use rightkit_tauri_shell::host::{
-    DeclaredDocument, DocumentReceiptStore, HostServices, LegalManifest, LegalReceiptService,
-    ServiceTrust, SettingsBridge, SettingsHostService, StaticSchema,
+    DocumentReceiptStore, HostServices, LegalManifest, LegalReceiptService, ServiceTrust,
+    SettingsBridge, SettingsHostService, StaticSchema,
 };
-use serde_json::Value;
 
 /// The only window the template has (`tauri.conf.json`); every host service trusts it and nothing else.
 pub const TRUSTED_WINDOWS: [&str; 1] = ["main"];
@@ -53,43 +50,13 @@ pub struct LicenseRegistration {
 /// `None` until the app is registered: licensing is then disabled (no network, `mode: disabled`) and the app runs.
 pub const LICENSE: Option<LicenseRegistration> = None;
 
-/// The generated legal inputs, compiled in: the manifest `legal-snapshot` writes and the acceptance contract the
-/// release legal contract checks. The renderer imports the same two files.
+/// The manifest `legal-snapshot` writes, compiled in. The renderer imports the same file.
 const LEGAL_MANIFEST_JSON: &str = include_str!("../../legal/legal-manifest.json");
-const LEGAL_CONTRACT_JSON: &str = include_str!("../../src/generated/legal-contract.json");
 
-/// The manifest the receipt service compares a declaration with: the contract's acceptance version and material
-/// digest, and every document as `@rightkit/legal`'s `acceptanceDeclaration` lists it (id, role, version, sha256,
-/// treatment, material; no title or URL).
+/// The manifest the receipt service compares a declaration with, read by RightKit. A test below checks that the
+/// generated contract names the same acceptance version and material digest.
 pub fn legal_manifest() -> Result<LegalManifest, String> {
-    let manifest: Value = serde_json::from_str(LEGAL_MANIFEST_JSON).map_err(|e| e.to_string())?;
-    let contract: Value = serde_json::from_str(LEGAL_CONTRACT_JSON).map_err(|e| e.to_string())?;
-    let text = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).map(str::to_owned);
-    let version =
-        text(&contract, "acceptanceVersion").ok_or("legal contract has no acceptanceVersion")?;
-    if text(&manifest, "acceptanceVersion").as_deref() != Some(version.as_str()) {
-        return Err(
-            "legal manifest and contract disagree on the acceptance version; run legal-snapshot"
-                .into(),
-        );
-    }
-    let digest = text(&contract, "materialSha256").ok_or("legal contract has no materialSha256")?;
-    let documents = manifest
-        .get("documents")
-        .and_then(Value::as_array)
-        .ok_or("legal manifest has no documents")?
-        .iter()
-        .map(|d| DeclaredDocument {
-            id: text(d, "id"),
-            role: text(d, "role"),
-            version: text(d, "version"),
-            sha256: text(d, "sha256"),
-            treatment: text(d, "treatment"),
-            material: d.get("material").and_then(Value::as_bool),
-            ..DeclaredDocument::default()
-        })
-        .collect();
-    LegalManifest::new(version, digest, documents).map_err(|e| e.to_string())
+    LegalManifest::from_browser_manifest_json(LEGAL_MANIFEST_JSON).map_err(|e| e.to_string())
 }
 
 /// The settings bridge over `<data root>/settings.json`.
@@ -110,20 +77,6 @@ pub fn legal_service(data_root: &Path) -> Result<LegalReceiptService, String> {
         legal_manifest()?,
         DocumentReceiptStore::new(document),
     ))
-}
-
-/// The device identity, as the licence client binds activations to it.
-pub struct DeviceIds(pub Arc<DeviceService<CredentialStore>>);
-
-impl DeviceIdSource for DeviceIds {
-    fn device_id(&self) -> Result<String, DeviceIdError> {
-        self.0.get_or_create().map_err(|_| DeviceIdError)
-    }
-
-    fn device_id_hash(&self) -> Result<String, DeviceIdError> {
-        self.device_id()
-            .map(|id| rightkit_device::device_id_hash(&id))
-    }
 }
 
 /// Disabled without a registration; otherwise a client over the app's credential store and its private
@@ -154,7 +107,7 @@ pub fn license_client(
     setup: LicenseSetup,
     device: Arc<DeviceService<CredentialStore>>,
 ) -> Result<LicenseClient, String> {
-    LicenseClient::new(setup, Arc::new(DeviceIds(device))).map_err(|e| e.to_string())
+    LicenseClient::new(setup, device).map_err(|e| e.to_string())
 }
 
 /// The app's HTTP client (M17): first-party to the licence host, HTTPS only, with the shared timeouts, bounded
@@ -179,4 +132,20 @@ pub fn host_services(data_root: &Path, license: LicenseClient) -> Result<HostSer
         .logs(trust())
         .build()
         .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_generated_contract_names_the_bundled_manifest() -> Result<(), String> {
+        let contract: serde_json::Value =
+            serde_json::from_str(include_str!("../../src/generated/legal-contract.json"))
+                .map_err(|e| e.to_string())?;
+        let manifest = legal_manifest()?;
+        assert_eq!(contract["acceptanceVersion"], manifest.version());
+        assert_eq!(contract["materialSha256"], manifest.documents_hash());
+        Ok(())
+    }
 }

@@ -9,11 +9,8 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
-use rightkit_daemon::{
-    Client, ClientConfig, ConnectError, HostExpectation, ServiceError, ERROR_CONNECTION_CLOSED,
-    ERROR_FORBIDDEN, ERROR_NOT_ALLOWED, ERROR_UNAUTHENTICATED, ERROR_UNAVAILABLE,
-};
-use rightkit_passkeys::plugin::engine::{Engine, EngineFailure, Methods};
+use rightkit_daemon::{Client, ClientConfig, ConnectError, HostExpectation};
+use rightkit_passkeys::plugin::engine::{classify, Engine, EngineFailure, Methods};
 use rightpass_protocol::{
     PASSKEY_APP, PASSKEY_METHODS, PASSKEY_METHOD_CREATE, PASSKEY_METHOD_GET, PASSKEY_METHOD_LIST,
     PASSKEY_METHOD_STATUS,
@@ -32,21 +29,6 @@ const _: () = assert!(PASSKEY_METHODS.len() == 4);
 
 /// Bound on connecting and on each call.
 pub const CALL_DEADLINE: Duration = Duration::from_secs(30);
-
-pub fn classify(error: &ServiceError) -> EngineFailure {
-    match error.code.as_str() {
-        "locked" | "no_vault" => EngineFailure::Locked,
-        "credential_excluded" => EngineFailure::Excluded,
-        "no_credential" => EngineFailure::NoCredential,
-        "unsupported_algorithm" => EngineFailure::UnsupportedAlgorithm,
-        "denied" | ERROR_FORBIDDEN | ERROR_NOT_ALLOWED | ERROR_UNAUTHENTICATED => {
-            EngineFailure::Refused
-        }
-        "invalid" => EngineFailure::Invalid,
-        ERROR_UNAVAILABLE | ERROR_CONNECTION_CLOSED => EngineFailure::Unavailable,
-        _ => EngineFailure::Transport,
-    }
-}
 
 /// One verified `rightkit-daemon` connection to the engine, one call at a time, reconnected on demand.
 pub struct DaemonEngine {
@@ -96,13 +78,13 @@ impl Engine for DaemonEngine {
             *slot = None;
             match Client::connect_expecting(&self.config, &self.expect) {
                 Ok(client) => *slot = Some(client),
-                Err(ConnectError::Service(error)) => return Err(classify(&error)),
+                Err(ConnectError::Service(error)) => return Err(classify(&error.code)),
                 // Something answered and it was the wrong program: never reported as "unavailable".
                 Err(_) => return Err(EngineFailure::HostIdentity),
             }
         }
         match slot.as_ref() {
-            Some(client) => client.call(method, params).map_err(|e| classify(&e)),
+            Some(client) => client.call(method, params).map_err(|e| classify(&e.code)),
             None => Err(EngineFailure::Unavailable),
         }
     }

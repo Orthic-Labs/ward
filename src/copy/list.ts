@@ -1,7 +1,6 @@
 // Wording for the list plane: search, the trash, and the generator's passphrase, user name and kept values.
 // Plain words. The lead adds `LIST` to the copy in `src/copy.ts`.
-import type { GeneratedKind } from "../lib/generated";
-import type { SortKey } from "../lib/search";
+import type { GeneratedKind, SortKey } from "@rightkit/vault-ui";
 
 export const LIST = {
   /** Names for the kinds the engine returns that the TypeScript item kind list does not name. */
@@ -10,7 +9,7 @@ export const LIST = {
     searchLabel: "Search this list",
     sortLabel: "Sort by",
     sort: { relevance: "Best match", title: "Title", updated: "Recently updated", revision: "Most edited" } satisfies Record<SortKey, string>,
-    favorites: "Favorites only",
+    favorites: "Favourites only",
     count: (n: number) => (n === 1 ? "1 item" : `${n.toLocaleString()} items`),
     capped: "Showing the first 10,000 matches. Narrow the search to see the rest.",
     searching: "Searching…",

@@ -1,0 +1,14 @@
+{
+  "command": "vault.save",
+  "input": {
+    "collection": "COLLECTION",
+    "kind": "login",
+    "title": "Synthetic login",
+    "username": "tester@example.invalid",
+    "origins": ["https://login.example.invalid"],
+    "fields": {},
+    "secrets": { "password": "synthetic-value" }
+  },
+  "answer": { "kind": "login", "title": "Synthetic login", "username": "tester@example.invalid", "revision": 1 },
+  "refusedCode": "vault_io"
+}

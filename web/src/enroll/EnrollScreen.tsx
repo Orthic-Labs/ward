@@ -6,8 +6,7 @@ import UnlockScreen from "../ui/UnlockScreen";
 import { enrollClient } from "./client";
 import { E } from "./copy";
 import { enrollMessage } from "./messages";
-import type { EnrollStatus } from "./protocol";
-import { LIMITS } from "./types";
+import { ENROLL_LIMITS, type EnrollStatus } from "@rightkit/vault-web";
 
 type Mode = "choose" | "create" | "pair" | "recover";
 
@@ -73,7 +72,7 @@ function PairFlow({ onBack }: { onBack: () => void }) {
       if (polling.current) return;
       polling.current = true;
       enrollClient.call("pair_poll", {}).then(setStatus, (e: unknown) => setError(enrollMessage(e))).finally(() => { polling.current = false; });
-    }, LIMITS.pollMs);
+    }, ENROLL_LIMITS.pollMs);
     return () => window.clearInterval(timer);
   }, [step]);
 
@@ -88,7 +87,13 @@ function PairFlow({ onBack }: { onBack: () => void }) {
   const finish = (e: FormEvent) => {
     e.preventDefault();
     void guard(async () => {
-      await enrollClient.call("pair_finish", { password, secretKey });
+      try {
+        await enrollClient.call("pair_finish", { password, secretKey });
+      } catch (err) {
+        // The worker may have ended the session; read its step so the start-over screen shows.
+        await enrollClient.call("status", {}).then(setStatus, () => undefined);
+        throw err;
+      }
       await finishUnlock(password, secretKey);
       setPassword(""); setSecretKey("");
       enrollClient.stop();
@@ -146,7 +151,7 @@ function PairFlow({ onBack }: { onBack: () => void }) {
           </label>
           {error ? <p className="rp-notice" data-tone="bad" role="alert">{error}</p> : null}
           <div className="rp-row-plain">
-            <button className="rp-btn" data-variant="primary" type="submit" disabled={busy || typed.replace(/\D/g, "").length !== LIMITS.codeDigits}>{E.confirm}</button>
+            <button className="rp-btn" data-variant="primary" type="submit" disabled={busy || typed.replace(/\D/g, "").length !== ENROLL_LIMITS.codeDigits}>{E.confirm}</button>
             <button className="rp-btn" data-variant="ghost" type="button" onClick={cancel}>{E.cancel}</button>
           </div>
         </form>

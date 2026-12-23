@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import { Button, DescriptionList } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
-import { agents, type AgentPrincipal } from "../lib/agents";
+import { type AgentPrincipal, shownSecrets, type HotpCode, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { agents, records, runAction } from "../lib/clients";
 import { copySecret, copyText } from "../lib/clipboard";
-import { hotpNext, runAction, shownSecrets, type HotpCode } from "../lib/records";
-import { useVaultGuard } from "../lib/session";
-import type { Collection, ItemSummary } from "../lib/vault";
+import { errorText, useVaultGuard } from "../lib/session";
 import Attachments from "./Attachments";
 import ItemHistory from "./ItemHistory";
 import RecoveryCodes from "./RecoveryCodes";
@@ -84,7 +83,7 @@ function UsernameRow({ value }: { value: string }) {
         <div className="truncate" data-testid="item-username-text">{value}</div>
         {note ? <div className="rp-muted text-xs" role="status">{note}</div> : null}
       </div>
-      <Button variant="ghost" size="sm" data-testid="copy-username" onClick={() => void copyText(value).then(() => setNote(T.copied), (e) => setNote(e instanceof Error ? e.message : String(e)))}>{T.copy}</Button>
+      <Button variant="ghost" size="sm" data-testid="copy-username" onClick={() => void copyText(value).then(() => setNote(T.copied), (e) => setNote(errorText(e)))}>{T.copy}</Button>
     </div>
   );
 }
@@ -101,7 +100,7 @@ function HotpRow({ item, onChanged }: { item: ItemSummary; onChanged: () => void
   const shown = made && item.revision <= made.revision ? made : undefined;
 
   const next = () => runAction(guard, async () => {
-    const code = await hotpNext(item.id, item.revision);
+    const code = await records.hotp(item.id, item.revision);
     setMade(code);
     onChanged();
     return undefined;

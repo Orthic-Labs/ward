@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       '@rightkit/vault-extension-core':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
@@ -198,8 +198,8 @@ importers:
 
 packages:
 
-  '@rightkit/vault-extension-core@0.1.0':
-    resolution: {integrity: sha512-cQj6c13pgGYAHeMqgwmKP0bTOc9dHz/wnK7t1IRCyvj9GmsBGfqhbg93j8SLD9kDIfWAxw3wf17s5OTGGthVpg==}
+  '@rightkit/vault-extension-core@0.2.0':
+    resolution: {integrity: sha512-zZBa9Huj+rptdoAVLS3utTrcmYE3ZFd8CuFBgawRQ/y6gJdf2Z99HAOMGNpNAZeXurYcvoKm+WR8MPbmrdVNaQ==}
 
   '@types/node@24.19.4':
     resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
@@ -334,7 +334,7 @@ packages:
 
 snapshots:
 
-  '@rightkit/vault-extension-core@0.1.0': {}
+  '@rightkit/vault-extension-core@0.2.0': {}
 
   '@types/node@24.19.4':
     dependencies:

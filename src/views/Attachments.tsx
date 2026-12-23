@@ -2,10 +2,9 @@ import { useEffect, useState } from "react";
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { pickFile, pickSave } from "../lib/files";
-import { EngineError } from "../lib/engine";
-import { attachmentAdd, attachmentRemove, attachmentSave, attachments, runAction, type AttachmentInfo } from "../lib/records";
+import { EngineError, type AttachmentInfo, type ItemSummary } from "@rightkit/vault-ui";
+import { records, runAction } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
-import type { ItemSummary } from "../lib/vault";
 
 const T = DETAIL.attachments;
 
@@ -29,7 +28,7 @@ export default function Attachments({ item, onChanged }: { item: ItemSummary; on
 
   useEffect(() => {
     let live = true;
-    void guard(() => attachments(item.id), () => { if (live) setList("failed"); }).then((next) => {
+    void guard(() => records.attachments.list(item.id), () => { if (live) setList("failed"); }).then((next) => {
       if (live && next) setList(next);
     });
     return () => { live = false; };
@@ -38,7 +37,7 @@ export default function Attachments({ item, onChanged }: { item: ItemSummary; on
   const add = () => runAction(guard, async () => {
     const path = await pickFile();
     if (!path) return undefined;
-    await attachmentAdd(item.id, item.revision, path);
+    await records.attachments.add(item.id, item.revision, path);
     onChanged();
     return T.added;
   }, setNote);
@@ -47,7 +46,7 @@ export default function Attachments({ item, onChanged }: { item: ItemSummary; on
     const path = await pickSave();
     if (!path) return undefined;
     try {
-      await attachmentSave(item.id, file.id, path, false);
+      await records.attachments.save(item.id, file.id, path, false);
     } catch (e) {
       if (e instanceof EngineError && e.code === "already_exists") {
         setPending({ attachment: file.id, path });
@@ -60,7 +59,7 @@ export default function Attachments({ item, onChanged }: { item: ItemSummary; on
   }, setNote);
 
   const replace = (found: PendingReplace) => runAction(guard, async () => {
-    await attachmentSave(item.id, found.attachment, found.path, true);
+    await records.attachments.save(item.id, found.attachment, found.path, true);
     setPending(undefined);
     return T.saved;
   }, setNote);
@@ -68,7 +67,7 @@ export default function Attachments({ item, onChanged }: { item: ItemSummary; on
   const remove = (file: AttachmentInfo) => {
     setConfirmRemove(undefined);
     runAction(guard, async () => {
-      await attachmentRemove(item.id, item.revision, file.id);
+      await records.attachments.remove(item.id, item.revision, file.id);
       onChanged();
       return T.removed;
     }, setNote);

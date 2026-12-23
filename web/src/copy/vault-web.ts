@@ -11,6 +11,10 @@ export const VAULT_WEB_COPY = {
     locked: "Unlock the vault to sync.",
     busy: "A sync is already running.",
     rollback: "The device list is older than one already seen. Lock and unlock the vault to try again.",
+    revoked: "This browser has been removed from the account. The vault is locked.",
+    contradicts: "The sync server's answer does not match the signed device list. This sync was discarded.",
+    signInRefused: "This browser could not sign in to the sync server. The vault is locked and nothing was erased.",
+    failed: "Sync did not finish. Try again.",
   },
   recovery: {
     title: "Recover this vault",

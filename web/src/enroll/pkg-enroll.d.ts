@@ -6,7 +6,7 @@
 //  - Key material never crosses out. Seeds, the root key, the PRF-derived key and the recovery key stay in wasm memory.
 //    The only secret that crosses IN is something a person typed or an authenticator produced (password, Secret Key,
 //    recovery code, PRF output), and each is used once and zeroed by the call that took it.
-//  - Errors are thrown as `code: message` with the codes in EnrollErrorCode (wasm-enroll.ts).
+//  - Errors are thrown as `code: message` with the codes in EnrollErrorCode (@rightkit/vault-web, enroll/errors.ts).
 //  - JSON keys are camelCase; bytes are hex in JSON and Uint8Array across the call; `Envelope` is { n, c } hex.
 declare module "rp-wasm" {
   // ------------------------------------------------------------------------------------------------------------

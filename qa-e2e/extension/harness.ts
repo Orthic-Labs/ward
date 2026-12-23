@@ -12,6 +12,10 @@ export function check(name: string, run: () => void | Promise<void>): void {
 }
 
 export async function runAll(): Promise<number> {
+  if (checks.length === 0) {
+    console.log("FAIL no checks were collected");
+    return 1;
+  }
   let failed = 0;
   for (const c of checks) {
     try {

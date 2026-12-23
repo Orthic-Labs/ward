@@ -1,5 +1,6 @@
 import CRightPassApple
 import Foundation
+import RightKitVaultProvider
 import RightPassProviderCore
 
 // The vault-copy path: the extension opens the sealed vault file in the App Group container with the root key, through

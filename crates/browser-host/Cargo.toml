@@ -1,6 +1,6 @@
 [package]
 name = "rightpass-browser-host"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.98.0"
 publish = false
@@ -14,8 +14,7 @@ path = "src/main.rs"
 
 [dependencies]
 rightpass-protocol = { path = "../protocol" }
-rightkit-vault-native-host = "=0.1.4"
-zeroize = "1.9"
+rightkit-vault-native-host = "=0.1.5"
 
 [lints]
 workspace = true

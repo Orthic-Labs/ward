@@ -3,7 +3,7 @@
 // Native input (git-ignored, produced by cargo-ndk, see ../README.md):
 //   src/main/jniLibs/<abi>/librightpass_android_ffi.so
 //
-// Every version below resolves (gradle.lockfile, Gradle 8.11.1, 2026-12-05); nothing has been compiled or run on a device yet.
+// Every version below resolves (gradle.lockfile, Gradle 8.11.1). Compiled and linted on 2026-12-22; not run on a device yet.
 // `androidx.credentials:credentials` carries the `androidx.credentials.provider` package used here; 1.5.0 is the line the
 // API names in the Kotlin sources were checked against (each source file marks the names it is least sure of).
 
@@ -77,8 +77,6 @@ dependencies {
     implementation(project(":rightkit-android"))
     // CredentialProviderService, PendingIntentHandler, the entries, CallingAppInfo, GetCredentialResponse and friends.
     implementation("androidx.credentials:credentials:1.5.0")
-    // BiometricPrompt and CryptoObject.
-    implementation("androidx.biometric:biometric:1.1.0")
     // FragmentActivity for BiometricPrompt, and AlertDialog for the account chooser.
     implementation("androidx.appcompat:appcompat:1.7.0")
 }
@@ -87,7 +85,8 @@ dependencies {
 val verifyNoAccessibilityService by tasks.registering {
     val manifest = layout.projectDirectory.file("src/main/AndroidManifest.xml")
     doLast {
-        val text = manifest.asFile.readText()
+        // Comments declare nothing; the manifest explains there what it leaves out.
+        val text = manifest.asFile.readText().replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
         check(!text.contains("BIND_ACCESSIBILITY_SERVICE") && !text.contains("android.accessibilityservice")) {
             "The manifest declares an accessibility service; RightPass does not fill through accessibility (gate A6)."
         }

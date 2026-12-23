@@ -16,7 +16,7 @@ path = "src/main.rs"
 
 [dependencies]
 # The request and response codec and the checks on the engine's answers.
-rightkit-passkeys = "=0.2.2"
+rightkit-passkeys = "=0.2.3"
 # The endpoint's service name, app label and methods, and the engine's file name (shared with the engine).
 rightpass-protocol = { path = "../protocol" }
 # The same pin as the engine, the CLI and rp-mcp. `HostExpectation::sibling_executable` makes the OS identify the

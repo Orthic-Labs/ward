@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { COPY } from "../ui/copy";
 import { enrollClient } from "./client";
 import { E } from "./copy";
-import { onRevoked } from "./revocation";
+import { revocation } from "./revocation";
 
 /**
  * Wraps the whole app. If this browser carries a revocation marker, the unlock and create screens are never rendered:
@@ -17,7 +17,7 @@ export default function RevokedGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     let live = true;
     enrollClient.call("status", {}).then((s) => { if (live && s.revoked) setRevoked(true); }, () => undefined);
-    const off = onRevoked(() => setRevoked(true));
+    const off = revocation.onRevoked(() => setRevoked(true));
     return () => { live = false; off(); };
   }, []);
 

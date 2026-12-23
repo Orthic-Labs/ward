@@ -18,36 +18,32 @@ import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.FragmentActivity
+import com.orthiclabs.rightkit.android.items.ItemIndex
+import com.orthiclabs.rightkit.android.items.ListItem
+import com.orthiclabs.rightkit.android.items.RowKind
+import com.orthiclabs.rightkit.android.unlock.UnlockController
+import com.orthiclabs.rightkit.android.unlock.UnlockHost
+import com.orthiclabs.rightkit.android.unlock.UnlockMode
+import com.orthiclabs.rightkit.android.unlock.UnlockNotice
+import com.orthiclabs.rightkit.android.unlock.UnlockPrompts
+import org.json.JSONObject
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import java.util.concurrent.RejectedExecutionException
 
 /**
- * The launcher: turns device unlock on (enrolment), unlocks it, locks it, turns it back on after a biometric change, and shows
- * a searchable list of the cards and addresses in the vault.
+ * The launcher screen: turns device unlock on (enrolment), unlocks it, locks it, turns it back on after a biometric change, and
+ * shows a searchable list of the cards and addresses in the vault.
  *
- * Modes: [Mode.ENROL] (no device unlock yet), [Mode.REENROL] (the key was invalidated by a biometric change; the blob is
- * gone), [Mode.LOCKED], [Mode.UNLOCKED] and [Mode.BROKEN] (the native library does not match this build).
- *
- * The root key is never kept. Enrolment takes it from `nativeEnrol`, hands it to [DeviceUnlockKey.enroll] and wipes it in
- * both callbacks. Unlock hands it to `nativeFillItems` and wipes it there. The list holds no secret, and leaving the screen
- * (onStop) locks it, so a return needs the fingerprint or face again.
+ * The state machine (modes, notices, the lock epoch and the secret hand-off) is RightKit's [UnlockController]. This activity owns
+ * the views and the app's strings, and calls the native vault for the two answers the controller asks for.
  *
  * Password and Secret Key are Java Strings: they cannot be wiped, a limit of the platform, said in the README.
  */
-internal class MainActivity : AppCompatActivity() {
-    private enum class Mode { BROKEN, ENROL, REENROL, LOCKED, UNLOCKED }
-
-    private val device = DeviceUnlockKey(this)
+internal class MainActivity : AppCompatActivity(), UnlockHost<FragmentActivity> {
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
     private lateinit var root: FrameLayout
-
-    private var mode = Mode.LOCKED
-    private var notice: Int? = null
-    private var items: List<ListItem> = emptyList()
-
-    // Bumped by every lock. A background result from before a lock is dropped, so nothing shows after the screen was left.
-    private var epoch = 0
+    private lateinit var controller: UnlockController<FragmentActivity>
 
     private var passwordField: EditText? = null
     private var secretField: EditText? = null
@@ -62,22 +58,43 @@ internal class MainActivity : AppCompatActivity() {
         override fun afterTextChanged(s: Editable?) = Unit
     }
 
+    override val activity: FragmentActivity
+        get() = this
+
+    override val gone: Boolean
+        get() = isFinishing || isDestroyed
+
+    override fun runOnMain(block: () -> Unit) {
+        runOnUiThread { block() }
+    }
+
+    override fun stateChanged() {
+        render()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // No screenshot or recents thumbnail of the password fields or the list.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         root = FrameLayout(this)
         setContentView(root)
-        mode = when {
-            !abiMatches() -> Mode.BROKEN
-            device.isEnrolled() -> Mode.LOCKED
-            else -> Mode.ENROL
-        }
-        render()
+        controller = UnlockController(
+            device = deviceUnlock(this),
+            host = this,
+            prompts = UnlockPrompts(
+                unlockTitle = getString(R.string.prompt_title_unlock),
+                enrolTitle = getString(R.string.prompt_title_enrol),
+                negative = getString(R.string.prompt_negative),
+            ),
+            readAnswer = { key -> readAnswer(key) },
+            enrolRootKey = { password, secret -> enrolRootKey(password, secret) },
+            worker = worker,
+        )
+        controller.start(libraryMatches = abiMatches())
     }
 
     override fun onStop() {
-        lock()
+        controller.lock()
         super.onStop()
     }
 
@@ -93,163 +110,40 @@ internal class MainActivity : AppCompatActivity() {
             false
         }
 
-    /** Drops the list and any pending result, and shows the locked screen (or enrolment, when device unlock is off). */
-    private fun lock() {
-        if (mode == Mode.BROKEN) return
-        epoch++
-        items = emptyList()
-        notice = null
-        mode = if (device.isEnrolled()) Mode.LOCKED else Mode.ENROL
-        render()
-    }
-
-    private fun startUnlock() {
-        device.unlock(
-            activity = this,
-            title = getString(R.string.prompt_title_unlock),
-            subtitle = null,
-            negative = getString(R.string.prompt_negative),
-            onKey = { key -> readItems(key) },
-            onFailure = { failure -> onUnlockFailure(failure) },
-        )
-    }
-
-    /** Reads the list with the root key, then wipes the key whatever the answer. */
-    private fun readItems(key: ByteArray) {
-        val started = epoch
-        background(onRejected = { key.fill(0) }) {
-            val answer = try {
-                NativeCall.of(NativeVault.nativeFillItems(key))
-            } catch (e: UnsatisfiedLinkError) {
-                NativeCall.of(null)
-            } finally {
-                key.fill(0)
-            }
-            val rows = if (answer.ok) ItemIndex.parse(answer.json) else null
-            foreground {
-                if (started != epoch) return@foreground
-                if (rows == null) {
-                    mode = Mode.LOCKED
-                    notice = R.string.list_failed
-                } else {
-                    items = rows
-                    mode = Mode.UNLOCKED
-                    notice = null
-                }
-                render()
-            }
+    /** The list answer for the root key [key], or null when the vault refused. The controller wipes the key. */
+    private fun readAnswer(key: ByteArray): JSONObject? {
+        val answer = try {
+            NativeCall.of(NativeVault.nativeFillItems(key))
+        } catch (e: UnsatisfiedLinkError) {
+            NativeCall.of(null)
         }
+        return if (answer.ok) answer.json else null
     }
 
-    private fun onUnlockFailure(failure: UnlockFailure) {
-        when (failure) {
-            UnlockFailure.INVALIDATED -> {
-                mode = Mode.REENROL
-                notice = R.string.reenrol_invalidated
-            }
-            UnlockFailure.NOT_ENROLLED -> {
-                mode = Mode.ENROL
-                notice = null
-            }
-            UnlockFailure.CANCELLED -> {
-                mode = Mode.LOCKED
-                notice = null
-            }
-            UnlockFailure.UNAVAILABLE -> {
-                mode = Mode.LOCKED
-                notice = R.string.unlock_unavailable
-            }
-            UnlockFailure.FAILED -> {
-                mode = Mode.LOCKED
-                notice = R.string.unlock_failed
-            }
+    /** The root key the vault gives for a password and Secret Key, or null when it refuses. The controller wipes it. */
+    private fun enrolRootKey(password: String, secret: String): ByteArray? =
+        try {
+            NativeVault.nativeEnrol(password, secret)
+        } catch (e: UnsatisfiedLinkError) {
+            null
         }
-        render()
-    }
 
-    /** Takes the typed password and Secret Key, asks the vault for the root key, then seals it under the biometric key. */
+    /** Takes the typed password and Secret Key from the fields, and clears the fields at once. */
     private fun submitEnrol() {
         val password = passwordField?.text?.toString().orEmpty()
         val secret = secretField?.text?.toString().orEmpty()
         passwordField?.text?.clear()
         secretField?.text?.clear()
-        if (password.isEmpty() || secret.isEmpty()) {
-            notice = R.string.enrol_missing
-            render()
-            return
-        }
         submitButton?.isEnabled = false
-        val started = epoch
-        background {
-            val rootKey = try {
-                NativeVault.nativeEnrol(password, secret)
-            } catch (e: UnsatisfiedLinkError) {
-                null
-            }
-            foreground(onSkipped = { rootKey?.fill(0) }) {
-                if (started != epoch) {
-                    rootKey?.fill(0)
-                    return@foreground
-                }
-                if (rootKey == null) {
-                    notice = R.string.enrol_refused
-                    render()
-                    return@foreground
-                }
-                seal(rootKey)
-            }
-        }
-    }
-
-    /** Seals [rootKey] under a new biometric key (replacing any earlier one) and wipes it in both outcomes. */
-    private fun seal(rootKey: ByteArray) {
-        device.enroll(
-            activity = this,
-            rootKey = rootKey,
-            title = getString(R.string.prompt_title_enrol),
-            negative = getString(R.string.prompt_negative),
-            onDone = {
-                rootKey.fill(0)
-                mode = Mode.LOCKED
-                notice = R.string.enrol_done
-                render()
-            },
-            onFailure = { failure ->
-                rootKey.fill(0)
-                notice = when (failure) {
-                    UnlockFailure.CANCELLED -> R.string.enrol_cancelled
-                    UnlockFailure.UNAVAILABLE -> R.string.enrol_unavailable
-                    else -> R.string.enrol_failed
-                }
-                mode = if (device.isEnrolled()) Mode.LOCKED else Mode.ENROL
-                render()
-            },
-        )
-    }
-
-    /** Runs [block] on the worker. When the worker has shut down, [onRejected] runs instead so a secret is still wiped. */
-    private fun background(onRejected: () -> Unit = {}, block: () -> Unit) {
-        try {
-            worker.execute(block)
-        } catch (e: RejectedExecutionException) {
-            // The activity is finishing; nothing is waiting for the result.
-            onRejected()
-        }
-    }
-
-    /** Runs [block] on the main thread, or [onSkipped] when the activity is finishing, so a secret is still wiped. */
-    private fun foreground(onSkipped: () -> Unit = {}, block: () -> Unit) {
-        runOnUiThread {
-            if (isFinishing || isDestroyed) onSkipped() else block()
-        }
+        controller.submitEnrol(password, secret)
     }
 
     private fun render() {
-        val screen: View = when (mode) {
-            Mode.BROKEN -> brokenView()
-            Mode.ENROL, Mode.REENROL -> enrolView()
-            Mode.LOCKED -> lockedView()
-            Mode.UNLOCKED -> unlockedView()
+        val screen: View = when (controller.mode) {
+            UnlockMode.BROKEN -> brokenView()
+            UnlockMode.ENROL, UnlockMode.REENROL -> enrolView()
+            UnlockMode.LOCKED -> lockedView()
+            UnlockMode.UNLOCKED -> unlockedView()
         }
         root.removeAllViews()
         root.addView(screen, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -266,11 +160,11 @@ internal class MainActivity : AppCompatActivity() {
         val col = column()
         col.addView(titleView(R.string.app_name), matchWrap())
         col.addRow(bodyView(R.string.locked_intro))
-        notice?.let { col.addRow(bodyView(it)) }
+        controller.notice?.let { col.addRow(bodyView(it.textRes())) }
         val button = Button(this).apply {
             setText(R.string.unlock_button)
-            isEnabled = device.canAuthenticate()
-            setOnClickListener { startUnlock() }
+            isEnabled = controller.canUnlock()
+            setOnClickListener { controller.startUnlock() }
         }
         col.addRow(button)
         if (!button.isEnabled) col.addRow(bodyView(R.string.unlock_no_biometric))
@@ -278,11 +172,11 @@ internal class MainActivity : AppCompatActivity() {
     }
 
     private fun enrolView(): View {
-        val reenrol = mode == Mode.REENROL
+        val reenrol = controller.mode == UnlockMode.REENROL
         val col = column()
         col.addView(titleView(if (reenrol) R.string.reenrol_title else R.string.enrol_title), matchWrap())
         col.addRow(bodyView(if (reenrol) R.string.reenrol_intro else R.string.enrol_intro))
-        notice?.let { col.addRow(bodyView(it)) }
+        controller.notice?.let { col.addRow(bodyView(it.textRes())) }
         val password = secretEdit(R.string.enrol_password_hint)
         val secret = secretEdit(R.string.enrol_secret_hint)
         passwordField = password
@@ -316,7 +210,7 @@ internal class MainActivity : AppCompatActivity() {
         top.addView(
             Button(this).apply {
                 setText(R.string.lock_button)
-                setOnClickListener { lock() }
+                setOnClickListener { controller.lock() }
             },
         )
         col.addView(top, matchWrap())
@@ -339,7 +233,7 @@ internal class MainActivity : AppCompatActivity() {
         col.addRow(count)
         col.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         applyFilter()
-        if (items.isEmpty()) col.addRow(bodyView(R.string.list_empty))
+        if (controller.items.isEmpty()) col.addRow(bodyView(R.string.list_empty))
         return col
     }
 
@@ -347,16 +241,31 @@ internal class MainActivity : AppCompatActivity() {
     private fun applyFilter() {
         val adapter = resultAdapter ?: return
         val query = searchField?.text?.toString().orEmpty()
-        val shown = ItemIndex.search(items, query)
+        val shown = ItemIndex.search(controller.items, query)
         adapter.clear()
         adapter.addAll(shown.map { labelFor(it) })
-        countView?.text = getString(R.string.list_count, shown.size, items.size)
+        countView?.text = getString(R.string.list_count, shown.size, controller.items.size)
     }
 
     private fun labelFor(item: ListItem): String =
         when (item.kind) {
             RowKind.CARD -> getString(R.string.list_card_label, item.title, item.cardholder, item.lastFour)
             RowKind.ADDRESS -> getString(R.string.list_address_label, item.title, item.lines.joinToString(", "))
+        }
+
+    /** The app's text for a notice the controller raised. */
+    private fun UnlockNotice.textRes(): Int =
+        when (this) {
+            UnlockNotice.LIST_FAILED -> R.string.list_failed
+            UnlockNotice.REENROL_INVALIDATED -> R.string.reenrol_invalidated
+            UnlockNotice.UNLOCK_UNAVAILABLE -> R.string.unlock_unavailable
+            UnlockNotice.UNLOCK_FAILED -> R.string.unlock_failed
+            UnlockNotice.ENROL_MISSING -> R.string.enrol_missing
+            UnlockNotice.ENROL_REFUSED -> R.string.enrol_refused
+            UnlockNotice.ENROL_DONE -> R.string.enrol_done
+            UnlockNotice.ENROL_CANCELLED -> R.string.enrol_cancelled
+            UnlockNotice.ENROL_UNAVAILABLE -> R.string.enrol_unavailable
+            UnlockNotice.ENROL_FAILED -> R.string.enrol_failed
         }
 
     private fun column(): LinearLayout = LinearLayout(this).apply {

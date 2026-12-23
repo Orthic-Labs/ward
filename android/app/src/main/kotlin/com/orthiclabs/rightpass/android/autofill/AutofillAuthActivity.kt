@@ -11,13 +11,12 @@ import android.widget.RemoteViews
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.IntentCompat
 import com.orthiclabs.rightpass.android.CallerFacts
-import com.orthiclabs.rightpass.android.DeviceUnlockKey
 import com.orthiclabs.rightpass.android.NativeCall
 import com.orthiclabs.rightpass.android.NativeVault
 import com.orthiclabs.rightpass.android.PrivilegedAllowlist
 import com.orthiclabs.rightpass.android.PromptActivity
 import com.orthiclabs.rightpass.android.R
-import com.orthiclabs.rightpass.android.UnlockFailure
+import com.orthiclabs.rightpass.android.deviceUnlock
 import org.json.JSONArray
 
 /**
@@ -58,7 +57,7 @@ internal class AutofillAuthActivity : PromptActivity() {
             return
         }
         targetJson = target
-        DeviceUnlockKey(this).unlock(
+        deviceUnlock(this).unlock(
             activity = this,
             title = getString(R.string.prompt_title_fill),
             subtitle = null,

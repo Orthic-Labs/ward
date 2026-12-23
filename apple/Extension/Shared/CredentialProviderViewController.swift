@@ -1,5 +1,6 @@
 import AuthenticationServices
 import Foundation
+import RightKitVaultProvider
 import RightPassAppleGlue
 import RightPassProviderCore
 
@@ -31,9 +32,15 @@ final class CredentialProviderViewController: RightPassProviderController {
         if let engineLocation {
             let engine = MacEngineConnection.makeAttachedEngine(
                 stateDirectory: engineLocation.stateDirectory,
-                engineExecutable: engineLocation.executable
+                engineExecutable: engineLocation.executable,
+                app: "rp-passkey",
+                engineName: "rightpass-engine"
             )
             let viaEngine = EnginePasskeyBackend(
+                configuration: EnginePasskeyConfiguration(
+                    signInReason: { "Sign in with a passkey for \($0)" },
+                    createReason: { "Create a passkey for \($0)" }
+                ),
                 transport: EngineClientTransport(client: engine),
                 verifier: LocalAuthenticationVerifier()
             )

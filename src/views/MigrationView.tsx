@@ -1,27 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, ConfirmDialog, DescriptionList, Field, FormStack, Input, Notice, SectionTitle, Select } from "@rightkit/react-shell/react";
 import { migrationCopy as T } from "../copy/migration";
+import { IMPORT_FORMATS, KEY_FILE_FORMATS, PASSWORD_FORMATS, type DuplicateMode, type ExportResult, type FolderMode, type ImportCommitResult, type ImportFormat, type ImportPlan, type ImportPreviewResult, type ImportReport, type ImportSource, type PlaintextKind, type SourceRef, type Collection } from "@rightkit/vault-ui";
+import { defaults, SEALED_FORMAT, migration } from "../lib/clients";
 import { pickFile, pickSave } from "../lib/files";
-import {
-  IMPORT_FORMATS,
-  KEY_FILE_FORMATS,
-  PASSWORD_FORMATS,
-  SEALED_FORMAT,
-  migration,
-  type DuplicateMode,
-  type ExportResult,
-  type FolderMode,
-  type ImportCommitResult,
-  type ImportFormat,
-  type ImportPlan,
-  type ImportPreviewResult,
-  type ImportReport,
-  type ImportSource,
-  type PlaintextKind,
-  type SourceRef,
-} from "../lib/migration";
 import { useVaultGuard } from "../lib/session";
-import type { Collection } from "../lib/vault";
 
 const refLabel = (ref: SourceRef): string => ref.title || ref.record;
 
@@ -85,6 +68,15 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
   const [keyFile, setKeyFile] = useState("");
   const [password, setPassword] = useState("");
   const [collection, setCollection] = useState(collections[0]?.id ?? "");
+
+  // Imports start in the default collection, unless another one was picked first.
+  useEffect(() => {
+    let live = true;
+    defaults.newItemCollection(collections).then((id) => {
+      if (live && id) setCollection((now) => (now === (collections[0]?.id ?? "") ? id : now));
+    }, () => undefined);
+    return () => { live = false; };
+  }, []);
   const [folders, setFolders] = useState<FolderMode>("tags");
   const [duplicates, setDuplicates] = useState<DuplicateMode>("skip");
   const [preview, setPreview] = useState<ImportPreviewResult | undefined>();

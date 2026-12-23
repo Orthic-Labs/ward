@@ -33,8 +33,9 @@ declare module "rp-wasm" {
   }
 
   /**
-   * This browser's sync with the account's server (ABI 3). `open` borrows the core, so `pass` and `finishRecovery` take it
-   * again. Strings are JSON; `state` is the text the last step wrote, or undefined before the first step.
+   * This browser's sync with the account's server (ABI 4). `open` borrows the core, so `pass` and `finishRecovery` take it
+   * again. Strings are JSON; `state` is the text the last step wrote, or undefined before the first step. A step's answer
+   * carries `roster`, the verified device list as `roster_verify` takes it, or null.
    */
   export class VaultSync {
     private constructor();

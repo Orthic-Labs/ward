@@ -1,5 +1,6 @@
 import CRightPassApple
 import Foundation
+import RightKitVaultProvider
 import RightPassProviderCore
 
 // The host app's writes to the vault copy: save a login, create a passkey, and generate a password. The app is the one

@@ -1,12 +1,19 @@
 import { useEffect, useState } from "react";
 import { Button, Checkbox, ConfirmDialog, Field, FormStack, Input, Notice, Select, Textarea } from "@rightkit/react-shell/react";
+import { buildItemEdit, type ItemEditError, type RecordTemplate, type TemplateField, type TemplateFieldKind, type Collection, type ItemKind, type ItemSummary } from "@rightkit/vault-ui";
+import { defaults, checkItem, editItem, listTemplates, trashItem, vault } from "../lib/clients";
 import { FIELD_LABELS, FORM, TEMPLATE_LABELS } from "../copy/form";
 import { useVaultGuard } from "../lib/session";
-import { checkItem, editItem, listTemplates, trashItem, type RecordTemplate, type TemplateField, type TemplateFieldKind } from "../lib/templates";
-import { vault, type Collection, type ItemKind, type ItemMeta, type ItemSummary } from "../lib/vault";
 import GeneratorDialog from "./GeneratorDialog";
 
 interface FieldRow { key: number; name: string; value: string }
+
+/** The words for the first thing wrong with a form's field names. */
+const EDIT_ERROR: Record<ItemEditError, string> = {
+  name_missing: FORM.detailNameMissing,
+  duplicate_name: FORM.duplicateField,
+  reserved_name: FORM.engineFieldReserved,
+};
 
 const INPUT_TYPES: Partial<Record<TemplateFieldKind, string>> = { date: "date", month: "month", url: "url", email: "email", phone: "tel" };
 
@@ -48,6 +55,16 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
   const [title, setTitle] = useState(item?.title ?? "");
   const [kind, setKind] = useState<ItemKind>(item?.kind ?? "login");
   const [collection, setCollection] = useState(item?.collection ?? collections[0]?.id ?? "");
+
+  // New items start in the default collection, unless another one was picked first.
+  useEffect(() => {
+    if (item) return;
+    let live = true;
+    defaults.newItemCollection(collections).then((id) => {
+      if (live && id) setCollection((now) => (now === (collections[0]?.id ?? "") ? id : now));
+    }, () => undefined);
+    return () => { live = false; };
+  }, []);
   const [username, setUsername] = useState(item?.username ?? "");
   const [origins, setOrigins] = useState(item?.origins.join("\n") ?? "");
   const [favorite, setFavorite] = useState(item?.meta.favorite ?? false);
@@ -135,39 +152,15 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
 
   const save = async () => {
     setError("");
-    const named = rows.map((r) => ({ name: r.name.trim(), value: r.value }));
-    if (named.some((r) => r.name === "" && r.value !== "")) { setError(FORM.detailNameMissing); return; }
-    const seen = new Set<string>();
-    for (const r of named) {
-      if (r.name === "") continue;
-      if (seen.has(r.name)) { setError(FORM.duplicateField); return; }
-      seen.add(r.name);
-    }
-    if (named.some((r) => managed.has(r.name))) { setError(FORM.engineFieldReserved); return; }
-    // The engine replaces an item's fields as a whole, so the fields it manages go back exactly as stored.
-    const engineOwned = Object.fromEntries(Object.entries(item?.fields ?? {}).filter(([name]) => managed.has(name)));
-    const fields = { ...engineOwned, ...Object.fromEntries(named.filter((r) => r.name !== "" && r.value !== "").map((r) => [r.name, r.value] as const)) };
-    const setSecrets = Object.fromEntries(names.filter((n) => !removed.has(n) && (drafts[n] ?? "") !== "").map((n) => [n, drafts[n] as string] as const));
-    const removeSecrets = [...removed].filter((n) => storedSecrets.includes(n));
-
-    // Details that are not part of the record type, and the filing, are kept from the item; the engine replaces them as a whole.
-    const previous: ItemMeta = item?.meta ?? {};
-    const { template: _template, favorite: _favorite, tags: _tags, folder: _folder, ...kept } = previous;
-    const tags = tagsText.split(",").map((t) => t.trim()).filter(Boolean);
-    const meta: ItemMeta = {
-      ...kept,
-      ...(templateId ? { template: templateId } : {}),
-      ...(favorite ? { favorite: true } : {}),
-      ...(tags.length ? { tags } : {}),
-      ...(folder.trim() ? { folder: folder.trim() } : {}),
-    };
-    const base = {
-      collection, kind, title: title.trim(), origins: origins.split("\n").map((o) => o.trim()).filter(Boolean),
-      fields, meta,
-    };
+    // The save is built by @rightkit/vault-ui: what is sent, what is kept, and the first thing wrong with the names.
+    const built = buildItemEdit({
+      kind, collection, title, username, rows, managed, stored: item, storedSecrets, secretNames: names, drafts, removed,
+      templateId, favorite, tagsText, folder, originsText: origins,
+    });
+    if ("error" in built) { setError(EDIT_ERROR[built.error]); return; }
+    const { base, fields, meta, setSecrets, removeSecrets, keptSecrets } = built;
 
     // The record type is checked before anything is written. Stored secrets this save keeps count as present.
-    const keptSecrets = storedSecrets.filter((n) => !removed.has(n));
     const checked = await guard(() => checkItem({ kind: base.kind, meta, fields, secrets: setSecrets, stored: keptSecrets }), onFail);
     if (!checked) return;
 

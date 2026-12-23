@@ -1,47 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Checkbox, ConfirmDialog, EmptyState, Field, FormStack, Input, Notice, SectionTitle, Select, Textarea } from "@rightkit/react-shell/react";
+import { classifyEnrollError, enrollNext, issueReady, newAgentDraft, newServiceDraft, parseMessage, toAgentInput, wireText, type AgentDraft, type ConnectorInfo, type EnrollEvent, type EnrollStep, type ServiceDraft, type Workload, EngineError, isLocked, type ItemSummary } from "@rightkit/vault-ui";
+import { vault, workloads } from "../lib/clients";
 import { COPY } from "../copy";
 import { copyText } from "../lib/clipboard";
-import { EngineError, isLocked } from "../lib/engine";
-import { useVaultGuard } from "../lib/session";
-import { vault, type ItemSummary } from "../lib/vault";
-import { workloads, type AgentInput, type ConnectorInfo, type WireMessage, type Workload } from "../lib/workloads";
+import { errorText, useVaultGuard } from "../lib/session";
 
 const T = COPY.workloads;
 
 const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
-/** The text of a message, to carry to the machine as it is. */
-const wire = (message: object): string => JSON.stringify(message);
 
-function parseMessage(raw: string): WireMessage | undefined {
-  try {
-    const value: unknown = JSON.parse(raw.trim());
-    return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as WireMessage) : undefined;
-  } catch {
-    return undefined;
-  }
-}
+/** The words for a refusal that ends the enrollment. */
+const ENDED_TEXT: Partial<Record<string, string>> = { burned: T.burned, unknown: T.unknown };
 
-interface ServiceDraft { alias: string; connector: string; itemId: string; field: string; actions: string[]; uses: string }
-interface AgentDraft { name: string; harness: string; executable: string; user: string; services: ServiceDraft[] }
-
-const newService = (connectors: readonly ConnectorInfo[]): ServiceDraft => ({ alias: "", connector: connectors[0]?.id ?? "", itemId: "", field: "", actions: [], uses: "100" });
-const newAgent = (connectors: readonly ConnectorInfo[]): AgentDraft => ({ name: "", harness: "", executable: "", user: "", services: [newService(connectors)] });
-
-const serviceReady = (s: ServiceDraft) => s.alias.trim() !== "" && s.connector !== "" && s.itemId !== "" && s.field !== "" && s.actions.length > 0 && Number.isInteger(Number(s.uses)) && Number(s.uses) > 0;
-const agentReady = (a: AgentDraft) => a.name.trim() !== "" && a.executable.trim() !== "" && a.services.length > 0 && a.services.every(serviceReady);
-
-/** What the engine takes: one alias per service and one standing grant per ticked action. */
-const toInput = (a: AgentDraft): AgentInput => ({
-  name: a.name.trim(),
-  harness: a.harness.trim(),
-  executable: a.executable.trim(),
-  ...(a.user.trim() === "" ? {} : { user: a.user.trim() }),
-  aliases: a.services.map((s) => ({ alias: s.alias.trim(), connector: s.connector, item_id: s.itemId, secret_field: s.field })),
-  grants: a.services.flatMap((s) => s.actions.map((operation) => ({ alias: s.alias.trim(), operation, uses: Number(s.uses) }))),
-});
-
-type Step = "list" | "request" | "offer" | "reveal" | "scope" | "package";
+/** Where an enrollment is: the step machine and the form rules live in @rightkit/vault-ui. */
+type Step = EnrollStep;
 
 /**
  * Workloads: the machines enrolled to run agents unattended. Enrolling is a short-code ceremony, as pairing a device is;
@@ -146,11 +119,10 @@ function Enroll() {
 
   /** A refusal that ends the session sends the person back to the start with the reason. */
   const failure = useCallback((message: string, e?: unknown) => {
-    const c = e instanceof EngineError ? e.code : "";
-    if (c === "pairing_unknown") { reset(); setNotice(T.unknown); }
-    else if (c === "pairing" && /too many/i.test(message)) { reset(); setNotice(T.burned); }
-    else setNotice(message || T.failed);
-  }, [reset]);
+    const { ends, reason } = classifyEnrollError(step, e instanceof EngineError ? e.code : "", message);
+    if (ends) reset();
+    setNotice(ENDED_TEXT[reason] ?? (errorText(message) || T.failed));
+  }, [reset, step]);
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true); setNotice("");
@@ -161,28 +133,30 @@ function Enroll() {
   };
 
   const next = (to: Step) => { setInput(""); setCopied(false); setStep(to); };
+  /** Moves by the shared step rule. An event that does not apply in this step changes nothing. */
+  const advance = (event: EnrollEvent) => { const to = enrollNext(step, event); if (to) next(to); };
 
   const start = () => void run(async () => {
     const [known, all] = await Promise.all([workloads.catalog(), vault.list()]);
     setConnectors(known);
     setItems(all.filter((i) => i.kind === "api_credential"));
-    setAgents([newAgent(known)]);
-    next("request");
+    setAgents([newAgentDraft(known)]);
+    advance("started");
   });
   const begin = () => {
     const request = parseMessage(input);
     if (!request) { setNotice(T.notJson); return; }
-    void run(async () => { const r = await workloads.begin(request); setSession(r.session); setLabel(r.label); setOut(wire(r.offer)); next("offer"); });
+    void run(async () => { const r = await workloads.begin(request); setSession(r.session); setLabel(r.label); setOut(wireText(r.offer)); advance("begun"); });
   };
   const reveal = () => {
     const message = parseMessage(input);
     if (!message) { setNotice(T.notJson); return; }
-    void run(async () => { const r = await workloads.reveal(session, message); setCode(r.code); next("scope"); });
+    void run(async () => { const r = await workloads.reveal(session, message); setCode(r.code); advance("revealed"); });
   };
-  const ready = /^\d{6}$/.test(typed.trim()) && agents.length > 0 && agents.every(agentReady) && Number.isInteger(Number(days)) && Number(days) >= 1 && Number(days) <= 90 && Number.isInteger(Number(grace)) && Number(grace) >= 1 && Number(grace) <= 1440;
+  const ready = issueReady(typed, agents, days, grace);
   const issue = () => void run(async () => {
-    const r = await workloads.issue({ session, code: typed.trim(), days: Number(days), grace_minutes: Number(grace), principals: agents.map(toInput) });
-    setTyped(""); setOut(r.package); next("package");
+    const r = await workloads.issue({ session, code: typed.trim(), days: Number(days), grace_minutes: Number(grace), principals: agents.map(toAgentInput) });
+    setTyped(""); setOut(r.package); advance("issued");
   });
   const copy = () => void guard(async () => { await copyText(out); setCopied(true); });
 
@@ -221,7 +195,7 @@ function Enroll() {
             <div className="flex justify-end gap-2">
               <Button variant="secondary" data-testid="enroll-copy" onClick={copy}>{copied ? T.copied : T.copy}</Button>
               <Button variant="secondary" data-testid="enroll-cancel" onClick={reset}>{T.cancel}</Button>
-              <Button variant="primary" data-testid="enroll-next" onClick={() => next("reveal")}>{T.next}</Button>
+              <Button variant="primary" data-testid="enroll-next" onClick={() => advance("offer_shown")}>{T.next}</Button>
             </div>
           </>
         ) : null}
@@ -284,12 +258,12 @@ function Enroll() {
                   );
                 })}
                 <div className="flex gap-2">
-                  <Button variant="secondary" size="sm" data-testid="service-add" onClick={() => patchAgent(a, { services: [...agent.services, newService(connectors)] })}>{T.addService}</Button>
+                  <Button variant="secondary" size="sm" data-testid="service-add" onClick={() => patchAgent(a, { services: [...agent.services, newServiceDraft(connectors)] })}>{T.addService}</Button>
                   {agents.length > 1 ? <Button variant="secondary" size="sm" data-testid="agent-remove" onClick={() => setAgents((list) => list.filter((_, i) => i !== a))}>{T.removeAgent}</Button> : null}
                 </div>
               </div>
             ))}
-            <div><Button variant="secondary" size="sm" data-testid="agent-add" onClick={() => setAgents((list) => [...list, newAgent(connectors)])}>{T.addAgent}</Button></div>
+            <div><Button variant="secondary" size="sm" data-testid="agent-add" onClick={() => setAgents((list) => [...list, newAgentDraft(connectors)])}>{T.addAgent}</Button></div>
 
             <FormStack>
               <Field label={T.days} note={T.daysNote}>{(f) => (<Input {...f} data-testid="enroll-days" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />)}</Field>

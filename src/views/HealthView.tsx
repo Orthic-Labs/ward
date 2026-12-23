@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, ConfirmDialog, EmptyState, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { healthCopy as T } from "../copy/health";
 import { pickFolder } from "../lib/files";
-import { health, MAX_DEV_FOLDERS, type Advice, type DevFinding, type FindingKind, type HealthReport, type ItemHealth } from "../lib/health";
+import { MAX_DEV_FOLDERS, type Advice, type DevFinding, type FindingKind, type HealthReport, type ItemHealth, type ItemSummary } from "@rightkit/vault-ui";
+import { health } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
-import type { ItemSummary } from "../lib/vault";
 
 type Filter = "all" | "breached" | "weak" | "reused" | "old" | "2fa";
 

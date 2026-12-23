@@ -16,15 +16,15 @@ import androidx.credentials.provider.CredentialEntry
 import androidx.credentials.provider.PasswordCredentialEntry
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.credentials.provider.PublicKeyCredentialEntry
-import com.orthiclabs.rightpass.android.AssetLinks
+import com.orthiclabs.rightkit.android.provider.AssetLinks
+import com.orthiclabs.rightkit.android.unlock.UnlockFailure
 import com.orthiclabs.rightpass.android.CallerFacts
-import com.orthiclabs.rightpass.android.DeviceUnlockKey
 import com.orthiclabs.rightpass.android.NativeCall
 import com.orthiclabs.rightpass.android.NativeVault
 import com.orthiclabs.rightpass.android.PrivilegedAllowlist
 import com.orthiclabs.rightpass.android.PromptActivity
 import com.orthiclabs.rightpass.android.R
-import com.orthiclabs.rightpass.android.UnlockFailure
+import com.orthiclabs.rightpass.android.deviceUnlock
 
 /**
  * The activity behind "Unlock RightPass" (the [androidx.credentials.provider.AuthenticationAction] the service returns for
@@ -55,7 +55,7 @@ internal class UnlockActivity : PromptActivity() {
             finishWithUnknown()
             return
         }
-        DeviceUnlockKey(this).unlock(
+        deviceUnlock(this).unlock(
             activity = this,
             title = getString(R.string.prompt_title_unlock),
             subtitle = null,

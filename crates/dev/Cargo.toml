@@ -16,7 +16,8 @@ name = "rightpass_dev"
 path = "src/lib.rs"
 
 [dependencies]
-rightpass = { path = "../../src-tauri" }
+# With the pages packed in, as `tauri build` does for the shipped app; without it the window asks a dev server.
+rightpass = { path = "../../src-tauri", features = ["custom-protocol"] }
 rightpass-engine = { path = "../engine" }
 rightpass-protocol = { path = "../protocol" }
 rightkit-control = "=0.6.11"

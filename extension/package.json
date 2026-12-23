@@ -14,7 +14,7 @@
     "test": "node ../qa-e2e/extension/run.ts"
   },
   "dependencies": {
-    "@rightkit/vault-extension-core": "0.1.0"
+    "@rightkit/vault-extension-core": "0.2.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

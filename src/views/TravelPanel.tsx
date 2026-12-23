@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Checkbox, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { securityCopy } from "../copy/recovery";
 import { pickFolder } from "../lib/files";
-import { useVaultGuard } from "../lib/session";
-import { travel, type TravelStatus } from "../lib/travel";
-import { vault, type Collection } from "../lib/vault";
+import { errorText, useVaultGuard } from "../lib/session";
+import type { TravelStatus, Collection } from "@rightkit/vault-ui";
+import { travel, vault } from "../lib/clients";
 
 const T = securityCopy.travel;
 
@@ -48,7 +48,7 @@ export default function TravelPanel() {
       const picked = await pickFolder({ title: T.folder });
       if (picked) setter(picked);
     } catch (e) {
-      setNotice({ tone: "bad", text: e instanceof Error && e.message ? e.message : securityCopy.failed });
+      setNotice({ tone: "bad", text: errorText(e) || securityCopy.failed });
     }
   };
 

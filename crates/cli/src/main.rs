@@ -20,17 +20,18 @@
 //! stderr with the same exit codes. `run` exits with the program's code.
 //!
 //! Only the broker's CLI methods are reachable: there is no unlock, save or delete, and no secret without that approval.
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rightkit_daemon::HostExpectation;
-use rightkit_password_vault::client::{ClientOptions, Outcome, Status, VaultClient};
+use rightkit_password_vault::client::{search_list, ClientOptions, Outcome, Status, VaultClient};
+use rightkit_password_vault::search::{Query, MAX_LIMIT};
 use rightkit_vault_cli::{
-    ask, completions, envfile, plan, render, write_private, Action, Command as Word, Engine,
-    EngineError, OwnerError, Profile, Reference, Request,
+    ask, completions, envfile, Action, Command as Word, Engine, EngineError, InjectError, Output,
+    OwnerError, Profile, Reference, Request,
 };
 use rightpass_cli::{parse, Command, SCHEME};
 use rightpass_protocol::{app_suite, vault_service, ENGINE_NAME, VAULT_CLI_APP as CLI_APP};
@@ -40,9 +41,6 @@ use serde_json::Value;
 /// without a panic. Its exit code is transport_failure (15).
 const FALLBACK_LINE: &str =
     r#"{"version":1,"request_id":"0","status":"transport_failure","error_code":"host_error"}"#;
-
-/// The largest template or profile read.
-const MAX_FILE_BYTES: u64 = 1024 * 1024;
 
 /// The commands, for shell completions.
 const WORDS: &[Word] = &[
@@ -88,47 +86,12 @@ const WORDS: &[Word] = &[
     },
 ];
 
-/// Why a command that uses secrets did not finish: a status of the output contract and a fixed code.
-struct Refusal(Status, &'static str);
+/// A command that did not finish: the outcome to print on stderr. Its exit code is the outcome's.
+struct Refusal(Box<Outcome>);
 
-const INVALID: Refusal = Refusal(Status::InvalidRequest, "invalid");
-
-impl From<OwnerError> for Refusal {
-    fn from(error: OwnerError) -> Refusal {
-        match error {
-            OwnerError::Engine(error) => by_code(&error.code),
-            OwnerError::Denied => Refusal(Status::Denied, "denied"),
-            OwnerError::Expired => Refusal(Status::Expired, "expired"),
-            OwnerError::Cancelled => Refusal(Status::Expired, "cancelled"),
-            OwnerError::ProgramNotFound => Refusal(Status::InvalidRequest, "program_not_found"),
-            OwnerError::Spawn(_) => Refusal(Status::InvalidRequest, "program_not_started"),
-            _ => Refusal(Status::TransportFailure, "host_error"),
-        }
-    }
-}
-
-/// The client's fixed codes, back with their status ([`Broker`] passes the code alone).
-fn by_code(code: &str) -> Refusal {
-    const KNOWN: &[(Status, &str)] = &[
-        (Status::Denied, "forbidden"),
-        (Status::Denied, "not_allowed"),
-        (Status::Denied, "unauthenticated"),
-        (Status::Denied, "rate_limited"),
-        (Status::Unavailable, "locked"),
-        (Status::Unavailable, "no_vault"),
-        (Status::Unavailable, "service_unavailable"),
-        (Status::Unavailable, "busy"),
-        (Status::InvalidRequest, "invalid"),
-        (Status::InvalidRequest, "not_found"),
-        (Status::InvalidRequest, "ambiguous"),
-        (Status::TransportFailure, "host_identity"),
-        (Status::TransportFailure, "timeout"),
-        (Status::TransportFailure, "connection_closed"),
-    ];
-    KNOWN.iter().find(|(_, known)| *known == code).map_or(
-        Refusal(Status::TransportFailure, "host_error"),
-        |(status, code)| Refusal(*status, code),
-    )
+/// A refusal with a fixed code, decided here.
+fn refusal(status: Status, code: &str) -> Refusal {
+    Refusal(Box::new(local(status, code)))
 }
 
 /// The owner's calls over the verified connection to the engine.
@@ -138,9 +101,27 @@ impl Engine for Broker {
     fn call(&self, method: &str, params: Value) -> Result<Value, EngineError> {
         self.0
             .owner_call(method, params)
-            .map_err(|(_, code)| EngineError {
-                code: code.to_string(),
+            .map_err(|(status, code)| EngineError {
+                code: code.to_owned(),
+                exit_code: status.exit_code(),
             })
+    }
+}
+
+impl From<OwnerError> for Refusal {
+    fn from(error: OwnerError) -> Refusal {
+        match error {
+            OwnerError::Engine(error) => refusal(
+                Status::from_exit_code(error.exit_code).unwrap_or(Status::TransportFailure),
+                &error.code,
+            ),
+            OwnerError::Denied => refusal(Status::Denied, "denied"),
+            OwnerError::Expired => refusal(Status::Expired, "expired"),
+            OwnerError::Cancelled => refusal(Status::Expired, "cancelled"),
+            OwnerError::ProgramNotFound => refusal(Status::InvalidRequest, "program_not_found"),
+            OwnerError::Spawn(_) => refusal(Status::InvalidRequest, "program_not_started"),
+            _ => refusal(Status::TransportFailure, "host_error"),
+        }
     }
 }
 
@@ -171,8 +152,7 @@ fn main() -> ExitCode {
     };
     match done {
         Ok(code) => code,
-        Err(Refusal(status, code)) => {
-            let outcome = local(status, code);
+        Err(Refusal(outcome)) => {
             if let Some(line) = outcome.to_json() {
                 eprintln!("{line}");
             }
@@ -198,11 +178,9 @@ fn answer(call: impl FnOnce(&VaultClient) -> Outcome) -> Outcome {
     }
 }
 
+/// The owner's engine for one command. A failed connection is refused with the outcome it carries.
 fn broker() -> Result<Broker, Refusal> {
-    match connect() {
-        Ok(client) => Ok(Broker(client)),
-        Err(outcome) => Err(by_code(outcome.error_code.as_deref().unwrap_or_default())),
-    }
+    connect().map(Broker).map_err(Refusal)
 }
 
 fn waiting() {
@@ -230,7 +208,7 @@ fn read(reference: Reference) -> Result<ExitCode, Refusal> {
     let values = ask(&engine, request, &CANCEL, &pause)?;
     let value = values
         .first()
-        .ok_or(Refusal(Status::TransportFailure, "host_error"))?;
+        .ok_or_else(|| refusal(Status::TransportFailure, "host_error"))?;
     print(value.as_bytes()).and_then(|_| print(b"\n"))
 }
 
@@ -239,7 +217,7 @@ fn run(profile: Option<&Path>, program: &str, args: &[String]) -> Result<ExitCod
         None => Profile::default(),
         Some(path) => envfile::parse(&text_of(path)?, SCHEME).map_err(|error| {
             eprintln!("rp: {error}");
-            INVALID
+            refusal(Status::InvalidRequest, "invalid")
         })?,
     };
     let engine = broker()?;
@@ -250,50 +228,38 @@ fn run(profile: Option<&Path>, program: &str, args: &[String]) -> Result<ExitCod
 }
 
 fn inject(template: &Path, out: Option<&Path>, overwrite: bool) -> Result<ExitCode, Refusal> {
-    let text = text_of(template)?;
-    let refuse = |error| {
-        eprintln!("rp: {error}");
-        INVALID
+    let output = match out {
+        None => Output::Stdout,
+        Some(path) => Output::File { path, overwrite },
     };
-    let refs = plan(&text, SCHEME).map_err(refuse)?;
-    // Before the owner is asked, so an approval is not spent on a file that cannot be written.
-    if out.is_some_and(|path| !overwrite && path.exists()) {
-        return Err(Refusal(Status::InvalidRequest, "file_exists"));
-    }
-    let values = if refs.is_empty() {
-        Vec::new()
-    } else {
-        let engine = broker()?;
+    // Connects only when the template has a reference, and after the output check, as `run` does before its owner.
+    let connect = || -> Result<Box<dyn Engine>, Refusal> {
+        let engine: Box<dyn Engine> = Box::new(broker()?);
         waiting();
-        let request = Request {
-            action: Action::Inject,
-            refs: refs.clone(),
-            program: None,
-            args: Vec::new(),
-        };
-        ask(&engine, request, &CANCEL, &pause)?
+        Ok(engine)
     };
-    let filled = render(&text, SCHEME, &refs, &values).map_err(refuse)?;
-    match out {
-        None => print(filled.as_bytes()),
-        Some(path) => write_private(path, filled.as_bytes(), overwrite)
-            .map(|()| ExitCode::SUCCESS)
-            .map_err(|_| Refusal(Status::InvalidRequest, "file_not_written")),
+    let filled = rightkit_vault_cli::inject(template, SCHEME, output, connect, &CANCEL, &pause)
+        .map_err(|error| match error {
+            InjectError::Unreadable => refusal(Status::InvalidRequest, "file_not_read"),
+            InjectError::Template(error) => {
+                eprintln!("rp: {error}");
+                refusal(Status::InvalidRequest, "invalid")
+            }
+            InjectError::FileExists => refusal(Status::InvalidRequest, "file_exists"),
+            InjectError::NotWritten => refusal(Status::InvalidRequest, "file_not_written"),
+            InjectError::Connect(failure) => failure,
+            InjectError::Owner(error) => error.into(),
+        })?;
+    match filled {
+        Some(text) => print(text.as_bytes()),
+        None => Ok(ExitCode::SUCCESS),
     }
 }
 
+/// The text of a profile, at most the library's size limit.
 fn text_of(path: &Path) -> Result<String, Refusal> {
-    let unreadable = || Refusal(Status::InvalidRequest, "file_not_read");
-    let mut text = String::new();
-    std::fs::File::open(path)
-        .map_err(|_| unreadable())?
-        .take(MAX_FILE_BYTES + 1)
-        .read_to_string(&mut text)
-        .map_err(|_| unreadable())?;
-    if u64::try_from(text.len()).map_or(true, |length| length > MAX_FILE_BYTES) {
-        return Err(unreadable());
-    }
-    Ok(text)
+    rightkit_vault_cli::read_text(path)
+        .map_err(|_| refusal(Status::InvalidRequest, "file_not_read"))
 }
 
 fn print(bytes: &[u8]) -> Result<ExitCode, Refusal> {
@@ -301,7 +267,7 @@ fn print(bytes: &[u8]) -> Result<ExitCode, Refusal> {
     out.write_all(bytes)
         .and_then(|()| out.flush())
         .map(|()| ExitCode::SUCCESS)
-        .map_err(|_| Refusal(Status::TransportFailure, "host_error"))
+        .map_err(|_| refusal(Status::TransportFailure, "host_error"))
 }
 
 /// The process arguments after the program name. `None` if any is not valid Unicode.
@@ -351,34 +317,18 @@ fn emit(outcome: &Outcome) -> ExitCode {
     }
 }
 
-/// `vault.list` takes no parameters, so `--query` filters its items here. The match is case-insensitive over the
-/// item's title, username, collection and origins: metadata, never a secret field. Only a successful list is filtered.
-fn filter_list(mut outcome: Outcome, query: Option<&str>) -> Outcome {
-    let (Some(needle), Status::Ok) = (query, outcome.status) else {
-        return outcome;
-    };
-    let needle = needle.to_lowercase();
-    if let Some(Value::Array(items)) = outcome.result.as_mut().and_then(|r| r.get_mut("items")) {
-        items.retain(|item| matches_query(item, &needle));
+/// `vault.list` takes no parameters, so `--query` searches its items here, with the shared search over each item's
+/// non-secret view. Only a successful list is searched.
+fn filter_list(outcome: Outcome, query: Option<&str>) -> Outcome {
+    match (query, outcome.status) {
+        (Some(text), Status::Ok) => {
+            let query = Query {
+                text: text.to_owned(),
+                limit: MAX_LIMIT,
+                ..Query::default()
+            };
+            search_list(outcome, &query)
+        }
+        _ => outcome,
     }
-    outcome
-}
-
-/// `needle` is already lower case.
-fn matches_query(item: &Value, needle: &str) -> bool {
-    let text_hit = |key: &str| {
-        item.get(key)
-            .and_then(Value::as_str)
-            .is_some_and(|text| text.to_lowercase().contains(needle))
-    };
-    let origin_hit = item
-        .get("origins")
-        .and_then(Value::as_array)
-        .is_some_and(|origins| {
-            origins
-                .iter()
-                .filter_map(Value::as_str)
-                .any(|origin| origin.to_lowercase().contains(needle))
-        });
-    text_hit("title") || text_hit("username") || text_hit("collection") || origin_hit
 }
