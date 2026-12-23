@@ -40,7 +40,7 @@ Protocol (extension, host, engine):
 
 ```text
 extension -> host     {"v":1,"id":"<random>","method":"lockdown","params":{}}
-host      -> engine   service "rightpass-browser", app "rp-browser", method "vault.browser.lockdown"   (engine: crates/engine/src/browser.rs)
+host      -> engine   service "rightpass-browser", app "rp-browser", method "vault.browser.lockdown"   (engine: rightkit-vault-engine, src/browser.rs)
 engine    -> host     {"locked": bool, "agent_sessions": u32, "epoch": u64}
 host      -> extension{"v":1,"id":...,"ok":true,"result":{"locked":false,"agent_sessions":0,"epoch":4}}
 ```
