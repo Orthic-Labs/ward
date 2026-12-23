@@ -30,6 +30,9 @@ systems = ["macos", "windows"]
 build = [
   { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/journeys-go\" .", outputs = ["journeys-go"] },
   { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\journeys-go.exe\" .", outputs = ["journeys-go.exe"] },
+  # RightKit's runner of journeys.toml.
+  { systems = ["macos"], cmd = "go build -trimpath -buildvcs=false -o \"$GATE_TARGET_DIR/qa-journeys\" github.com/bogusyogi/rightkit/qa/go/cmd/qa-journeys", outputs = ["qa-journeys"] },
+  { systems = ["windows"], cmd = "go build -trimpath -buildvcs=false -o \"%GATE_TARGET_DIR%\\qa-journeys.exe\" github.com/bogusyogi/rightkit/qa/go/cmd/qa-journeys", outputs = ["qa-journeys.exe"] },
 ]
 # The harness test starts no app; the journeys themselves are never run from gate.
 tests = ["go vet ./...", "go test -count=1 -run ^TestACondition ."]
