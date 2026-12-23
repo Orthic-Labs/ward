@@ -45,7 +45,7 @@ A temporary session never stores the Secret Key, so every unlock asks for it as 
 
 ## Producing the wasm package (`web/pkg`)
 
-`web/pkg` is generated and gitignored. `pnpm run wasm:build` (`scripts/build-wasm.sh`) builds it from the published crate
+`web/pkg` is generated and gitignored. `pnpm run wasm:build` (`rightkit-vault-wasm-build` in `@rightkit/vault-web`) builds it from the published crate
 `rightkit-vault-wasm`; `pnpm run build:release` does that and then the web app. The import `rp-wasm` is resolved by the alias in
 `vite.config.ts` to `pkg/rp_wasm.js` (`src/crypto/pkg.d.ts` declares only how it loads; its surface is typed in `@rightkit/vault-web`); there is
 no npm dependency named `rp-wasm`, so no lockfile entry depends on generated files.
@@ -56,14 +56,14 @@ its dependency audit, and a script alone cannot lock transitive crates):
 - `wasm/Cargo.toml` is its own workspace root and depends on one exact `rightkit-vault-wasm` version and `wasm-bindgen = "=0.2.130"`.
   `wasm/Cargo.lock` (committed) fixes every transitive crate; the build uses `--locked`. A version change is a reviewed edit of
   that one line plus the lockfile.
-- rustc comes from the root `rust-toolchain.toml` (1.98.0). Target `wasm32-unknown-unknown`, `--release`, link argument
+- rustc comes from the root `rust-toolchain.toml` (1.100.1). Target `wasm32-unknown-unknown`, `--release`, link argument
   `--max-memory=268435456` (256 MiB = `WASM_HEAP_CEILING_BYTES`), no threads, no `SharedArrayBuffer`. Home and checkout paths
   are remapped out of the binary.
-- The `wasm-bindgen` CLI must be exactly 0.2.130 (the crate's dependency). The script refuses a different CLI, a lockfile
-  whose `rightkit-vault-wasm` differs from the pin, and a lockfile whose `wasm-bindgen` is not 0.2.130. It installs nothing.
+- The `wasm-bindgen` CLI must be exactly 0.2.130 (the crate's dependency). The command refuses a different CLI, a lockfile
+  whose `rightkit-vault-wasm` differs from the pin, and a lockfile whose `wasm-bindgen` differs from its pin. It installs nothing.
 - Output: `rp_wasm.js`, `rp_wasm_bg.wasm`, `.d.ts`, and `wasm-build.json` (crate, version, CLI, memory cap, wasm SHA-256).
   Vite emits the `.wasm` as a content-hashed asset on the same origin; the CSP needs only `'wasm-unsafe-eval'`.
-- The script and the crate are unbuilt; the `cargo build -p` of a registry dependency from the
+- The command and the crate are unbuilt; the `cargo build -p` of a registry dependency from the
   pin workspace is the one step to confirm on the first CI run.
 
 Gate (G0-08 / W3-06): the shared fixtures must give identical ciphertexts, key wraps and encodings on native and wasm

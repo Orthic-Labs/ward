@@ -11,7 +11,7 @@ src-tauri/gen/
 .rightkit-source-identity.json
 /dist-dev/
 
-# Web vault: generated wasm package (web/scripts/build-wasm.sh). The pin crate target dir is covered by target/ above.
+# Web vault: generated wasm package (rightkit-vault-wasm-build). The pin crate target dir is covered by target/ above.
 /web/pkg/
 
 # SwiftPM build and checkout cache
