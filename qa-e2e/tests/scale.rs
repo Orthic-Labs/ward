@@ -12,12 +12,10 @@
 
 use std::time::Instant;
 
-use rightkit_qa::a11y::{ax_find, AxQuery};
 use rightkit_qa::canary::Canary;
 use rightkit_qa::fixtures::{fresh_seed, remove_if_present, synthetic_logins, write_chrome_csv};
 use rightkit_qa::harness::Scenario;
 use rightpass_qa_e2e::*;
-use serde_json::Value;
 
 use rightpass_qa_e2e::support::app::{
     launch_dev_app, ITEM_ROW, UNLOCK_PASSWORD, UNLOCK_SUBMIT, VAULT_SEARCH,
@@ -40,28 +38,6 @@ const SEARCH_TITLE: &str = "Synthetic site 05000";
 const BROAD_TEXT: &str = "synthetic";
 /// The CSV the import reads. It lives in its own scratch folder of the run and is deleted after the import.
 const IMPORT_FILE: &str = "synthetic-logins.csv";
-/// ARIA roles that a person must be able to name when a screen reader reaches them.
-const NAMED_ROLES: [&str; 6] = [
-    "button", "textbox", "checkbox", "combobox", "link", "switch",
-];
-
-/// The roles of the controls in `nodes` that have no accessible name.
-fn unnamed_controls(nodes: &[Value]) -> Vec<String> {
-    NAMED_ROLES
-        .iter()
-        .flat_map(|role| {
-            let mut query = AxQuery {
-                role: Some((*role).to_owned()),
-                ..AxQuery::default()
-            };
-            let all = ax_find(nodes, &query).len();
-            query.named = true;
-            let unnamed = all.saturating_sub(ax_find(nodes, &query).len());
-            std::iter::repeat_n((*role).to_owned(), unnamed)
-        })
-        .collect()
-}
-
 /// Waits until the main view's item count reads `10,000` (the whole set, as the window words it).
 fn wait_for_whole_set(app: &AppDriver, what: &str) -> Step<()> {
     wait_until(what, UI, || {
@@ -103,10 +79,7 @@ fn scale_scenario(sc: &Scenario) -> Step<()> {
     let removed = remove_if_present(&csv);
     let import_ms = imported.and_then(|ms| removed.map(|()| ms))?;
 
-    must(
-        "show every item",
-        app.go_to(NAV_ALL, VAULT_SEARCH),
-    )?;
+    must("show every item", app.go_to(NAV_ALL, VAULT_SEARCH))?;
     must(
         "the item count to report 10,000",
         wait_for_whole_set(&app, "the item count to report 10,000"),
@@ -151,20 +124,10 @@ fn scale_scenario(sc: &Scenario) -> Step<()> {
         app.tab_to(ITEM_ROW, MAIN_KEYBOARD_STOPS, None),
     )?;
 
-    let tree = must("read the accessibility tree", app.owner().ax(None, None))?;
-    if tree.truncated {
-        return Err(
-            "the accessibility tree was truncated, so the names were not fully read".to_owned(),
-        );
-    }
-    let unnamed = unnamed_controls(&tree.nodes);
-    if !unnamed.is_empty() {
-        return Err(format!(
-            "{} control(s) in the main view have no accessible name; roles: {}",
-            unnamed.len(),
-            unnamed.join(", ")
-        ));
-    }
+    must(
+        "every control has a name",
+        app.assert_controls_named("the main view"),
+    )?;
     // Measurements only: C71 sets no threshold, so no pass or fail follows from these figures.
     eprintln!(
         "P46 measurements (no threshold set): items={} import_ms={import_ms} ui_search_ms={ui_search_ms} \
@@ -203,20 +166,10 @@ fn keyboard_scenario(sc: &Scenario) -> Step<()> {
         app.tab_to(UNLOCK_SUBMIT, UNLOCK_KEYBOARD_STOPS, None),
     )?;
 
-    let tree = must("read the accessibility tree", app.owner().ax(None, None))?;
-    if tree.truncated {
-        return Err(
-            "the accessibility tree was truncated, so the names were not fully read".to_owned(),
-        );
-    }
-    let unnamed = unnamed_controls(&tree.nodes);
-    if !unnamed.is_empty() {
-        return Err(format!(
-            "{} control(s) in the window have no accessible name; roles: {}",
-            unnamed.len(),
-            unnamed.join(", ")
-        ));
-    }
+    must(
+        "every control has a name",
+        app.assert_controls_named("the window"),
+    )?;
 
     must("stop the app", app.stop_checked())?;
     Ok(())

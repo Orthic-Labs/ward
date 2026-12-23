@@ -1,10 +1,5 @@
 fn main() {
-    // A plain `cargo check` or `cargo test` (Tauri dev mode) must not require the staged sidecar binary. This only writes
-    // TAURI_CONFIG; it reads no override.
-    if tauri_build::is_dev() {
-        let config = r#"{"bundle":{"externalBin":null}}"#;
-        std::env::set_var("TAURI_CONFIG", config);
-        println!("cargo:rustc-env=TAURI_CONFIG={config}");
-    }
+    // A plain check or test (Tauri dev mode) must not require the staged sidecar binary.
+    rightkit_build_script::tauri::relax_dev_sidecars(tauri_build::is_dev());
     tauri_build::build()
 }

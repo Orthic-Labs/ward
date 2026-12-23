@@ -4,9 +4,7 @@
 fn main() {
     println!("cargo:rerun-if-changed=windows.manifest");
     #[cfg(all(windows, target_env = "msvc"))]
-    {
-        let manifest = concat!(env!("CARGO_MANIFEST_DIR"), "\\windows.manifest");
-        println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
-        println!("cargo:rustc-link-arg-bins=/MANIFESTINPUT:{manifest}");
-    }
+    rightkit_build_script::windows::embed_manifest_in_bins(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("windows.manifest"),
+    );
 }

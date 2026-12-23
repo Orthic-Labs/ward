@@ -47,7 +47,7 @@ A temporary session never stores the Secret Key, so every unlock asks for it as 
 
 `web/pkg` is generated and gitignored. `pnpm run wasm:build` (`scripts/build-wasm.sh`) builds it from the published crate
 `rightkit-vault-wasm`; `pnpm run build:release` does that and then the web app. The import `rp-wasm` is resolved by the alias in
-`vite.config.ts` to `pkg/rp_wasm.js` (the declared types are `src/crypto/pkg.d.ts` and `src/enroll/pkg-enroll.d.ts`); there is
+`vite.config.ts` to `pkg/rp_wasm.js` (`src/crypto/pkg.d.ts` declares only how it loads; its surface is typed in `@rightkit/vault-web`); there is
 no npm dependency named `rp-wasm`, so no lockfile entry depends on generated files.
 
 Pinning (script, not a workspace member: a pin crate fixes versions without touching the desktop workspace, its lockfile or
@@ -197,7 +197,7 @@ wiped only when the revocation lands during a pass; rotate the credentials a los
    `output`, `rebuildIndex`, set `core`/`account`. The package's `wasm.ts`: export a `openVaultWithPrf` that wraps the raw core with
    `wrap()` and add `stale_prf` to `CoreErrorCode`. Then set `PRF_UNLOCK_WIRED = true`.
 2. Worker routes `/v2/pair/*` and `/v2/recovery/*` (contract in the package's `enroll/transport.ts`) do not exist yet.
-3. wasm additions: see `enroll/pkg-enroll.d.ts` (`PairingNew`, `RecoveryProof`, `RecoveryNew`, `roster_verify`,
+3. wasm additions: see `EnrollWasmBindings` in `@rightkit/vault-web` (`PairingNew`, `RecoveryProof`, `RecoveryNew`, `roster_verify`,
    `VaultCore.sealForPrf/accountId`, `prf_canary_seal/open`, `vault_open_with_prf`).
 
 ## Wired and pending
