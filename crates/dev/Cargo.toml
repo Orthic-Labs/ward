@@ -19,11 +19,12 @@ path = "src/lib.rs"
 # With the pages packed in, as `tauri build` does for the shipped app; without it the window asks a dev server.
 rightpass = { path = "../../src-tauri", features = ["custom-protocol"] }
 rightpass-engine = { path = "../engine" }
+rightpass-env = { path = "../env" }
 rightpass-protocol = { path = "../protocol" }
 rightkit-control = "=0.6.13"
 rightkit-qa-host = "=0.1.1"
 rightkit-roots = "=0.3.5"
-tauri = { version = "2", features = ["protocol-asset"] }
+tauri = "2"
 
 [build-dependencies]
 rightkit-build-script = { version = "=0.1.0", features = ["windows-resources"] }
