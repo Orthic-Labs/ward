@@ -15,6 +15,7 @@ rightpass-android-ffi = { path = "../../../crates/android-ffi" }
 rightpass-apple-ffi = { path = "../../../crates/apple-ffi" }
 rightpass-cli = { path = "../../../crates/cli" }
 rightpass-engine = { path = "../../../crates/engine" }
+rightpass-env = { path = "../../../crates/env" }
 rightpass-protocol = { path = "../../../crates/protocol" }
 
 # The workspace table forbids unsafe code, and calling a C ABI needs it, so this is that table without the one line (as
