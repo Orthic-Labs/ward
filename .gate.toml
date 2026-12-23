@@ -17,7 +17,3 @@ reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.
 # The tester build carries no bundled helpers: it is its own engine. Without this, Tauri's build step asks for them.
 [workspace.rightpass-dev]
 clear_tauri_bundle = true
-
-# It links the tester build, so the same setting applies.
-[workspace.rightpass-contracts]
-clear_tauri_bundle = true

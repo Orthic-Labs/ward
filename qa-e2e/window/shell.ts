@@ -1,4 +1,4 @@
-// A stand-in for the Tauri shell, at the one place the window meets it: `invoke(command, args)`. The code under test is
+// A stand-in for the Tauri shell, at the one place the window meets it: a command and its arguments. The code under test is
 // the app's own, loaded after this is in place because it looks for the shell when it loads.
 type Handler = (args: Record<string, unknown>) => unknown;
 
