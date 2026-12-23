@@ -20,3 +20,15 @@ reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.
 # The tester build carries no bundled helpers: it is its own engine. Without this, Tauri's build step asks for them.
 [workspace.rightpass-dev]
 clear_tauri_bundle = true
+
+# The journeys in Go. Compiled here; they run on the installed app outside gate.
+[workspace.qa-go]
+dir = "qa-e2e/go"
+kind = "go"
+toolchain = "go1.27.5"
+systems = ["macos", "windows"]
+build = [
+  { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/journeys-go\" .", outputs = ["journeys-go"] },
+  { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\journeys-go.exe\" .", outputs = ["journeys-go.exe"] },
+]
+tests = ["go vet ./..."]
