@@ -32,3 +32,24 @@ build = [
   { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\journeys-go.exe\" .", outputs = ["journeys-go.exe"] },
 ]
 tests = ["go vet ./..."]
+
+# The checks of the extension, the window's permissions and the legal contract, in Go. They start no app; the extension's
+# build runs on a copy in the temp folder.
+[workspace.qa-checks]
+dir = "qa-e2e/go"
+kind = "go"
+toolchain = "go1.27.5"
+systems = ["macos", "windows"]
+extra_reads = ["extension", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "src/generated", "legal"]
+build = ["go vet ./checks"]
+tests = ["go test -count=1 -skip ^TestWeb ./checks"]
+
+# The checks of the web vault's built site: `pnpm run build:release` in web/ comes first.
+[workspace.qa-web]
+dir = "qa-e2e/go"
+kind = "go"
+toolchain = "go1.27.5"
+systems = ["macos", "windows"]
+extra_reads = ["web"]
+build = ["go vet ./checks"]
+tests = ["go test -count=1 -run ^TestWeb ./checks"]
