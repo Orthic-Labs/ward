@@ -2,7 +2,7 @@
 
 The server is treated as hostile. It stores and orders ciphertext, and every key and every sharing decision is checked on a device the owner controls. One Rust core holds the cryptography, data model, matching, passkey authenticator, sync and policy, and every client embeds it.
 
-Everything in this file is a proposal for specialist review. No algorithm, composition or wire format is approved until the independent cryptography review (`../security-review/`) closes.
+Everything in this file is a proposal for specialist review. No algorithm, composition or wire format is approved until work order G0-02 in `05_Implementation.md`, the independent cryptography review (`../security-review/`), closes.
 
 ## A. Goals and non-goals
 

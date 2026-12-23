@@ -52,7 +52,7 @@ Source names used below: **Guide** is the single Markdown guide, **v2** is the b
 
 ## 3. Positions changed in version 2
 
-Two reviews of version 1 arrived, one of them comparing it with an R3 pack. `CHANGELOG.md` maps every change to the review item behind it.
+Two reviews of version 1 arrived, one of them comparing it with an R3 pack. Version 2 applied both; the mapping is in git history.
 
 | Topic | Version 1 | Version 2 | Why |
 | --- | --- | --- | --- |

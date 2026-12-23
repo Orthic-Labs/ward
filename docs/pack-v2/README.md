@@ -30,12 +30,8 @@ Version 2 applies two reviews of version 1. `CHANGELOG.md` lists every change an
 | `04_Agent_Access.md` | CLI, MCP, approvals, connectors, headless workloads, vendor-hosted agents and the suite |
 | `05_Implementation.md` | Build options, stack, repository layout, milestones, work orders, gates, tests, team |
 | `06_Decisions_and_Risks.md` | The fifteen decisions to ratify, where the sources disagreed, what changed in version 2, and the risks |
-| `07_Source_Review.md` | A review of the three source packs and of the two reviews that followed |
 | `08_Deterministic_Gates.md` | The checks that run before any compile, and the adversarial simulations |
 | `09_NordPass_Migration.md` | How to leave NordPass completely |
-| `CHANGELOG.md` | Every change in version 2, mapped to the review item behind it |
-| `schemas/` | Starter SQL, Rust types and MCP tool definitions |
-| `mockups/` | Three sets of interface mockups for the web vault and the four apps, from Claude, Gemini and GPT, with a short comparison |
 
 Short on time: read this page, then `06_Decisions_and_Risks.md`.
 
@@ -88,7 +84,6 @@ Checked on 2026-12-04, while consolidating:
 - The licences the sources disagreed on, and several they left open. Three were wrong in one source and are corrected.
 - The dated claims the design leans on: the 2026 ETH Zurich study, the Windows 11 passkey plugin, WebAuthn Level 3, the Bitwarden Agent Access SDK, how 1Password for Agents works, and who makes Grok Bot.
 - How NordPass exports, and that it cannot export passkeys.
-- The starter schemas: both SQL files load into SQLite and reject 25 invalid writes, the Rust types compile and their 15 tests pass, and the MCP tool file parses.
 
 Not checked by any source or by this consolidation:
 

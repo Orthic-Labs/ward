@@ -5,7 +5,7 @@ Gradle, no emulator, no device. Every Android API name below is from the author'
 and each Kotlin file marks the names it is least sure of with `API NAME TO CONFIRM`. The test matrix at the end is the work
 this order still owes before it can be called done.
 
-Requirement: "Credential Manager and Autofill service, verified calling app,
+Requirement (`docs/pack-v2/05_Implementation.md`, W2-05): "Credential Manager and Autofill service, verified calling app,
 physical-device and OEM tests."
 
 ## What it is
@@ -254,7 +254,7 @@ RightPass build and result for each cell; a pass on an emulator counts for nothi
 | Samsung | A Galaxy on One UI 6 or 7 | Samsung ships its own provider and Samsung Pass, picks a preferred service on its own, and has its own Autofill settings; Samsung Internet is a privileged browser. |
 | Third OEM | A Xiaomi (HyperOS), OnePlus or Oppo (ColorOS/OxygenOS) | Aggressive background process limits, a different settings path for the provider, and biometric prompt differences. Pick the one the target market uses. |
 | Older API | Any device on Android 9 to 13 (a Pixel or a Samsung) | Autofill only (D14: password-only Autofill on older Android); no Credential Manager. |
-| Low-end | One low-to-mid-range device (05_Implementation, performance baselines) | Cold-start time of the service and the prompt. |
+| Low-end | One low-to-mid-range device (`docs/pack-v2/05_Implementation.md` section 9) | Cold-start time of the service and the prompt. |
 
 Browsers on each row: **Chrome** (stable) and **Samsung Internet** (privileged: passkeys through Credential Manager; passwords
 through Autofill or Credential Manager), plus Firefox and one Chromium variant (Brave or Edge) for Autofill behaviour. Native

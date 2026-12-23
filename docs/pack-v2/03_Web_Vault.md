@@ -194,7 +194,7 @@ Work orders G0-08 and W3-06 to W3-09 own this client. Suggested order: WebAssemb
 | Import, export and recovery | Formats validated. No silent loss of unsupported passkeys. A restore drill on a clean browser |
 | Agent call from a browser session | No implicit grant and no raw credential. Native approval or an agent-only identity is required |
 
-**Release gate.** An independent browser security audit covering dependencies, XSS, enrollment, WebAuthn, PRF, storage, deployment integrity and session replay. Tests run on real supported browsers and operating systems, and unsupported configurations are published. Every web journey in this table passes before milestone M3 closes.
+**Release gate.** An independent browser security audit covering dependencies, XSS, enrollment, WebAuthn, PRF, storage, deployment integrity and session replay. Tests run on real supported browsers and operating systems, and unsupported configurations are published. Every web journey in this table passes before milestone M3 closes, alongside the gates in `05_Implementation.md`.
 
 Nothing in this file implies that any test has been run.
 

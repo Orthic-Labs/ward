@@ -54,7 +54,7 @@ Each check is a pure function of the repository contents. Each ships with one de
 
 ### A5. Agent surface
 
-- The MCP tool list equals `schemas/mcp-tools.json`, name for name.
+- The MCP tool list equals `rightkit-vault-mcp` `src/mcp-tools.json`, name for name.
 - No tool name contains `password`, `secret`, `totp`, `search`, `export`, `clipboard`, `http` or `exec`.
 - The CLI defines no `read` command and no `--show-secrets` flag.
 - `rp run` is reachable from the CLI entry point only, never from `rp-mcp` or the SDK.

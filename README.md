@@ -19,7 +19,7 @@ pins (RightKit `docs/APP-BOUNDARY.md`).
 | --- | --- |
 | `docs/HANDOFF.md` | What works, what was tested and what is still open |
 | `docs/plans/2026-12-11-competitive` | The ratified decisions and the feature register |
-| `docs/pack-v2` | The design: architecture, web vault, agent access, risks, leaving NordPass |
+| `docs/pack-v2` | The design: architecture, web vault, agent access, work orders and gates, risks, leaving NordPass |
 | `docs/security-review`, `docs/runbooks` | The cryptography review pack; restore and rollback |
 | `docs/BROWSER_ISOLATION.md`, `docs/WORKLOAD_BROKER.md`, `docs/LINUX.md` | Agents in a browser, unattended machines, Linux |
 

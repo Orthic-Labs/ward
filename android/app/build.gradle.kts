@@ -79,7 +79,8 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
 }
 
-// The release gates are RightKit's: no accessibility service in the manifest (gate A6), and no release with the placeholder allowlist (../README.md,
+// The release gates are RightKit's: no accessibility service in the manifest (gate A6,
+// docs/pack-v2/08_Deterministic_Gates.md), and no release with the placeholder allowlist (../README.md,
 // "Privileged-browser allowlist").
 extra["rightkit.gates.manifest"] = file("src/main/AndroidManifest.xml")
 extra["rightkit.gates.allowlist"] = file("src/main/assets/privileged_browsers.json")

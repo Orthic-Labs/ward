@@ -276,7 +276,7 @@ RightPass is the shared credential authority for CodeRight, Prana and the rest o
 - Where one app runs several agents with different boundaries, as Prana's specialists do, each agent is its own principal with its own grants.
 - Memory and graph layers never ingest a secret-bearing payload. That covers Membrane, GraphRight and any persistent agent memory. They receive opaque `rp://` references and sanitised receipts only.
 - Ingestion schemas enforce this with an allow-list of fields. It is not left to each caller's care.
-- Tests plant canary secrets and assert that none reaches memory, graph, logs or model context.
+- Tests plant canary secrets and assert that none reaches memory, graph, logs or model context. `08_Deterministic_Gates.md` lists the checks.
 - Receipts carry the app, the principal and the task ID, so one audit trail covers the suite.
 
 ## 15. Audit and incident response
