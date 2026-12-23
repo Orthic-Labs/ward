@@ -8,6 +8,8 @@ description = "Drives RightPass's outer boundaries as their real callers do: the
 [dependencies]
 
 [dev-dependencies]
+# `tests/tester_names.rs` compiles the tester copy's own source, which names it.
+rightkit-roots = "=0.3.5"
 rightkit-vault-cli = { version = "=0.2.1", features = ["client"] }
 rightpass-android-ffi = { path = "../../../crates/android-ffi" }
 rightpass-apple-ffi = { path = "../../../crates/apple-ffi" }
