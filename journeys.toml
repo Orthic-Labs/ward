@@ -1,16 +1,12 @@
-# The proof of this app is its declared user journeys, run against the installed app on the owner's real data under a snapshot and
-# restore (docs/E2E-TESTING-STANDARD.md in RightKit). There is one build (ADR-0005, GATE-CONTRACT GC-A07): QA builds no copy of the app.
-# `rightkit-qa journeys check` validates this file; `rightkit-qa journeys run` builds the qa-e2e test targets through the broker, runs
-# them outside it against the installed app through the owner door of its rightkit-control service, and writes the receipt that
-# `right-release qa` seals.
+# RightPass's end-to-end journeys, in Go (qa-e2e/go). RightKit's qa-journeys (qa/go/README.md, "Running journeys") reads this file and
+# runs the test program that the gate stored; it compiles nothing. QA informs the owner and never blocks a release.
 #
-# The release receipt must hold every release-critical journey of the platform, and one run builds one adapter, so J-002 and J-003 run
-# as one adapter over one target (qa-e2e/tests/release.rs, which includes both test files). Each stays declared on its own, not
-# release-critical, for running one alone. A skipped test makes the journey `skipped`, which is never a pass.
+#   gate build . --workspace qa-go
+#   gate stored . --commit SHA --to build --workspace qa-go > stored.json
+#   RIGHTPASS_QA_JOURNEYS=1 qa-journeys run --commit SHA --stored stored.json --out NEWDIR [--id J-001]
 #
-# The current journeys are the Go ones in qa-e2e/go (J-001 to J-007 and P46): use those, not the Rust entries below. Build them with
-# `gate build . --workspace qa-go`, then run the built test program with RIGHTPASS_QA_JOURNEYS=1 and -test.timeout=0. The entries below
-# still name the Rust versions because this runner can start only an adapter that speaks its protocol, and rightkit's qa/go has none yet.
+# surface: "engine" and "installed" act on the installed release, under a snapshot and restore of the owner's data; "dev" acts on
+# rightpass-dev with made-up data only. The Rust versions in qa-e2e/tests stay until the Go ones have passed on the installed app.
 version = 1
 app = "rightpass"
 
@@ -20,88 +16,70 @@ untagged_baseline = 0
 
 [[journey]]
 id = "J-001"
-title = "The engine answers its command table on the owner's real data under a snapshot and restore, as a sidecar and as a CLI"
+title = "The installed engine answers its command table on the owner's real data under a snapshot and restore, as a sidecar and as a command line"
 platforms = ["macos", "windows"]
 surface = "engine"
-runner = "scenario"
-entry = "tests/scenarios/engine-blackbox.scenario.toml"
 tier = "fast"
-release_critical = true
-
-# -- Release: J-002 and J-003 together --------------------------------------------------------------------------------------
-
-[[adapter]]
-name = "rightpass-release"
-build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "qa-e2e/Cargo.toml", "--test", "release", "--no-run", "--message-format=json"]
-executable = { role = "adapter", cargo_target = "release" }
-sources = ["qa-e2e/src/**", "qa-e2e/Cargo.toml", "qa-e2e/Cargo.lock", "qa-e2e/tests/release.rs", "qa-e2e/tests/app_launch.rs", "qa-e2e/tests/first_run.rs"]
-
-[[bridge]]
-app = "rightpass-release"
-binary = "release"
-sources = ["qa-e2e/tests/release.rs", "qa-e2e/tests/app_launch.rs", "qa-e2e/tests/first_run.rs"]
-removal_date = "2027-03-04"
-
-[[journey]]
-id = "J-release"
-title = "Release journeys J-002 and J-003 on the installed app"
-platforms = ["macos", "windows"]
-surface = "installed"
-runner = "adapter"
-adapter = "rightpass-release"
-entry = "qa-e2e/tests/release.rs"
-tier = "fast"
-release_critical = true
-tokens = ["gui-session"]
-
-# -- J-002 alone ------------------------------------------------------------------------------------------------------------
-
-[[adapter]]
-name = "rightpass-app-launch"
-build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "qa-e2e/Cargo.toml", "--test", "app_launch", "--no-run", "--message-format=json"]
-executable = { role = "adapter", cargo_target = "app_launch" }
-sources = ["qa-e2e/src/**", "qa-e2e/Cargo.toml", "qa-e2e/Cargo.lock", "qa-e2e/tests/app_launch.rs"]
-
-[[bridge]]
-app = "rightpass-app-launch"
-binary = "app_launch"
-sources = ["qa-e2e/tests/app_launch.rs"]
-removal_date = "2027-03-04"
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTheInstalledEngineAnswersAsASidecarAndAsACommandLine" }
 
 [[journey]]
 id = "J-002"
-title = "The installed app launches hidden on the owner's real data under a snapshot and restore, passes the first-run agreement, supervises its engine and answers the doctor call from the window"
+title = "The installed app launches hidden, supervises its engine, and the health screen answers the doctor call"
 platforms = ["macos", "windows"]
 surface = "installed"
-runner = "adapter"
-adapter = "rightpass-app-launch"
-entry = "qa-e2e/tests/app_launch.rs"
 tier = "fast"
-release_critical = false
 tokens = ["gui-session"]
-
-# -- J-003 alone ------------------------------------------------------------------------------------------------------------
-
-[[adapter]]
-name = "rightpass-first-run"
-build = ["rustright", "cargo", "test", "--locked", "--manifest-path", "qa-e2e/Cargo.toml", "--test", "first_run", "--no-run", "--message-format=json"]
-executable = { role = "adapter", cargo_target = "first_run" }
-sources = ["qa-e2e/src/**", "qa-e2e/Cargo.toml", "qa-e2e/Cargo.lock", "qa-e2e/tests/first_run.rs"]
-
-[[bridge]]
-app = "rightpass-first-run"
-binary = "first_run"
-sources = ["qa-e2e/tests/first_run.rs"]
-removal_date = "2027-03-04"
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTheAppLaunchesSupervisesItsEngineAndAnswersTheDoctorCall" }
 
 [[journey]]
 id = "J-003"
 title = "First run records the legal acceptance in the native receipt, keeps the setup progress in the settings document, and is not shown again on relaunch"
 platforms = ["macos", "windows"]
 surface = "installed"
-runner = "adapter"
-adapter = "rightpass-first-run"
-entry = "qa-e2e/tests/first_run.rs"
 tier = "fast"
-release_critical = false
 tokens = ["gui-session"]
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTheFirstRunAgreementIsRecordedAndNotShownAgain" }
+
+[[journey]]
+id = "J-004"
+title = "A typed secret never reaches the window, the accessibility tree, the clipboard, the log or the data"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+tokens = ["gui-session"]
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestATypedSecretNeverReachesTheWindowTheAccessibilityTreeTheClipboardTheLogOrTheData" }
+
+[[journey]]
+id = "J-005"
+title = "The unlock form is reached by keyboard and every control has a name"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+tokens = ["gui-session"]
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTheUnlockFormIsReachableByKeyboardAndEveryControlIsNamed" }
+
+[[journey]]
+id = "J-006"
+title = "A journey that writes refuses the installed app and a folder the tester does not serve"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestAWritingJourneyRefusesTheInstalledAppAndAFolderTheTesterDoesNotServe" }
+
+[[journey]]
+id = "J-007"
+title = "A copied password is cleared from the clipboard after 30 seconds, and only when it is still ours"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+tokens = ["gui-session"]
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestACopiedPasswordIsClearedAfterThirtySecondsAndOnlyWhenItIsStillOurs" }
+
+[[journey]]
+id = "P46"
+title = "Ten thousand made-up items import, search and stay reachable by keyboard with named controls"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "slow"
+tokens = ["gui-session"]
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTenThousandItemsImportSearchAndStayKeyboardReachableWithNamedControls" }
