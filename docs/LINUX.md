@@ -21,12 +21,12 @@ Scope comes from `docs/plans/2026-12-11-competitive/REGISTER.md` RP-C41 and RP-C
    - The engine's policy names only the macOS team and the Windows signer (`crates/engine/src/owner.rs`).
    - On Linux the signature check is `Unsupported` (`rightkit/crates/rightkit-daemon/src/peer_signature.rs`, the `platform` module for other systems, about line 1046). The policy's executable pins do not replace it, because the verifier always runs (`peer_signature.rs` `expectation`).
    - Result: any peer that goes through this verifier, including `rp` and the native host, is refused. No Linux vault call can succeed on that path.
-   - Fix belongs in `rightkit-daemon`: a Linux identity for the peer (the package decides it). Then one line in `owner.rs`. The app must not implement the check. The choice of identity is a security decision for Adrian or the crypto review (RP-D12), not for this packet.
+   - Fix belongs in `rightkit-daemon`: a Linux identity for the peer (the package decides it). Then one line in `owner.rs`. The app must not implement the check. The choice of identity is a security decision for Adrian or the crypto review (RP-D12).
 2. `glib` advisory. `deny.toml:17` and `.rightkit/advisory-exceptions.json` exempt `RUSTSEC-2024-0429` because GTK is Linux-only. The exemption ends when any Linux target ships. Upgrade past `glib 0.18.5` first (RP-C41, RP-C85).
-3. Desktop bundle. `src-tauri/tauri.conf.json` lists only `nsis` as a bundle target (line 42) and bundles `rightpass-engine` and `rightkit-vault-native-host` as external binaries (line 44). Linux bundle targets (for example deb and AppImage) and their signing are not written. `src-tauri` is outside this packet.
-4. Clipboard. `rightkit-clipboard` returns an error on Linux and has no concealed-clipboard flag (`docs/plans/2026-12-11-competitive/README.md`, the `rightkit-clipboard` row). Packet P18 owns it. Until then secrets cannot be copied on Linux through the shared package.
+3. Desktop bundle. `src-tauri/tauri.conf.json` lists only `nsis` as a bundle target (line 42) and bundles `rightpass-engine` and `rightkit-vault-native-host` as external binaries (line 44). Linux bundle targets (for example deb and AppImage) and their signing are not written.
+4. Clipboard. `rightkit-clipboard` returns an error on Linux and has no concealed-clipboard flag (`docs/plans/2026-12-11-competitive/README.md`, the `rightkit-clipboard` row). Until then secrets cannot be copied on Linux through the shared package.
 5. Browser extension ids. The manifests need the real Chrome store id and the signed Firefox add-on id. `extension/README.md` records that registering them is not done. Registration refuses a placeholder id and guesses nothing.
-6. Passkeys and Linux autofill are not in this packet. They belong to P17 and P38.
+6. Passkeys and Linux autofill are not written.
 7. Wayland and X11. No code or test in the repository shows either path. Not checked.
 
 ## Install shape (once the blockers are cleared)

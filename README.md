@@ -1,12 +1,26 @@
-# rightpass
+# RightPass
 
-## Windows passkey provider
+A password manager for Windows, macOS, iPhone, Android, browsers and the web, with credential access for coding agents that
+never shows them a secret. Private, not released. Use only synthetic data until the cryptography review is done.
 
-RightPass can register as a Windows 11 passkey provider (W2-03, `crates/win-passkey`). The provider is a COM server that
-the OS activates for passkey requests; it holds no key and asks the engine, which runs the passkey core, to create or
-sign after Windows Hello verifies the person. It needs the signed MSIX built from
-`packaging/windows/AppxManifest.passkey-provider.fragment.xml` and Windows 11 24H2 or 25H2 build 26100.6725 or later.
+This repository holds the app's names, wording, screens, configuration and journeys. All logic is in the RightKit packages it
+pins (RightKit `docs/APP-BOUNDARY.md`).
 
-To register it, run `rightpass-passkey-provider` from the installed package, then switch **RightPass** on under
-**Settings > Accounts > Passkeys > Advanced options** and unlock the vault. The steps, the Windows API surface and what
-still has to be checked on a device are in `crates/win-passkey/README.md`. Nothing has been built or run yet.
+| Folder | What it is |
+| --- | --- |
+| `src`, `src-tauri` | The desktop window and its host |
+| `crates` | The engine process, the `rp` command line, the MCP server, the browser host, the workload broker, the Windows passkey provider, the phone bridges and the tester build (`dev`) |
+| `extension`, `web` | The browser extension and the web vault |
+| `apple`, `android` | The phone and Mac providers and their host apps |
+| `qa-e2e`, `journeys.toml`, `tests/scenarios` | The app's journeys |
+| `legal`, `packaging`, `assets` | Legal text, installer parts and the brand file |
+
+| Read | For |
+| --- | --- |
+| `docs/HANDOFF.md` | What works, what was tested and what is still open |
+| `docs/plans/2026-12-11-competitive` | The ratified decisions and the feature register |
+| `docs/pack-v2` | The design: architecture, web vault, agent access, risks, leaving NordPass |
+| `docs/security-review`, `docs/runbooks` | The cryptography review pack; restore and rollback |
+| `docs/BROWSER_ISOLATION.md`, `docs/WORKLOAD_BROKER.md`, `docs/LINUX.md` | Agents in a browser, unattended machines, Linux |
+
+Rust builds and tests run only through `gate`; package commands run through `pnpm exec`.

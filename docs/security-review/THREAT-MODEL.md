@@ -50,22 +50,22 @@ is superseded for this tree. The check is in the engine, not only in the app's U
 
 ## 3. Known gaps stated by the project, with the status found on 2026-12-22
 
-These come from the completion plan's "Where it stands" table (`docs/plans/2026-12-22-completion/PLAN.md`). This pass
+These come from an audit of 22 December 2026. This pass
 checked each against source as stated below. A row marked "not confirmed" is a claim this pass could not find in source; it
 is not a finding that the gap is closed.
 
 * The engine admits only programs signed by the macOS team or the Windows Authenticode signer in `crates/engine/src/owner.rs`. An unsigned build of the CLI, MCP server or browser host is refused. There is no signer identity for Linux.
   **Conflicts with source:** `APP/crates/engine/src/owner.rs:23-27` builds a broker policy with two signers (the macOS team and the
   Windows Authenticode signer). Whether a shipped build admits the CLI, MCP and browser host is not verified here.
-* Web recovery answers "not available in this build" (plan; `rightkit-vault-wasm/src/wasm.rs`; P22, P30).
+* Web recovery answers "not available in this build" (audit; `rightkit-vault-wasm/src/wasm.rs`).
   **Not confirmed:** the string is not in `RK/rightkit-vault-wasm/src`. The app's web code has a similar message for passkey
   unlock (`APP/web/src/enroll/copy.ts:62`).
-* The web vault can delete a revision that is still waiting to sync (plan; `rightkit-vault-wasm/src/session.rs`; P30).
+* The web vault can delete a revision that is still waiting to sync (audit; `rightkit-vault-wasm/src/session.rs`).
   **Not confirmed:** `RK/rightkit-vault-wasm/src/session.rs:1120-1131` says a queued row is deleted only when its revision is no
   longer a head, and that a caller writes the returned delta in one transaction. The claimed defect was not reproduced by reading.
-* A dry run of a sealed import enables the ordinary Import button for a file nobody previewed (plan; `src/views/MigrationView.tsx`; P03).
+* A dry run of a sealed import enables the ordinary Import button for a file nobody previewed (audit; `src/views/MigrationView.tsx`).
   **Not confirmed:** `APP/src/views/MigrationView.tsx:78-79` says the button is enabled only for a preview made from the current inputs.
-* Agents cannot be paired from the app (plan; `src/views/AgentsView.tsx`; P37).
+* Agents cannot be paired from the app (audit; `src/views/AgentsView.tsx`).
   **Status changed:** `APP/src/views/PairAgent.tsx` and `OwnerRequests.tsx` now exist in the app. Whether `AgentsView` renders them
   end to end was not traced.
 

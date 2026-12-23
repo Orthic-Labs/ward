@@ -7,7 +7,7 @@ generated on that machine and the credentials the owner chose to share with it, 
 desktop's local broker. An agent there can use a credential through a typed action and can never read it: `vault.agent.call`
 runs the connector inside the broker, so the secret never leaves the process.
 
-Nothing in this document has been built or run yet. The broker and the shared library are in the RightKit crate
+It has never run on a real machine; `HANDOFF.md` has the build and test status. The broker and the shared library are in the RightKit crate
 `rightkit-vault-workload` (`broker/`, `credential.rs`, `revocation.rs`, `seal.rs`, `signed.rs`, `package.rs`, `oidc.rs`, and
 `owner.rs` for the owner's side). The app's `crates/workload-broker` is only the `rp-broker` command line over that crate
 (`crates/workload-broker/src/main.rs`). The app's engine mounts the owner side as `rightkit_vault_workload::owner::WorkloadHost`
@@ -353,5 +353,5 @@ owner-only ACL of the creating account. A Windows-protected key (DPAPI or a TPM 
 * **Browser login and SSH signing** on a workload (`browser_login` and `ssh_sign` answer `unavailable`, as on the desktop;
   `RK/rightkit-vault-agent/src/agent.rs:3527`).
 * **A crash report.** The broker installs no crash hook: a report could capture memory that holds a secret.
-* **Tests that have run.** Unit tests exist for the credential, the signed envelope, the sealed share, the revocation list and the
-  admission rule. Nothing has been compiled.
+* **A run on a real workload machine.** Unit tests cover the credential, the signed envelope, the sealed share, the revocation
+  list and the admission rule.

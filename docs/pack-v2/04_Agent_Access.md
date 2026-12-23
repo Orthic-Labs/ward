@@ -86,7 +86,7 @@ The broker resolves `resource_alias` to a `resource_id` before the policy check.
 - Sensitive operations need fresh interactive verification whatever is cached.
 - Rate and budget caps, session cancellation and explicit revocation are always available.
 
-`authorize(context, request, policy) -> Decision` is a pure function with no model in the loop. `schemas/core-types.rs.txt` holds starter types.
+`authorize(context, request, policy) -> Decision` is a pure function with no model in the loop.
 
 ## 6. The CLI
 
@@ -177,7 +177,7 @@ The MCP server is a facade over the same broker. Every access check runs on the 
 
 **When a service has no typed connector.** The owner defines a custom connector action in a trusted UI: one fixed host, one method, one path template and a response allow-list. The owner approves that action separately, and it then runs through `service_call` like any other. An agent never composes a URL.
 
-`schemas/mcp-tools.json` holds the tool definitions.
+`rightkit-vault-mcp` holds the tool definitions (`src/mcp-tools.json`).
 
 **First integrations.** CodeRight and Prana, through a shared auth client crate and an optional stdio MCP wrapper, with task ID, repository ID, declared operation and receipt in their logs and no ingestion of values into memory. Any MCP-capable desktop agent can use the same server. The README says what each of these names refers to.
 
@@ -276,7 +276,7 @@ RightPass is the shared credential authority for CodeRight, Prana and the rest o
 - Where one app runs several agents with different boundaries, as Prana's specialists do, each agent is its own principal with its own grants.
 - Memory and graph layers never ingest a secret-bearing payload. That covers Membrane, GraphRight and any persistent agent memory. They receive opaque `rp://` references and sanitised receipts only.
 - Ingestion schemas enforce this with an allow-list of fields. It is not left to each caller's care.
-- Tests plant canary secrets and assert that none reaches memory, graph, logs or model context. `08_Deterministic_Gates.md` lists the checks.
+- Tests plant canary secrets and assert that none reaches memory, graph, logs or model context.
 - Receipts carry the app, the principal and the task ID, so one audit trail covers the suite.
 
 ## 15. Audit and incident response

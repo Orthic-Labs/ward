@@ -2,7 +2,7 @@
 <!--
   RightPass Android (W2-05): the Credential Manager provider and the Autofill service.
 
-  What is deliberately absent (gate A6, docs/pack-v2/08_Deterministic_Gates.md): no accessibility service, no
+  What is deliberately absent (gate A6): no accessibility service, no
   BIND_ACCESSIBILITY_SERVICE, no overlay permission, no usage-stats or package-query-all permission. Fill is by the two OS
   services below and nothing else. `verifyNoAccessibilityService` in app/build.gradle.kts fails the build if that changes.
 

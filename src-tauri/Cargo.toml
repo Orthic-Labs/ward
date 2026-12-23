@@ -21,7 +21,6 @@ rightkit-build-script = "=0.1.0"
 [dependencies]
 rightpass-protocol = { path = "../crates/protocol" }
 tauri = { version = "2", features = ["protocol-asset"] }
-serde_json = "1"
 
 # Tauri plugin crates: exact, equal to their npm counterparts (@tauri-apps/plugin-*).
 tauri-plugin-dialog = "=2.8.4"
@@ -31,7 +30,7 @@ tauri-plugin-updater = "=2.14.1"
 
 # RightKit shared crates: exact registry pins only (no path/git/vendored copies), equal to
 # packages/release/rightkit-versions.json `registry` (the published set). The mandatory owners (ownership-mandatory-set.json,
-# profile desktop) are all declared in this workspace and wired by the shell, see README "Foundation owners".
+# profile desktop) are all declared in this workspace and wired by the shell.
 # M1 window host: rightkit-tauri-shell hosts the window (hardened webview, window state, single instance, watchdog). `logs`
 # registers the renderer log commands @rightkit/logs invokes (M15); `license` (with `host-services`) registers the settings,
 # legal-receipt and licence commands under one caller policy (src/services.rs); `engine` supervises the sidecar (M3).

@@ -7,7 +7,10 @@ fn app_launch_scenario(sc: &Scenario) -> Step<()> {
     let mut app = must("launch the app", launch_app(sc))?;
     must("the owner door reports health", app.assert_healthy())?;
     must("#root has rendered text", app.wait_text(ROOT))?;
-    must("reach the main view", app.enter_main_view(&LEGAL, SETUP_FINISH, PLATFORM_TEXT))?;
+    must(
+        "reach the main view",
+        app.enter_main_view(&LEGAL, SETUP_FINISH, PLATFORM_TEXT),
+    )?;
 
     let platform = must("read the platform", app.text_of(PLATFORM_TEXT))?;
     if platform.trim().is_empty() {

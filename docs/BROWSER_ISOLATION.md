@@ -10,7 +10,7 @@ What RightPass protects when an agent works in a browser, what it does not, and 
 
 ## What the extension does while an agent session is active
 
-The engine tells the extension (through the native messaging host) whether an agent session is active. While one is, the extension in that profile refuses every list, fill, reveal, capture and save, drops any pending captured login, and shows a lock banner and a toolbar badge. If it cannot get an answer it refuses the same way. See `extension/README.md` for the protocol and the state machine, and `crates/engine/src/browser.rs` for what counts as a session.
+The engine tells the extension (through the native messaging host) whether an agent session is active. While one is, the extension in that profile refuses every list, fill, reveal, capture and save, drops any pending captured login, and shows a lock banner and a toolbar badge. If it cannot get an answer it refuses the same way. See `extension/README.md` for the protocol and the state machine, and `rightkit-vault-engine` (`src/browser.rs`) for what counts as a session.
 
 What is protected by this:
 
@@ -45,6 +45,6 @@ The engine counts every agent connection that has completed `vault.agent.hello`,
 
 ## Where things are
 
-* Engine: `crates/engine/src/browser.rs` (session tracking and the `vault.browser.lockdown` endpoint, on its own local service), constants in `crates/protocol/src/lib.rs` (`BROWSER_*`).
-* Extension: `extension/` (`lockdown.ts` the state machine, `background.ts` the checks).
-* Host: `rightkit-vault-native-host` 0.1.1 answers `lockdown` from the upstream its manifests name (see `extension/README.md`); any failure reads as locked.
+* Engine: `rightkit-vault-engine` (`src/browser.rs`) (session tracking and the `vault.browser.lockdown` endpoint, on its own local service), constants in `crates/protocol/src/lib.rs` (`BROWSER_*`).
+* Extension: `@rightkit/vault-extension-core` (the state machine and the checks); `extension/src/background.ts` starts it with this app's names.
+* Host: `rightkit-vault-native-host` answers `lockdown` from the upstream its manifests name (see `extension/README.md`); any failure reads as locked.

@@ -108,7 +108,7 @@ Two reviews of version 1 arrived, one of them comparing it with an R3 pack. `CHA
 
 ## 7. Carried forward without a recheck
 
-- Every vendor feature cell in `01_Research.md` not marked ✓.
+- Vendor feature claims taken from the research, unless a source is named here.
 - Cloudflare storage limits.
 - iOS 26 and iOS 26.2 behaviour, including Credential Exchange.
 - Rust crate versions, which this pack leaves out.

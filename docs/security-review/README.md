@@ -9,7 +9,7 @@ these files. Each statement cites source, and a reviewer must confirm it against
 | File | For | What it holds |
 |---|---|---|
 | `CRYPTO-REVIEW-PACK.md` | The specialist | Keys, formats, constructions, existing vectors and tests (each with file and line), and questions to examine |
-| `THREAT-MODEL.md` | Everyone | Assets, adversaries, the mitigation the source names and what it does not stop; known gaps from the plan; open questions |
+| `THREAT-MODEL.md` | Everyone | Assets, adversaries, the mitigation the source names and what it does not stop; known gaps; open questions |
 | `DEPENDENCY-LICENCES.md` | The owner and the gate | Licence tally of the 674 `[[package]]` entries in `Cargo.lock` from cached manifests (661 registry entries tallied; 12 local workspace crates and 1 git entry are not in the tally), the entries that need a decision, and what was not run |
 
 Runbooks for the same review are in `../runbooks/`:
@@ -29,11 +29,11 @@ None. This pack is documentation only. It adds no call to `src/lib/engine.ts`.
 
 ## Open items that need the owner
 
-1. An independent cryptography specialist has not been engaged (RP-D12 in the plan). This pack is the input for that engagement.
+1. An independent cryptography specialist has not been engaged (RP-D12 in `../plans/2026-12-11-competitive/README.md`). This pack is the input for that engagement.
 2. No disclosure policy or contact exists in this repository. There is no `SECURITY.md`.
 3. No signing-key compromise and user-notification runbook exists. Only the two runbooks above are drafted.
-4. The licence record disagrees with the source. `docs/READINESS.md` lines 70 and 79 say GPL-3.0. The RightKit vault crates
-   declare `MIT OR Apache-2.0`. The owner must choose the record (the plan lists this as the licence choice).
+4. The licence record disagrees with the source. Adrian's decision of 3 December 2026 is GPL-3.0; the shipped `legal/LICENSE.md` is proprietary. The RightKit vault crates
+   declare `MIT OR Apache-2.0`. The owner must choose the record (open in `../HANDOFF.md`).
 5. The `r-efi` and `fiat-crypto` entries and the eight UniFFI and five other MPL-2.0 crates need the owner's decision or a gate check
    (see `DEPENDENCY-LICENCES.md`, section 4).
 6. The attachment AAD, the Argon2 KDF parameter source and the password rule need the specialist's view

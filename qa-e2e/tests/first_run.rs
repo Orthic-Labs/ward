@@ -24,7 +24,10 @@ fn first_run_scenario(sc: &Scenario) -> Step<()> {
             );
         }
     }
-    must("reach the main view", app.enter_main_view(&LEGAL, SETUP_FINISH, PLATFORM_TEXT))?;
+    must(
+        "reach the main view",
+        app.enter_main_view(&LEGAL, SETUP_FINISH, PLATFORM_TEXT),
+    )?;
 
     let receipt = must("read the receipt", data_file(RECEIPT))?
         .ok_or_else(|| format!("no {RECEIPT} in the app's data root after the agreement"))?;
