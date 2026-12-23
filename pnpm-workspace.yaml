@@ -24,7 +24,7 @@ minimumReleaseAgeExclude:
   - '@rightkit/qa@0.7.0'
   - '@rightkit/qa-chrome@0.1.12'
   - '@rightkit/react-shell@0.9.1'
-  - '@rightkit/release@0.6.120-rc.36'
+  - '@rightkit/release@0.6.120-rc.37'
   - '@rightkit/settings-ui@0.8.0'
   - '@rightkit/tauri@0.4.9'
   - '@rightkit/tauri-shell@0.1.5'
