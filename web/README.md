@@ -98,7 +98,7 @@ and the CSP all assume the origin holds only this app. The sync worker lives on 
 is the only cross-origin `connect-src`.
 
 **Build.** `VITE_SYNC_ORIGIN=https://api.<owned-domain> VITE_BUILD_COMMIT=<commit> pnpm run
-build:release`, then `bash scripts/check-dist.sh`. The workflow `.github/workflows/web.yml` builds without a sync origin, so its
+build:release`, then `bash scripts/check-dist.sh`; `pnpm run test` proves on copies that it refuses an unsafe site. The workflow `.github/workflows/web.yml` builds without a sync origin, so its
 artifact has no network access and is only a check. Output in `dist/`: `index.html` (CSP meta tag, SHA-384 `integrity` on every script and
 stylesheet tag), `assets/*` (content-hashed names, immutable), `_headers`, and `build-manifest.json`. `publicDir` is off, so
 every shipped file is a build output.

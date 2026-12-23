@@ -5,10 +5,11 @@ use std::time::Duration;
 use rightkit_qa::disposable::{prove, Disposable, IdentityProof};
 use rightkit_qa::engine::EngineTarget;
 use rightkit_qa::harness::Scenario;
+use rightkit_qa::owner_launch::{installed_binary, tester_binary};
 use rightkit_qa::util::canonical_plain;
 
 use super::app::dev_ui_binary;
-use crate::{data_root, must, Step};
+use crate::{data_root, must, qa_config, Step};
 
 /// The environment key that names the data folder. Only the tester build reads it; the installed app ignores it and
 /// would use the owner's real data, so the installed app is never driven with a disposable target.
@@ -37,4 +38,51 @@ pub fn open_fresh(sc: &Scenario, label: &str) -> Step<Disposable> {
     };
     prove(&engine, &target, &proof, sc.tracker())?;
     Ok(target)
+}
+
+/// The start of a writing journey refuses what is not the tester's: the installed app named as the tester build, and a
+/// scratch folder the tester engine does not serve. Only `doctor` runs, which opens no user data; no app is launched and
+/// no vault is opened, whatever the answers are.
+pub fn refuses_unsafe_targets(sc: &Scenario) -> Step<()> {
+    let config = qa_config()?;
+    let installed = must("resolve the installed app", installed_binary(&config))?;
+    refused(
+        "the installed app as the tester build",
+        "the named binary is the installed app",
+        tester_binary(
+            &config,
+            "the tester build",
+            Some(installed.into_os_string()),
+        )
+        .map_err(|error| error.to_string()),
+    )?;
+
+    let engine = EngineTarget::new(must(
+        "resolve the tester engine",
+        canonical_plain(&dev_ui_binary()?),
+    )?);
+    let unserved = Disposable::create(&sc.scratch("disposable"), "unserved")?;
+    let real = data_root()?;
+    let proof = IdentityProof {
+        // No program reads a folder from this key, so the engine reports its own.
+        env_key: "RIGHTPASS_QA_NOT_A_DATA_ROOT",
+        identity: DEV_IDENTITY,
+        doctor_args: &DOCTOR,
+        real_data_root: &real,
+        timeout: DOCTOR_TIMEOUT,
+    };
+    refused(
+        "a folder the tester engine does not serve",
+        "the engine's data root is not the disposable folder",
+        prove(&engine, &unserved, &proof, sc.tracker()),
+    )
+}
+
+/// `Ok` only when `answer` is the refusal that says `reason`: another error would prove nothing.
+fn refused<T>(what: &str, reason: &str, answer: Result<T, String>) -> Step<()> {
+    match answer {
+        Err(said) if said.starts_with("BLOCKED") && said.contains(reason) => Ok(()),
+        Err(said) => Err(format!("{what}: refused for another reason: {said}")),
+        Ok(_) => Err(format!("{what}: accepted")),
+    }
 }

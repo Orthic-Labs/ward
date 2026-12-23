@@ -31,7 +31,7 @@ use rightpass_qa_e2e::*;
 use rightpass_qa_e2e::support::app::{
     launch_dev_app, UNLOCK_ERROR, UNLOCK_PASSWORD, UNLOCK_SUBMIT,
 };
-use rightpass_qa_e2e::support::disposable::open_fresh;
+use rightpass_qa_e2e::support::disposable::{open_fresh, refuses_unsafe_targets};
 use rightpass_qa_e2e::support::window::VAULT;
 use rightpass_qa_e2e::support::CANARY_PREFIX;
 
@@ -159,6 +159,19 @@ fn a_typed_secret_never_reaches_the_window_the_accessibility_tree_the_clipboard_
         Ok(h) => {
             h.scenario("journey J-004", "fast", &[PLATFORM], |sc: &Scenario| {
                 check(canary_scenario(sc))
+            })
+            .require_ran();
+        }
+        Err(error) => check(Err(error)),
+    }
+}
+
+#[test]
+fn a_writing_journey_refuses_the_installed_app_and_a_folder_the_tester_does_not_serve() {
+    match harness() {
+        Ok(h) => {
+            h.scenario("journey J-006", "fast", &[PLATFORM], |sc: &Scenario| {
+                check(refuses_unsafe_targets(sc))
             })
             .require_ran();
         }
