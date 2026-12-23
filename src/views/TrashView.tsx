@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { LIST } from "../copy/list";
-import { createLatest, kindLabel, type TrashedItem } from "@rightkit/vault-ui";
+import { kindLabel, useTrash } from "@rightkit/vault-ui";
 import { KIND_NAMES, trash } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
@@ -14,43 +13,9 @@ const T = LIST.trash;
  */
 export default function TrashView({ onChanged }: { onChanged: () => void }) {
   const guard = useVaultGuard();
-  const [entries, setEntries] = useState<readonly TrashedItem[] | undefined>();
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [purgeAsk, setPurgeAsk] = useState(false);
-  // Replies to a request that has been overtaken are dropped.
-  const [latest] = useState(createLatest);
-
-  const load = useCallback(() => {
-    latest.run(
-      () => guard(() => trash.list(), () => setError(T.loadFailed)),
-      (found) => { setError(""); setEntries(found); },
-    );
-  }, [latest, guard]);
-
-  useEffect(() => { load(); }, [load]);
-
-  const restore = async (id: string) => {
-    setBusy(true); setNotice(""); setError("");
-    const done = await guard(() => trash.restore(id), () => setError(T.actionFailed));
-    setBusy(false);
-    if (done === undefined) return;
-    setNotice(T.restored);
-    onChanged();
-    load();
-  };
-
-  const purge = async () => {
-    setPurgeAsk(false);
-    setBusy(true); setNotice(""); setError("");
-    const result = await guard(() => trash.purgeExpired(), () => setError(T.actionFailed));
-    setBusy(false);
-    if (result === undefined) return;
-    setNotice(T.purged(result.purged));
-    if (result.purged > 0) onChanged();
-    load();
-  };
+  const { entries, problem, notice: outcome, busy, purgeAsk, restore, askPurge, cancelPurge, purge } = useTrash({ trash, guard, onChanged });
+  const error = problem === "load" ? T.loadFailed : problem === "action" ? T.actionFailed : "";
+  const notice = !outcome ? "" : outcome.kind === "restored" ? T.restored : T.purged(outcome.count);
 
   return (
     <div className="mx-auto flex h-full min-h-0 max-w-3xl flex-col gap-4 overflow-y-auto p-6" data-testid="trash-view">
@@ -61,7 +26,7 @@ export default function TrashView({ onChanged }: { onChanged: () => void }) {
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="rp-muted text-sm" data-testid="trash-count" role="status">{entries ? T.count(entries.length) : ""}</span>
-        <Button variant="secondary" size="sm" data-testid="trash-purge" disabled={busy || entries === undefined} onClick={() => setPurgeAsk(true)}>{T.purge}</Button>
+        <Button variant="secondary" size="sm" data-testid="trash-purge" disabled={busy || entries === undefined} onClick={askPurge}>{T.purge}</Button>
       </div>
 
       {notice ? <Notice tone="ok" data-testid="trash-notice">{notice}</Notice> : null}
@@ -96,7 +61,7 @@ export default function TrashView({ onChanged }: { onChanged: () => void }) {
           cancelLabel={T.cancel}
           danger
           onConfirm={() => void purge()}
-          onCancel={() => setPurgeAsk(false)}
+          onCancel={cancelPurge}
         />
       ) : null}
     </div>

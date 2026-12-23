@@ -1,20 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { NavGroup } from "@rightkit/react-shell";
 import { AppShell, Button, StatusRow } from "@rightkit/react-shell/react";
-import type { PersistedOnboardingState } from "@rightkit/onboarding";
+import { useStartupGate } from "@rightkit/onboarding";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { SettingsPanel, standardSections, type SettingsSection } from "@rightkit/settings-ui";
 import "@rightkit/settings-ui/settings.css";
-import { clearIfOurs } from "./lib/clipboard";
-import { itemsIn, kindLabel, syncSeverity, useVaultSession, ITEM_KINDS, type Collection, type ItemSummary } from "@rightkit/vault-ui";
-import { engineDoctor, KIND_NAMES, agents, sync, vault } from "./lib/clients";
-import { legalDocuments } from "./lib/legal";
+import { clipboard } from "./lib/clipboard";
+import { itemsIn, kindLabel, syncSeverity, useDoctor, useVaultSession, ITEM_KINDS, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { doctorClient, KIND_NAMES, agents, sync, vault } from "./lib/clients";
+import { legalDocuments, requiredDocumentsHash, requiredVersion } from "./lib/legal";
 import { detectPlatform } from "./lib/platform";
 import { license, licensingEnabled, settings } from "./lib/services";
 import { errorText } from "./lib/session";
 import { shell, shellBridge } from "./lib/shell";
 import { updates } from "./lib/updates";
-import Setup, { setupComplete } from "./Setup";
+import Setup from "./Setup";
 import { browsersCopy } from "./copy/browsers";
 import { COPY } from "./copy";
 import BrowsersPanel from "./views/BrowsersPanel";
@@ -32,7 +32,7 @@ function navFor(collections: readonly Collection[], items: readonly ItemSummary[
       { id: "all", label: N.all, badge: count(items.length) },
       ...collections.map((c) => ({ id: `vault:${c.id}`, label: c.name, badge: count(c.items) })),
     ] },
-    { title: N.types, items: ITEM_KINDS.map((k) => ({ id: `kind:${k}`, label: kindLabel(k, KIND_NAMES), badge: count(items.filter((i) => i.kind === k).length) })) },
+    { title: N.types, items: ITEM_KINDS.map((k) => ({ id: `kind:${k}`, label: kindLabel(k, KIND_NAMES), badge: count(itemsIn(items, `kind:${k}`).length) })) },
     { title: N.agents, items: [
       { id: "approvals", label: N.approvals, badge: count(pending) },
       { id: "principals", label: N.principals },
@@ -57,49 +57,30 @@ function titleFor(nav: readonly NavGroup[], id: string): string {
   return COPY.app;
 }
 
-type Phase = { kind: "loading" } | { kind: "setup" | "app"; licensing: boolean } | { kind: "error"; message: string };
-
 export default function App() {
-  const [phase, setPhase] = useState<Phase>({ kind: "loading" });
+  const { phase, finish } = useStartupGate({ settings, licensingEnabled, requirements: { requiredVersion, requiredDocumentsHash } });
   const [active, setActive] = useState("all");
-  const [doctor, setDoctor] = useState<string>("");
+  const { reply: doctor, run: runDoctor } = useDoctor(doctorClient);
   const [quickOpen, setQuickOpen] = useState(false);
   const platform = detectPlatform();
 
-  // What the window holds, when it is read and when it is dropped is @rightkit/vault-ui's. On a drop the app closes its
-  // overlay and takes a secret this window copied off the clipboard (if still there).
-  const onDrop = useCallback(() => {
-    setQuickOpen(false);
-    void clearIfOurs();
-  }, []);
-  const { status, collections, items, captures, pending, syncStatus, error: vaultError, lockError: notice, refresh, lock, locked, dismissCapture } = useVaultSession({
+  // What the window holds, when it is read and when it is dropped, a copied secret included, is @rightkit/vault-ui's.
+  // On a drop the app closes its overlay.
+  const { status, phase: vaultScreen, activeCapture, collections, items, pending, syncStatus, error: vaultError, lockError: notice, refresh, lock, locked, dismissCapture } = useVaultSession({
     enabled: phase.kind === "app",
     vault,
     approvals: agents.approvals,
     syncStatus: sync.status,
-    onDrop,
+    clipboard,
+    onDrop: () => setQuickOpen(false),
   });
   const unlocked = status?.unlocked === true;
   // The list views search again when this changes identity, so it changes only with the items or the destination.
   const shownItems = useMemo(() => itemsIn(items, active), [items, active]);
 
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      try {
-        const licensing = await licensingEnabled();
-        const state = (await settings.load()).values["onboarding.state"] as PersistedOnboardingState | undefined;
-        if (live) setPhase({ kind: setupComplete(state, licensing) ? "app" : "setup", licensing });
-      } catch (e) {
-        if (live) setPhase({ kind: "error", message: errorText(e) });
-      }
-    })();
-    return () => { live = false; };
-  }, []);
-
   if (phase.kind === "loading") return <p className="p-4" data-testid="loading">Loading…</p>;
-  if (phase.kind === "error") return <p className="p-4" role="alert" data-testid="startup-error">{phase.message}</p>;
-  if (phase.kind === "setup") return <Setup licensing={phase.licensing} onDone={() => setPhase({ kind: "app", licensing: phase.licensing })} />;
+  if (phase.kind === "error") return <p className="p-4" role="alert" data-testid="startup-error">{errorText(phase.error)}</p>;
+  if (phase.kind === "setup") return <Setup licensing={phase.licensing} onDone={finish} />;
 
   const openExternal = (url: string) => shell?.openExternal(url);
   const nav = navFor(collections, items, pending, syncStatus?.conflicts ?? 0);
@@ -132,7 +113,7 @@ export default function App() {
               data-testid="run-doctor"
               className="cursor-pointer border-0 bg-transparent p-0 underline"
               style={{ color: "inherit" }}
-              onClick={async () => setDoctor(await engineDoctor())}
+              onClick={() => void runDoctor()}
             >
               {COPY.status.check}
             </button>
@@ -149,7 +130,8 @@ export default function App() {
         collections={collections}
         items={shownItems}
         allItems={items}
-        captures={captures}
+        phase={vaultScreen}
+        activeCapture={activeCapture}
         onDismissCapture={dismissCapture}
         vaultError={vaultError}
         notice={notice}

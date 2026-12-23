@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { needsSecretKey } from "@rightkit/vault-web";
+import { unlockViewSources } from "@rightkit/vault-web";
+import { useUnlock } from "@rightkit/vault-ui";
 import { COPY } from "./copy";
 import RecoveryFinish from "./RecoveryFinish";
 import { messageOf, useSession } from "./session";
@@ -7,19 +8,15 @@ import { messageOf, useSession } from "./session";
 const T = COPY.unlock;
 
 /**
- * Create (first run), or unlock. The password goes to the worker and is dropped from component state as soon as the
- * call returns. The Secret Key kit is shown once, held in state only until the person confirms they saved it.
+ * Create (first run), or unlock. What is kept of the typed values, when the Secret Key is asked for and when the kit is
+ * dropped are the packages' (`createUnlock` over `unlockViewSources`).
  */
 export default function UnlockScreen({ creating }: { creating: boolean }) {
-  const { call, opened, notice, unlock, resume, resumed } = useSession();
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [secretKey, setSecretKey] = useState("");
-  // A temporary web session never stores the Secret Key, so every unlock asks for it (03_Web_Vault.md section 5.5).
-  const [needKey, setNeedKey] = useState(!creating);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [kit, setKit] = useState<{ account: string; kit: string } | undefined>();
+  const session = useSession();
+  const { notice, resume, resumed } = session;
+  const [sources] = useState(() => unlockViewSources(session, { creating, describe: messageOf }));
+  const unlock = useUnlock(sources);
+  const { password, confirm, secretKey, needKey, busy, kit } = unlock;
 
   // A recovery begun before a restart is finished here, before the vault opens.
   if (resume) return <RecoveryFinish onSaved={resumed} />;
@@ -30,51 +27,33 @@ export default function UnlockScreen({ creating }: { creating: boolean }) {
         <p className="rp-muted">{T.kitBody}</p>
         <div className="rp-panel rp-stack">
           <div><div className="rp-muted rp-small">{T.kitAccount}</div><div className="rp-mono">{kit.account}</div></div>
-          <div><div className="rp-muted rp-small">{T.secretKey}</div><div className="rp-mono rp-break" data-testid="secret-key">{kit.kit}</div></div>
+          <div><div className="rp-muted rp-small">{T.secretKey}</div><div className="rp-mono rp-break" data-testid="secret-key">{kit.secret_key}</div></div>
         </div>
-        <div><button className="rp-btn" data-variant="primary" data-testid="kit-done" onClick={() => { const id = kit.account; setKit(undefined); opened(id); }}>{T.kitDone}</button></div>
+        <div><button className="rp-btn" data-variant="primary" data-testid="kit-done" onClick={unlock.acknowledgeKit}>{T.kitDone}</button></div>
       </main>
     );
   }
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError("");
-    if (creating && password !== confirm) { setError(T.mismatch); return; }
-    setBusy(true);
-    try {
-      if (creating) {
-        const made = await call("enroll", { password });
-        setKit({ account: made.account, kit: made.kit });
-      } else {
-        await unlock(password, needKey ? secretKey : undefined);
-      }
-      setPassword(""); setConfirm(""); setSecretKey("");
-    } catch (err) {
-      if (needsSecretKey(err)) setNeedKey(true);
-      setError(messageOf(err));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const error = unlock.error?.reason === "mismatch" ? T.mismatch : unlock.error?.reason === "wrong" ? T.wrong : unlock.error?.reason === "other" ? unlock.error.message : "";
+  const submit = (e: FormEvent) => { e.preventDefault(); void unlock.submit(creating); };
 
   return (
     <main className="rp-center">
-      <form className="rp-stack" data-testid="unlock-view" onSubmit={(e) => void submit(e)}>
+      <form className="rp-stack" data-testid="unlock-view" onSubmit={submit}>
         <h1>{creating ? COPY.web.enrollTitle : T.unlockTitle}</h1>
         <p className="rp-muted">{creating ? `${COPY.web.enrollBody} ${T.createBody}` : T.unlockBody}</p>
         {notice ? <p className="rp-notice" role="status">{notice}</p> : null}
         <label className="rp-field">{T.password}
-          <input data-testid="unlock-password" type="password" autoFocus autoComplete={creating ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input data-testid="unlock-password" type="password" autoFocus autoComplete={creating ? "new-password" : "current-password"} value={password} onChange={(e) => unlock.setPassword(e.target.value)} />
         </label>
         {creating ? (
           <label className="rp-field">{T.confirm}
-            <input data-testid="unlock-confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+            <input data-testid="unlock-confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => unlock.setConfirm(e.target.value)} />
           </label>
         ) : null}
         {needKey ? (
           <label className="rp-field">{T.secretKey}
-            <input data-testid="unlock-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={secretKey} onChange={(e) => setSecretKey(e.target.value)} />
+            <input data-testid="unlock-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={secretKey} onChange={(e) => unlock.setSecretKey(e.target.value)} />
             <span className="rp-muted rp-small">{T.secretKeyNote}</span>
           </label>
         ) : null}

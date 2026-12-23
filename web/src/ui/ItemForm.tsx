@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { ITEM_KINDS, buildItemDraft, type ItemKind, type ItemSummary } from "@rightkit/vault-web";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { ITEM_KINDS, createItemEditor, type ItemKind, type ItemSummary } from "@rightkit/vault-web";
 import { COPY } from "./copy";
 import Generator from "./Generator";
 import { messageOf, useSession } from "./session";
@@ -11,61 +11,40 @@ const KIND_LABEL: Record<ItemKind, string> = {
 };
 
 /**
- * Create or edit an item. The password field starts empty on an edit: leaving it empty keeps the stored secret, so a
- * secret is only ever in this form's state when the person typed or generated it. The worker receives the complete
- * secret set, reading the untouched ones from the core.
+ * Create or edit an item. The password field starts empty on an edit: leaving it empty keeps the stored secret. What a
+ * save sends and when the typed password is dropped are the package's (`createItemEditor`).
  */
 export default function ItemForm({ item, collection, onSaved, onCancel }: { item?: ItemSummary; collection: string; onSaved: (saved: ItemSummary) => void; onCancel: () => void }) {
   const { call } = useSession();
-  const [title, setTitle] = useState(item?.title ?? "");
-  const [kind, setKind] = useState<ItemKind>(item?.kind ?? "login");
-  const [username, setUsername] = useState(item?.username ?? "");
-  const [origins, setOrigins] = useState(item?.origins.join("\n") ?? "");
-  const [password, setPassword] = useState("");
+  const [editor] = useState(() => createItemEditor({ item, collection, call, describe: messageOf, refusedOrigins: V.websiteNote, onSaved }));
+  const { fields, kindLocked, ready, busy, error } = useSyncExternalStore(editor.subscribe, editor.getState);
   const [generating, setGenerating] = useState(false);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    // Which stored secrets are carried over is the package's rule; the UI never fetches them for a save.
-    const built = buildItemDraft({ item, collection, kind, title, username, origins, secrets: { password } });
-    if (!built.ok) { setError(V.websiteNote); return; }
-    setBusy(true); setError("");
-    try {
-      const saved = await call("save_item", { draft: built.draft, keepSecrets: built.keepSecrets });
-      setPassword("");
-      onSaved(saved);
-    } catch (err) {
-      setError(messageOf(err));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const submit = (e: FormEvent) => { e.preventDefault(); void editor.submit(); };
 
   return (
-    <form className="rp-stack" data-testid="item-form" onSubmit={(e) => void submit(e)}>
+    <form className="rp-stack" data-testid="item-form" onSubmit={submit}>
       <h2>{item ? V.edit : V.newItem}</h2>
-      <label className="rp-field">{V.title}<input data-testid="item-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus required maxLength={512} /></label>
+      <label className="rp-field">{V.title}<input data-testid="item-title" value={fields.title} onChange={(e) => editor.set("title", e.target.value)} autoFocus required maxLength={512} /></label>
       <label className="rp-field">{V.kind}
-        <select value={kind} onChange={(e) => setKind(e.target.value as ItemKind)} disabled={item !== undefined}>
+        <select value={fields.kind} onChange={(e) => editor.set("kind", e.target.value as ItemKind)} disabled={kindLocked}>
           {ITEM_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
         </select>
       </label>
-      <label className="rp-field">{V.username}<input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" /></label>
+      <label className="rp-field">{V.username}<input value={fields.username} onChange={(e) => editor.set("username", e.target.value)} autoComplete="off" /></label>
       <label className="rp-field">{V.originsLabel}
-        <textarea rows={2} value={origins} onChange={(e) => setOrigins(e.target.value)} spellCheck={false} />
+        <textarea rows={2} value={fields.origins} onChange={(e) => editor.set("origins", e.target.value)} spellCheck={false} />
         <span className="rp-muted rp-small">{V.originsNote}</span>
       </label>
       <label className="rp-field">{V.password}
-        <input data-testid="item-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <input data-testid="item-password" type="password" autoComplete="new-password" value={fields.password} onChange={(e) => editor.set("password", e.target.value)} />
         {item ? <span className="rp-muted rp-small">{V.replaceNote}</span> : null}
       </label>
       <div><button type="button" className="rp-btn" onClick={() => setGenerating((g) => !g)}>{V.generate}</button></div>
-      {generating ? <Generator onUse={setPassword} onClose={() => setGenerating(false)} /> : null}
+      {generating ? <Generator onUse={(value) => editor.set("password", value)} onClose={() => setGenerating(false)} /> : null}
       {error ? <p className="rp-notice" data-tone="bad" role="alert">{error}</p> : null}
       <div className="rp-row-plain">
-        <button type="submit" className="rp-btn" data-variant="primary" data-testid="item-save" disabled={busy || title.trim() === ""}>{V.save}</button>
+        <button type="submit" className="rp-btn" data-variant="primary" data-testid="item-save" disabled={busy || !ready}>{V.save}</button>
         <button type="button" className="rp-btn" data-variant="ghost" onClick={onCancel}>{V.cancel}</button>
       </div>
     </form>

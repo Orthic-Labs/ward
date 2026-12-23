@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Button, Checkbox, ConfirmDialog, EmptyState, Field, FormStack, Input, Notice, SectionTitle, Select, Textarea } from "@rightkit/react-shell/react";
-import { useEnrollment, type AgentDraft, type PairingReason, type ServiceDraft, type Workload } from "@rightkit/vault-ui";
+import { useEnrollment, useWorkloadList, type AgentDraft, type PairingReason, type ServiceDraft, type Workload } from "@rightkit/vault-ui";
 import { vault, workloads } from "../lib/clients";
 import { COPY } from "../copy";
 import { copyText } from "../lib/clipboard";
@@ -31,30 +31,15 @@ export default function WorkloadsPanel() {
 
 function WorkloadList() {
   const guard = useVaultGuard();
-  const [list, setList] = useState<readonly Workload[]>([]);
-  const [seq, setSeq] = useState(0);
-  const [loaded, setLoaded] = useState(false);
+  const [{ list, seq, loaded, document: listText, copied, notice }, control] = useWorkloadList({ workloads, guard, words: T, copyText });
   const [confirm, setConfirm] = useState<Workload | undefined>();
-  const [listText, setListText] = useState<string | undefined>();
-  const [copied, setCopied] = useState(false);
-  const [notice, setNotice] = useState("");
-
-  const load = useCallback(async () => {
-    const next = await guard(() => workloads.list(), setNotice);
-    if (next) { setList(next.workloads); setSeq(next.revocation_seq); setLoaded(true); }
-  }, [guard]);
-  useEffect(() => { void load(); }, [load]);
 
   const revoke = (w: Workload) => {
-    setConfirm(undefined); setNotice(""); setCopied(false);
-    void guard(async () => { const r = await workloads.revoke(w.id); setListText(r.document); await load(); }, () => setNotice(T.failed));
+    setConfirm(undefined);
+    void control.revoke(w);
   };
-  const toggleList = () => {
-    if (listText !== undefined) { setListText(undefined); return; }
-    setCopied(false);
-    void guard(async () => { setListText((await workloads.revocations()).document); }, () => setNotice(T.failed));
-  };
-  const copy = () => void guard(async () => { if (listText) { await copyText(listText); setCopied(true); } });
+  const toggleList = () => void control.toggleDocument();
+  const copy = () => void control.copy();
 
   return (
     <>

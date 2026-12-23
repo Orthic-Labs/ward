@@ -17,7 +17,9 @@ path = "src/main.rs"
 [dependencies]
 # The ceremonies, the host rules, the engine connection and the Windows COM glue.
 rightkit-passkeys = "=0.2.4"
-# The endpoint's service name, app label and methods, and the engine's file name (shared with the engine).
+# The names of the four passkey methods the engine serves. Same pin as the engine.
+rightkit-vault-engine = "=0.2.1"
+# The endpoint's service name and app label, and the engine's file name (shared with the engine).
 rightpass-protocol = { path = "../protocol" }
 
 [lints]

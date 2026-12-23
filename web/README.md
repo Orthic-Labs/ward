@@ -73,7 +73,7 @@ targets, and the Argon2id benchmark must pass on supported browsers at the recor
 
 ## Security headers
 
-`vite.config.ts` has one function, `productionCsp()`, that feeds both the meta tag and the generated `dist/_headers`. The
+`@rightkit/release/web-csp.mjs` builds one policy from the directives in `vite.config.ts`, for both the meta tag and the generated `dist/_headers`. The
 header policy is the meta policy plus `frame-ancestors 'none'`, which a meta tag cannot carry.
 
 ```text

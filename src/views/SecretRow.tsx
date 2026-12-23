@@ -1,9 +1,8 @@
-import { useState } from "react";
 import { Button } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
 import { DETAIL } from "../copy/detail";
-import { copySecret } from "../lib/clipboard";
-import { secretLabel, useTimedSecret } from "@rightkit/vault-ui";
+import { clipboard } from "../lib/clipboard";
+import { secretLabel, useSecretField } from "@rightkit/vault-ui";
 import { records } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
@@ -16,23 +15,9 @@ const T = DETAIL;
  */
 export default function SecretRow({ id, field }: { id: string; field: string }) {
   const guard = useVaultGuard();
-  const { value, secondsLeft, show, hide } = useTimedSecret();
-  const [note, setNote] = useState("");
-  const revealed = value !== undefined;
+  const { value, secondsLeft, revealed, toggle, copy, copied, problem } = useSecretField(() => records.reveal(id, field), clipboard, guard);
+  const note = problem || (copied ? T.copySecretNote : "");
   const label = secretLabel(field, COPY.vault.password);
-
-  const toggle = () => {
-    setNote("");
-    if (revealed) { hide(); return; }
-    void guard(() => show(() => records.reveal(id, field)), setNote);
-  };
-  const copy = () => {
-    setNote("");
-    void guard(async () => {
-      await copySecret(() => records.reveal(id, field));
-      setNote(T.copySecretNote);
-    }, setNote);
-  };
 
   return (
     <div className="rp-line flex items-center gap-3 px-4 py-3" data-testid={`secret-row-${field}`}>

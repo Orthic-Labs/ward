@@ -13,14 +13,12 @@ impl StartupExtension for DevEntry {
 
 fn main() {
     rightpass_dev::become_dev();
-    let mut args = std::env::args().skip(1).peekable();
-    if args
-        .next_if(|arg| arg == rightpass_dev::RESTORE_ARG)
-        .is_some()
-    {
-        println!("{}", rightpass_dev::RESTORE_ANSWER);
+    // `right-ctl qa close` asks what there is to restore; this copy never opens the installed app's data.
+    if let Some(answer) = rightkit_qa_host::isolated::restore_answer(std::env::args().skip(1)) {
+        println!("{answer}");
         return;
     }
+    let mut args = std::env::args().skip(1).peekable();
     if args
         .next_if(|arg| arg == rightpass_dev::ENGINE_ARG)
         .is_some()

@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
 import { Button, DescriptionList } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
-import { agentsForItem, type AgentPrincipal, shownSecrets, visibleHotp, type HotpCode, type Collection, type ItemSummary } from "@rightkit/vault-ui";
-import { agents, records, runAction } from "../lib/clients";
+import { shownSecrets, useCopyAction, useHotp, useItemAgents, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { agents, records, REFUSAL_WORDS } from "../lib/clients";
 import { copySecret, copyText } from "../lib/clipboard";
-import { errorText, useVaultGuard } from "../lib/session";
+import { useVaultGuard } from "../lib/session";
 import Attachments from "./Attachments";
 import ItemHistory from "./ItemHistory";
 import RecoveryCodes from "./RecoveryCodes";
@@ -60,22 +59,18 @@ export default function ItemDetail({ item, collections, onEdit, onChanged }: { i
 
 /** The paired agents that may use this item. Until the engine has answered, or if it fails, nothing is claimed. */
 function AgentUse({ itemId }: { itemId: string }) {
-  const [principals, setPrincipals] = useState<AgentPrincipal[] | "failed" | undefined>();
-  useEffect(() => {
-    let live = true;
-    setPrincipals(undefined);
-    agents.principals().then((list) => { if (live) setPrincipals(list); }, () => { if (live) setPrincipals("failed"); });
-    return () => { live = false; };
-  }, [itemId]);
-  if (principals === undefined) return <span className="rp-muted">…</span>;
-  if (principals === "failed") return <span className="rp-muted" data-testid="agent-use">{T.agentUnknown}</span>;
-  const names = agentsForItem(principals, itemId).map((p) => p.display_name);
+  const found = useItemAgents(agents.principals, itemId);
+  if (found.state === "loading") return <span className="rp-muted">…</span>;
+  if (found.state === "failed") return <span className="rp-muted" data-testid="agent-use">{T.agentUnknown}</span>;
+  const { names } = found;
   return <span className={names.length ? undefined : "rp-muted"} data-testid="agent-use">{names.length ? names.join(", ") : T.noAgent}</span>;
 }
 
 /** A user name is not a secret: it is shown, and copying it needs no timed clear. */
 function UsernameRow({ value }: { value: string }) {
-  const [note, setNote] = useState("");
+  const guard = useVaultGuard();
+  const { copied, problem, run } = useCopyAction(guard);
+  const note = problem || (copied ? T.copied : "");
   return (
     <div className="rp-line flex items-center gap-3 px-4 py-3" data-testid="username-row">
       <div className="min-w-0 flex-1">
@@ -83,7 +78,7 @@ function UsernameRow({ value }: { value: string }) {
         <div className="truncate" data-testid="item-username-text">{value}</div>
         {note ? <div className="rp-muted text-xs" role="status">{note}</div> : null}
       </div>
-      <Button variant="ghost" size="sm" data-testid="copy-username" onClick={() => void copyText(value).then(() => setNote(T.copied), (e) => setNote(errorText(e)))}>{T.copy}</Button>
+      <Button variant="ghost" size="sm" data-testid="copy-username" onClick={() => void run(() => copyText(value))}>{T.copy}</Button>
     </div>
   );
 }
@@ -95,21 +90,10 @@ function UsernameRow({ value }: { value: string }) {
  */
 function HotpRow({ item, onChanged }: { item: ItemSummary; onChanged: () => void }) {
   const guard = useVaultGuard();
-  const [made, setMade] = useState<HotpCode | undefined>();
-  const [note, setNote] = useState("");
-  const shown = visibleHotp(made, item.revision);
-
-  const next = () => runAction(guard, async () => {
-    const code = await records.hotp(item.id, item.revision);
-    setMade(code);
-    onChanged();
-    return undefined;
-  }, setNote);
-
-  const copy = (code: string) => runAction(guard, async () => {
-    await copySecret(code);
-    return T.copySecretNote;
-  }, setNote);
+  const { shown, note, next, copy } = useHotp(
+    { records, guard, copySecret, onChanged, words: { copied: T.copySecretNote, refusals: REFUSAL_WORDS } },
+    item,
+  );
 
   return (
     <div className="rp-line flex items-center gap-3 px-4 py-3" data-testid="hotp-row">
@@ -123,8 +107,8 @@ function HotpRow({ item, onChanged }: { item: ItemSummary; onChanged: () => void
         <div className="rp-muted text-xs">{T.hotp.note}</div>
         {note ? <div className="rp-muted text-xs" role="status" data-testid="hotp-note">{note}</div> : null}
       </div>
-      <Button variant="secondary" size="sm" data-testid="hotp-next" onClick={() => void next()}>{T.hotp.next}</Button>
-      <Button variant="ghost" size="sm" data-testid="copy-hotp" disabled={!shown} onClick={() => { if (shown) void copy(shown.code); }}>{T.copy}</Button>
+      <Button variant="secondary" size="sm" data-testid="hotp-next" onClick={next}>{T.hotp.next}</Button>
+      <Button variant="ghost" size="sm" data-testid="copy-hotp" disabled={!shown} onClick={copy}>{T.copy}</Button>
     </div>
   );
 }

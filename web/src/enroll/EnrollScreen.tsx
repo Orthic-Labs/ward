@@ -6,21 +6,21 @@ import UnlockScreen from "../ui/UnlockScreen";
 import { enrollClient } from "./client";
 import { E } from "./copy";
 import { enrollMessage } from "./messages";
-import { ENROLL_LIMITS, createPairing } from "@rightkit/vault-web";
+import { createPairing } from "@rightkit/vault-web";
 
 type Mode = "choose" | "create" | "pair" | "recover";
 
 /**
  * The screen for a browser with no vault. Three ways in: create a new vault (the existing screen, untouched), pair with a
- * trusted device, or recover. Pairing and recovery run in the enroll worker; this side holds the typed values only until
- * a call returns. Leaving a flow terminates the worker, which discards every session.
+ * trusted device, or recover. Pairing and recovery run in the enroll worker; leaving a flow is the package's, which
+ * terminates the worker and discards every session.
  */
 export default function EnrollScreen() {
   const [mode, setMode] = useState<Mode>("choose");
-  const leave = () => { enrollClient.stop(); setMode("choose"); };
+  const back = () => setMode("choose");
   if (mode === "create") return <UnlockScreen creating />;
-  if (mode === "pair") return <PairFlow onBack={leave} />;
-  if (mode === "recover") return <RecoveryFlow onBack={leave} />;
+  if (mode === "pair") return <PairFlow onBack={back} />;
+  if (mode === "recover") return <RecoveryFlow onBack={back} />;
   return (
     <main className="rp-center">
       <div className="rp-stack" data-testid="enroll-choose">
@@ -39,43 +39,34 @@ export default function EnrollScreen() {
 
 function PairFlow({ onBack }: { onBack: () => void }) {
   const session = useSession();
-  // Polling, the finishing order and the unlock that follows are the package's.
+  // The typed values, the gates, polling, the finishing order and the unlock that follows are the package's.
   const [pairing] = useState(() => createPairing({ client: enrollClient, session, describe: enrollMessage }));
-  const { status, step, busy, error } = useSyncExternalStore(pairing.subscribe, pairing.getState);
-  const [invitation, setInvitation] = useState("");
-  const [typed, setTyped] = useState("");
-  const [password, setPassword] = useState("");
-  const [secretKey, setSecretKey] = useState("");
+  const { screen, fields, ready, status, step, busy, error } = useSyncExternalStore(pairing.subscribe, pairing.getState);
   useEffect(() => pairing.watch(), [pairing]);
 
-  const start = (e: FormEvent) => { e.preventDefault(); void pairing.begin(invitation).then((ok) => { if (ok) setInvitation(""); }); };
-  const confirm = (e: FormEvent) => { e.preventDefault(); void pairing.confirm(typed).then((ok) => { if (ok) setTyped(""); }); };
-  const finish = (e: FormEvent) => {
-    e.preventDefault();
-    void pairing.finish(password, secretKey).then((ok) => { if (ok) { setPassword(""); setSecretKey(""); } });
-  };
-  const cancel = () => { pairing.cancel(); onBack(); };
+  const submit = (e: FormEvent) => { e.preventDefault(); void pairing.submit(); };
+  const leave = () => { pairing.leave(); onBack(); };
 
-  if (step === "idle" || (step === "failed" && !status?.pair.error)) {
+  if (screen === "start") {
     return (
       <main className="rp-center">
-        <form className="rp-stack" onSubmit={start} data-testid="pair-start">
+        <form className="rp-stack" onSubmit={submit} data-testid="pair-start">
           <h1>{E.pairTitle}</h1>
           <p className="rp-muted">{E.pairBody}</p>
           <label className="rp-field">{E.invitation}
-            <input data-testid="pair-invitation" className="rp-mono" autoComplete="off" spellCheck={false} autoFocus value={invitation} onChange={(ev) => setInvitation(ev.target.value)} />
+            <input data-testid="pair-invitation" className="rp-mono" autoComplete="off" spellCheck={false} autoFocus value={fields.invitation} onChange={(ev) => pairing.set("invitation", ev.target.value)} />
           </label>
           {error ? <p className="rp-notice" data-tone="bad" role="alert">{error}</p> : null}
           <div className="rp-row-plain">
-            <button className="rp-btn" data-variant="primary" type="submit" disabled={busy || invitation.trim() === ""}>{E.start}</button>
-            <button className="rp-btn" data-variant="ghost" type="button" onClick={onBack}>{E.back}</button>
+            <button className="rp-btn" data-variant="primary" type="submit" disabled={busy || !ready}>{E.start}</button>
+            <button className="rp-btn" data-variant="ghost" type="button" onClick={leave}>{E.back}</button>
           </div>
         </form>
       </main>
     );
   }
 
-  if (step === "failed") {
+  if (screen === "failed") {
     return (
       <main className="rp-center">
         <div className="rp-stack" data-testid="pair-failed">
@@ -83,17 +74,17 @@ function PairFlow({ onBack }: { onBack: () => void }) {
           <p className="rp-notice" data-tone="bad" role="alert">{enrollMessage({ code: status?.pair.error })}</p>
           <div className="rp-row-plain">
             <button className="rp-btn" data-variant="primary" onClick={pairing.startOver}>{E.startOver}</button>
-            <button className="rp-btn" data-variant="ghost" onClick={onBack}>{E.back}</button>
+            <button className="rp-btn" data-variant="ghost" onClick={leave}>{E.back}</button>
           </div>
         </div>
       </main>
     );
   }
 
-  if (step === "compare") {
+  if (screen === "compare") {
     return (
       <main className="rp-center">
-        <form className="rp-stack" onSubmit={confirm} data-testid="pair-compare">
+        <form className="rp-stack" onSubmit={submit} data-testid="pair-compare">
           <h1>{E.compareTitle}</h1>
           <p className="rp-muted">{E.compareBody}</p>
           <div className="rp-panel rp-stack">
@@ -102,34 +93,34 @@ function PairFlow({ onBack }: { onBack: () => void }) {
           </div>
           {/* Typed, never pre-filled and never a yes/no: a person who must type the other device's code has to look at it. */}
           <label className="rp-field">{E.otherCode}
-            <input data-testid="pair-typed" className="rp-mono" inputMode="numeric" autoComplete="off" spellCheck={false} maxLength={12} autoFocus value={typed} onChange={(ev) => setTyped(ev.target.value)} />
+            <input data-testid="pair-typed" className="rp-mono" inputMode="numeric" autoComplete="off" spellCheck={false} maxLength={12} autoFocus value={fields.code} onChange={(ev) => pairing.set("code", ev.target.value)} />
           </label>
           {error ? <p className="rp-notice" data-tone="bad" role="alert">{error}</p> : null}
           <div className="rp-row-plain">
-            <button className="rp-btn" data-variant="primary" type="submit" disabled={busy || typed.replace(/\D/g, "").length !== ENROLL_LIMITS.codeDigits}>{E.confirm}</button>
-            <button className="rp-btn" data-variant="ghost" type="button" onClick={cancel}>{E.cancel}</button>
+            <button className="rp-btn" data-variant="primary" type="submit" disabled={busy || !ready}>{E.confirm}</button>
+            <button className="rp-btn" data-variant="ghost" type="button" onClick={leave}>{E.cancel}</button>
           </div>
         </form>
       </main>
     );
   }
 
-  if (step === "ready") {
+  if (screen === "ready") {
     return (
       <main className="rp-center">
-        <form className="rp-stack" onSubmit={finish} data-testid="pair-ready">
+        <form className="rp-stack" onSubmit={submit} data-testid="pair-ready">
           <h1>{E.readyTitle}</h1>
           <p className="rp-muted">{E.readyBody}</p>
           <label className="rp-field">{E.password}
-            <input data-testid="pair-password" type="password" autoComplete="current-password" autoFocus value={password} onChange={(ev) => setPassword(ev.target.value)} />
+            <input data-testid="pair-password" type="password" autoComplete="current-password" autoFocus value={fields.password} onChange={(ev) => pairing.set("password", ev.target.value)} />
           </label>
           <label className="rp-field">{E.secretKey}
-            <input data-testid="pair-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={secretKey} onChange={(ev) => setSecretKey(ev.target.value)} />
+            <input data-testid="pair-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={fields.secretKey} onChange={(ev) => pairing.set("secretKey", ev.target.value)} />
           </label>
           {error ? <p className="rp-notice" data-tone="bad" role="alert">{error}</p> : null}
           <div className="rp-row-plain">
-            <button className="rp-btn" data-variant="primary" type="submit" disabled={busy || password === "" || secretKey.trim() === ""}>{E.finish}</button>
-            <button className="rp-btn" data-variant="ghost" type="button" onClick={cancel}>{E.cancel}</button>
+            <button className="rp-btn" data-variant="primary" type="submit" disabled={busy || !ready}>{E.finish}</button>
+            <button className="rp-btn" data-variant="ghost" type="button" onClick={leave}>{E.cancel}</button>
           </div>
         </form>
       </main>
@@ -142,7 +133,7 @@ function PairFlow({ onBack }: { onBack: () => void }) {
         <h1>{E.pairTitle}</h1>
         <p className="rp-muted" role="status">{step === "waiting_offer" ? E.waitOffer : step === "waiting_draft" ? E.waitApproval : E.waitKeys}</p>
         {error ? <p className="rp-notice" data-tone="bad" role="alert">{error}</p> : null}
-        <div><button className="rp-btn" data-variant="ghost" onClick={cancel}>{E.cancel}</button></div>
+        <div><button className="rp-btn" data-variant="ghost" onClick={leave}>{E.cancel}</button></div>
       </div>
     </main>
   );

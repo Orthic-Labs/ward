@@ -1,18 +1,11 @@
-import { useState } from "react";
 import { Button } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { copySecret } from "../lib/clipboard";
-import { useTotp } from "@rightkit/vault-ui";
+import { formatTotpCode, totpExpiring, useCopyAction, useTotp } from "@rightkit/vault-ui";
 import { records } from "../lib/clients";
-import { errorText, useVaultGuard } from "../lib/session";
+import { useVaultGuard } from "../lib/session";
 
 const T = DETAIL;
-
-function formatCode(code: string): string {
-  if (code.length === 6) return `${code.slice(0, 3)} ${code.slice(3)}`;
-  if (code.length === 8) return `${code.slice(0, 4)} ${code.slice(4)}`;
-  return code;
-}
 
 /**
  * Live RFC 6238 TOTP row. The seed never leaves the engine: only the time-limited code and remaining validity seconds
@@ -22,16 +15,11 @@ function formatCode(code: string): string {
 export default function TotpRow({ id }: { id: string }) {
   const guard = useVaultGuard();
   const { code: totp, loaded, secondsLeft: remaining, failed } = useTotp(records.totp, id, guard);
-  const [note, setNote] = useState("");
+  const { copied, problem, run } = useCopyAction(guard);
+  const note = problem || (copied ? T.copySecretNote : "");
 
   const copy = async () => {
-    if (!totp) return;
-    try {
-      await copySecret(totp.code);
-      setNote(T.copySecretNote);
-    } catch (e) {
-      setNote(errorText(e));
-    }
+    if (totp) await run(() => copySecret(totp.code));
   };
 
   if (loaded === "none") return null;
@@ -42,10 +30,10 @@ export default function TotpRow({ id }: { id: string }) {
         <div className="rp-muted text-xs">{T.totp}</div>
         <div className="flex items-center gap-2">
           <span className="rp-mono text-base font-medium" data-testid="totp-code">
-            {totp ? formatCode(totp.code) : "··· ···"}
+            {totp ? formatTotpCode(totp.code) : "··· ···"}
           </span>
           {totp ? (
-            <span className="rp-tag" data-tone={remaining <= 5 ? "bad" : "idle"} data-testid="totp-remaining">
+            <span className="rp-tag" data-tone={totpExpiring(remaining) ? "bad" : "idle"} data-testid="totp-remaining">
               {T.totpValidFor(remaining)}
             </span>
           ) : null}

@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
 import { Button, Checkbox, ConfirmDialog, Field, FormStack, Input, Notice, Select, Textarea } from "@rightkit/react-shell/react";
-import { addRow, extraRows as extraRowsOf, fixedValue as fixedValueOf, formAttempt, itemFormShape, loadedForm, managedNames, patchRow, saveItemForm, secretFieldName, setFixedRow, toggleName, useDefaultCollection, withTemplateRows, type Collection, type FieldRow, type ItemEditError, type ItemKind, type ItemSummary, type RecordTemplate, type TemplateFieldKind } from "@rightkit/vault-ui";
+import { useItemForm, type Collection, type ItemEditError, type ItemSummary, type RecordTemplate, type TemplateFieldKind } from "@rightkit/vault-ui";
 import { defaults, checkItem, editItem, listTemplates, trashItem, vault } from "../lib/clients";
 import { FIELD_LABELS, FORM, TEMPLATE_LABELS } from "../copy/form";
 import { useVaultGuard } from "../lib/session";
@@ -26,97 +25,24 @@ const withRequired = (label: string, required: boolean): string => (required ? `
  */
 export default function ItemForm({ item, collections, onCancel, onSaved }: { item?: ItemSummary; collections: readonly Collection[]; onCancel: () => void; onSaved: (saved?: ItemSummary) => void }) {
   const guard = useVaultGuard();
-  const [templates, setTemplates] = useState<RecordTemplate[]>([]);
-  const [ready, setReady] = useState(false);
-  const [loadError, setLoadError] = useState("");
-  const [templateId, setTemplateId] = useState<string | undefined>(item?.meta.template);
-  const [title, setTitle] = useState(item?.title ?? "");
-  const [kind, setKind] = useState<ItemKind>(item?.kind ?? "login");
-  // New items start in the default collection, unless another one was picked first.
-  const [collection, setCollection] = useDefaultCollection(defaults, collections, item?.collection);
-  const [username, setUsername] = useState(item?.username ?? "");
-  const [origins, setOrigins] = useState(item?.origins.join("\n") ?? "");
-  const [favorite, setFavorite] = useState(item?.meta.favorite ?? false);
-  const [tagsText, setTagsText] = useState((item?.meta.tags ?? []).join(", "));
-  const [folder, setFolder] = useState(item?.meta.folder ?? "");
-  const [rows, setRows] = useState<FieldRow[]>(() => Object.entries(item?.fields ?? {}).map(([name, value], key) => ({ key, name, value })));
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [extraSecrets, setExtraSecrets] = useState<string[]>([]);
-  const [newSecretName, setNewSecretName] = useState("");
-  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
-  const [generatingFor, setGeneratingFor] = useState<string | undefined>();
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  // Load the record types once. The first one is chosen from the item, or the login type for a new item.
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      const list = await guard(listTemplates, setLoadError);
-      if (!live || !list) return;
-      const loaded = loadedForm(list, templateId, item, []);
-      setTemplates(list);
-      setTemplateId(loaded.templateId);
-      setRows((all) => loadedForm(list, loaded.templateId, item, all).rows);
-      setReady(true);
-    })();
-    return () => { live = false; };
-    // Loaded once per form. `item` and `guard` do not change while the form is open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const template = templates.find((t) => t.id === templateId);
-  const shape = itemFormShape(template, item, extraSecrets);
-  const { plainFields, plainNames, storedSecrets, secretNames: names } = shape;
-  const managed = managedNames(templates);
-  const fixedValue = (name: string) => fixedValueOf(rows, name);
-  // No rows are listed before the record types are known, so the managed fields never show.
-  const extraRows = ready ? extraRowsOf(rows, plainNames) : [];
-
-  const addSecretField = () => {
-    const clean = secretFieldName(newSecretName);
-    if (!clean) { setError(FORM.secretNameMissing); return; }
-    if (names.includes(clean)) return;
-    setExtraSecrets((all) => [...all, clean]);
-    setNewSecretName("");
-    setError("");
-  };
-
-  const setFixed = (name: string, value: string) => setRows((all) => setFixedRow(all, name, value));
-  const setRow = (key: number, patch: Partial<FieldRow>) => setRows((all) => patchRow(all, key, patch));
-  const setDraft = (name: string, value: string) => setDrafts((all) => ({ ...all, [name]: value }));
-  const toggleRemoved = (name: string, on: boolean) => setRemoved((all) => toggleName(all, name, on));
-
-  const chooseTemplate = (id: string) => {
-    setTemplateId(id);
-    const next = templates.find((t) => t.id === id);
-    if (next) {
-      setKind(next.kind);
-      setRows((all) => withTemplateRows(all, next.fields));
-    }
-  };
-
-  const writes = { guard, fail: setError, conflictText: FORM.conflictError };
-
-  const save = async () => {
-    setError("");
-    // @rightkit/vault-ui builds the save, checks it against the record type, and only then writes.
-    const result = await saveItemForm(
-      { kind, collection, title, username, rows, managed, secretNames: names, drafts, removed, templateId, favorite, tagsText, folder, originsText: origins },
-      item,
-      { ...writes, checkItem, editItem, save: vault.save, writing: setBusy },
-    );
-    if ("error" in result) { setError(EDIT_ERROR[result.error]); return; }
-    if (result.saved) { setDrafts({}); onSaved(result.saved); }
-  };
-
-  const trash = async () => {
-    if (!item) return;
-    setConfirmDelete(false);
-    const done = await formAttempt(writes, () => trashItem(item.id));
-    if (done) onSaved(undefined);
-  };
+  // The typed values, the record types, the checked save and the move to trash are @rightkit/vault-ui's.
+  const {
+    templates, template, templateId, ready, loadError, title, username, origins, favorite, tagsText, folder, drafts, newSecretName,
+    removed, generatingFor, confirmDelete, error, collection, canSave,
+    plainFields, plainNames, storedSecrets, secretNames: names, isRequiredSecret, isGeneratable, extraRows,
+    setTitle, setUsername, setOrigins, setFavorite, setTagsText, setFolder, setCollection, chooseTemplate, fixedValue, setFixed,
+    setRow, removeRow, addRow, setDraft, toggleRemoved, setNewSecretName, addSecretField, openGenerator, closeGenerator,
+    askDelete, cancelDelete, save, trash,
+  } = useItemForm({
+    guard,
+    client: { listTemplates, checkItem, editItem, trashItem },
+    save: vault.save,
+    defaults,
+    collections,
+    item,
+    onSaved,
+    words: { secretNameMissing: FORM.secretNameMissing, conflict: FORM.conflictError, edit: EDIT_ERROR },
+  });
 
   const templateOptions = [
     ...(templateId === "" ? [{ value: "", label: FORM.noRecordType }] : []),
@@ -152,10 +78,10 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
             const exists = storedSecrets.includes(name);
             return (
               <div key={name} className="flex flex-col gap-1" data-testid={`secret-edit-${name}`}>
-                <Field label={withRequired(labelFor(name), shape.isRequiredSecret(name))} note={exists ? FORM.replaceNote : undefined}>{(f) => (
+                <Field label={withRequired(labelFor(name), isRequiredSecret(name))} note={exists ? FORM.replaceNote : undefined}>{(f) => (
                   <div className="flex gap-2">
                     <Input {...f} data-testid={`secret-input-${name}`} className="rp-mono min-w-0 flex-1" type="password" autoComplete="new-password" spellCheck={false} disabled={removed.has(name)} value={drafts[name] ?? ""} onChange={(e) => setDraft(name, e.target.value)} placeholder={exists ? FORM.unchanged : ""} />
-                    {shape.isGeneratable(name) ? <Button variant="secondary" data-testid={`secret-generate-${name}`} disabled={removed.has(name)} onClick={() => setGeneratingFor(name)}>{FORM.generate}</Button> : null}
+                    {isGeneratable(name) ? <Button variant="secondary" data-testid={`secret-generate-${name}`} disabled={removed.has(name)} onClick={() => openGenerator(name)}>{FORM.generate}</Button> : null}
                   </div>
                 )}</Field>
                 {exists ? <Checkbox label={FORM.removeSecret} checked={removed.has(name)} onChange={(on) => toggleRemoved(name, on)} /> : null}
@@ -183,20 +109,20 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
             <div key={r.key} className="flex gap-2">
               <Input aria-label={FORM.fieldName} data-testid="field-name" className="w-40" value={r.name} onChange={(e) => setRow(r.key, { name: e.target.value })} />
               <Input aria-label={FORM.fieldValue} data-testid="field-value" className="min-w-0 flex-1" value={r.value} onChange={(e) => setRow(r.key, { value: e.target.value })} />
-              <Button variant="ghost" aria-label={FORM.removeField} data-testid="field-remove" onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}>×</Button>
+              <Button variant="ghost" aria-label={FORM.removeField} data-testid="field-remove" onClick={() => removeRow(r.key)}>×</Button>
             </div>
           ))}
-          <div><Button variant="secondary" size="sm" data-testid="field-add" onClick={() => setRows(addRow)}>{FORM.addField}</Button></div>
+          <div><Button variant="secondary" size="sm" data-testid="field-add" onClick={addRow}>{FORM.addField}</Button></div>
         </fieldset>
         {error ? <Notice tone="bad" data-testid="item-error">{error}</Notice> : null}
         <div className="flex gap-2">
-          <Button variant="primary" type="submit" data-testid="item-save" disabled={busy || !ready || title.trim() === "" || collection === ""}>{FORM.save}</Button>
+          <Button variant="primary" type="submit" data-testid="item-save" disabled={!canSave}>{FORM.save}</Button>
           <Button variant="ghost" data-testid="item-cancel" onClick={onCancel}>{FORM.cancel}</Button>
-          {item ? <Button variant="ghost" className="ml-auto" data-testid="item-delete" onClick={() => setConfirmDelete(true)}>{FORM.moveToTrash}</Button> : null}
+          {item ? <Button variant="ghost" className="ml-auto" data-testid="item-delete" onClick={askDelete}>{FORM.moveToTrash}</Button> : null}
         </div>
       </form>
-      {generatingFor ? <GeneratorDialog onUse={(value) => setDraft(generatingFor, value)} onClose={() => setGeneratingFor(undefined)} /> : null}
-      {confirmDelete ? <ConfirmDialog title={FORM.trashTitle} description={FORM.trashBody} confirmLabel={FORM.moveToTrash} cancelLabel={FORM.cancel} onConfirm={() => void trash()} onCancel={() => setConfirmDelete(false)} /> : null}
+      {generatingFor ? <GeneratorDialog onUse={(value) => setDraft(generatingFor, value)} onClose={closeGenerator} /> : null}
+      {confirmDelete ? <ConfirmDialog title={FORM.trashTitle} description={FORM.trashBody} confirmLabel={FORM.moveToTrash} cancelLabel={FORM.cancel} onConfirm={() => void trash()} onCancel={cancelDelete} /> : null}
     </>
   );
 }

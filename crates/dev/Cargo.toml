@@ -20,8 +20,9 @@ path = "src/lib.rs"
 rightpass = { path = "../../src-tauri", features = ["custom-protocol"] }
 rightpass-engine = { path = "../engine" }
 rightpass-protocol = { path = "../protocol" }
-rightkit-control = "=0.6.11"
-rightkit-roots = "=0.3.0"
+rightkit-control = "=0.6.13"
+rightkit-qa-host = "=0.1.1"
+rightkit-roots = "=0.3.5"
 tauri = { version = "2", features = ["protocol-asset"] }
 
 [lints]

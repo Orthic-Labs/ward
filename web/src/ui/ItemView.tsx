@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import type { ItemSummary } from "@rightkit/vault-web";
+import { describedGuard, itemReader, secretReader, totpReader, type ItemSummary } from "@rightkit/vault-web";
+import { shownSecrets, useLatestValue, useSecretReveal, useTotpReveal } from "@rightkit/vault-ui";
 import { copySecret, copyText } from "./clipboard";
 import { COPY } from "./copy";
-import { useTimedSecret } from "@rightkit/vault-ui";
 import { messageOf, useSession } from "./session";
 
 const V = COPY.vault;
@@ -10,38 +10,24 @@ const V = COPY.vault;
 /** One secret field: masked by default, shown for 20 seconds on request, copied with a 30 second verified clear. */
 function SecretRow({ itemId, field }: { itemId: string; field: string }) {
   const { call } = useSession();
-  const shown = useTimedSecret();
-  const [note, setNote] = useState("");
-  const [error, setError] = useState("");
-
-  // A different item or field starts masked.
-  useEffect(() => { shown.hide(); setNote(""); setError(""); }, [itemId, field]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const load = async () => (await call("prepare_reveal", { id: itemId, field })).value;
-
-  const reveal = () => { setError(""); void shown.show(load).catch((e: unknown) => setError(messageOf(e))); };
-  const copy = async () => {
-    setError(""); setNote("");
-    try {
-      // The value is fetched for this one copy and goes straight to the clipboard; it is not kept in state.
-      await copySecret(await load());
-      setNote(V.copySecretNote);
-    } catch (e) {
-      setError(e instanceof DOMException ? COPY.web.copyFailed : messageOf(e));
-    }
-  };
+  const secret = useSecretReveal(`${itemId}:${field}`, {
+    load: secretReader(call, itemId, field),
+    copySecret,
+    describe: messageOf,
+    copyFailed: COPY.web.copyFailed,
+  });
 
   return (
     <div className="rp-detail" data-testid={`secret-${field}`}>
       <div className="rp-muted rp-small">{field === "password" ? V.password : field}</div>
       <div className="rp-row-plain">
-        <div className="rp-mono rp-break rp-grow" data-state={shown.value !== undefined ? "revealed" : "hidden"}>{shown.value ?? V.hidden}</div>
-        <button className="rp-btn" data-variant="ghost" onClick={shown.value !== undefined ? shown.hide : reveal}>{shown.value !== undefined ? V.hide : V.reveal}</button>
-        <button className="rp-btn" data-variant="ghost" onClick={() => void copy()}>{V.copy}</button>
+        <div className="rp-mono rp-break rp-grow" data-state={secret.value !== undefined ? "revealed" : "hidden"}>{secret.value ?? V.hidden}</div>
+        <button className="rp-btn" data-variant="ghost" onClick={secret.value !== undefined ? secret.hide : secret.reveal}>{secret.value !== undefined ? V.hide : V.reveal}</button>
+        <button className="rp-btn" data-variant="ghost" onClick={secret.copy}>{V.copy}</button>
       </div>
-      {shown.value !== undefined ? <div className="rp-faint rp-small">{V.revealIn} {shown.secondsLeft}{V.seconds}</div> : null}
-      {note ? <div className="rp-muted rp-small" role="status">{note}</div> : null}
-      {error ? <div className="rp-notice" data-tone="bad" role="alert">{error}</div> : null}
+      {secret.value !== undefined ? <div className="rp-faint rp-small">{V.revealIn} {secret.secondsLeft}{V.seconds}</div> : null}
+      {secret.copied ? <div className="rp-muted rp-small" role="status">{V.copySecretNote}</div> : null}
+      {secret.error ? <div className="rp-notice" data-tone="bad" role="alert">{secret.error}</div> : null}
     </div>
   );
 }
@@ -49,18 +35,16 @@ function SecretRow({ itemId, field }: { itemId: string; field: string }) {
 /** The one-time code of an item, fetched on request and shown with its remaining validity. Never stored. */
 function CodeRow({ itemId }: { itemId: string }) {
   const { call } = useSession();
-  const shown = useTimedSecret(30_000);
-  const [error, setError] = useState("");
-  useEffect(() => { shown.hide(); setError(""); }, [itemId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const show = () => void shown.show(async () => (await call("totp", { id: itemId })).code).catch((e: unknown) => setError(messageOf(e)));
+  const [guard] = useState(() => describedGuard(messageOf));
+  const code = useTotpReveal(itemId, totpReader(call, itemId), guard);
   return (
     <div className="rp-detail">
       <div className="rp-muted rp-small">{V.totp}</div>
       <div className="rp-row-plain">
-        <div className="rp-mono rp-grow">{shown.value ?? V.hidden}</div>
-        <button className="rp-btn" data-variant="ghost" onClick={shown.value !== undefined ? shown.hide : show}>{shown.value !== undefined ? V.hide : V.reveal}</button>
+        <div className="rp-mono rp-grow">{code.code ?? V.hidden}</div>
+        <button className="rp-btn" data-variant="ghost" onClick={code.shown ? code.hide : code.show}>{code.shown ? V.hide : V.reveal}</button>
       </div>
-      {error ? <div className="rp-notice" data-tone="bad" role="alert">{error}</div> : null}
+      {code.failed ? <div className="rp-notice" data-tone="bad" role="alert">{code.error}</div> : null}
     </div>
   );
 }
@@ -68,20 +52,14 @@ function CodeRow({ itemId }: { itemId: string }) {
 /** The detail of one item. All text is rendered as text; origins are shown, never made into links. */
 export default function ItemView({ id, revisionKey, onEdit, onDelete }: { id: string; revisionKey: number; onEdit: (item: ItemSummary) => void; onDelete: (item: ItemSummary) => void }) {
   const { call } = useSession();
-  const [item, setItem] = useState<ItemSummary | undefined>();
-  const [error, setError] = useState("");
+  const { value: item, error } = useLatestValue(`${id}:${revisionKey}`, itemReader(call, id), messageOf);
   const [note, setNote] = useState("");
 
-  useEffect(() => {
-    let live = true;
-    setItem(undefined); setError(""); setNote("");
-    call("get_item", { id }).then((i) => { if (live) setItem(i); }, (e: unknown) => { if (live) setError(messageOf(e)); });
-    return () => { live = false; };
-  }, [call, id, revisionKey]);
+  useEffect(() => setNote(""), [id, revisionKey]);
 
   if (error) return <div className="rp-notice" data-tone="bad" role="alert">{error}</div>;
   if (!item) return null;
-  const secrets = item.secretFields.filter((f) => f !== "totp");
+  const secrets = shownSecrets(item.secretFields, ["totp"]);
   return (
     <article className="rp-stack" data-testid="item-view" aria-label={item.title}>
       <header className="rp-row-plain">

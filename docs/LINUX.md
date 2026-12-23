@@ -34,6 +34,7 @@ Scope comes from `docs/plans/2026-12-11-competitive/REGISTER.md` RP-C41 and RP-C
 - Binaries installed side by side: `rightpass` (desktop), `rightpass-engine`, `rp`, `rightkit-vault-native-host`.
 - Desktop entry: copy `packaging/linux/rightpass.desktop` to `~/.local/share/applications/` (or the system path). Install `src-tauri/icons/128x128.png` as `hicolor/128x128/apps/rightpass.png`.
 - Native hosts: put `com.rightpass.vault.json` and `com.rightpass.vault.firefox.json` (from `extension/native-host-manifests/`, holding the real ids) beside `rightpass-engine` and `rightkit-vault-native-host`; the host reads its allowlist from its own folder. Then connect the browsers in the app window (`browser.install`) and disconnect them there (`browser.remove`). The one-shot engine command line only reports (`browser.status`). A browser with no profile folder is skipped, and an entry that names another program is left alone.
+- Without the app window, a package or install script registers with explicit ids: `rightkit-vault-native-host register --host <absolute path> --chrome-id <id> --firefox-id <id>`; `--status` reports and `--uninstall` removes. This one creates missing browser folders and replaces an entry of the same name. Not run on Linux.
 - Shell completions: `rp completions bash > ~/.local/share/bash-completion/completions/rp`.
 
 ## Checks still to run

@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { createVaultSession, type SessionState, type VaultSession } from "@rightkit/vault-web";
+import { createVaultSession, describeVaultError, type SessionState, type VaultSession } from "@rightkit/vault-web";
 import { enrollClient } from "../enroll/client";
-import { LOCK_CHANNEL, VaultCallError, newVaultClient } from "../lib/vault-web";
+import { LOCK_CHANNEL, newVaultClient } from "../lib/vault-web";
 import { COPY } from "./copy";
 import { clearIfOurs } from "./clipboard";
 
@@ -19,17 +19,14 @@ export const useSession = (): Session => {
 };
 
 /** A readable message for an error from the worker. Never shows anything but our own wording. */
-export function messageOf(error: unknown): string {
-  if (!(error instanceof VaultCallError)) return COPY.web.errorGeneric;
-  switch (error.code) {
-    case "unlock_failed": return COPY.unlock.wrong;
-    case "kdf_unsupported": return COPY.web.kdfUnsupported;
-    case "memory": return COPY.web.memory;
-    case "unavailable": case "blocked": return COPY.web.storageBlocked;
-    case "locked": return COPY.vault.lockedNote;
-    default: return error.message || COPY.web.errorGeneric;
-  }
-}
+export const messageOf = describeVaultError({
+  generic: COPY.web.errorGeneric,
+  wrong: COPY.unlock.wrong,
+  kdfUnsupported: COPY.web.kdfUnsupported,
+  memory: COPY.web.memory,
+  storageBlocked: COPY.web.storageBlocked,
+  locked: COPY.vault.lockedNote,
+});
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   // The state machine is the package's. This names the worker, the idle time, the tab channel and the wording.
@@ -40,6 +37,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       channel: LOCK_CHANNEL,
       idleReason: COPY.web.lockedIdle,
       beforeLock: clearIfOurs,
+      // A lock ends any passkey or pairing session held in the enroll worker.
+      onLock: () => enrollClient.stop(),
       recovery: { pending: () => enrollClient.call("recovery_pending", {}), end: () => enrollClient.stop() },
     }),
   );

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Button, ConfirmDialog, DescriptionList, EmptyState, Field, FormStack, Input, Notice, SectionTitle, Textarea } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
-import { syncIssues, syncNowAllowed, syncSeverity, usePairing, type ConflictHead, type PairingReason, type SyncDevice, type SyncIssue, type SyncStatus, type VaultConflict } from "@rightkit/vault-ui";
+import { syncIssues, syncNowAllowed, syncSeverity, usePairing, useSyncConflicts, useSyncDevices, useSyncSettings, useSyncStatus, type ConflictHead, type PairingReason, type SyncDevice, type SyncIssue, type SyncStatus, type VaultConflict } from "@rightkit/vault-ui";
 import { sync } from "../lib/clients";
 import { copyText } from "../lib/clipboard";
 import { errorText, useVaultGuard } from "../lib/session";
@@ -43,27 +43,7 @@ export default function SyncView({ section }: { section: SyncSection }) {
 
 function Status() {
   const guard = useVaultGuard();
-  const [status, setStatus] = useState<SyncStatus | undefined>();
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-
-  const load = useCallback(async () => {
-    const next = await guard(() => sync.status(), setNotice);
-    if (next) { setNotice(""); setStatus(next); }
-  }, [guard]);
-
-  useEffect(() => {
-    void load();
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, SYNC_POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [load]);
-
-  const now = async () => {
-    setBusy(true); setNotice("");
-    const next = await guard(() => sync.now(), () => setNotice(T.failed));
-    setBusy(false);
-    if (next) setStatus(next);
-  };
+  const [{ status, busy, notice }, control] = useSyncStatus({ sync, guard, words: T, pollMs: SYNC_POLL_MS });
 
   const off = status?.state === "off";
   const bad = syncSeverity(status) === "bad";
@@ -86,7 +66,7 @@ function Status() {
           <header className="flex items-center gap-3">
             <span className="rp-tag" data-tone={bad ? "bad" : status.state === "idle" ? undefined : "idle"} data-testid="sync-state">{stateText(status)}</span>
             <div className="min-w-0 flex-1" role="status" aria-live="polite" data-testid="sync-code-text">{codeText(status)}</div>
-            <Button variant="secondary" size="sm" data-testid="sync-now" disabled={!syncNowAllowed(status, busy)} onClick={() => void now()}>{busy ? T.syncing : T.now}</Button>
+            <Button variant="secondary" size="sm" data-testid="sync-now" disabled={!syncNowAllowed(status, busy)} onClick={() => void control.now()}>{busy ? T.syncing : T.now}</Button>
           </header>
           {rows.length ? <DescriptionList dense items={rows} /> : null}
           {status.problem ? <Notice tone="warn" data-testid="sync-problem">{T.problem}: {status.problem}</Notice> : null}
@@ -97,56 +77,17 @@ function Status() {
   );
 }
 
+/** What the last write of the settings reads as. */
+const DONE_TEXT = { saved: T.settings.saved, token_stored: T.settings.tokenStored, token_cleared: T.settings.tokenCleared };
+
 /**
  * The sync server and its token. The host is written to the engine's settings file; the token goes to the system key
  * store and is write-only: nothing here, and nothing the engine returns, ever holds it after the call.
  */
 function Settings() {
   const guard = useVaultGuard();
-  const [host, setHost] = useState("");
-  const [token, setToken] = useState("");
-  const [tokenPresent, setTokenPresent] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [info, setInfo] = useState("");
-
-  useEffect(() => {
-    let live = true;
-    void guard(() => sync.status(), setNotice).then((status) => {
-      if (!live || !status) return;
-      setHost(status.host ?? "");
-      setTokenPresent(status.token_present === true);
-      setLoaded(true);
-    });
-    return () => { live = false; };
-  }, [guard]);
-
-  const act = async (work: () => Promise<void>) => {
-    setBusy(true); setNotice(""); setInfo("");
-    await guard(work, (m) => setNotice(m || T.failed));
-    setBusy(false);
-  };
-  const saveHost = () => void act(async () => { const status = await sync.configure(host.trim()); setHost(status.host ?? ""); setInfo(T.settings.saved); });
-  // The typed token leaves state on success and on refusal alike; a failed write must not keep it in the window.
-  const saveToken = () => void act(async () => {
-    try {
-      const r = await sync.setToken(token.trim());
-      setTokenPresent(r.token_present);
-      setInfo(T.settings.tokenStored);
-    } finally {
-      setToken("");
-    }
-  });
-  const clearToken = () => void act(async () => {
-    try {
-      const r = await sync.setToken("");
-      setTokenPresent(r.token_present);
-      setInfo(T.settings.tokenCleared);
-    } finally {
-      setToken("");
-    }
-  });
+  const [{ host, token, tokenPresent, loaded, busy, notice, done }, settings] = useSyncSettings({ sync, guard, words: T });
+  const info = done ? DONE_TEXT[done] : "";
 
   return (
     <>
@@ -156,13 +97,13 @@ function Settings() {
         {notice ? <Notice tone="bad" data-testid="settings-notice">{notice}</Notice> : null}
         {info ? <Notice tone="info" data-testid="settings-info">{info}</Notice> : null}
         <FormStack>
-          <Field label={T.settings.host} note={T.settings.hostNote}>{(f) => (<Input {...f} data-testid="settings-host" className="rp-mono" autoComplete="off" spellCheck={false} disabled={!loaded} value={host} onChange={(e) => setHost(e.target.value)} />)}</Field>
-          <div><Button variant="primary" data-testid="settings-save-host" disabled={busy || !loaded} onClick={saveHost}>{T.settings.save}</Button></div>
+          <Field label={T.settings.host} note={T.settings.hostNote}>{(f) => (<Input {...f} data-testid="settings-host" className="rp-mono" autoComplete="off" spellCheck={false} disabled={!loaded} value={host} onChange={(e) => settings.setHost(e.target.value)} />)}</Field>
+          <div><Button variant="primary" data-testid="settings-save-host" disabled={busy || !loaded} onClick={() => void settings.saveHost()}>{T.settings.save}</Button></div>
           <div className="rp-muted text-sm" data-testid="settings-token-state">{tokenPresent ? T.settings.tokenSet : T.settings.tokenNone}</div>
-          <Field label={T.settings.tokenNew} note={T.settings.tokenNote}>{(f) => (<Input {...f} data-testid="settings-token" className="rp-mono" type="password" autoComplete="off" spellCheck={false} value={token} onChange={(e) => setToken(e.target.value)} />)}</Field>
+          <Field label={T.settings.tokenNew} note={T.settings.tokenNote}>{(f) => (<Input {...f} data-testid="settings-token" className="rp-mono" type="password" autoComplete="off" spellCheck={false} value={token} onChange={(e) => settings.setToken(e.target.value)} />)}</Field>
           <div className="flex gap-2">
-            <Button variant="primary" data-testid="settings-save-token" disabled={busy || token.trim() === ""} onClick={saveToken}>{T.settings.tokenSave}</Button>
-            <Button variant="secondary" data-testid="settings-clear-token" disabled={busy || !tokenPresent} onClick={clearToken}>{T.settings.tokenClear}</Button>
+            <Button variant="primary" data-testid="settings-save-token" disabled={busy || token.trim() === ""} onClick={() => void settings.saveToken()}>{T.settings.tokenSave}</Button>
+            <Button variant="secondary" data-testid="settings-clear-token" disabled={busy || !tokenPresent} onClick={() => void settings.clearToken()}>{T.settings.tokenClear}</Button>
           </div>
         </FormStack>
       </section>
@@ -174,25 +115,12 @@ const headTitle = (h: ConflictHead): string => (h.tombstone ? T.deleted : h.summ
 
 function Conflicts() {
   const guard = useVaultGuard();
-  const [list, setList] = useState<readonly VaultConflict[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [{ list, loaded, notice }, conflicts] = useSyncConflicts({ sync, guard, words: T, pollMs: SYNC_POLL_MS });
   const [pick, setPick] = useState<{ conflict: VaultConflict; head: ConflictHead } | undefined>();
-  const [notice, setNotice] = useState("");
-
-  const load = useCallback(async () => {
-    const next = await guard(() => sync.conflicts(), setNotice);
-    if (next) { setNotice(""); setList(next); setLoaded(true); }
-  }, [guard]);
-
-  useEffect(() => {
-    void load();
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, SYNC_POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [load]);
 
   const resolve = (c: VaultConflict, h: ConflictHead) => {
-    setPick(undefined); setNotice("");
-    void guard(async () => { await sync.resolve(c.id, h.revision); await load(); }, () => setNotice(T.failed));
+    setPick(undefined);
+    void conflicts.resolve(c, h);
   };
 
   return (
@@ -232,29 +160,13 @@ function Conflicts() {
 
 function Devices() {
   const guard = useVaultGuard();
-  const [list, setList] = useState<readonly SyncDevice[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [off, setOff] = useState(false);
+  const [{ list, loaded, off, notice, rotated }, devices] = useSyncDevices({ sync, guard, words: T, pollMs: SYNC_POLL_MS });
   const [confirm, setConfirm] = useState<SyncDevice | undefined>();
-  const [notice, setNotice] = useState("");
-  const [info, setInfo] = useState("");
-
-  const load = useCallback(async () => {
-    // A device with no sync server is a normal state, not a fault: say so calmly. Every other reason stays an error.
-    const next = await guard(() => sync.devicesOrOff(), setNotice);
-    if (next === undefined) return;
-    setNotice(""); setOff(next === "off"); setList(next === "off" ? [] : next); setLoaded(true);
-  }, [guard]);
-
-  useEffect(() => {
-    void load();
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, SYNC_POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [load]);
+  const info = rotated === undefined ? "" : T.revokeDone(rotated);
 
   const revoke = (d: SyncDevice) => {
-    setConfirm(undefined); setNotice(""); setInfo("");
-    void guard(async () => { const done = await sync.revoke(d.id); setInfo(T.revokeDone(done.rotated_collections)); await load(); }, (m) => setNotice(m || T.failed));
+    setConfirm(undefined);
+    void devices.revoke(d);
   };
 
   return (
@@ -306,6 +218,7 @@ function Pair() {
   });
   const { step, input, typed, out, code, busy, notice, copied } = state;
   const { reset, setInput, setTyped } = pairing;
+  const ready = pairing.ready();
   const invite = () => void pairing.invite();
   const begin = () => void pairing.begin();
   const reveal = () => void pairing.reveal();
@@ -329,7 +242,7 @@ function Pair() {
             <p className="m-0">{T.pair.byHand}</p>
             <p className="m-0">{T.pair.stepRequest}</p>
             <Field label={T.pair.request}>{(f) => (<Textarea {...f} data-testid="pair-request" className="rp-mono" rows={3} spellCheck={false} value={input} onChange={(e) => setInput(e.target.value)} />)}</Field>
-            <div><Button variant="secondary" data-testid="pair-begin" disabled={busy || input.trim() === ""} onClick={begin}>{T.pair.begin}</Button></div>
+            <div><Button variant="secondary" data-testid="pair-begin" disabled={busy || !ready} onClick={begin}>{T.pair.begin}</Button></div>
           </FormStack>
         ) : null}
 
@@ -367,7 +280,7 @@ function Pair() {
           <FormStack>
             <p className="m-0">{T.pair.stepReveal}</p>
             <Field label={T.pair.reveal}>{(f) => (<Textarea {...f} data-testid="pair-reveal" className="rp-mono" rows={3} spellCheck={false} value={input} onChange={(e) => setInput(e.target.value)} />)}</Field>
-            <div><Button variant="primary" data-testid="pair-show-code" disabled={busy || input.trim() === ""} onClick={reveal}>{T.pair.showCode}</Button></div>
+            <div><Button variant="primary" data-testid="pair-show-code" disabled={busy || !ready} onClick={reveal}>{T.pair.showCode}</Button></div>
           </FormStack>
         ) : null}
 
@@ -382,7 +295,7 @@ function Pair() {
             <Field label={T.pair.typed}>{(f) => (<Input {...f} data-testid="pair-typed" className="rp-mono" inputMode="numeric" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />)}</Field>
             <div className="flex gap-2">
               <Button variant="secondary" data-testid="pair-cancel" onClick={reset}>{T.pair.cancel}</Button>
-              <Button variant="primary" data-testid="pair-check" disabled={busy || typed.trim() === ""} onClick={check}>{T.pair.check}</Button>
+              <Button variant="primary" data-testid="pair-check" disabled={busy || !ready} onClick={check}>{T.pair.check}</Button>
             </div>
           </FormStack>
         ) : null}
@@ -395,7 +308,7 @@ function Pair() {
             <Field label={T.pair.signature}>{(f) => (<Input {...f} data-testid="pair-signature" className="rp-mono" autoComplete="off" spellCheck={false} value={input} onChange={(e) => setInput(e.target.value)} />)}</Field>
             <div className="flex gap-2">
               <Button variant="secondary" data-testid="pair-cancel" disabled={busy} onClick={reset}>{T.pair.cancel}</Button>
-              <Button variant="primary" data-testid="pair-finish" disabled={busy || input.trim() === ""} onClick={finish}>{T.pair.finish}</Button>
+              <Button variant="primary" data-testid="pair-finish" disabled={busy || !ready} onClick={finish}>{T.pair.finish}</Button>
             </div>
           </FormStack>
         ) : null}

@@ -28,14 +28,12 @@ function errorWords(error: UnlockError): string {
 export default function UnlockView({ status, onUnlocked }: { status: VaultStatus; onUnlocked: () => void }) {
   const {
     password, confirm, secretKey, needKey, error, busy, deviceBusy, kit,
+    creating, deviceOffered: canDeviceUnlock, mechanism, canSubmit,
     setPassword, setConfirm, setSecretKey, submit, unlockWithDevice, acknowledgeKit,
   } = useUnlock({ vault, status, onUnlocked });
   const [joining, setJoining] = useState(false);
   const [restoring, setRestoring] = useState(false);
-  const creating = !status.exists;
   const deviceUnlock = status.device_unlock;
-  const canDeviceUnlock = !creating && deviceUnlock?.state === "enrolled";
-  const mechanism = deviceUnlock?.mechanism?.trim() || "";
 
   if (kit) {
     return (
@@ -92,7 +90,7 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
         ) : null}
       </FormStack>
       {error ? <Notice tone="bad" data-testid="unlock-error">{errorWords(error)}</Notice> : null}
-      <div><Button variant={canDeviceUnlock ? "secondary" : "primary"} type="submit" data-testid="unlock-submit" disabled={busy || deviceBusy || password.length === 0}>{creating ? T.create : T.unlock}</Button></div>
+      <div><Button variant={canDeviceUnlock ? "secondary" : "primary"} type="submit" data-testid="unlock-submit" disabled={!canSubmit}>{creating ? T.create : T.unlock}</Button></div>
       {creating ? <div className="flex flex-wrap gap-2"><Button variant="secondary" type="button" data-testid="join-link" onClick={() => setJoining(true)}>{COPY.join.link}</Button><Button variant="secondary" type="button" data-testid="restore-link" onClick={() => setRestoring(true)}>{COPY.recovery.restoreLink}</Button></div> : null}
       <p className="rp-faint m-0 text-xs">{T.review}</p>
     </form>
