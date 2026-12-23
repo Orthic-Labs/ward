@@ -4,7 +4,7 @@ Version 2, 2026-12-04. Status: a proposed design. Nothing here is built, tested 
 
 RightPass is a password and passkey manager for one owner first: local-first, with encrypted sync on Cloudflare, native credential providers on Windows, macOS, iOS and Android, a standalone web vault, and a separate credential broker for AI agents and workloads. Agents use credentials. They do not read them, and no personal key ever leaves the owner's devices.
 
-Version 2 applies two reviews of version 1. `CHANGELOG.md` lists every change and the review item behind it.
+Version 2 applies two reviews of version 1.
 
 ## The design in eleven lines
 
