@@ -9,14 +9,48 @@ cmd = "node qa-e2e/extension/run.ts"
 reads = ["extension", "qa-e2e/extension"]
 
 # What the window does with a copied secret after the timeout, and that only the main window reaches the vault. The lock and
-# save checks are in the packages. A stand-in shell; no window opens.
+# save checks are in the packages. Also that the generated legal contract fits the bundled manifest. A stand-in shell; no window opens.
 [[check]]
 id = "window-behaviour"
 workspace = "rightpass"
 kind = "node"
 cmd = "pnpm exec node qa-e2e/window/run.ts"
-reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "qa-e2e/window", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
+reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "src/generated", "legal", "qa-e2e/window", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
 
 # The tester build carries no bundled helpers: it is its own engine. Without this, Tauri's build step asks for them.
 [workspace.rightpass-dev]
 clear_tauri_bundle = true
+
+# The journeys in Go. Compiled here; they run on the installed app outside gate.
+[workspace.qa-go]
+dir = "qa-e2e/go"
+kind = "go"
+toolchain = "go1.27.5"
+systems = ["macos", "windows"]
+build = [
+  { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/journeys-go\" .", outputs = ["journeys-go"] },
+  { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\journeys-go.exe\" .", outputs = ["journeys-go.exe"] },
+]
+# The harness test starts no app; the journeys themselves are never run from gate.
+tests = ["go vet ./...", "go test -count=1 -run ^TestACondition ."]
+
+# The checks of the extension, the window's permissions and the legal contract, in Go. They start no app; the extension's
+# build runs on a copy in the temp folder.
+[workspace.qa-checks]
+dir = "qa-e2e/go"
+kind = "go"
+toolchain = "go1.27.5"
+systems = ["macos", "windows"]
+extra_reads = ["extension", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "src/generated", "legal"]
+build = ["go vet ./checks"]
+tests = ["go test -count=1 -skip ^TestWeb ./checks"]
+
+# The checks of the web vault's built site, on a site built in the same run.
+[workspace.qa-web]
+dir = "qa-e2e/go"
+kind = "go"
+toolchain = "go1.27.5"
+systems = ["macos", "windows"]
+extra_reads = ["web"]
+build = ["pnpm --dir ../../web install --frozen-lockfile", "pnpm --dir ../../web run build:release", "go vet ./checks"]
+tests = ["go test -count=1 -run ^TestWeb ./checks"]
