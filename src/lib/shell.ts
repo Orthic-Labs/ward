@@ -2,8 +2,8 @@
 // @rightkit/tauri-shell (the renderer side of the rightkit-tauri-shell crate); the renderer never imports
 // @tauri-apps/api/window, and the capability file grants no core:window permission.
 import type { AppShellBridge } from "@rightkit/react-shell";
+import { isTauri } from "@rightkit/platform-ui";
 import { createShell } from "@rightkit/tauri-shell";
-import { isTauri } from "./host";
 
 // createShell() throws outside a Tauri webview, so a plain browser preview has no shell and the frame renders without native controls.
 export const shell = isTauri() ? createShell() : undefined;

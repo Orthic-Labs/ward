@@ -3,10 +3,11 @@
 // over `rightkit_legal_receipt_*`) and the licence (M12, @rightkit/license over `rightkit_license_*`). Native code owns every
 // store, the receipt's time and every licence credential; the renderer gets views and fixed error codes.
 import { listen } from "@tauri-apps/api/event";
-import { createLicenseClient, licenseMessage, type LicenseView } from "@rightkit/license";
+import { createLicenseClient, isLicenseConfigured, licenseMessage } from "@rightkit/license";
 import { createNativeLegalReceiptPort, licenseBackendFromView } from "@rightkit/onboarding";
 import { createShellBackends } from "@rightkit/settings-ui/shell-adapter";
-import { invoke, isTauri } from "./host";
+import { isTauri } from "@rightkit/platform-ui";
+import { invoke } from "./host";
 
 const transport = {
   invoke,
@@ -28,6 +29,5 @@ export const licenseBackend = licenseBackendFromView(license, { messageText: lic
 /** Licensing is configured natively (a registered appKey, host and key). Outside Tauri there is no licence. */
 export async function licensingEnabled(): Promise<boolean> {
   if (!isTauri()) return false;
-  const view: LicenseView = await license.status();
-  return view.mode !== "disabled";
+  return isLicenseConfigured(await license.status());
 }

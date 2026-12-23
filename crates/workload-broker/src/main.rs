@@ -7,83 +7,58 @@
 //!   rp-broker status --state-dir <dir>
 //!   rp-broker apply-revocations --state-dir <dir> [--file <path>]
 //!
-//! The environment is never read: every setting is an argument, so a unit file or a service definition is the whole
-//! configuration. See `docs/WORKLOAD_BROKER.md` for the threat model, the per-system setup and the offline behaviour.
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+//! The program is `rightkit_vault_workload::broker::cli::run`; these are RightPass's names and words. See
+//! `docs/WORKLOAD_BROKER.md` for the threat model, the per-system setup and the offline behaviour.
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use rightkit_vault_workload::broker::{self, Event, Failure, Options, Source, StateDir, Verdict};
+use rightkit_vault_workload::broker::{cli, EnrollPrompts, Enrolled, Event, Standing};
 
-mod enroll;
+const PROMPTS: EnrollPrompts<'static> = EnrollPrompts {
+    request: "Paste this request into RightPass (Agents, Workloads, Enroll a machine):",
+    offer: "Paste the offer RightPass shows:",
+    reveal: "Paste this reveal into RightPass:",
+    code: "This machine shows these six digits: ",
+    compare: "RightPass shows six digits too. The owner types the ones above into RightPass.",
+    confirm: "Type the six digits RightPass shows:",
+    mismatch: "Those digits do not match.",
+    refused: "the digits did not match three times: nothing was enrolled, start again",
+    package: "Paste the enrollment package RightPass produced:",
+};
 
-const USAGE: &str = "usage: rp-broker enroll --state-dir <dir> --label <name> [--key-file <path>]\n       rp-broker run --state-dir <dir> [--key-file <path>] [--revocation-url <https url>]\n       rp-broker status --state-dir <dir>\n       rp-broker apply-revocations --state-dir <dir> [--file <path>]";
-
-fn unix_now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+fn enrolled(enrolled: &Enrolled) -> String {
+    format!(
+        "Enrolled as \"{}\". Credential {} expires at unix time {}. Start the broker with `rp-broker run`.",
+        enrolled.label, enrolled.credential, enrolled.expires_at
+    )
 }
 
-/// `--name value` pairs, each name allowed and given once.
-fn flags(rest: &[String], allowed: &[&str]) -> Result<BTreeMap<String, String>, String> {
-    broker::flags(rest, allowed).ok_or_else(|| USAGE.to_string())
-}
-
-fn required(map: &BTreeMap<String, String>, name: &str) -> Result<String, String> {
-    map.get(name)
-        .cloned()
-        .ok_or_else(|| format!("--{name} is required\n{USAGE}"))
-}
-
-fn key_file(map: &BTreeMap<String, String>, dir: &StateDir) -> PathBuf {
-    match map.get("key-file") {
-        Some(path) => PathBuf::from(path),
-        None => dir.default_key_file(),
-    }
-}
-
-/// What this machine is enrolled for, from its own files. Reads no secret.
-fn status(dir: &StateDir) -> Result<(), String> {
-    let standing = broker::standing(dir, unix_now())?;
+/// What this machine is enrolled for, from its own files.
+fn status(standing: &Standing) -> String {
     let body = &standing.body;
-    let verdict = match standing.verdict {
-        Verdict::Valid => "valid",
-        Verdict::Expired => "expired",
-        Verdict::Revoked => "revoked",
-    };
-    println!("machine: {}", body.label);
-    println!("credential: {} ({verdict})", body.id);
-    println!(
-        "issued at unix time {}, expires at unix time {}",
-        body.issued_at, body.expires_at
-    );
-    println!("offline grace: {} seconds", body.offline_grace_secs);
-    match standing.revocation_seq {
-        Some(seq) => println!("revocation list held: sequence {seq}"),
-        None => println!("revocation list held: none"),
-    }
+    let mut lines = vec![
+        format!("machine: {}", body.label),
+        format!("credential: {} ({})", body.id, standing.verdict.as_str()),
+        format!(
+            "issued at unix time {}, expires at unix time {}",
+            body.issued_at, body.expires_at
+        ),
+        format!("offline grace: {} seconds", body.offline_grace_secs),
+        match standing.revocation_seq {
+            Some(seq) => format!("revocation list held: sequence {seq}"),
+            None => "revocation list held: none".to_string(),
+        },
+    ];
     for principal in &body.principals {
-        println!(
+        lines.push(format!(
             "agent \"{}\": {} service(s), {} standing grant(s), program {}",
             principal.name,
             principal.aliases.len(),
             principal.grants.len(),
             principal.executable
-        );
+        ));
     }
-    Ok(())
-}
-
-/// Takes a signed revocation list from a file or standard input and keeps it if it verifies and is not older.
-fn apply_revocations(dir: &StateDir, file: Option<&String>) -> Result<(), String> {
-    let text = broker::read_document(file.map(Path::new))?;
-    let seq = broker::apply_revocations(dir, &text, unix_now())?;
-    println!("revocation list kept: sequence {seq}");
-    Ok(())
+    lines.join("\n")
 }
 
 /// One line for each thing the owner of this machine should know. No event carries a secret.
@@ -105,79 +80,20 @@ fn tell(event: Event) {
     }
 }
 
-/// Serves until the process is stopped.
-fn serve(
-    state: StateDir,
-    key_file: PathBuf,
-    revocation_url: Option<&String>,
-) -> Result<(), Failure> {
-    let revocations = match revocation_url {
-        None => None,
-        Some(url) => Some(Source::new(url).ok_or_else(|| {
-            "--revocation-url must be https://host/path, without a port or a query".to_string()
-        })?),
-    };
-    let running = broker::start(Options {
-        state,
-        key_file,
-        revocations,
+fn main() -> ExitCode {
+    let program = cli::Program {
+        name: "rp-broker",
         service: rightpass_protocol::vault_service(),
         agent_app: rightpass_protocol::VAULT_AGENT_APP.to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         report: Arc::new(tell),
-    })?;
-    println!(
-        "serving credential {} until unix time {}",
-        running.credential(),
-        running.expires_at()
-    );
-    loop {
-        std::thread::park();
-    }
-}
-
-fn run() -> Result<(), Failure> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let (command, rest) = args
-        .split_first()
-        .ok_or_else(|| Failure::Retry(USAGE.to_string()))?;
-    match command.as_str() {
-        "enroll" => {
-            let map = flags(rest, &["state-dir", "label", "key-file"])?;
-            let dir = StateDir::new(&required(&map, "state-dir")?)?;
-            let label = required(&map, "label")?;
-            Ok(enroll::run(&dir, &key_file(&map, &dir), &label)?)
-        }
-        "run" => {
-            let map = flags(rest, &["state-dir", "key-file", "revocation-url"])?;
-            let dir = StateDir::new(&required(&map, "state-dir")?)?;
-            let key_file = key_file(&map, &dir);
-            serve(dir, key_file, map.get("revocation-url"))
-        }
-        "status" => {
-            let map = flags(rest, &["state-dir"])?;
-            Ok(status(&StateDir::new(&required(&map, "state-dir")?)?)?)
-        }
-        "apply-revocations" => {
-            let map = flags(rest, &["state-dir", "file"])?;
-            let dir = StateDir::new(&required(&map, "state-dir")?)?;
-            Ok(apply_revocations(&dir, map.get("file"))?)
-        }
-        _ => Err(Failure::Retry(USAGE.to_string())),
-    }
-}
-
-fn main() -> ExitCode {
-    match run() {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(Failure::Retry(message)) => {
-            eprintln!("rp-broker: {message}");
-            ExitCode::from(2)
-        }
-        // Starting again would not help: the unit file should not restart it (RestartPreventExitStatus=3).
-        Err(Failure::Final(message)) => {
-            eprintln!("rp-broker: {message}");
-            ExitCode::from(3)
-        }
-    }
+        prompts: PROMPTS,
+        enrolled: &enrolled,
+        status: &status,
+        revocations_kept: &|seq| format!("revocation list kept: sequence {seq}"),
+        serving: &|credential, expires_at| {
+            format!("serving credential {credential} until unix time {expires_at}")
+        },
+    };
+    cli::run(program, std::env::args_os().skip(1))
 }

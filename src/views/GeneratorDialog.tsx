@@ -3,7 +3,7 @@ import { Button, Checkbox, Dialog, Field, Input, Notice, SegmentedControl, Slide
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
 import { copySecret, copyText } from "../lib/clipboard";
-import { type GeneratedKind, type GeneratorSettings, type UsernameStyle, useGenerator } from "@rightkit/vault-ui";
+import { type GeneratedKind, type GeneratorSettings, type UsernameStyle, useGenerator, MAX_SEPARATOR_CHARS } from "@rightkit/vault-ui";
 import { generators, kept, vault } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
@@ -41,21 +41,13 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
   const guard = useVaultGuard();
   const {
     settings, generated, noClass, keptValues, revealedId, error, keptError, note,
-    shownValue, shownKept, toggleValue, hideKept, generate, change, copy, keep, show, forget, clearKept,
+    secret: masked, usable, clearAsk, shownValue, shownKept, toggleValue, hideKept, generate, change, copy, keep, show, forget,
+    askClear, cancelClear, clearKept,
   } = useGenerator({ vault, generators, kept, guard, copyText, copySecret, initial: INITIAL });
   const { mode, lower, upper, digits, symbols, separator, capitalize, addDigit, style } = settings;
   // The sliders move freely; the engine is asked once the gesture ends.
   const [draftLength, setDraftLength] = useState(INITIAL.length);
   const [draftWords, setDraftWords] = useState(INITIAL.words);
-  const [clearAsk, setClearAsk] = useState(false);
-
-  const chooseMode = (next: GeneratedKind) => {
-    setClearAsk(false);
-    change({ mode: next });
-  };
-
-  // A user name is shown as text; a password or passphrase is masked until Show.
-  const masked = mode !== "username";
 
   return (
     <Dialog
@@ -66,12 +58,12 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
       actions={
         <>
           <Button data-testid="generator-close" onClick={onClose}>{T.close}</Button>
-          {onUse ? <Button variant="primary" data-testid="generator-use" disabled={generated === undefined || mode === "username"} onClick={() => { if (generated !== undefined) { onUse(generated.value); onClose(); } }}>{T.use}</Button> : null}
+          {onUse ? <Button variant="primary" data-testid="generator-use" disabled={usable === undefined} onClick={() => { if (usable !== undefined) { onUse(usable); onClose(); } }}>{T.use}</Button> : null}
         </>
       }
     >
       <div className="flex flex-col gap-4" data-testid="generator">
-        <SegmentedControl<GeneratedKind> label={L.modeLabel} value={mode} options={MODE_OPTIONS} onChange={chooseMode} />
+        <SegmentedControl<GeneratedKind> label={L.modeLabel} value={mode} options={MODE_OPTIONS} onChange={(mode) => change({ mode })} />
 
         {mode === "password" ? (
           <>
@@ -87,7 +79,7 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
           <>
             <Slider label={L.words} min={3} max={12} value={draftWords} onChange={setDraftWords} onChangeEnd={(words) => change({ words })} format={(n) => `${n} words`} data-testid="generator-words" />
             <Field label={L.separator} note={L.separatorNote}>
-              {(props) => <Input {...props} data-testid="generator-separator" value={separator} maxLength={4} autoComplete="off" spellCheck={false} onChange={(e) => change({ separator: e.target.value })} />}
+              {(props) => <Input {...props} data-testid="generator-separator" value={separator} maxLength={MAX_SEPARATOR_CHARS} autoComplete="off" spellCheck={false} onChange={(e) => change({ separator: e.target.value })} />}
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Checkbox label={L.capitalize} checked={capitalize} onChange={(capitalize) => change({ capitalize })} />
@@ -127,11 +119,11 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
               clearAsk ? (
                 <span className="flex items-center gap-2">
                   <span className="rp-muted text-xs">{L.clearTitle}</span>
-                  <Button variant="danger" size="sm" data-testid="generator-clear-confirm" onClick={() => { setClearAsk(false); clearKept(); }}>{L.clearConfirm}</Button>
-                  <Button variant="ghost" size="sm" onClick={() => setClearAsk(false)}>{COPY.vault.cancel}</Button>
+                  <Button variant="danger" size="sm" data-testid="generator-clear-confirm" onClick={clearKept}>{L.clearConfirm}</Button>
+                  <Button variant="ghost" size="sm" onClick={cancelClear}>{COPY.vault.cancel}</Button>
                 </span>
               ) : (
-                <Button variant="ghost" size="sm" data-testid="generator-clear-all" onClick={() => setClearAsk(true)}>{L.clearAll}</Button>
+                <Button variant="ghost" size="sm" data-testid="generator-clear-all" onClick={askClear}>{L.clearAll}</Button>
               )
             ) : null}
           </div>

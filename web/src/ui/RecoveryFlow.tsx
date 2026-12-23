@@ -1,9 +1,8 @@
 import { useState, useSyncExternalStore, type FormEvent } from "react";
-import { createRecovery } from "@rightkit/vault-web";
+import { createRecovery, describeEnrollError } from "@rightkit/vault-web";
 import { enrollClient } from "../enroll/client";
-import { enrollMessage } from "../enroll/messages";
+import { ENROLL_COPY } from "../enroll/messages";
 import { VAULT_WEB_COPY } from "../copy/vault-web";
-import { VaultCallError } from "../lib/vault-web";
 import RecoveryFinish from "./RecoveryFinish";
 import { messageOf, useSession } from "./session";
 
@@ -20,7 +19,8 @@ export default function RecoveryFlow({ onBack }: { onBack: () => void }) {
     createRecovery({
       session,
       client: enrollClient,
-      describe: (e) => (e instanceof VaultCallError ? messageOf(e) : enrollMessage(e)),
+      // This flow calls both workers, and each has its own wording.
+      describe: describeEnrollError(ENROLL_COPY, messageOf),
     }),
   );
   const { stage, fields, ready, busy, error } = useSyncExternalStore(recovery.subscribe, recovery.getState);
@@ -30,7 +30,7 @@ export default function RecoveryFlow({ onBack }: { onBack: () => void }) {
   const signIn = submit(recovery.signIn);
   const verify = submit(recovery.verify);
   const prepare = submit(recovery.prepare);
-  const cancel = () => { recovery.cancel(); onBack(); };
+  const cancel = () => { recovery.leave(); onBack(); };
 
   const err = error ? <p className="rp-notice" data-tone="bad" role="alert" data-testid="recover-error">{error}</p> : null;
 

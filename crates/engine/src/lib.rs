@@ -7,279 +7,76 @@
 //! Failure: `{"error":{"code","message"}}` on stdout. Exit codes: 0 ok, 1 state not reached, 2 refused or bad
 //! usage (an unknown command included), 3 no result known.
 //!
+//! The engine is `rightkit_vault_engine::assembly`; this crate gives it RightPass's names, files and signers.
 //! The executables are thin: `main.rs` calls [`run`].
-use std::io::{self, Write};
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use rightkit_vault_engine::assembly::{
+    self, BrokerNames, EngineConfig, SiblingNames, VaultConfig, VaultCredentials, VaultFiles,
+};
+use rightpass_protocol::{
+    app_data_root, app_suite, credential_namespace_of, identity, ENGINE_NAME,
+};
 
-mod agents;
 mod browsers;
 mod contract;
 pub mod owner;
 
-use rightkit_agent_tools::contract_entry::handle_read_only_entry;
-use rightkit_crash::{install_process_hook, CrashConfig, ProcessKind};
-use rightkit_credentials::{Config, Namespace, Store};
-use rightkit_daemon::Service;
-use rightkit_job_queue::{run_cli, serve, CommandSet, Dispatcher, CONTRACT_VERSION};
-use rightkit_password_vault::broker::{Broker, BrokerConfig};
-use rightkit_password_vault::engine::{AgentHook, OsKeyStore, VaultCommands};
-use rightkit_password_vault::KdfParams;
-use rightkit_vault_engine::browser::BrowserGuard;
-use rightkit_vault_engine::health::HealthHost;
-use rightkit_vault_engine::host;
-use rightkit_vault_engine::import::ImportHost;
-use rightkit_vault_engine::passkey::PasskeyHost;
-use rightkit_vault_engine::session::watch_session;
-use rightkit_vault_engine::ssh::SshHost;
-use rightkit_vault_engine::{commands, hook, Changed, SiblingService};
-use rightkit_vault_sync::driver::{https, DriverConfig, SyncHost};
-use rightkit_vault_workload::owner::WorkloadHost;
-use rightpass_protocol::{app_data_root, app_suite, credential_namespace_of, ENGINE_NAME};
-use serde_json::json;
+/// Every name the engine runs under.
+const ENGINE: EngineConfig = EngineConfig {
+    name: ENGINE_NAME,
+    version: env!("CARGO_PKG_VERSION"),
+    usage: "usage: rightpass-engine [--stdio] | contract [--json] | doctor | --version",
+    contract: contract::declaration,
+    data_root: app_data_root,
+    identity: || identity().name,
+    browsers: browsers::commands,
+    vault,
+    notice: |message| eprintln!("{ENGINE_NAME}: {message}"),
+};
 
-const USAGE: &str = "usage: rightpass-engine [--stdio] | contract [--json] | doctor | --version";
-
-/// The part of the OS credential store, and the account in it, that hold this device's vault Secret Key.
-const VAULT_KEY_PART: &str = "vault";
-const VAULT_KEY_ACCOUNT: &str = "secret-key";
-
-/// The vault file under the app data root. Client sync keeps its state file beside it (`sync`).
-const VAULT_DIR: &str = "vault";
-const VAULT_FILE: &str = "vault.rkpv";
-
-/// The halt marker beside the vault: it exists while the owner has stopped every agent.
-const HALT_FILE: &str = "agents-stopped";
-/// The app data folder, and the part of the credential store, of each feature that keeps state of its own.
-const SYNC_PART: &str = "sync";
-const WORKLOAD_PART: &str = "workload";
-const SSH_DIR: &str = "ssh";
-/// The start of an agent's SSH pipe name on Windows.
-const SSH_PIPE_PREFIX: &str = "rightpass";
-/// The name an open or sealed export carries.
-const EXPORTER: &str = "RightPass";
-/// The app's name in its sync, recovery and backup file formats.
-const FORMAT_PREFIX: &str = "rightpass";
-
-/// The vault file under the app data root.
-fn vault_file(data: &Path) -> PathBuf {
-    data.join(VAULT_DIR).join(VAULT_FILE)
-}
-
-/// The part of the OS credential store named `part`.
-fn store(part: &str) -> Result<Store, String> {
-    let namespace = Namespace::new(credential_namespace_of(part)).map_err(|e| e.to_string())?;
-    Ok(Store::open(Config::new(namespace)))
-}
-
-/// Where this device's vault Secret Key is kept.
-fn vault_key() -> Result<OsKeyStore, String> {
-    Ok(OsKeyStore::new(store(VAULT_KEY_PART)?, VAULT_KEY_ACCOUNT))
-}
-
-/// The vault command set over the vault file under the app data root, its device Secret Key in the OS credential store.
-fn vault_commands(data: &Path, hook: Arc<dyn AgentHook>) -> Result<VaultCommands, String> {
-    rightpass_protocol::ensure_private_dir(&data.join(VAULT_DIR))?;
-    Ok(VaultCommands::new(
-        vault_file(data),
-        KdfParams::recommended(),
-        Box::new(vault_key()?),
-    )
-    .with_agent(hook))
-}
-
-/// Hosts the vault as the per-user local service on this user's suite. Every caller must carry the RightPass signing
-/// identity (`owner::policy`).
-fn start_broker(data: &Path, hook: Arc<dyn AgentHook>) -> Result<Arc<Broker>, String> {
-    let suite = app_suite()?;
-    // The third label: the agent endpoint (`rp-mcp`) may call the nine agent methods only (never decide, pair or reveal).
-    let config = BrokerConfig::new(
-        &rightpass_protocol::vault_service(),
-        env!("CARGO_PKG_VERSION"),
-        owner::WINDOW_APP,
-        owner::CLI_APP,
-        owner::policy(),
-    )
-    .agent_app(owner::AGENT_APP)
-    // The fourth: the browser native messaging host (`rp-extension`), EXTENSION_METHODS only (W2-06).
-    .extension_app(owner::EXTENSION_APP);
-    host::start_broker(&suite, vault_commands(data, hook)?, config)
-}
-
-/// What runs beside the vault for as long as the engine does.
-struct Vault {
-    broker: Arc<Broker>,
-    /// The window's command set: the vault's own methods and those of every feature below.
-    window: Arc<dyn CommandSet>,
-    ssh: SshHost,
-    /// The endpoints of the passkey provider and the browser host.
-    siblings: Vec<Service>,
-}
-
-/// Puts the engine together. Each feature gets the vault through the hook and adds its methods to the window's command
-/// set alone; what an agent, `rp` or the browser may call is the broker's own list.
-fn start_vault(data: &Path) -> Result<Vault, String> {
-    let suite = app_suite()?;
-    let agent = agents::AgentAccess::new(data.join(VAULT_DIR).join(HALT_FILE))?;
-    let ssh = SshHost::start(agent.ssh_directory(), data.join(SSH_DIR), SSH_PIPE_PREFIX)?;
-    let sync = SyncHost::new(DriverConfig {
-        vault_file: vault_file(data),
-        settings_dir: data.join(SYNC_PART),
-        store: store(SYNC_PART)?,
-        secret_key: Arc::new(vault_key()?),
-        format_prefix: FORMAT_PREFIX.to_string(),
-        notice: |message| eprintln!("{ENGINE_NAME}: {message}"),
-        connect: https(),
-    });
-    let workload = WorkloadHost::new(data.join(WORKLOAD_PART), store(WORKLOAD_PART)?)?;
-    // An import or a passkey writes the vault without the window's own save, so sync is told.
-    let changed: Changed = {
-        let sync = Arc::clone(&sync);
-        Arc::new(move || sync.changed())
-    };
-    let import = ImportHost::new(data, EXPORTER, Arc::clone(&changed));
-    let health = HealthHost::new();
-    let passkeys = PasskeyHost::new(changed);
-    let browser = BrowserGuard::new();
-
-    let mut inner = agent.hook(ssh.wake());
-    inner = workload.hook(sync.hook(inner));
-    inner = hook(health.clone(), hook(import.clone(), inner));
-    // Outermost: it sees every agent call, to tell the browser extension whether an agent is at work.
-    inner = browser.hook(hook(passkeys.clone(), inner));
-
-    let broker = start_broker(data, inner)?;
-    let siblings = vec![
-        browser.start(&suite, &sibling_browser())?,
-        passkeys.start(&suite, &sibling_passkeys())?,
-    ];
-    let window = workload.commands(sync.commands(broker.command_set()));
-    Ok(Vault {
-        window: commands(health, commands(import, window)),
-        broker,
-        ssh,
-        siblings,
-    })
-}
-
-/// The browser's native messaging host, the one program that may ask whether an agent is at work.
-fn sibling_browser() -> SiblingService {
-    SiblingService {
-        service: rightpass_protocol::browser_service(),
-        app: rightpass_protocol::BROWSER_APP.to_string(),
-        program: rightpass_protocol::BROWSER_HOST_NAME.to_string(),
-        version: env!("CARGO_PKG_VERSION").to_string(),
-        signers: owner::policy(),
-    }
-}
-
-/// The operating system's passkey provider, the one program that may make or use a passkey.
-fn sibling_passkeys() -> SiblingService {
-    SiblingService {
-        service: rightpass_protocol::passkey_service(),
-        app: rightpass_protocol::PASSKEY_APP.to_string(),
-        program: rightpass_protocol::PASSKEY_PROVIDER_NAME.to_string(),
-        version: env!("CARGO_PKG_VERSION").to_string(),
-        signers: owner::policy(),
-    }
-}
-
-/// The one dispatcher behind both surfaces. `vault` is the vault command set the broker shares with the window (stdio
-/// only). The one-shot CLI has none: a second process that opens the vault would be a second key holder, so vault access
-/// outside the window goes through `rp` and the broker.
-fn dispatcher(data: &Path, vault: Option<Arc<dyn CommandSet>>) -> Dispatcher {
-    let root = data.display().to_string();
-    let dispatcher = Dispatcher::new(ENGINE_NAME, env!("CARGO_PKG_VERSION")).with_doctor(Arc::new(
-        move |dry_run: bool, methods: &[String]| {
-            json!({
-                "ok": true,
-                "engine": ENGINE_NAME,
-                "identity": rightpass_protocol::identity().name,
-                "version": env!("CARGO_PKG_VERSION"),
-                "contract_version": CONTRACT_VERSION,
-                "app_data": root,
-                "dry_run": dry_run,
-                "methods": methods,
-            })
+/// The vault's files, credential namespaces, local services and file formats.
+fn vault() -> Result<VaultConfig, String> {
+    Ok(VaultConfig {
+        suite: app_suite()?,
+        // Client sync keeps its state file beside the vault file.
+        files: VaultFiles {
+            vault_dir: "vault",
+            vault_file: "vault.rkpv",
+            halt_file: "agents-stopped",
+            sync_dir: "sync",
+            workload_dir: "workload",
+            ssh_dir: "ssh",
         },
-    ));
-    let dispatcher = dispatcher.with(Arc::new(browsers::commands(data, vault.is_some())));
-    match vault {
-        Some(vault) => dispatcher.with(vault),
-        None => dispatcher,
-    }
-}
-
-fn exit_with(code: &str, message: &str, exit: i32) -> ! {
-    println!(
-        "{}",
-        json!({ "error": { "code": code, "message": message } })
-    );
-    std::process::exit(exit)
+        credentials: VaultCredentials {
+            vault: credential_namespace_of("vault"),
+            key_account: "secret-key",
+            sync: credential_namespace_of("sync"),
+            workload: credential_namespace_of("workload"),
+        },
+        broker: BrokerNames {
+            service: rightpass_protocol::vault_service(),
+            window_app: owner::WINDOW_APP,
+            cli_app: owner::CLI_APP,
+            agent_app: owner::AGENT_APP,
+            extension_app: owner::EXTENSION_APP,
+        },
+        browser: SiblingNames {
+            service: rightpass_protocol::browser_service(),
+            app: rightpass_protocol::BROWSER_APP,
+            program: rightpass_protocol::BROWSER_HOST_NAME,
+        },
+        passkeys: SiblingNames {
+            service: rightpass_protocol::passkey_service(),
+            app: rightpass_protocol::PASSKEY_APP,
+            program: rightpass_protocol::PASSKEY_PROVIDER_NAME,
+        },
+        signers: owner::policy(),
+        ssh_pipe_prefix: "rightpass",
+        exporter: "RightPass",
+        format_prefix: "rightpass",
+    })
 }
 
 /// The whole program: the arguments decide between the sidecar and the one-shot CLI.
 pub fn run(args: Vec<String>) {
-    // The contract needs no data root and opens no store: an agent may read it before the app ever ran.
-    if let Some(written) =
-        handle_read_only_entry(&args, contract::declaration, &mut io::stdout().lock())
-    {
-        std::process::exit(written.unwrap_or(1));
-    }
-    match args.first().map(String::as_str) {
-        Some("--version") | Some("-V") => {
-            println!("{}", json!({ "version": env!("CARGO_PKG_VERSION") }));
-            return;
-        }
-        Some("--help") | Some("-h") | Some("help") => {
-            eprintln!("{USAGE}");
-            return;
-        }
-        _ => {}
-    }
-    // `app_data_root` makes the process-wide release-or-test decision first (rightkit_daemon::mode), before any store opens.
-    let data = app_data_root().unwrap_or_else(|e| exit_with("data_root", &e, 1));
-    install_process_hook(
-        ProcessKind::Engine,
-        CrashConfig::new(ENGINE_NAME, env!("CARGO_PKG_VERSION"), data.join("crashes")),
-    );
-
-    if args.is_empty() || args[0] == "--stdio" {
-        // The supervised engine is the one process that holds vault keys: the broker hosts the vault, the window's
-        // stdio calls go through the SAME vault (and its idle clock), and the OS session events lock it.
-        let vault = start_vault(&data).unwrap_or_else(|e| exit_with("vault_start", &e, 1));
-        watch_session(Arc::clone(&vault.broker), ENGINE_NAME)
-            .unwrap_or_else(|e| exit_with("session_watch", &e, 1));
-        let served = serve(
-            Arc::new(dispatcher(&data, Some(vault.window))),
-            io::BufReader::new(io::stdin()),
-            io::stdout(),
-            false,
-        );
-        std::process::exit(host::end_host(
-            served.is_ok(),
-            &vault.broker,
-            &vault.ssh,
-            &vault.siblings,
-        ));
-    }
-
-    // One-shot CLI: no vault. Only the supervised engine holds vault keys; `rp` reaches them through the broker.
-    let dispatcher = dispatcher(&data, None);
-
-    let mut out: Vec<u8> = Vec::new();
-    let code = run_cli(
-        &dispatcher,
-        args.into_iter(),
-        &mut io::stdin(),
-        &mut out,
-        &mut io::stderr(),
-    );
-    // An unknown command is a refusal (exit 2, code `unknown_command`), as rightkit-job-queue reports it: exit 3 means no result known.
-    // A result that cannot be written is a result the caller never saw: exit 3 (no result known).
-    let code = match io::stdout().write_all(&out) {
-        Ok(()) => code,
-        Err(_) => 3,
-    };
-    std::process::exit(code);
+    assembly::run(args, &ENGINE)
 }

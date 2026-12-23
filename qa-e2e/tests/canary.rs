@@ -4,7 +4,7 @@
 //! the app's window: the vault is created there, the login is saved there, and the vault is locked there.
 //!
 //! The journey runs only on a disposable target. The test creates a fresh data folder itself and passes its path to the
-//! app through one environment key. `disposable::prove` checks the engine's own report (the tester identity, and a data
+//! app through one environment key. `rightkit_qa::disposable::prove` checks the engine's own report (the tester identity, and a data
 //! root inside that folder) before anything is typed or written. Until the tester build honours the folder key, the
 //! journey stops with `BLOCKED` at that check.
 //!
@@ -22,158 +22,24 @@
 //! `read_clipboard` turns a failed read into an empty text, so a probe is written and read back first; without that
 //! round trip an empty read could not be told from a failed one, and the clipboard check would pass unproved.
 
-use std::path::Path;
-
+use rightkit_qa::canary::{any_in, scan_surface, window_clean, Canary};
+use rightkit_qa::clipboard;
+use rightkit_qa::disposable::Disposable;
 use rightkit_qa::harness::Scenario;
 use rightpass_qa_e2e::*;
 
-use rightpass_qa_e2e::support::app::{DevApp, UNLOCK_ERROR, UNLOCK_PASSWORD, UNLOCK_SUBMIT};
-use rightpass_qa_e2e::support::canary::{self, Canary};
-use rightpass_qa_e2e::support::fresh::{open_fresh, Fresh};
-use rightpass_qa_e2e::support::window;
+use rightpass_qa_e2e::support::app::{launch_dev_app, UNLOCK_ERROR, UNLOCK_PASSWORD, UNLOCK_SUBMIT};
+use rightpass_qa_e2e::support::disposable::open_fresh;
+use rightpass_qa_e2e::support::window::VAULT;
+use rightpass_qa_e2e::support::CANARY_PREFIX;
 
 /// A fixed text with no secret in it. The pasteboard holds it before the copy chord, so the read must return it.
 const CLIPBOARD_PROBE: &str = "rightpass-qa clipboard probe";
 
-/// The text on the macOS pasteboard. Read only; the value is never printed.
-#[cfg(target_os = "macos")]
-fn clipboard_text() -> Step<String> {
-    Ok(rightkit_qa::desktop_mac::read_clipboard())
-}
-
-#[cfg(not(target_os = "macos"))]
-fn clipboard_text() -> Step<String> {
-    Err("BLOCKED: the clipboard check is wired for macOS only; this journey cannot cover Windows yet".to_owned())
-}
-
-/// Puts `value` on the macOS pasteboard.
-#[cfg(target_os = "macos")]
-fn write_clipboard(value: &str) -> Step<()> {
-    rightkit_qa::desktop_mac::copy_clipboard(value)
-        .map_err(|error| format!("write the clipboard: {error}"))
-}
-
-#[cfg(not(target_os = "macos"))]
-fn write_clipboard(_value: &str) -> Step<()> {
-    Err(
-        "BLOCKED: the clipboard is wired for macOS only; this journey cannot cover Windows yet"
-            .to_owned(),
-    )
-}
-
-/// Writes the probe and reads it back. A read that does not return the probe stops the journey before the copy chord.
-fn clipboard_round_trip() -> Step<()> {
-    write_clipboard(CLIPBOARD_PROBE)?;
-    if clipboard_text()? != CLIPBOARD_PROBE {
-        return Err(
-            "the clipboard probe did not read back, so the clipboard check cannot run".to_owned(),
-        );
-    }
-    Ok(())
-}
-
-/// Every text, attribute and element value the window holds, read element by element. An incomplete or truncated read
-/// is an error, never a silent pass.
-fn window_values(app: &DevApp) -> Step<Vec<String>> {
-    let reply = must(
-        "read every element in the window",
-        app.owner().dom(&Locator::css("*"), true, None),
-    )?;
-    if reply.matches.len() as u64 != reply.count {
-        return Err(format!(
-            "the window read is incomplete: {} of {} elements came back",
-            reply.matches.len(),
-            reply.count
-        ));
-    }
-    let mut values = Vec::with_capacity(reply.matches.len() * 3);
-    for found in &reply.matches {
-        if found.truncated {
-            return Err(
-                "an element's text was truncated, so the window was not fully read".to_owned(),
-            );
-        }
-        values.push(found.text.clone());
-        values.push(found.attrs.to_string());
-        if let Some(value) = &found.state.value {
-            values.push(value.to_string());
-        }
-    }
-    Ok(values)
-}
-
-/// True when any canary appears in `text`. Only a yes or no leaves this function; no canary value is printed.
-fn any_canary_in(canaries: &[&Canary], text: &str) -> bool {
-    canaries.iter().any(|found| found.text_in(text))
-}
-
-/// Searches one surface for every canary. A missing or empty surface is an error, so nothing passes unsearched.
-fn scan_surface(surface: &str, path: &Path, canaries: &[&Canary]) -> Step<()> {
-    for found in canaries {
-        let scan = must(
-            &format!("scan the {surface}"),
-            canary::scan_tree(path, found),
-        )?;
-        if scan.files == 0 {
-            return Err(format!(
-                "the {surface} holds no files, so nothing was searched"
-            ));
-        }
-        if scan.skipped_links > 0 {
-            return Err(format!(
-                "the {surface} holds {} symbolic links that were not followed",
-                scan.skipped_links
-            ));
-        }
-        if !scan.hits.is_empty() {
-            let names: Vec<String> = scan
-                .hits
-                .iter()
-                .map(|hit| hit.display().to_string())
-                .collect();
-            return Err(format!(
-                "a secret is in the {surface}: {}",
-                names.join(", ")
-            ));
-        }
-    }
-    Ok(())
-}
-
-/// The window, read three ways (page text, every element's text, attributes and values, and the accessibility tree),
-/// searched for every canary.
-fn window_clean(app: &DevApp, canaries: &[&Canary]) -> Step<()> {
-    let page = must(
-        "read the page text",
-        app.owner().dom(&Locator::css("body"), false, None),
-    )?;
-    if page
-        .matches
-        .iter()
-        .any(|found| any_canary_in(canaries, &found.text))
-    {
-        return Err("a secret is in the window text".to_owned());
-    }
-    let values = window_values(app)?;
-    if values.iter().any(|value| any_canary_in(canaries, value)) {
-        return Err("a secret is in the window: an element's text, attribute or value".to_owned());
-    }
-
-    let tree = must("read the accessibility tree", app.owner().ax(None, None))?;
-    if tree.truncated {
-        return Err("the accessibility tree was truncated, so it was not fully read".to_owned());
-    }
-    let ax_text = format!("{} {}", tree.tree, serde_json::Value::Array(tree.nodes));
-    if any_canary_in(canaries, &ax_text) {
-        return Err("a secret is in the accessibility tree".to_owned());
-    }
-    Ok(())
-}
-
 /// On the locked window: a wrong unlock typed into the form, the copy chord on that field, the submit, and then the
 /// window and the clipboard searched for every canary. `before` is the pasteboard text the copy chord starts from.
 fn typed_secret_at_unlock(
-    app: &DevApp,
+    app: &AppDriver,
     typed: &Canary,
     canaries: &[&Canary],
     before: &str,
@@ -187,7 +53,7 @@ fn typed_secret_at_unlock(
     // refuse the copy; whether the copy changed the pasteboard is reported below, not assumed.
     must("select the field's text", app.owner().key("cmd+a", None))?;
     must("copy the field's text", app.owner().key("cmd+c", None))?;
-    let pasted = clipboard_text()?;
+    let pasted = clipboard::read()?;
     eprintln!(
         "J-004 copy: the copy chord changed the pasteboard: {}",
         pasted != before
@@ -202,8 +68,8 @@ fn typed_secret_at_unlock(
         }),
     )?;
 
-    window_clean(app, canaries)?;
-    if any_canary_in(canaries, &pasted) {
+    window_clean(app.owner(), canaries)?;
+    if any_in(canaries, &pasted) {
         return Err("a secret is on the clipboard".to_owned());
     }
     Ok(())
@@ -211,20 +77,20 @@ fn typed_secret_at_unlock(
 
 /// Creates the vault in the window, saves the login that holds the canary values, locks the vault, runs the typed-secret
 /// steps, stops the app and searches the surfaces that outlive it.
-fn canary_journey(sc: &Scenario, fresh: &Fresh, before: &str) -> Step<()> {
-    let mut app = must("launch the app", DevApp::launch(sc, &fresh.target))?;
+fn canary_journey(sc: &Scenario, fresh: &Disposable, before: &str) -> Step<()> {
+    let mut app = must("launch the app", launch_dev_app(sc, fresh))?;
     must("the owner door reports health", app.assert_healthy())?;
-    must("#root has rendered text", app.wait_root_text())?;
+    must("#root has rendered text", app.wait_text(ROOT))?;
     must(
         "the first-run legal gate, when the folder has none",
-        app.accept_legal_gate_if_shown(),
+        app.accept_legal_gate_if_shown(&LEGAL, SETUP_FINISH),
     )?;
 
     // The vault password is typed into the create form; the Emergency Kit Secret Key is read from the window's kit step.
-    let password = Canary::new("vault");
+    let password = Canary::new(CANARY_PREFIX, "vault");
     let kit = must(
         "create the vault in the window",
-        window::create_vault(&app, &password.text),
+        VAULT.create_vault(&app, &password.text),
     )?;
     if kit.trim().is_empty() {
         return Err(
@@ -235,11 +101,11 @@ fn canary_journey(sc: &Scenario, fresh: &Fresh, before: &str) -> Step<()> {
     drop(kit);
 
     // The login holds the canary values: its password is the canary. Its user name is shown by design, so it is no canary.
-    let user = Canary::new("user");
-    let login = Canary::new("login");
+    let user = Canary::new(CANARY_PREFIX, "user");
+    let login = Canary::new(CANARY_PREFIX, "login");
     must(
         "save the login that holds the canary values",
-        window::save_login(
+        VAULT.save_login(
             &app,
             "Canary login",
             &user.text,
@@ -247,41 +113,41 @@ fn canary_journey(sc: &Scenario, fresh: &Fresh, before: &str) -> Step<()> {
             &login.text,
         ),
     )?;
-    let typed = Canary::new("unlock");
+    let typed = Canary::new(CANARY_PREFIX, "unlock");
     let canaries = [&typed, &password, &kit_canary, &login];
 
     // The unlocked window, with the saved login on it, holds no canary.
     must(
         "the unlocked window holds no canary after the save",
-        window_clean(&app, &canaries),
+        window_clean(app.owner(), &canaries),
     )?;
-    must("lock the vault", window::lock(&app))?;
+    must("lock the vault", VAULT.lock_vault(&app))?;
     must(
         "the typed-secret steps on the locked window",
         typed_secret_at_unlock(&app, &typed, &canaries, before),
     )?;
 
-    let log_path = app.log_path();
-    let run_dir = app.run_dir();
+    let log_path = app.log_path().to_path_buf();
+    let run_dir = app.spec().run_dir.clone();
     must("stop the app", app.stop_checked())?;
 
     // The run folder holds the app's log (its stdout and stderr). The disposable folder holds the vault, the app's logs
     // and its crash folder.
     scan_surface("app log", &log_path, &canaries)?;
-    scan_surface("disposable data folder", fresh.target.root(), &canaries)?;
+    scan_surface("disposable data folder", fresh.root(), &canaries)?;
     scan_surface("run folder", &run_dir, &canaries)?;
     Ok(())
 }
 
 fn canary_scenario(sc: &Scenario) -> Step<()> {
     // The owner's text is read before anything writes the pasteboard, and is put back whatever the outcome.
-    let prior = clipboard_text()?;
-    // The safety check comes first: nothing is typed, saved or written before the folder is proved.
-    let outcome = open_fresh(sc, "canary").and_then(|fresh| {
-        clipboard_round_trip().and_then(|()| canary_journey(sc, &fresh, CLIPBOARD_PROBE))
-    });
-    let restored = write_clipboard(&prior);
-    outcome.and(restored)
+    clipboard::preserving(|| {
+        // The safety check comes first: nothing is typed, saved or written before the folder is proved.
+        open_fresh(sc, "canary").and_then(|fresh| {
+            clipboard::round_trip(CLIPBOARD_PROBE)
+                .and_then(|()| canary_journey(sc, &fresh, CLIPBOARD_PROBE))
+        })
+    })
 }
 
 #[test]

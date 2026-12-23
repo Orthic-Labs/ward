@@ -1,7 +1,7 @@
-//! What the journeys share: the disposable target, the app on it, the steps taken in its window, and the values they look for.
+//! What the journeys share: the disposable target, the app on it, its window, and the values they look for.
 pub mod app;
-pub mod canary;
 pub mod disposable;
-pub mod fresh;
-pub mod synthetic;
 pub mod window;
+
+/// The first word of every run-time secret canary.
+pub const CANARY_PREFIX: &str = "rpqa";

@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
 import { Button, Field, FormStack, Input, Notice, Select, SectionTitle } from "@rightkit/react-shell/react";
 import { securityCopy } from "../copy/recovery";
-import { changeConfirmedPassword, isLocked, readDefaultChoices, toAccountDefaults, toDefaultChoice, type DefaultChoices, type VaultStatus } from "@rightkit/vault-ui";
+import { deviceUnlockAction, useAccountDefaults, useDeviceUnlock, usePasswordChange, useViewGuard, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
-import { errorText, useVaultGuard } from "../lib/session";
+import { useVaultGuard } from "../lib/session";
 import EventsPanel from "./EventsPanel";
 import TravelPanel from "./TravelPanel";
 
 const T = securityCopy;
 
-type Note = { tone: "info" | "bad"; text: string };
+const DEVICE_WORDS = { failed: T.failed, done: (enabled: boolean) => (enabled ? T.deviceEnabledDone : T.deviceDisabledDone) };
+const PASSWORD_WORDS = { failed: T.failed, mismatch: T.passwordMismatch, changed: T.passwordChanged };
+const DEFAULTS_WORDS = { failed: T.failed, saved: T.defaults.saved };
 
 /**
  * Vault security settings (RP-C75): biometric device unlock enrollment/unenrollment and master password change, then the
@@ -26,12 +27,9 @@ export default function SecuritySettings({
   onChanged: () => void;
   onLocked: () => void;
 }) {
-  const [deviceBusy, setDeviceBusy] = useState(false);
-  const [deviceNotice, setDeviceNotice] = useState<Note | undefined>();
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [pwdBusy, setPwdBusy] = useState(false);
-  const [pwdNotice, setPwdNotice] = useState<Note | undefined>();
+  const guard = useViewGuard(onLocked);
+  const [{ busy: deviceBusy, notice: deviceNotice }, deviceUnlock] = useDeviceUnlock({ vault, guard, words: DEVICE_WORDS, onChanged });
+  const [{ password: newPassword, confirmation: confirmPassword, busy: pwdBusy, notice: pwdNotice }, passwordChange] = usePasswordChange({ vault, guard, words: PASSWORD_WORDS, onChanged });
 
   const unlocked = status?.unlocked === true;
   const device = status?.device_unlock;
@@ -45,41 +43,6 @@ export default function SecuritySettings({
     );
   }
 
-  const toggleDevice = async (enable: boolean) => {
-    setDeviceBusy(true);
-    setDeviceNotice(undefined);
-    try {
-      await (enable ? vault.enrollDevice() : vault.unenrollDevice());
-      setDeviceNotice({ tone: "info", text: enable ? T.deviceEnabledDone : T.deviceDisabledDone });
-      onChanged();
-    } catch (e) {
-      if (isLocked(e)) { onLocked(); return; }
-      setDeviceNotice({ tone: "bad", text: errorText(e) || T.failed });
-    } finally {
-      setDeviceBusy(false);
-    }
-  };
-
-  const changePassword = async () => {
-    setPwdNotice(undefined);
-    setPwdBusy(true);
-    try {
-      // The typed passwords leave state on success and on refusal alike.
-      const changed = await changeConfirmedPassword(vault.changePassword, newPassword, confirmPassword, () => {
-        setNewPassword("");
-        setConfirmPassword("");
-      });
-      if (!changed) { setPwdNotice({ tone: "bad", text: T.passwordMismatch }); return; }
-      setPwdNotice({ tone: "info", text: T.passwordChanged });
-      onChanged();
-    } catch (e) {
-      if (isLocked(e)) { onLocked(); return; }
-      setPwdNotice({ tone: "bad", text: errorText(e) || T.failed });
-    } finally {
-      setPwdBusy(false);
-    }
-  };
-
   const deviceStateText = (): string => {
     switch (device?.state) {
       case "enrolled": return T.deviceEnrolled(mechanism);
@@ -89,6 +52,7 @@ export default function SecuritySettings({
       default: return T.deviceUnsupported;
     }
   };
+  const deviceAction = deviceUnlockAction(device?.state);
 
   return (
     <div className="flex flex-col gap-6" data-testid="security-settings">
@@ -101,12 +65,12 @@ export default function SecuritySettings({
         ) : null}
         {deviceNotice ? <Notice tone={deviceNotice.tone} data-testid="security-device-notice">{deviceNotice.text}</Notice> : null}
         <div className="flex gap-2">
-          {device?.state === "enrolled" ? (
-            <Button variant="secondary" type="button" data-testid="device-unenroll" disabled={deviceBusy} onClick={() => void toggleDevice(false)}>
+          {deviceAction === "unenroll" ? (
+            <Button variant="secondary" type="button" data-testid="device-unenroll" disabled={deviceBusy} onClick={() => void deviceUnlock.toggle(false)}>
               {deviceBusy ? T.deviceWorking : T.deviceDisable}
             </Button>
-          ) : device?.state === "available" || device?.state === "invalidated" ? (
-            <Button variant="primary" type="button" data-testid="device-enroll" disabled={deviceBusy} onClick={() => void toggleDevice(true)}>
+          ) : deviceAction === "enroll" ? (
+            <Button variant="primary" type="button" data-testid="device-enroll" disabled={deviceBusy} onClick={() => void deviceUnlock.toggle(true)}>
               {deviceBusy ? T.deviceWorking : T.deviceEnable}
             </Button>
           ) : null}
@@ -116,21 +80,21 @@ export default function SecuritySettings({
       <form
         className="flex flex-col gap-3"
         data-testid="security-change-password"
-        onSubmit={(e) => { e.preventDefault(); void changePassword(); }}
+        onSubmit={(e) => { e.preventDefault(); void passwordChange.submit(); }}
       >
         <SectionTitle>{T.passwordTitle}</SectionTitle>
         <p className="rp-muted m-0 text-sm">{T.passwordBody}</p>
         <FormStack>
           <Field label={T.newPassword}>{(f) => (
-            <Input {...f} data-testid="change-password-new" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+            <Input {...f} data-testid="change-password-new" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => passwordChange.setPassword(e.target.value)} />
           )}</Field>
           <Field label={T.confirmPassword}>{(f) => (
-            <Input {...f} data-testid="change-password-confirm" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+            <Input {...f} data-testid="change-password-confirm" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => passwordChange.setConfirmation(e.target.value)} />
           )}</Field>
         </FormStack>
         {pwdNotice ? <Notice tone={pwdNotice.tone} data-testid="change-password-notice">{pwdNotice.text}</Notice> : null}
         <div>
-          <Button variant="primary" type="submit" data-testid="change-password-submit" disabled={pwdBusy || newPassword.length === 0 || confirmPassword.length === 0}>
+          <Button variant="primary" type="submit" data-testid="change-password-submit" disabled={pwdBusy || !passwordChange.ready()}>
             {pwdBusy ? T.changingPassword : T.changePassword}
           </Button>
         </div>
@@ -146,40 +110,7 @@ export default function SecuritySettings({
 /** The account defaults: the collection new items go to, and the card and identity that fill forms. */
 function DefaultsPanel() {
   const guard = useVaultGuard();
-  const [options, setOptions] = useState<DefaultChoices | undefined>();
-  const [collection, setCollection] = useState("");
-  const [card, setCard] = useState("");
-  const [identity, setIdentity] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Note | undefined>();
-  const show = (chosen: DefaultChoices["chosen"]) => {
-    setCollection(chosen.collection);
-    setCard(chosen.card);
-    setIdentity(chosen.identity);
-  };
-  useEffect(() => {
-    let live = true;
-    const fail = (m: string) => setNotice({ tone: "bad", text: m || T.failed });
-    void readDefaultChoices(guard, { collections: vault.collections, items: vault.list, current: defaults.get }, fail).then((read) => {
-      if (!live || !read) return;
-      setOptions(read);
-      show(read.chosen);
-    });
-    return () => { live = false; };
-  }, [guard]);
-
-  const save = async () => {
-    setBusy(true); setNotice(undefined);
-    const next = await guard(
-      () => defaults.set(toAccountDefaults({ collection, card, identity })),
-      (m) => setNotice({ tone: "bad", text: m || T.failed }),
-    );
-    setBusy(false);
-    if (next) {
-      show(toDefaultChoice(next));
-      setNotice({ tone: "info", text: T.defaults.saved });
-    }
-  };
+  const [{ options, chosen, busy, notice }, panel] = useAccountDefaults({ vault, defaults, guard, words: DEFAULTS_WORDS });
 
   if (!options) {
     return (
@@ -202,17 +133,17 @@ function DefaultsPanel() {
       {notice ? <Notice tone={notice.tone} data-testid="defaults-notice">{notice.text}</Notice> : null}
       <FormStack>
         <Field label={T.defaults.collection}>{(f) => (
-          <Select {...f} data-testid="defaults-collection" label={T.defaults.collection} value={collection} options={collectionOptions} onChange={setCollection} />
+          <Select {...f} data-testid="defaults-collection" label={T.defaults.collection} value={chosen.collection} options={collectionOptions} onChange={(value) => panel.choose("collection", value)} />
         )}</Field>
         <Field label={T.defaults.card}>{(f) => (
-          <Select {...f} data-testid="defaults-card" label={T.defaults.card} value={card} options={cardOptions} onChange={setCard} />
+          <Select {...f} data-testid="defaults-card" label={T.defaults.card} value={chosen.card} options={cardOptions} onChange={(value) => panel.choose("card", value)} />
         )}</Field>
         <Field label={T.defaults.identity}>{(f) => (
-          <Select {...f} data-testid="defaults-identity" label={T.defaults.identity} value={identity} options={identityOptions} onChange={setIdentity} />
+          <Select {...f} data-testid="defaults-identity" label={T.defaults.identity} value={chosen.identity} options={identityOptions} onChange={(value) => panel.choose("identity", value)} />
         )}</Field>
       </FormStack>
       <div>
-        <Button variant="secondary" data-testid="defaults-save" disabled={busy} onClick={() => void save()}>{busy ? T.defaults.saving : T.defaults.save}</Button>
+        <Button variant="secondary" data-testid="defaults-save" disabled={busy} onClick={() => void panel.save()}>{busy ? T.defaults.saving : T.defaults.save}</Button>
       </div>
     </section>
   );

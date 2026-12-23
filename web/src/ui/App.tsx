@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { enrollClient } from "../enroll/client";
+import { useState } from "react";
 import EnrollScreen from "../enroll/EnrollScreen";
 import RevokedGate from "../enroll/RevokedGate";
 import { COPY } from "./copy";
@@ -11,9 +10,6 @@ import VaultScreen from "./VaultScreen";
 function Shell() {
   const { phase, lock } = useSession();
   const [page, setPage] = useState<"vault" | "devices">("vault");
-
-  // A lock ends any passkey or pairing session held in the enroll worker.
-  useEffect(() => { if (phase === "locked") enrollClient.stop(); }, [phase]);
 
   if (phase === "loading") return <main className="rp-center"><p className="rp-muted" role="status">…</p></main>;
   if (phase === "unsupported") return <main className="rp-center"><h1>{COPY.app}</h1><p className="rp-notice" data-tone="bad" role="alert">{COPY.web.unsupported}</p></main>;

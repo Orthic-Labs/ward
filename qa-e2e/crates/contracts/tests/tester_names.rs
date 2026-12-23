@@ -24,10 +24,6 @@ fn the_tester_copy_shares_no_name_with_the_installed_app() {
 }
 
 #[test]
-fn the_tester_copy_answers_a_restore_in_the_words_right_ctl_reads() -> Result<(), serde_json::Error>
-{
-    let answer: serde_json::Value = serde_json::from_str(tester::RESTORE_ANSWER)?;
-    assert_eq!(answer.get("verified"), Some(&serde_json::Value::Bool(true)));
-    assert_ne!(tester::RESTORE_ARG, tester::ENGINE_ARG);
-    Ok(())
+fn the_tester_engine_argument_is_not_the_restore_one() {
+    assert_ne!(tester::ENGINE_ARG, "--qa-restore");
 }

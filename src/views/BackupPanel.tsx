@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
 import { Button, DescriptionList, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { recoveryCopy } from "../copy/recovery";
-import { EngineError, backupForm, parseBackupForm, useBackupSecrets, type BackupCounts, type BackupRun, type BackupStatus } from "@rightkit/vault-ui";
+import { useBackupPanel, type BackupPanelWords } from "@rightkit/vault-ui";
 import { backup } from "../lib/clients";
 import { pickFile, pickFolder } from "../lib/files";
 import { errorText, useVaultGuard } from "../lib/session";
@@ -9,7 +8,20 @@ import { errorText, useVaultGuard } from "../lib/session";
 const T = recoveryCopy;
 const A = recoveryCopy.backupAuto;
 
-type Note = { tone: "info" | "warn" | "bad"; text: string };
+const WORDS: BackupPanelWords = {
+  failed: T.failed,
+  refusal: (reason, error) => (reason === "unlock_failed" ? T.restoreWrong : errorText(error)),
+  notWholeHours: A.notWholeHours,
+  notWholeKeep: A.notWholeKeep,
+  saved: A.saved,
+  turnedOff: A.turnedOff,
+  ran: (items, attachments) => A.ran(items, attachments),
+  missingFiles: (count) => A.missingFiles(count),
+  drillDone: A.drillDone,
+};
+
+const pickBackupFolder = (start: string | undefined) => pickFolder({ title: A.folder, directory: start });
+const pickBackupFile = () => pickFile({ title: A.drillFile, filters: [{ name: T.backupFileType, extensions: ["rkbackup"] }] });
 
 const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
 
@@ -20,107 +32,8 @@ const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
  */
 export default function BackupPanel() {
   const guard = useVaultGuard();
-  const [status, setStatus] = useState<BackupStatus | undefined>();
-  const [folder, setFolder] = useState("");
-  const [everyHours, setEveryHours] = useState("");
-  const [keep, setKeep] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Note | undefined>();
-  const [ran, setRan] = useState<BackupRun | undefined>();
-
-  const [drillPath, setDrillPath] = useState("");
-  const secrets = useBackupSecrets();
-  const { password: drillPassword, secretKey: drillSecret, setPassword: setDrillPassword, setSecretKey: setDrillSecret } = secrets;
-  const [drillBusy, setDrillBusy] = useState(false);
-  const [drillNotice, setDrillNotice] = useState<Note | undefined>();
-  const [drillResult, setDrillResult] = useState<BackupCounts | undefined>();
-
-  const fillForm = (saved: BackupStatus) => {
-    const form = backupForm(saved);
-    setFolder(form.folder);
-    setEveryHours(form.everyHours);
-    setKeep(form.keep);
-  };
-
-  /** Reads the status. `fill` also copies the saved settings into the form. */
-  const load = useCallback(async (fill: boolean) => {
-    const next = await guard(() => backup.status(), (m) => setNotice({ tone: "bad", text: m || T.failed }));
-    if (!next) return;
-    setStatus(next);
-    if (fill) fillForm(next);
-  }, [guard]);
-
-  useEffect(() => { void load(true); }, [load]);
-
-  const save = async () => {
-    setNotice(undefined);
-    const form = parseBackupForm({ folder, everyHours, keep });
-    if ("error" in form) { setNotice({ tone: "bad", text: form.error === "every_hours" ? A.notWholeHours : A.notWholeKeep }); return; }
-    setBusy(true);
-    const next = await guard(() => backup.configure(form.folder, form.everyHours, form.keep), (m) => setNotice({ tone: "bad", text: m || T.failed }));
-    setBusy(false);
-    if (!next) return;
-    setStatus(next);
-    fillForm(next);
-    setNotice({ tone: "info", text: next.configured ? A.saved : A.turnedOff });
-  };
-
-  const browseFolder = async () => {
-    setNotice(undefined);
-    try {
-      const picked = await pickFolder({ title: A.folder, directory: folder.trim() || undefined });
-      if (picked) setFolder(picked);
-    } catch (e) {
-      setNotice({ tone: "bad", text: errorText(e) || T.failed });
-    }
-  };
-
-  const runNow = async () => {
-    setBusy(true); setNotice(undefined); setRan(undefined);
-    const made = await guard(() => backup.run(), (m) => setNotice({ tone: "bad", text: m || T.failed }));
-    setBusy(false);
-    if (made) {
-      setRan(made);
-      setNotice(made.attachments_missing > 0
-        ? { tone: "warn", text: `${A.ran(made.items, made.attachments)} ${A.missingFiles(made.attachments_missing)}` }
-        : { tone: "info", text: A.ran(made.items, made.attachments) });
-    }
-    await load(false);
-  };
-
-  const browseDrill = async () => {
-    setDrillNotice(undefined);
-    try {
-      const picked = await pickFile({ title: A.drillFile, filters: [{ name: T.backupFileType, extensions: ["rkbackup"] }] });
-      if (picked) setDrillPath(picked);
-    } catch (e) {
-      setDrillNotice({ tone: "bad", text: errorText(e) || T.failed });
-    }
-  };
-
-  const runDrill = async () => {
-    setDrillBusy(true); setDrillNotice(undefined); setDrillResult(undefined);
-    let refused = "";
-    const counts = await guard(
-      async () => {
-        try {
-          return await secrets.spend((password, secretKey) => backup.drill(drillPath.trim(), password, secretKey));
-        } catch (e) {
-          refused = e instanceof EngineError && e.code === "unlock_failed" ? T.restoreWrong : errorText(e);
-          throw e;
-        }
-      },
-      () => setDrillNotice({ tone: "bad", text: refused || T.failed }),
-    );
-    setDrillBusy(false);
-    if (counts) {
-      setDrillResult(counts);
-      setDrillNotice(counts.attachments_missing > 0
-        ? { tone: "warn", text: `${A.drillDone} ${A.missingFiles(counts.attachments_missing)}` }
-        : { tone: "info", text: A.drillDone });
-    }
-    await load(false);
-  };
+  const [state, panel] = useBackupPanel({ backup, guard, pickFolder: pickBackupFolder, pickFile: pickBackupFile, words: WORDS });
+  const { status, folder, everyHours, keep, busy, notice, ran, drillPath, drillPassword, drillSecretKey, drillBusy, drillNotice, drillResult } = state;
 
   const rows = status?.configured ? [
     { label: A.folderLabel, value: <span className="rp-mono break-all" data-testid="backup-status-folder">{status.folder}</span> },
@@ -159,16 +72,16 @@ export default function BackupPanel() {
         <FormStack>
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-0 flex-1">
-              <Field label={A.folder} note={A.folderNote}>{(f) => (<Input {...f} data-testid="backup-folder" className="rp-mono" autoComplete="off" spellCheck={false} value={folder} onChange={(e) => setFolder(e.target.value)} />)}</Field>
+              <Field label={A.folder} note={A.folderNote}>{(f) => (<Input {...f} data-testid="backup-folder" className="rp-mono" autoComplete="off" spellCheck={false} value={folder} onChange={(e) => panel.setFolder(e.target.value)} />)}</Field>
             </div>
-            <Button variant="secondary" data-testid="backup-folder-browse" disabled={busy} onClick={() => void browseFolder()}>{A.browse}</Button>
+            <Button variant="secondary" data-testid="backup-folder-browse" disabled={busy} onClick={() => void panel.browseFolder()}>{A.browse}</Button>
           </div>
-          <Field label={A.everyHours} note={A.everyHoursNote}>{(f) => (<Input {...f} data-testid="backup-every-hours" inputMode="numeric" autoComplete="off" value={everyHours} onChange={(e) => setEveryHours(e.target.value)} />)}</Field>
-          <Field label={A.keep} note={A.keepNote}>{(f) => (<Input {...f} data-testid="backup-keep" inputMode="numeric" autoComplete="off" value={keep} onChange={(e) => setKeep(e.target.value)} />)}</Field>
+          <Field label={A.everyHours} note={A.everyHoursNote}>{(f) => (<Input {...f} data-testid="backup-every-hours" inputMode="numeric" autoComplete="off" value={everyHours} onChange={(e) => panel.setEveryHours(e.target.value)} />)}</Field>
+          <Field label={A.keep} note={A.keepNote}>{(f) => (<Input {...f} data-testid="backup-keep" inputMode="numeric" autoComplete="off" value={keep} onChange={(e) => panel.setKeep(e.target.value)} />)}</Field>
         </FormStack>
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" data-testid="backup-save" disabled={busy} onClick={() => void save()}>{busy ? T.working : A.save}</Button>
-          <Button variant="secondary" data-testid="backup-run" disabled={busy || !status?.configured} onClick={() => void runNow()}>{busy ? A.running : A.runNow}</Button>
+          <Button variant="primary" data-testid="backup-save" disabled={busy} onClick={() => void panel.save()}>{busy ? T.working : A.save}</Button>
+          <Button variant="secondary" data-testid="backup-run" disabled={busy || !status?.configured} onClick={() => void panel.runNow()}>{busy ? A.running : A.runNow}</Button>
         </div>
         {ran ? <p className="rp-muted m-0 text-sm" data-testid="backup-ran">{ran.file}</p> : null}
 
@@ -180,15 +93,15 @@ export default function BackupPanel() {
           <FormStack>
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-0 flex-1">
-                <Field label={A.drillFile} note={A.drillFileNote}>{(f) => (<Input {...f} data-testid="backup-drill-path" className="rp-mono" autoComplete="off" spellCheck={false} value={drillPath} onChange={(e) => setDrillPath(e.target.value)} />)}</Field>
+                <Field label={A.drillFile} note={A.drillFileNote}>{(f) => (<Input {...f} data-testid="backup-drill-path" className="rp-mono" autoComplete="off" spellCheck={false} value={drillPath} onChange={(e) => panel.setDrillPath(e.target.value)} />)}</Field>
               </div>
-              <Button variant="secondary" data-testid="backup-drill-browse" disabled={drillBusy} onClick={() => void browseDrill()}>{T.restoreBrowse}</Button>
+              <Button variant="secondary" data-testid="backup-drill-browse" disabled={drillBusy} onClick={() => void panel.browseDrill()}>{T.restoreBrowse}</Button>
             </div>
-            <Field label={A.drillPassword}>{(f) => (<Input {...f} data-testid="backup-drill-password" type="password" autoComplete="off" value={drillPassword} onChange={(e) => setDrillPassword(e.target.value)} />)}</Field>
-            <Field label={A.drillSecretKey}>{(f) => (<Input {...f} data-testid="backup-drill-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={drillSecret} onChange={(e) => setDrillSecret(e.target.value)} />)}</Field>
+            <Field label={A.drillPassword}>{(f) => (<Input {...f} data-testid="backup-drill-password" type="password" autoComplete="off" value={drillPassword} onChange={(e) => panel.setDrillPassword(e.target.value)} />)}</Field>
+            <Field label={A.drillSecretKey}>{(f) => (<Input {...f} data-testid="backup-drill-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={drillSecretKey} onChange={(e) => panel.setDrillSecretKey(e.target.value)} />)}</Field>
           </FormStack>
           <div>
-            <Button variant="primary" data-testid="backup-drill-run" disabled={drillBusy || drillPath.trim() === "" || !secrets.ready} onClick={() => void runDrill()}>{drillBusy ? A.drillRunning : A.drillRun}</Button>
+            <Button variant="primary" data-testid="backup-drill-run" disabled={drillBusy || !panel.drillReady()} onClick={() => void panel.drill()}>{drillBusy ? A.drillRunning : A.drillRun}</Button>
           </div>
         </div>
       </section>

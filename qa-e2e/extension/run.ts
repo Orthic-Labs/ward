@@ -1,4 +1,2 @@
+// `pnpm run test` in extension/: node:test runs what this imports and sets the exit code.
 import "./policy.test.ts";
-import { runAll } from "./harness.ts";
-
-process.exitCode = (await runAll()) === 0 ? 0 : 1;

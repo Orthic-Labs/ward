@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
 import { Button, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { securityCopy } from "../copy/recovery";
-import type { VaultEvent } from "@rightkit/vault-ui";
+import { eventLabel, useOwnerEvents } from "@rightkit/vault-ui";
 import { events } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
 const T = securityCopy.events;
 
 const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
-const kindText = (kind: string): string => T.kinds[kind] ?? T.unknown;
+const kindText = (kind: string): string => eventLabel(kind, T.kinds, T.unknown);
 
 /**
  * The owner event log: what the owner did with this vault, newest first, with no names and no contents. The engine
@@ -16,18 +15,8 @@ const kindText = (kind: string): string => T.kinds[kind] ?? T.unknown;
  */
 export default function EventsPanel() {
   const guard = useVaultGuard();
-  const [rows, setRows] = useState<VaultEvent[] | undefined>();
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-
-  const load = useCallback(async () => {
-    setBusy(true); setNotice("");
-    const next = await guard(() => events.list(), (m) => setNotice(m || securityCopy.failed));
-    setBusy(false);
-    if (next) setRows(next);
-  }, [guard]);
-
-  useEffect(() => { void load(); }, [load]);
+  const { rows, busy, failed, problem, load } = useOwnerEvents(events, guard);
+  const notice = failed ? problem || securityCopy.failed : "";
 
   return (
     <>

@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Button, Notice, useShortcuts } from "@rightkit/react-shell/react";
-import { matchCapture, saveCapturedLogin, type CapturedLogin, type Collection, type ItemSummary, type VaultStatus } from "@rightkit/vault-ui";
+import { matchCapture, useCaptureConfirm, type CapturedLogin, type Collection, type ItemSummary, type VaultPhase, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
 import { COPY } from "../copy";
-import { VaultSessionProvider, errorText } from "../lib/session";
+import { VaultSessionProvider } from "../lib/session";
 import AgentsView, { type AgentsSection } from "./AgentsView";
 import HealthView from "./HealthView";
 import MigrationView from "./MigrationView";
@@ -27,8 +27,10 @@ export interface WorkspaceProps {
   items: readonly ItemSummary[];
   /** Every item, for Quick Access. */
   allItems: readonly ItemSummary[];
-  /** Browser-extension captured logins awaiting explicit owner confirmation. */
-  captures: readonly CapturedLogin[];
+  /** The session's phase: error, loading, locked or open. */
+  phase: VaultPhase;
+  /** The browser-extension capture to confirm now, if any. */
+  activeCapture: CapturedLogin | undefined;
   onDismissCapture: (id: string) => void;
   vaultError: string;
   notice: string;
@@ -52,9 +54,9 @@ export default function Workspace(p: WorkspaceProps) {
   const syncSection = SYNC_SECTIONS.find((x) => x === p.active);
   let body: ReactNode;
   if (p.active === "settings") body = p.settings;
-  else if (p.vaultError) body = <p className="p-4" role="alert" data-testid="vault-error">{p.vaultError}</p>;
-  else if (!p.status) body = <p className="p-4">Loading…</p>;
-  else if (!unlocked) body = <UnlockView status={p.status} onUnlocked={p.onRefresh} />;
+  else if (p.phase === "error") body = <p className="p-4" role="alert" data-testid="vault-error">{p.vaultError}</p>;
+  else if (p.phase === "loading" || !p.status) body = <p className="p-4">Loading…</p>;
+  else if (p.phase === "locked") body = <UnlockView status={p.status} onUnlocked={p.onRefresh} />;
   else if (agentsSection) body = <AgentsView section={agentsSection} />;
   else if (syncSection) body = <SyncView section={syncSection} />;
   else if (p.active === "recovery") body = <RecoveryView />;
@@ -63,7 +65,7 @@ export default function Workspace(p: WorkspaceProps) {
   else if (p.active === "trash") body = <TrashView onChanged={p.onRefresh} />;
   else body = <VaultView key={p.active} destination={p.active} items={p.items} collections={p.collections} onChanged={p.onRefresh} />;
 
-  const activeCapture = unlocked ? p.captures[0] : undefined;
+  const { activeCapture } = p;
 
   return (
     <VaultSessionProvider onLocked={p.onLocked}>
@@ -100,22 +102,15 @@ function CaptureBanner({
   onSaved: () => void;
   onDismiss: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const { busy, error, confirm } = useCaptureConfirm({
+    capture,
+    items,
+    collections,
+    // Sent only on the owner's confirmation.
+    engine: { update: vault.update, save: vault.save, newItemCollection: defaults.newItemCollection },
+    onSaved,
+  });
   const matched = matchCapture(capture, items);
-
-  const confirm = async () => {
-    setBusy(true); setError("");
-    try {
-      // Sent only here, after the owner's confirmation.
-      const saved = await saveCapturedLogin(capture, items, collections, { update: vault.update, save: vault.save, newItemCollection: defaults.newItemCollection });
-      if ("error" in saved) throw new Error("No vault collection available.");
-      onSaved();
-    } catch (e) {
-      setError(errorText(e));
-      setBusy(false);
-    }
-  };
 
   return (
     <div className="rp-line flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3" data-testid="capture-banner">
@@ -124,7 +119,7 @@ function CaptureBanner({
           {matched ? COPY.capture.updateTitle(matched.title, capture.origin) : COPY.capture.newTitle(capture.origin)}
         </div>
         <div className="rp-muted text-xs">{COPY.capture.body(capture.username)}</div>
-        {error ? <div className="rp-muted text-xs" role="alert">{error}</div> : null}
+        {error ? <div className="rp-muted text-xs" role="alert">{error.reason === "no_collection" ? COPY.capture.noCollection : error.message}</div> : null}
       </div>
       <div className="flex gap-2">
         <Button variant="primary" size="sm" data-testid="capture-confirm" disabled={busy} onClick={() => void confirm()}>

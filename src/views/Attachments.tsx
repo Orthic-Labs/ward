@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { pickFile, pickSave } from "../lib/files";
-import { replaceAttachment, saveAttachment, type AttachmentInfo, type ItemSummary, type PendingReplace } from "@rightkit/vault-ui";
-import { records, runAction } from "../lib/clients";
+import { useItemAttachments, type ItemSummary } from "@rightkit/vault-ui";
+import { records, REFUSAL_WORDS } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
 const T = DETAIL.attachments;
@@ -14,54 +13,16 @@ const T = DETAIL.attachments;
  */
 export default function Attachments({ item, onChanged }: { item: ItemSummary; onChanged: () => void }) {
   const guard = useVaultGuard();
-  const [list, setList] = useState<AttachmentInfo[] | "failed" | undefined>();
-  const [note, setNote] = useState("");
-  const [pending, setPending] = useState<PendingReplace | undefined>();
-  const [confirmRemove, setConfirmRemove] = useState<AttachmentInfo | undefined>();
-  const [confirmReplace, setConfirmReplace] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    void guard(() => records.attachments.list(item.id), () => { if (live) setList("failed"); }).then((next) => {
-      if (live && next) setList(next);
-    });
-    return () => { live = false; };
-  }, [guard, item.id, item.revision]);
-
-  const add = () => runAction(guard, async () => {
-    const path = await pickFile();
-    if (!path) return undefined;
-    await records.attachments.add(item.id, item.revision, path);
-    onChanged();
-    return T.added;
-  }, setNote);
-
-  const save = (file: AttachmentInfo) => runAction(guard, async () => {
-    const path = await pickSave();
-    if (!path) return undefined;
-    const found = await saveAttachment(records.attachments, item.id, file.id, path);
-    if (found) {
-      setPending(found);
-      return T.alreadyExists;
-    }
-    setPending(undefined);
-    return T.saved;
-  }, setNote);
-
-  const replace = (found: PendingReplace) => runAction(guard, async () => {
-    await replaceAttachment(records.attachments, item.id, found);
-    setPending(undefined);
-    return T.saved;
-  }, setNote);
-
-  const remove = (file: AttachmentInfo) => {
-    setConfirmRemove(undefined);
-    runAction(guard, async () => {
-      await records.attachments.remove(item.id, item.revision, file.id);
-      onChanged();
-      return T.removed;
-    }, setNote);
-  };
+  const { list, note, pending, confirmRemove, confirmReplace, add, save, askReplace, cancelReplace, replace, askRemove, cancelRemove, remove } = useItemAttachments({
+    attachments: records.attachments,
+    guard,
+    id: item.id,
+    revision: item.revision,
+    pickFile,
+    pickSave,
+    onChanged,
+    words: { added: T.added, saved: T.saved, removed: T.removed, refusals: REFUSAL_WORDS },
+  });
 
   return (
     <section className="rp-panel flex flex-col gap-2 p-4" aria-labelledby={`files-title-${item.id}`} data-testid="item-attachments">
@@ -72,7 +33,7 @@ export default function Attachments({ item, onChanged }: { item: ItemSummary; on
       {note ? <div role="status" className="rp-muted text-xs" data-testid="attachment-note">{note}</div> : null}
       {pending ? (
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" data-testid="attachment-replace" onClick={() => setConfirmReplace(true)}>{T.replace}</Button>
+          <Button variant="ghost" size="sm" data-testid="attachment-replace" onClick={askReplace}>{T.replace}</Button>
         </div>
       ) : null}
       {list === undefined ? <span className="rp-muted text-sm">…</span> : null}
@@ -87,11 +48,11 @@ export default function Attachments({ item, onChanged }: { item: ItemSummary; on
             </div>
           </div>
           <Button variant="ghost" size="sm" data-testid={`attachment-save-${file.id}`} aria-label={`${T.save}: ${file.name}`} disabled={!file.stored} onClick={() => void save(file)}>{T.save}</Button>
-          <Button variant="ghost" size="sm" data-testid={`attachment-remove-${file.id}`} aria-label={`${T.remove}: ${file.name}`} onClick={() => setConfirmRemove(file)}>{T.remove}</Button>
+          <Button variant="ghost" size="sm" data-testid={`attachment-remove-${file.id}`} aria-label={`${T.remove}: ${file.name}`} onClick={() => askRemove(file)}>{T.remove}</Button>
         </div>
       )) : null}
-      {confirmRemove ? <ConfirmDialog danger title={T.removeTitle} description={`${confirmRemove.name}. ${T.removeBody}`} confirmLabel={T.remove} cancelLabel={DETAIL.cancel} onConfirm={() => remove(confirmRemove)} onCancel={() => setConfirmRemove(undefined)} /> : null}
-      {confirmReplace && pending ? <ConfirmDialog danger title={T.replaceTitle} description={T.replaceBody} confirmLabel={T.replace} cancelLabel={DETAIL.cancel} onConfirm={() => { setConfirmReplace(false); void replace(pending); }} onCancel={() => setConfirmReplace(false)} /> : null}
+      {confirmRemove ? <ConfirmDialog danger title={T.removeTitle} description={`${confirmRemove.name}. ${T.removeBody}`} confirmLabel={T.remove} cancelLabel={DETAIL.cancel} onConfirm={remove} onCancel={cancelRemove} /> : null}
+      {confirmReplace && pending ? <ConfirmDialog danger title={T.replaceTitle} description={T.replaceBody} confirmLabel={T.replace} cancelLabel={DETAIL.cancel} onConfirm={replace} onCancel={cancelReplace} /> : null}
     </section>
   );
 }

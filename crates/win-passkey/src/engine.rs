@@ -13,20 +13,18 @@ use std::time::Duration;
 
 use rightkit_passkeys::plugin::daemon::{DaemonEngine, DaemonEngineOptions};
 use rightkit_passkeys::plugin::engine::{EngineFailure, Methods};
-use rightpass_protocol::{
-    PASSKEY_APP, PASSKEY_METHOD_CREATE, PASSKEY_METHOD_GET, PASSKEY_METHOD_LIST,
-    PASSKEY_METHOD_STATUS,
-};
+use rightkit_vault_engine::passkey::{CREATE, GET, LIST, METHODS as SERVED, STATUS};
+use rightpass_protocol::PASSKEY_APP;
 
 /// The engine's names for the four calls a ceremony makes. Nothing else is ever sent.
 pub const METHODS: Methods = Methods {
-    status: PASSKEY_METHOD_STATUS,
-    list: PASSKEY_METHOD_LIST,
-    create: PASSKEY_METHOD_CREATE,
-    get: PASSKEY_METHOD_GET,
+    status: STATUS,
+    list: LIST,
+    create: CREATE,
+    get: GET,
 };
 // A method added to the endpoint's list must be given a place above.
-const _: () = assert!(rightpass_protocol::PASSKEY_METHODS.len() == 4);
+const _: () = assert!(SERVED.len() == 4);
 
 /// Bound on connecting and on each call.
 pub const CALL_DEADLINE: Duration = Duration::from_secs(30);

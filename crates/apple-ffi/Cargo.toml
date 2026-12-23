@@ -23,8 +23,7 @@ rightkit-vault-provider = "=0.1.0"
 # This crate cannot take `[lints] workspace = true`: the workspace table sets `unsafe_code = "forbid"`, and a C ABI needs
 # unsafe code (raw pointers in, a buffer handed out). So the table is the workspace's own, without that one line (the
 # same way `crates/env` keeps a table of its own), and the unsafe code is confined
-# structurally: every module outside `src/ffi.rs` opens with `#![forbid(unsafe_code)]`, `lib.rs` holds only
-# declarations, and `src/ffi.rs` is the only place a SAFETY comment is needed. `undocumented_unsafe_blocks` and
+# structurally: `lib.rs` is the only place a SAFETY comment is needed and `layout.rs` has no unsafe code. `undocumented_unsafe_blocks` and
 # `missing_safety_doc` make an unexplained unsafe block, or a public unsafe function without a `# Safety` section, an
 # error. No lint is waived with `allow` or `expect` anywhere.
 # DECISION for the integration owner: the ownership scanner may insist on `workspace = true`; if so this crate needs a

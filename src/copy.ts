@@ -224,6 +224,7 @@ export const COPY = {
     updateTitle: (title: string, origin: string) => `Update password for ${title} (${origin})?`,
     body: (username: string) => (username ? `Captured from the browser extension for ${username}. Nothing is saved until you confirm.` : "Captured from the browser extension. Nothing is saved until you confirm."),
     save: "Save to vault", update: "Update password", dismiss: "Dismiss", saving: "Saving…",
+    noCollection: "No vault collection available.",
   },
   generator: {
     title: "Password generator", length: "Length", lower: "Lowercase", upper: "Uppercase", digits: "Digits", symbols: "Symbols",

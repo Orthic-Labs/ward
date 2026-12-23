@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { CommandPalette, useToast, type Command } from "@rightkit/react-shell/react";
+import { CommandPalette, useToast } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
 import { copySecret, copyText } from "../lib/clipboard";
-import { hostOf, kindLabel, primarySecretField, useVaultSearch } from "@rightkit/vault-ui";
+import { keepRanked, quickAccessCommands, useVaultSearch } from "@rightkit/vault-ui";
 import { KIND_NAMES, search, vault } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
@@ -13,9 +13,6 @@ const L = LIST.quick;
 const HITS = 50;
 /** Typing settles before the engine is asked, so a fast typist sends one search, not one per key. */
 const SETTLE_MS = 120;
-
-/** The engine has already ranked and limited the hits, so the palette must not filter them a second time. */
-const keepRanked = (commands: readonly Command[], _query: string, limit: number): readonly Command[] => commands.slice(0, limit);
 
 /**
  * Compact search-and-copy over the shell's own command palette. The query goes to `vault.search`, and rows are built
@@ -29,29 +26,18 @@ export default function QuickAccess({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState("");
   const { hits, status } = useVaultSearch({ search, guard, request: { text: query, sort: "relevance", favoritesOnly: false, limit: HITS }, delayMs: SETTLE_MS });
 
-  const commands = useMemo<Command[]>(() => {
-    const failed = () => toast(L.actionFailed, "error");
-    const rows: Command[] = [];
-    for (const item of hits ?? []) {
-      const keywords = [item.username ?? "", ...item.origins.map(hostOf)].filter(Boolean);
-      const sublabel = item.username ?? (item.origins[0] ? hostOf(item.origins[0]) : kindLabel(item.kind, KIND_NAMES));
-      const secret = primarySecretField(item);
-      if (secret) {
-        rows.push({
-          id: `qa-secret:${item.id}`, label: item.title, sublabel, keywords, group: T.copyPassword, kind: kindLabel(item.kind, KIND_NAMES),
-          run: () => void guard(async () => { await copySecret(() => vault.reveal(item.id, secret)); toast(T.copied, "success"); }, failed),
-        });
-      }
-      if (item.username) {
-        const username = item.username;
-        rows.push({
-          id: `qa-user:${item.id}`, label: item.title, sublabel: username, keywords, group: T.copyUsername, kind: kindLabel(item.kind, KIND_NAMES),
-          run: () => void guard(async () => { await copyText(username); toast(T.copiedPlain, "success"); }, failed),
-        });
-      }
-    }
-    return rows;
-  }, [hits, guard, toast]);
+  const commands = useMemo(() => quickAccessCommands(
+    hits ?? [],
+    { secretGroup: T.copyPassword, usernameGroup: T.copyUsername, kindNames: KIND_NAMES },
+    {
+      guard,
+      reveal: vault.reveal,
+      copySecret,
+      copyText,
+      copied: (what) => toast(what === "secret" ? T.copied : T.copiedPlain, "success"),
+      failed: () => toast(L.actionFailed, "error"),
+    },
+  ), [hits, guard, toast]);
 
   return (
     <CommandPalette

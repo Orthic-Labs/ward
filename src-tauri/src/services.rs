@@ -15,15 +15,15 @@
 //! Every service trusts the `main` window only. The renderer never names a path, a namespace or a key.
 
 use std::path::Path;
-use std::sync::Arc;
 
 use rightkit_app_settings::Document;
 use rightkit_credentials::Store;
-use rightkit_device::{credentials::CredentialStore, DeviceService};
-use rightkit_license::{LicenseClient, LicenseClientConfig, LicenseSetup};
+use rightkit_license::LicenseClient;
+pub use rightkit_tauri_shell::host::LicenseRegistration;
 use rightkit_tauri_shell::host::{
-    DocumentReceiptStore, HostServices, LegalManifest, LegalReceiptService, ServiceTrust,
-    SettingsBridge, SettingsHostService, StaticSchema,
+    registered_http_client, registered_license_client, DocumentReceiptStore, HostServices,
+    LegalManifest, LegalReceiptService, ServiceTrust, SettingsBridge, SettingsHostService,
+    StaticSchema,
 };
 
 /// The only window the template has (`tauri.conf.json`); every host service trusts it and nothing else.
@@ -39,13 +39,8 @@ pub const SETTINGS_KEYS: [&str; 1] = ["onboarding.state"];
 /// The legal receipt lives in its own document, beside the settings, so a settings reset never clears it.
 const LEGAL_NAMESPACE: &str = "rightpass-legal";
 
-/// What the app needs to license: the appKey the licence service knows, its brand host and the Ed25519 key that
-/// verifies its tokens. Registered per app (bogusyogi/rightkit#272); never generated.
-pub struct LicenseRegistration {
-    pub app: &'static str,
-    pub host: &'static str,
-    pub public_key: [u8; 32],
-}
+/// The device identity's account in the app's credential store.
+const DEVICE_ACCOUNT: &str = "device-id";
 
 /// `None` until the app is registered: licensing is then disabled (no network, `mode: disabled`) and the app runs.
 pub const LICENSE: Option<LicenseRegistration> = None;
@@ -79,35 +74,15 @@ pub fn legal_service(data_root: &Path) -> Result<LegalReceiptService, String> {
     ))
 }
 
-/// Disabled without a registration; otherwise a client over the app's credential store and its private
-/// `<data root>/license` directory (operation lock, clock ledger, rotation locks).
-pub fn license_setup(
-    registration: Option<&LicenseRegistration>,
-    store: Store,
-    data_root: &Path,
-) -> Result<LicenseSetup, String> {
-    let Some(reg) = registration else {
-        return Ok(LicenseSetup::Disabled);
-    };
-    let dir = data_root.join("license");
-    rightkit_fs::ensure_private_dir(&dir).map_err(|e| e.to_string())?;
-    let config = LicenseClientConfig::new(
-        reg.app,
-        reg.host,
+/// The licence client over the app's credential store: disabled until [`LICENSE`] is registered.
+pub fn license_client(store: Store, data_root: &Path) -> Result<LicenseClient, String> {
+    registered_license_client(
+        LICENSE.as_ref(),
         env!("CARGO_PKG_VERSION"),
-        reg.public_key,
         store,
-        dir,
+        DEVICE_ACCOUNT,
+        data_root,
     )
-    .map_err(|e| e.to_string())?;
-    Ok(LicenseSetup::configured(config))
-}
-
-pub fn license_client(
-    setup: LicenseSetup,
-    device: Arc<DeviceService<CredentialStore>>,
-) -> Result<LicenseClient, String> {
-    LicenseClient::new(setup, device).map_err(|e| e.to_string())
 }
 
 /// The app's HTTP client (M17): first-party to the licence host, HTTPS only, with the shared timeouts, bounded
@@ -115,10 +90,7 @@ pub fn license_client(
 pub struct AppHttp(pub rightkit_http::Client);
 
 pub fn app_http(registration: Option<&LicenseRegistration>) -> Option<AppHttp> {
-    let reg = registration?;
-    let mut config = rightkit_http::ClientConfig::first_party(vec![reg.host.to_owned()]);
-    config.user_agent = format!("RightPass/{}", env!("CARGO_PKG_VERSION"));
-    Some(AppHttp(rightkit_http::Client::new(config)))
+    registered_http_client(registration, "RightPass", env!("CARGO_PKG_VERSION")).map(AppHttp)
 }
 
 /// Every host service, under one caller policy that trusts [`TRUSTED_WINDOWS`]. Logs are listed too: once host

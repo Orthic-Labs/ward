@@ -25,6 +25,7 @@
 
 use std::time::Duration;
 
+use rightkit_passkeys::plugin::host::clsid_from_text;
 use rightkit_passkeys::plugin::response::ResponseFraming;
 
 pub mod engine;
@@ -42,26 +43,5 @@ pub const FRAMING: ResponseFraming = ResponseFraming::Bare;
 /// (`packaging/windows/AppxManifest.passkey-provider.fragment.xml`), in the registration call and in
 /// `CoRegisterClassObject`. Never reuse it for another component.
 pub const CLSID_TEXT: &str = "7c3e9a52-5b1d-4f0e-9a64-3d2b8e1f6c07";
-/// The numeric form of [`CLSID_TEXT`].
-pub const CLSID_U128: u128 = 0x7c3e_9a52_5b1d_4f0e_9a64_3d2b_8e1f_6c07;
-
-/// The number a class id's text names, dashes skipped. Hexadecimal digits only.
-const fn class_number(text: &str) -> u128 {
-    let bytes = text.as_bytes();
-    let mut rest = bytes;
-    let mut number: u128 = 0;
-    while let [byte, tail @ ..] = rest {
-        let digit = match *byte {
-            b'0'..=b'9' => *byte - b'0',
-            b'a'..=b'f' => *byte - b'a' + 10,
-            _ => 16,
-        };
-        if digit < 16 {
-            number = (number << 4) | digit as u128;
-        }
-        rest = tail;
-    }
-    number
-}
-// The text and the number name one class.
-const _: () = assert!(class_number(CLSID_TEXT) == CLSID_U128);
+/// The numeric form of [`CLSID_TEXT`], read from it so the two name one class.
+pub const CLSID_U128: u128 = clsid_from_text(CLSID_TEXT);

@@ -1,7 +1,7 @@
 //! The names installed copies already use. A change here orphans vaults and stored keys.
 use rightpass_protocol::{
     browser_service, credential_namespace, credential_namespace_of, identity, passkey_service,
-    run_as, vault_service, BUNDLE_ID, INSTALLED, PASSKEY_METHODS, PASSKEY_METHOD_STATUS,
+    run_as, vault_service, BUNDLE_ID, INSTALLED,
 };
 
 #[test]
@@ -34,13 +34,4 @@ fn the_vault_is_where_the_other_platforms_keep_it() {
 #[test]
 fn the_broker_admits_a_signer_on_each_desktop_platform() {
     assert_eq!(rightpass_engine::owner::policy().signers().len(), 2);
-}
-
-#[test]
-fn the_passkey_endpoint_serves_its_four_methods_only() {
-    assert_eq!(PASSKEY_METHODS.len(), 4);
-    assert!(PASSKEY_METHODS
-        .iter()
-        .all(|method| method.starts_with("vault.passkey.")));
-    assert!(PASSKEY_METHODS.contains(&PASSKEY_METHOD_STATUS));
 }

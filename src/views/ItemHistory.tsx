@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
-import { copySecret } from "../lib/clipboard";
-import { shownSecrets, type VersionInfo, useTimedSecret, type ItemSummary } from "@rightkit/vault-ui";
-import { records, runAction } from "../lib/clients";
+import { clipboard } from "../lib/clipboard";
+import { shownSecrets, type VersionInfo, useItemVersions, useSecretField, type ItemSummary } from "@rightkit/vault-ui";
+import { records, REFUSAL_WORDS } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
 const T = DETAIL.history;
@@ -14,39 +13,21 @@ const T = DETAIL.history;
  */
 export default function ItemHistory({ item, onChanged }: { item: ItemSummary; onChanged: () => void }) {
   const guard = useVaultGuard();
-  const [list, setList] = useState<VersionInfo[] | "failed" | undefined>();
-  const [note, setNote] = useState("");
-  const [confirmClear, setConfirmClear] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    void guard(() => records.versions.list(item.id), () => { if (live) setList("failed"); }).then((next) => {
-      if (live && next) setList(next);
-    });
-    return () => { live = false; };
-  }, [guard, item.id, item.revision]);
-
-  const restore = (version: VersionInfo) => runAction(guard, async () => {
-    await records.versions.restore(item.id, version.revision);
-    onChanged();
-    return T.restored;
-  }, setNote);
-
-  const clear = () => {
-    setConfirmClear(false);
-    runAction(guard, async () => {
-      await records.versions.clear(item.id);
-      onChanged();
-      return T.cleared;
-    }, setNote);
-  };
+  const { list, note, confirmClear, restore, askClear, cancelClear, clear } = useItemVersions({
+    versions: records.versions,
+    guard,
+    id: item.id,
+    revision: item.revision,
+    onChanged,
+    words: { restored: T.restored, cleared: T.cleared, refusals: REFUSAL_WORDS },
+  });
 
   return (
     <section className="rp-panel flex flex-col gap-2 p-4" aria-labelledby={`history-title-${item.id}`} data-testid="item-history">
       <div className="flex items-center gap-3">
         <h2 id={`history-title-${item.id}`} className="m-0 flex-1 text-base font-semibold">{T.title}</h2>
         {Array.isArray(list) && list.length > 0 ? (
-          <Button variant="ghost" size="sm" data-testid="versions-clear" onClick={() => setConfirmClear(true)}>{T.clear}</Button>
+          <Button variant="ghost" size="sm" data-testid="versions-clear" onClick={askClear}>{T.clear}</Button>
         ) : null}
       </div>
       {note ? <div role="status" className="rp-muted text-xs" data-testid="history-note">{note}</div> : null}
@@ -56,7 +37,7 @@ export default function ItemHistory({ item, onChanged }: { item: ItemSummary; on
       {Array.isArray(list) ? list.map((version) => (
         <VersionRow key={version.revision} itemId={item.id} version={version} onRestore={() => restore(version)} />
       )) : null}
-      {confirmClear ? <ConfirmDialog danger title={T.clearTitle} description={T.clearBody} confirmLabel={T.clear} cancelLabel={DETAIL.cancel} onConfirm={clear} onCancel={() => setConfirmClear(false)} /> : null}
+      {confirmClear ? <ConfirmDialog danger title={T.clearTitle} description={T.clearBody} confirmLabel={T.clear} cancelLabel={DETAIL.cancel} onConfirm={clear} onCancel={cancelClear} /> : null}
     </section>
   );
 }
@@ -94,23 +75,9 @@ function VersionRow({ itemId, version, onRestore }: { itemId: string; version: V
 /** One secret field of one earlier version. Masked until Reveal; Copy hands the value to the clipboard without rendering it. */
 function VersionSecret({ itemId, revision, field }: { itemId: string; revision: string; field: string }) {
   const guard = useVaultGuard();
-  const { value, secondsLeft, show, hide } = useTimedSecret();
-  const [note, setNote] = useState("");
-  const revealed = value !== undefined;
+  const { value, secondsLeft, revealed, toggle, copy, copied, problem } = useSecretField(() => records.versions.reveal(itemId, revision, field), clipboard, guard);
+  const note = problem || (copied ? DETAIL.copySecretNote : "");
   const label = field.replace(/_/g, " ");
-
-  const toggle = () => {
-    setNote("");
-    if (revealed) { hide(); return; }
-    void guard(() => show(() => records.versions.reveal(itemId, revision, field)), setNote);
-  };
-  const copy = () => {
-    setNote("");
-    void guard(async () => {
-      await copySecret(() => records.versions.reveal(itemId, revision, field));
-      setNote(DETAIL.copySecretNote);
-    }, setNote);
-  };
 
   return (
     <div className="flex items-center gap-3" data-testid={`version-secret-${revision}-${field}`}>

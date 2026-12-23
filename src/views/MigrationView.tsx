@@ -1,7 +1,6 @@
-import { useState } from "react";
 import { Button, Checkbox, ConfirmDialog, DescriptionList, Field, FormStack, Input, Notice, SectionTitle, Select } from "@rightkit/react-shell/react";
 import { migrationCopy as T } from "../copy/migration";
-import { IMPORT_FORMATS, importNeeds, useImport, type Collection, type DuplicateMode, type ExportResult, type FolderMode, type ImportFormat, type ImportPlan, type ImportReport, type PlaintextKind, type SourceRef } from "@rightkit/vault-ui";
+import { IMPORT_FORMATS, exportLeftOut, importNeeds, useImport, usePlainExport, useSealedExport, type Collection, type DuplicateMode, type FolderMode, type ImportFormat, type ImportPlan, type ImportReport, type PlaintextKind, type SourceRef } from "@rightkit/vault-ui";
 import { defaults, SEALED_FORMAT, migration } from "../lib/clients";
 import { pickFile, pickSave } from "../lib/files";
 import { useVaultGuard } from "../lib/session";
@@ -252,41 +251,23 @@ function ReportView({ report }: { report: ImportReport }) {
 
 function SealedExport() {
   const guard = useVaultGuard();
-  const [path, setPath] = useState("");
-  const [passphrase, setPassphrase] = useState("");
-  const [overwrite, setOverwrite] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<ExportResult | undefined>();
-  const [error, setError] = useState("");
+  const [{ path, passphrase, overwrite, busy, done, error }, sealed] = useSealedExport({ migration, guard, pickPath: () => pickSave() });
 
-  const choose = async () => {
-    const picked = await guard(() => pickSave(), setError);
-    if (picked) { setPath(picked); setDone(undefined); }
-  };
-
-  const run = async () => {
-    setBusy(true); setError(""); setDone(undefined);
-    const res = await guard(() => migration.exportSealed(path.trim(), passphrase, overwrite), setError);
-    setBusy(false);
-    setPassphrase("");
-    if (res) setDone(res);
-  };
-
-  const left = done ? done.report.versions_left_out + done.report.not_carried.length : 0;
+  const left = done ? exportLeftOut(done) : 0;
 
   return (
     <>
       <FormStack>
         <Field label={T.exportPath} note={T.exportPathNote}>{(f) => (
           <div className="flex gap-2">
-            <Input {...f} className="min-w-0 flex-1" data-testid="sealed-export-path" spellCheck={false} autoComplete="off" value={path} onChange={(e) => { setPath(e.target.value); setDone(undefined); }} />
-            <Button variant="secondary" data-testid="sealed-export-choose" onClick={() => void choose()}>{T.choosePath}</Button>
+            <Input {...f} className="min-w-0 flex-1" data-testid="sealed-export-path" spellCheck={false} autoComplete="off" value={path} onChange={(e) => sealed.setPath(e.target.value)} />
+            <Button variant="secondary" data-testid="sealed-export-choose" onClick={() => void sealed.choose()}>{T.choosePath}</Button>
           </div>
         )}</Field>
         <Field label={T.passphrase} note={T.passphraseNote}>{(f) => (
-          <Input {...f} data-testid="sealed-export-passphrase" type="password" autoComplete="new-password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
+          <Input {...f} data-testid="sealed-export-passphrase" type="password" autoComplete="new-password" value={passphrase} onChange={(e) => sealed.setPassphrase(e.target.value)} />
         )}</Field>
-        <Checkbox label={T.overwrite} checked={overwrite} onChange={setOverwrite} />
+        <Checkbox label={T.overwrite} checked={overwrite} onChange={sealed.setOverwrite} />
       </FormStack>
       {error ? <Notice tone="bad" data-testid="sealed-export-error">{error}</Notice> : null}
       {done ? (
@@ -296,7 +277,7 @@ function SealedExport() {
         </div>
       ) : null}
       <div>
-        <Button variant="secondary" data-testid="sealed-export-run" disabled={busy || path.trim() === "" || passphrase === ""} onClick={() => void run()}>
+        <Button variant="secondary" data-testid="sealed-export-run" disabled={busy || !sealed.ready()} onClick={() => void sealed.run()}>
           {busy ? T.exporting : T.runExport}
         </Button>
       </div>
@@ -307,26 +288,7 @@ function SealedExport() {
 /** Plain text on purpose: every secret is written unencrypted. The engine refuses without `confirm`; this view asks first. */
 function PlainExport() {
   const guard = useVaultGuard();
-  const [kind, setKind] = useState<PlaintextKind>("csv");
-  const [path, setPath] = useState("");
-  const [overwrite, setOverwrite] = useState(false);
-  const [askFirst, setAskFirst] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<ExportResult | undefined>();
-  const [error, setError] = useState("");
-
-  const choose = async () => {
-    const picked = await guard(() => pickSave(), setError);
-    if (picked) { setPath(picked); setDone(undefined); }
-  };
-
-  const run = async () => {
-    setAskFirst(false);
-    setBusy(true); setError(""); setDone(undefined);
-    const res = await guard(() => migration.exportPlaintext(kind, path.trim(), overwrite), setError);
-    setBusy(false);
-    if (res) setDone(res);
-  };
+  const [{ kind, path, overwrite, asking, busy, done, error }, plain] = usePlainExport({ migration, guard, pickPath: () => pickSave(), kind: "csv" });
 
   return (
     <>
@@ -341,34 +303,34 @@ function PlainExport() {
             data-testid="plain-kind"
             label={T.plainKind}
             value={kind}
-            onChange={(v) => { setKind(v); setDone(undefined); }}
+            onChange={plain.setKind}
             options={(["csv", "cxf"] as const).map((k) => ({ value: k, label: T.plainKinds[k] ?? k }))}
           />
         )}</Field>
         <Field label={T.plainPath}>{(f) => (
           <div className="flex gap-2">
-            <Input {...f} className="min-w-0 flex-1" data-testid="plain-path" spellCheck={false} autoComplete="off" value={path} onChange={(e) => { setPath(e.target.value); setDone(undefined); }} />
-            <Button variant="secondary" data-testid="plain-choose" onClick={() => void choose()}>{T.choosePath}</Button>
+            <Input {...f} className="min-w-0 flex-1" data-testid="plain-path" spellCheck={false} autoComplete="off" value={path} onChange={(e) => plain.setPath(e.target.value)} />
+            <Button variant="secondary" data-testid="plain-choose" onClick={() => void plain.choose()}>{T.choosePath}</Button>
           </div>
         )}</Field>
-        <Checkbox label={T.overwrite} checked={overwrite} onChange={setOverwrite} />
+        <Checkbox label={T.overwrite} checked={overwrite} onChange={plain.setOverwrite} />
       </FormStack>
       {error ? <Notice tone="bad" data-testid="plain-error">{error}</Notice> : null}
       {done ? <Notice tone="warn" data-testid="plain-done">{T.plainDone(done.report.items, done.bytes)}</Notice> : null}
       <div>
-        <Button variant="danger" data-testid="plain-run" disabled={busy || path.trim() === ""} onClick={() => setAskFirst(true)}>
+        <Button variant="danger" data-testid="plain-run" disabled={busy || !plain.ready()} onClick={plain.ask}>
           {busy ? T.plainBusy : T.plainRun}
         </Button>
       </div>
-      {askFirst ? (
+      {asking ? (
         <ConfirmDialog
           danger
           title={T.plainWarnTitle}
           description={T.plainWarnBody}
           confirmLabel={T.plainWarnConfirm}
           cancelLabel={T.cancel}
-          onConfirm={() => void run()}
-          onCancel={() => setAskFirst(false)}
+          onConfirm={() => void plain.confirm()}
+          onCancel={plain.cancel}
         />
       ) : null}
     </>

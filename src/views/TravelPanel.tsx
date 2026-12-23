@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useState } from "react";
 import { Button, Checkbox, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { securityCopy } from "../copy/recovery";
 import { pickFolder } from "../lib/files";
-import { errorText, useVaultGuard } from "../lib/session";
-import { toggleChosen, travelAvailable, travelLeaveRequest, type Collection, type TravelStatus } from "@rightkit/vault-ui";
+import { useVaultGuard } from "../lib/session";
+import { useTravelPanel, type TravelWords } from "@rightkit/vault-ui";
 import { travel, vault } from "../lib/clients";
 
 const T = securityCopy.travel;
 
-type Note = { tone: "info" | "warn" | "bad"; text: string };
+const WORDS: TravelWords = {
+  failed: securityCopy.failed,
+  chooseOne: T.chooseOne,
+  left: (count, syncStateMoved) => (syncStateMoved ? `${T.left(count)} ${T.stateMoved}` : T.left(count)),
+  returned: (count, stillAway) => (stillAway > 0 ? `${T.returned(count)} ${T.stillAway(stillAway)}` : T.returned(count)),
+};
+
+const pickTravelFolder = () => pickFolder({ title: T.folder });
 
 /**
  * Travel mode: take chosen collections off this device into a folder the person picks, and bring them back from it.
@@ -17,69 +23,10 @@ type Note = { tone: "info" | "warn" | "bad"; text: string };
  */
 export default function TravelPanel() {
   const guard = useVaultGuard();
-  const [status, setStatus] = useState<TravelStatus | undefined>();
-  const [collections, setCollections] = useState<Collection[]>([]);
-  const [chosen, setChosen] = useState<string[]>([]);
-  const [leaveFolder, setLeaveFolder] = useState("");
-  const [returnFolder, setReturnFolder] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Note | undefined>();
+  const [{ chosen, leaveFolder, returnFolder, busy, notice }, panel] = useTravelPanel({ travel, vault, guard, pickFolder: pickTravelFolder, words: WORDS });
 
-  const load = useCallback(async () => {
-    const next = await guard(() => travel.status(), (m) => setNotice({ tone: "bad", text: m || securityCopy.failed }));
-    if (next) setStatus(next);
-    const all = await guard(() => vault.collections(), (m) => setNotice({ tone: "bad", text: m || securityCopy.failed }));
-    if (all) setCollections(all);
-  }, [guard]);
-
-  useEffect(() => { void load(); }, [load]);
-
-  const awayIds = status?.collections ?? [];
-  const available = travelAvailable(collections, awayIds);
-  const nameOf = (id: string): string => collections.find((c) => c.id === id)?.name ?? id;
-
-  const toggle = (id: string, on: boolean) => {
-    setChosen((current) => toggleChosen(current, id, on));
-  };
-
-  const browse = async (setter: (path: string) => void) => {
-    setNotice(undefined);
-    try {
-      const picked = await pickFolder({ title: T.folder });
-      if (picked) setter(picked);
-    } catch (e) {
-      setNotice({ tone: "bad", text: errorText(e) || securityCopy.failed });
-    }
-  };
-
-  const leave = async () => {
-    setNotice(undefined);
-    const request = travelLeaveRequest(leaveFolder, chosen, available);
-    if (!request) { setNotice({ tone: "bad", text: T.chooseOne }); return; }
-    setBusy(true);
-    const result = await guard(() => travel.leave(request.folder, request.collections), (m) => setNotice({ tone: "bad", text: m || securityCopy.failed }));
-    setBusy(false);
-    if (result) {
-      const text = result.sync_state ? `${T.left(result.away.length)} ${T.stateMoved}` : T.left(result.away.length);
-      setNotice({ tone: "info", text });
-      setChosen([]);
-    }
-    await load();
-  };
-
-  const bringBack = async () => {
-    setNotice(undefined);
-    const folder = returnFolder.trim();
-    if (folder === "") { setNotice({ tone: "bad", text: T.chooseOne }); return; }
-    setBusy(true);
-    const result = await guard(() => travel.back(folder), (m) => setNotice({ tone: "bad", text: m || securityCopy.failed }));
-    setBusy(false);
-    if (result) {
-      const text = result.away.length > 0 ? `${T.returned(result.returned.length)} ${T.stillAway(result.away.length)}` : T.returned(result.returned.length);
-      setNotice({ tone: result.away.length > 0 ? "warn" : "info", text });
-    }
-    await load();
-  };
+  const awayIds = panel.awayIds();
+  const available = panel.available();
 
   return (
     <>
@@ -93,7 +40,7 @@ export default function TravelPanel() {
           {awayIds.length > 0 ? (
             <>
               <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm" data-testid="travel-away-list">
-                {awayIds.map((id) => <li key={id} data-testid="travel-away-item">{nameOf(id)}</li>)}
+                {awayIds.map((id) => <li key={id} data-testid="travel-away-item">{panel.nameOf(id)}</li>)}
               </ul>
               <Notice tone="info" data-testid="travel-sync-off">{T.syncStays}</Notice>
             </>
@@ -106,19 +53,19 @@ export default function TravelPanel() {
           <legend className="mb-2 text-sm font-medium">{T.take}</legend>
           {available.length === 0 ? <p className="rp-muted m-0 text-sm">{T.none}</p> : null}
           {available.map((c) => (
-            <Checkbox key={c.id} label={c.name} checked={chosen.includes(c.id)} onChange={(on) => toggle(c.id, on)} />
+            <Checkbox key={c.id} label={c.name} checked={chosen.includes(c.id)} onChange={(on) => panel.toggle(c.id, on)} />
           ))}
         </fieldset>
         <FormStack>
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-0 flex-1">
-              <Field label={T.folder} note={T.folderNote}>{(f) => (<Input {...f} data-testid="travel-leave-folder" className="rp-mono" autoComplete="off" spellCheck={false} value={leaveFolder} onChange={(e) => setLeaveFolder(e.target.value)} />)}</Field>
+              <Field label={T.folder} note={T.folderNote}>{(f) => (<Input {...f} data-testid="travel-leave-folder" className="rp-mono" autoComplete="off" spellCheck={false} value={leaveFolder} onChange={(e) => panel.setLeaveFolder(e.target.value)} />)}</Field>
             </div>
-            <Button variant="secondary" data-testid="travel-leave-browse" disabled={busy} onClick={() => void browse(setLeaveFolder)}>{T.browse}</Button>
+            <Button variant="secondary" data-testid="travel-leave-browse" disabled={busy} onClick={() => void panel.browse("leaveFolder")}>{T.browse}</Button>
           </div>
         </FormStack>
         <div>
-          <Button variant="primary" data-testid="travel-leave" disabled={busy || chosen.length === 0 || leaveFolder.trim() === ""} onClick={() => void leave()}>{busy ? T.leaving : T.leave}</Button>
+          <Button variant="primary" data-testid="travel-leave" disabled={busy || !panel.leaveReady()} onClick={() => void panel.leave()}>{busy ? T.leaving : T.leave}</Button>
         </div>
 
         <div className="flex flex-col gap-3 border-t pt-4" data-testid="travel-return">
@@ -127,13 +74,13 @@ export default function TravelPanel() {
           <FormStack>
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-0 flex-1">
-                <Field label={T.folder} note={T.folderNote}>{(f) => (<Input {...f} data-testid="travel-return-folder" className="rp-mono" autoComplete="off" spellCheck={false} value={returnFolder} onChange={(e) => setReturnFolder(e.target.value)} />)}</Field>
+                <Field label={T.folder} note={T.folderNote}>{(f) => (<Input {...f} data-testid="travel-return-folder" className="rp-mono" autoComplete="off" spellCheck={false} value={returnFolder} onChange={(e) => panel.setReturnFolder(e.target.value)} />)}</Field>
               </div>
-              <Button variant="secondary" data-testid="travel-return-browse" disabled={busy} onClick={() => void browse(setReturnFolder)}>{T.browse}</Button>
+              <Button variant="secondary" data-testid="travel-return-browse" disabled={busy} onClick={() => void panel.browse("returnFolder")}>{T.browse}</Button>
             </div>
           </FormStack>
           <div>
-            <Button variant="primary" data-testid="travel-return-run" disabled={busy || awayIds.length === 0 || returnFolder.trim() === ""} onClick={() => void bringBack()}>{busy ? T.returning : T.returnRun}</Button>
+            <Button variant="primary" data-testid="travel-return-run" disabled={busy || !panel.returnReady()} onClick={() => void panel.bringBack()}>{busy ? T.returning : T.returnRun}</Button>
           </div>
         </div>
       </section>

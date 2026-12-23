@@ -11,13 +11,13 @@ Read `docs/BROWSER_ISOLATION.md` first for what the extension protects and, as i
 | `manifest.json` | The manifest, as built (file names are those of `dist/`) |
 | `src/background.ts` | The service worker: host port, lockdown checks, fill, capture, save |
 | `src/content.ts` | The content script (classic script, isolated world, top frame): submit capture, fill, lock banner |
-| `src/popup.ts`, `popup.html`, `popup.css` | The user's gesture. Summaries only |
+| `src/popup.ts`, `popup.html`, `popup.css` | Draws and words the views of the core's `startPopup`. Summaries only |
 | `src/background.ts` | The worker: starts the background controller of `@rightkit/vault-extension-core` with this app's names, limits and words |
 | `src/content.ts` | Classic script: starts the core's page agent and shows the lock banner |
 | `src/copy.ts` | Every word the extension shows, and the labels for card and address fields |
 | `../qa-e2e/extension/` | The static policy checks over the manifest and sources: `pnpm run test`. The frame, lockdown and pending checks run in `@rightkit/vault-extension-core` |
 | `native-host-manifests/` | Samples for the host. Placeholders fail closed; registration (`browser.install`) fills in the path and takes the extension ids from these files |
-| `scripts/build.mjs` | Copies the manifest and popup into `dist/` and refuses a `dist/` that would not load |
+| `scripts/build.mjs` | Names this extension's files to the core's build step, which refuses a `dist/` that would not load |
 
 `extension/` is its own pnpm workspace (`pnpm-workspace.yaml`) and is excluded from the root `tsconfig.json`, as `web/` is. **`extension/pnpm-lock.yaml` is not committed here: the integrator generates it** (`pnpm install` in `extension/`). The CI job `.github/workflows/extension.yml` fails until it exists. Commands: `pnpm run typecheck`, `pnpm run test`, `pnpm run build` (output `dist/`, the folder to load unpacked or to package).
 

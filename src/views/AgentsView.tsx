@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button, ConfirmDialog, DescriptionList, EmptyState, Notice, SectionTitle } from "@rightkit/react-shell/react";
-import { ONCE_APPROVAL_SECONDS, approveDecision, approveOnceDecision, isOneTimeApproval, isTruncatedExact, receiptOutcome, useApprovalQueue, type AgentGrant, type AgentPrincipal, type AgentReceipt, type ApprovalRequest, type DecideInput } from "@rightkit/vault-ui";
+import { ONCE_APPROVAL_SECONDS, isOneTimeApproval, isTruncatedExact, receiptOutcome, useActivity, useApprovalCard, useApprovalQueue, useKillSwitch, usePrincipals, type AgentPrincipal, type AgentReceipt, type ApprovalRequest, type KillOutcome } from "@rightkit/vault-ui";
 import { agents } from "../lib/clients";
 import { AGENT_COPY as T } from "../copy/agents";
 import { useVaultGuard } from "../lib/session";
@@ -47,30 +47,14 @@ export default function AgentsView({ section }: { section: AgentsSection }) {
   );
 }
 
+/** What a stop or resume answered, in words. */
+const KILL_TEXT: Record<KillOutcome, string> = { stopped: T.stopped, stop_not_saved: T.stopNotSaved, resumed: T.resumed, resume_failed: T.resumeFailed, failed: T.failed };
+
 /** The owner's global stop. Both controls stay enabled: a stop can be issued at any time, and a resume at any time. */
 function KillSwitch() {
   const guard = useVaultGuard();
-  const [halted, setHalted] = useState<boolean | undefined>();
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-
-  const load = useCallback(async () => {
-    const next = await guard(() => agents.grants(), () => setHalted(undefined));
-    if (next) setHalted(next.halted);
-  }, [guard]);
-
-  useEffect(() => { void load(); }, [load]);
-
-  const toggle = async (stop: boolean) => {
-    setBusy(true);
-    setNotice("");
-    const done = await guard(() => (stop ? agents.halt() : agents.resume()), () => setNotice(T.failed));
-    setBusy(false);
-    if (!done) return;
-    setHalted(done.halted);
-    if (stop) setNotice(done.stored ? T.stopped : T.stopNotSaved);
-    else setNotice(done.halted ? T.resumeFailed : T.resumed);
-  };
+  const [{ halted, busy, outcome }, killSwitch] = useKillSwitch({ agents, guard });
+  const notice = outcome ? KILL_TEXT[outcome] : "";
 
   const status = halted === undefined ? T.killUnknown : halted ? T.killHalted : T.killOn;
 
@@ -82,8 +66,8 @@ function KillSwitch() {
       </div>
       <p className="m-0 text-sm" data-testid="agent-kill-status">{status}</p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="danger" data-testid="agent-stop" disabled={busy} onClick={() => void toggle(true)}>{T.stop}</Button>
-        <Button variant="secondary" data-testid="agent-resume" disabled={busy} onClick={() => void toggle(false)}>{T.resume}</Button>
+        <Button variant="danger" data-testid="agent-stop" disabled={busy} onClick={() => void killSwitch.toggle(true)}>{T.stop}</Button>
+        <Button variant="secondary" data-testid="agent-resume" disabled={busy} onClick={() => void killSwitch.toggle(false)}>{T.resume}</Button>
       </div>
       <p className="rp-muted m-0 text-sm">{T.killNote}</p>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{notice}</div>
@@ -113,11 +97,7 @@ function Approvals() {
 
 function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; now: number; first: boolean; onDecided: () => void }) {
   const guard = useVaultGuard();
-  const [choosing, setChoosing] = useState(false);
-  const [duration, setDuration] = useState<number | undefined>();
-  const [uses, setUses] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [{ choosing, duration, uses, busy, notice }, card] = useApprovalCard({ agents, guard, words: T, onDecided });
   const cardRef = useRef<HTMLElement>(null);
   const name = req.principal.display_name;
   // A one-time request (an exact query and body, or an SSH signature) takes one use; the owner picks no duration.
@@ -125,22 +105,9 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
   // A truncated exact request must not be approved: the owner would approve text the window did not show in full.
   const exactIncomplete = isTruncatedExact(req);
 
-  const send = async (input: Pick<DecideInput, "decision" | "duration_seconds" | "uses">) => {
-    setBusy(true);
-    setNotice("");
-    const done = await guard(() => agents.decide({ request_id: req.request_id, plan_hash: req.plan_hash, ...input }), () => setNotice(T.failed));
-    setBusy(false);
-    if (done) onDecided();
-  };
-  const approveOnce = () => {
-    const decision = approveOnceDecision(req);
-    if (decision) void send(decision);
-  };
-  const approve = () => {
-    const decision = approveDecision(duration, USES.find((u) => u.id === uses)?.uses);
-    if (decision) void send(decision);
-  };
-  const close = () => { setChoosing(false); window.setTimeout(() => cardRef.current?.querySelector<HTMLButtonElement>("[data-testid='approval-deny']")?.focus(), 0); };
+  const approveOnce = () => void card.approveOnce(req);
+  const approve = () => void card.approve(req);
+  const close = () => { card.choose(false);window.setTimeout(() => cardRef.current?.querySelector<HTMLButtonElement>("[data-testid='approval-deny']")?.focus(), 0); };
 
   return (
     <article ref={cardRef} className="rp-panel flex flex-col gap-4 p-5" data-testid="approval-card" data-request-id={req.request_id} aria-label={`${T.who}: ${name}`}>
@@ -194,7 +161,7 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
             <legend className="rp-muted mb-1 p-0 text-sm">{T.duration}</legend>
             {DURATIONS.map((d) => (
               <label key={d.seconds} className="flex items-center gap-2">
-                <input type="radio" name={`dur-${req.request_id}`} data-testid={`approve-duration-${d.seconds}`} checked={duration === d.seconds} onChange={() => setDuration(d.seconds)} autoFocus={d.seconds === DURATIONS[0].seconds} />
+                <input type="radio" name={`dur-${req.request_id}`} data-testid={`approve-duration-${d.seconds}`} checked={duration === d.seconds} onChange={() => card.chooseDuration(d.seconds)} autoFocus={d.seconds === DURATIONS[0].seconds} />
                 {d.label}
               </label>
             ))}
@@ -203,14 +170,14 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
             <legend className="rp-muted mb-1 p-0 text-sm">{T.uses}</legend>
             {USES.map((u) => (
               <label key={u.id} className="flex items-center gap-2">
-                <input type="radio" name={`uses-${req.request_id}`} data-testid={`approve-uses-${u.id}`} checked={uses === u.id} onChange={() => setUses(u.id)} />
+                <input type="radio" name={`uses-${req.request_id}`} data-testid={`approve-uses-${u.id}`} checked={uses === u.uses} onChange={() => card.chooseUses(u.uses)} />
                 {u.label}
               </label>
             ))}
           </fieldset>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" data-testid="approve-back" onClick={close}>{T.back}</Button>
-            <Button variant="secondary" data-testid="approve-confirm" disabled={busy || duration === undefined || uses === undefined} onClick={approve}>{T.confirmApprove}</Button>
+            <Button variant="secondary" data-testid="approve-confirm" disabled={busy || !card.ready()} onClick={approve}>{T.confirmApprove}</Button>
           </div>
         </div>
       ) : (
@@ -218,10 +185,10 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
           {oneTime ? (
             <Button variant="secondary" data-testid="approval-approve-once" disabled={busy || exactIncomplete} aria-label={`${T.approveOnce} ${name}`} onClick={approveOnce}>{T.approveOnce}</Button>
           ) : (
-            <Button variant="secondary" data-testid="approval-approve" disabled={busy} aria-label={`${T.approve} ${name}`} onClick={() => setChoosing(true)}>{T.approve}</Button>
+            <Button variant="secondary" data-testid="approval-approve" disabled={busy} aria-label={`${T.approve} ${name}`} onClick={() => card.choose(true)}>{T.approve}</Button>
           )}
           {/* Deny is the default: it takes focus on the first card, and nothing is approved without an explicit choice. */}
-          <Button variant="primary" data-testid="approval-deny" autoFocus={first} disabled={busy} aria-label={`${T.deny} ${name}`} onClick={() => void send({ decision: "deny" })}>{T.deny}</Button>
+          <Button variant="primary" data-testid="approval-deny" autoFocus={first} disabled={busy} aria-label={`${T.deny} ${name}`} onClick={() => void card.deny(req)}>{T.deny}</Button>
         </div>
       )}
     </article>
@@ -230,24 +197,14 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
 
 function Principals() {
   const guard = useVaultGuard();
-  const [list, setList] = useState<readonly AgentPrincipal[]>([]);
-  const [grants, setGrants] = useState<readonly AgentGrant[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [{ list, grants, loaded, notice }, principals] = usePrincipals({ agents, guard, words: T });
   const [confirm, setConfirm] = useState<AgentPrincipal | undefined>();
   const [pairing, setPairing] = useState(false);
   const [paired, setPaired] = useState(false);
-  const [notice, setNotice] = useState("");
-
-  const load = useCallback(async () => {
-    const [next, all] = await Promise.all([guard(() => agents.principals(), setNotice), guard(() => agents.grants(), setNotice)]);
-    if (next) { setList(next); setLoaded(true); }
-    if (all) setGrants(all.grants);
-  }, [guard]);
-  useEffect(() => { void load(); }, [load]);
 
   const revoke = (p: AgentPrincipal) => {
-    setConfirm(undefined); setNotice(""); setPaired(false);
-    void guard(async () => { await agents.revoke(p.id); await load(); }, () => setNotice(T.failed));
+    setConfirm(undefined); setPaired(false);
+    void principals.revoke(p);
   };
 
   return (
@@ -257,7 +214,7 @@ function Principals() {
       {paired ? <Notice tone="ok" data-testid="pair-done">{T.paired}</Notice> : null}
       {pairing ? (
         <PairAgent
-          onPaired={() => { setPairing(false); setPaired(true); void load(); }}
+          onPaired={() => { setPairing(false); setPaired(true); void principals.load(); }}
           onCancel={() => setPairing(false)}
         />
       ) : (
@@ -316,18 +273,7 @@ const resultText = (r: AgentReceipt): { text: string; bad: boolean } => {
 
 function Activity() {
   const guard = useVaultGuard();
-  const [list, setList] = useState<readonly AgentReceipt[]>([]);
-  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
-  const [loaded, setLoaded] = useState(false);
-  const [notice, setNotice] = useState("");
-
-  useEffect(() => {
-    void guard(async () => {
-      const [receipts, principals] = await Promise.all([agents.receipts(undefined, 50), agents.principals()]);
-      setNames(new Map(principals.map((p) => [p.id, p.display_name])));
-      setList(receipts); setLoaded(true);
-    }, setNotice);
-  }, [guard]);
+  const [{ list, loaded, notice }, activity] = useActivity({ agents, guard });
 
   return (
     <>
@@ -343,7 +289,7 @@ function Activity() {
                 <span className="rp-faint w-40 flex-none text-sm">{stamp(r.at)}</span>
                 <div className="min-w-0 flex-1">
                   <div><span className="rp-mono">{r.action}</span> <span className="rp-muted">· {r.service}</span></div>
-                  <div className="rp-muted truncate text-sm">{names.get(r.principal_id) ?? r.principal_id} · <span className="rp-mono">{r.method} {r.target}{r.path}</span>{r.http_status ? ` · ${r.http_status}` : ""}</div>
+                  <div className="rp-muted truncate text-sm">{activity.nameOf(r.principal_id)} · <span className="rp-mono">{r.method} {r.target}{r.path}</span>{r.http_status ? ` · ${r.http_status}` : ""}</div>
                 </div>
                 <span className="rp-tag" data-tone={res.bad ? "bad" : undefined}>{res.text}</span>
               </div>

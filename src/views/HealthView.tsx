@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button, ConfirmDialog, EmptyState, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { healthCopy as T } from "../copy/health";
 import { pickFolder } from "../lib/files";
-import { MAX_DEV_FOLDERS, adviceParts, filterHealth, findingParts, type Advice, type DevFinding, type FindingKind, type HealthFilter, type HealthReport, type ItemSummary } from "@rightkit/vault-ui";
+import { MAX_DEV_FOLDERS, adviceParts, findingParts, healthRows, useHealthView, type Advice, type FindingKind, type HealthFilter, type ItemSummary } from "@rightkit/vault-ui";
 import { health } from "../lib/clients";
 import { useVaultGuard } from "../lib/session";
 
@@ -24,64 +24,21 @@ function findingText(finding: FindingKind): string {
  */
 export default function HealthView({ items }: { items: readonly ItemSummary[] }) {
   const guard = useVaultGuard();
-  const [report, setReport] = useState<HealthReport | undefined>();
+  // The report is read once when the view opens; later reads come only from Refresh.
+  const [{ report, busy, breaching, error, folders, findings, scanning, scanError, folderError }, view] = useHealthView({
+    health,
+    guard,
+    pickFolder: () => pickFolder(),
+    words: { failed: T.failed, scanFailed: T.devFailed, foldersFull: T.devFoldersNote(MAX_DEV_FOLDERS) },
+  });
   const [filter, setFilter] = useState<HealthFilter>("all");
-  const [busy, setBusy] = useState(false);
-  const [breaching, setBreaching] = useState(false);
   const [confirmBreach, setConfirmBreach] = useState(false);
-  const [error, setError] = useState("");
-
-  const [folders, setFolders] = useState<string[]>([]);
-  const [findings, setFindings] = useState<readonly DevFinding[] | undefined>();
   const [confirmScan, setConfirmScan] = useState(false);
-  const [scanning, setScanning] = useState(false);
-  const [scanError, setScanError] = useState("");
-  const [folderError, setFolderError] = useState("");
 
-  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const runBreachCheck = () => { setConfirmBreach(false); void view.breachCheck(); };
+  const runScan = () => { setConfirmScan(false); void view.scan(); };
 
-  const load = useCallback(async () => {
-    setBusy(true); setError("");
-    const next = await guard(() => health.report(), () => setError(T.failed));
-    setBusy(false);
-    if (next) setReport(next);
-  }, [guard]);
-
-  // Load once when the view opens. `load` changes identity on every App render (the guard depends on an inline
-  // `onLocked`), so depending on it would re-run the local analysis and wipe the opt-in breach-check result.
-  // Later loads come only from Refresh.
-  useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const runBreachCheck = async () => {
-    setConfirmBreach(false);
-    setBreaching(true); setError("");
-    const next = await guard(() => health.breachCheck(), setError);
-    setBreaching(false);
-    if (next) setReport(next);
-  };
-
-  const addFolder = async () => {
-    setFolderError("");
-    const picked = await guard(() => pickFolder(), setFolderError);
-    if (!picked) return;
-    if (folders.includes(picked)) return;
-    if (folders.length >= MAX_DEV_FOLDERS) { setFolderError(T.devFoldersNote(MAX_DEV_FOLDERS)); return; }
-    setFolders([...folders, picked]);
-    setFindings(undefined);
-  };
-
-  const runScan = async () => {
-    setConfirmScan(false);
-    setScanning(true); setScanError(""); setFindings(undefined);
-    const next = await guard(() => health.devFiles(folders), (m) => setScanError(m || T.devFailed));
-    setScanning(false);
-    if (next) setFindings(next.findings);
-  };
-
-  const rows = useMemo(() => (report ? filterHealth(report.items, filter) : []), [report, filter]);
+  const rows = useMemo(() => healthRows(report, items, filter), [report, items, filter]);
 
   const s = report?.summary;
 
@@ -94,7 +51,7 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
             <p className="rp-muted mt-1 mb-0 text-sm">{T.intro}</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="secondary" size="sm" data-testid="health-refresh" disabled={busy || breaching} onClick={() => void load()}>
+            <Button variant="secondary" size="sm" data-testid="health-refresh" disabled={busy || breaching} onClick={() => void view.load()}>
               {T.refresh}
             </Button>
             <Button variant="primary" size="sm" data-testid="health-breach-check" disabled={busy || breaching} onClick={() => setConfirmBreach(true)}>
@@ -140,8 +97,7 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
           <EmptyState title={T.allClear}>{T.allClearBody}</EmptyState>
         ) : (
           <div className="rp-panel divide-y" style={{ borderColor: "var(--rk-line)" }} data-testid="health-list">
-            {rows.map((h) => {
-              const item = byId.get(h.item_id);
+            {rows.map(({ health: h, item }) => {
               const advice = adviceText(h.advice);
               return (
                 <div key={h.item_id} className="rp-line flex flex-col gap-1.5 px-4 py-3" data-testid="health-row">
@@ -186,7 +142,7 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
               {folders.map((folder) => (
                 <li key={folder} className="flex items-center justify-between gap-2">
                   <span className="rp-mono min-w-0 truncate text-sm">{folder}</span>
-                  <Button variant="ghost" size="sm" data-testid="dev-folder-remove" aria-label={`${T.devRemove} ${folder}`} disabled={scanning} onClick={() => { setFolders(folders.filter((f) => f !== folder)); setFindings(undefined); }}>
+                  <Button variant="ghost" size="sm" data-testid="dev-folder-remove" aria-label={`${T.devRemove} ${folder}`} disabled={scanning} onClick={() => view.removeFolder(folder)}>
                     {T.devRemove}
                   </Button>
                 </li>
@@ -194,7 +150,7 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
             </ul>
             {folderError ? <Notice tone="bad" data-testid="dev-folder-error">{folderError}</Notice> : null}
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" data-testid="dev-folder-add" disabled={scanning || folders.length >= MAX_DEV_FOLDERS} onClick={() => void addFolder()}>
+              <Button variant="secondary" data-testid="dev-folder-add" disabled={scanning || folders.length >= MAX_DEV_FOLDERS} onClick={() => void view.addFolder()}>
                 {T.devAdd}
               </Button>
               <Button variant="primary" data-testid="dev-scan" disabled={scanning || folders.length === 0} onClick={() => setConfirmScan(true)}>
@@ -229,7 +185,7 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
           description={T.breachConfirmBody}
           confirmLabel={T.breachConfirmAction}
           cancelLabel={T.cancel}
-          onConfirm={() => void runBreachCheck()}
+          onConfirm={runBreachCheck}
           onCancel={() => setConfirmBreach(false)}
         />
       ) : null}
@@ -239,7 +195,7 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
           description={T.devConfirmBody}
           confirmLabel={T.devConfirmAction}
           cancelLabel={T.cancel}
-          onConfirm={() => void runScan()}
+          onConfirm={runScan}
           onCancel={() => setConfirmScan(false)}
         />
       ) : null}

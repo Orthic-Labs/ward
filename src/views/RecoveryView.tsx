@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Button, Checkbox, ConfirmDialog, DescriptionList, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { recoveryCopy } from "../copy/recovery";
-import { EngineError, recoveryAction, recoveryReady, type BackupWritten, type EmergencyKit, type IssuedCode, type RecoveryStatus, useTimedSecret } from "@rightkit/vault-ui";
+import { recoveryAction, recoveryReady, useAccessCode, useBackupExport, useEmergencyKit, type RecoveryRefusal, type RecoveryStatus } from "@rightkit/vault-ui";
 import { recovery } from "../lib/clients";
 import { pickSave } from "../lib/files";
 import { errorText, useVaultGuard } from "../lib/session";
@@ -14,13 +14,23 @@ const codeText = (status: RecoveryStatus): string => (T.codes as Record<string, 
 const stateText = (status: RecoveryStatus): string => (T.states as Record<string, string>)[status.state] ?? status.state;
 const reasonText = (reason: string): string => (T.reasons as Record<string, string>)[reason] ?? reason;
 
-/** The refusals of the recovery calls that have wording of their own. */
-function refusalText(e: unknown): string {
-  if (e instanceof EngineError && e.code === "offline") return T.offline;
-  if (e instanceof EngineError && e.code === "recovery_server_newer") return T.serverNewer;
-  if (e instanceof EngineError && e.code === "not_configured") return T.needServer;
-  return errorText(e) || T.failed;
-}
+/** The refusals of the recovery code calls that have wording of their own. */
+const CODE_WORDS = {
+  failed: T.failed,
+  refusal: (reason: RecoveryRefusal, error: unknown): string => {
+    if (reason === "offline") return T.offline;
+    if (reason === "server_newer") return T.serverNewer;
+    if (reason === "not_configured") return T.needServer;
+    return errorText(error);
+  },
+};
+
+const EXPORT_WORDS = {
+  failed: T.failed,
+  refusal: (reason: RecoveryRefusal, error: unknown): string => (reason === "exists" ? T.backupExists : errorText(error)),
+};
+
+const pickBackupTarget = () => pickSave({ title: T.backupSaveTitle, defaultPath: "rightpass-backup.rkbackup", filters: [{ name: T.backupFileType, extensions: ["rkbackup"] }] });
 
 /**
  * The recovery view: the access recovery code, the Emergency Kit, the encrypted backup and the automatic backups. A
@@ -44,37 +54,10 @@ export default function RecoveryView() {
 
 function Code() {
   const guard = useVaultGuard();
-  const [status, setStatus] = useState<RecoveryStatus | undefined>();
-  const [issued, setIssued] = useState<IssuedCode | undefined>();
+  const [{ status, issued, busy, notice }, code] = useAccessCode({ recovery, guard, words: CODE_WORDS });
   const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
 
-  const load = useCallback(async () => {
-    const next = await guard(() => recovery.status(), (m) => setNotice(m || T.failed));
-    if (next) setStatus(next);
-  }, [guard]);
-  useEffect(() => { void load(); }, [load]);
-
-  const issue = async (rotate: boolean) => {
-    setBusy(true); setNotice(""); setConfirm(false);
-    let refused = "";
-    const done = await guard(
-      async () => {
-        try {
-          return await (rotate ? recovery.rotate() : recovery.setup());
-        } catch (e) {
-          refused = refusalText(e);
-          throw e;
-        }
-      },
-      () => setNotice(refused || T.failed),
-    );
-    setBusy(false);
-    if (done) setIssued(done);
-    // A refused or lost call changes the status too (`unconfirmed`), so it is read again either way.
-    await load();
-  };
+  const issue = (rotate: boolean) => { setConfirm(false); void code.issue(rotate); };
 
   const rows = status ? [
     { label: T.generation, value: String(status.generation) },
@@ -90,7 +73,7 @@ function Code() {
           <p className="rp-muted m-0 text-sm">{T.shownBody}</p>
           <div className="rp-mono break-all text-lg" data-testid="recovery-code">{issued.code}</div>
           {issued.state_saved ? null : <Notice tone="warn" data-testid="recovery-not-saved">{T.notSaved}</Notice>}
-          <div><Button variant="primary" data-testid="recovery-written" onClick={() => setIssued(undefined)}>{T.shownDone}</Button></div>
+          <div><Button variant="primary" data-testid="recovery-written" onClick={code.written}>{T.shownDone}</Button></div>
         </section>
       </>
     );
@@ -113,7 +96,7 @@ function Code() {
             {ready ? null : <Notice tone="info" data-testid="recovery-need-server">{T.needServer}</Notice>}
             <div className="flex gap-2">
               {recoveryAction(status) === "setup" ? (
-                <Button variant="primary" data-testid="recovery-setup" disabled={busy || !ready} onClick={() => void issue(false)}>{busy ? T.working : T.setup}</Button>
+                <Button variant="primary" data-testid="recovery-setup" disabled={busy || !ready} onClick={() => issue(false)}>{busy ? T.working : T.setup}</Button>
               ) : (
                 <Button variant={status.state === "stale" ? "primary" : "secondary"} data-testid="recovery-rotate" disabled={busy || !ready} onClick={() => setConfirm(true)}>{busy ? T.working : T.rotate}</Button>
               )}
@@ -121,29 +104,14 @@ function Code() {
           </>
         ) : null}
       </section>
-      {confirm ? <ConfirmDialog title={T.rotateTitle} description={T.rotateBody} confirmLabel={T.confirm} cancelLabel={T.cancel} onConfirm={() => void issue(true)} onCancel={() => setConfirm(false)} /> : null}
+      {confirm ? <ConfirmDialog title={T.rotateTitle} description={T.rotateBody} confirmLabel={T.confirm} cancelLabel={T.cancel} onConfirm={() => issue(true)} onCancel={() => setConfirm(false)} /> : null}
     </>
   );
 }
 
 function Kit() {
   const guard = useVaultGuard();
-  const { value, secondsLeft, show, hide } = useTimedSecret();
-  const [kit, setKit] = useState<EmergencyKit | undefined>();
-  const [notice, setNotice] = useState("");
-  const revealed = value !== undefined;
-
-  useEffect(() => {
-    let live = true;
-    void guard(() => recovery.kit(false), setNotice).then((next) => { if (live && next) setKit(next); });
-    return () => { live = false; };
-  }, [guard]);
-
-  const toggle = () => {
-    setNotice("");
-    if (revealed) { hide(); return; }
-    void guard(() => show(async () => (await recovery.kit(true)).secret_key ?? ""), setNotice);
-  };
+  const { kit, notice, value, secondsLeft, revealed, toggle } = useEmergencyKit({ recovery, guard });
 
   return (
     <>
@@ -162,7 +130,7 @@ function Kit() {
                   <div className="rp-mono break-all" data-testid="kit-secret-key" data-state={revealed ? "revealed" : "hidden"}>{revealed ? value : T.kitHidden}</div>
                   {revealed ? <div className="rp-faint text-xs" data-testid="kit-timer">{T.kitHidesIn} {secondsLeft}{T.seconds}</div> : null}
                 </div>
-                <Button variant="ghost" size="sm" data-testid="kit-reveal" aria-pressed={revealed} onClick={toggle}>{revealed ? T.kitHide : T.kitReveal}</Button>
+                <Button variant="ghost" size="sm" data-testid="kit-reveal" aria-pressed={revealed} onClick={() => void toggle()}>{revealed ? T.kitHide : T.kitReveal}</Button>
               </div>
             ) : <Notice tone="info" data-testid="kit-missing">{T.kitMissing}</Notice>}
           </>
@@ -174,40 +142,8 @@ function Kit() {
 
 function Backup() {
   const guard = useVaultGuard();
-  const [path, setPath] = useState("");
-  // Set when the path came from the native save picker: the shell then has to accept the file the app writes there.
-  const [overwrite, setOverwrite] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [written, setWritten] = useState<BackupWritten | undefined>();
-
-  const browse = async () => {
-    setNotice("");
-    try {
-      const chosen = await pickSave({ title: T.backupSaveTitle, defaultPath: "rightpass-backup.rkbackup", filters: [{ name: T.backupFileType, extensions: ["rkbackup"] }] });
-      if (chosen) { setPath(chosen); }
-    } catch (e) {
-      setNotice(errorText(e) || T.failed);
-    }
-  };
-
-  const run = async () => {
-    setBusy(true); setNotice(""); setWritten(undefined);
-    let refused = "";
-    const done = await guard(
-      async () => {
-        try {
-          return await recovery.exportBackup(path.trim(), overwrite);
-        } catch (e) {
-          refused = e instanceof EngineError && e.code === "exists" ? T.backupExists : errorText(e);
-          throw e;
-        }
-      },
-      () => setNotice(refused || T.failed),
-    );
-    setBusy(false);
-    if (done) setWritten(done);
-  };
+  // `overwrite` is set for a path from the native save picker: the shell then has to accept the file the app writes there.
+  const [{ path, overwrite, busy, notice, written }, backup] = useBackupExport({ recovery, guard, pickPath: pickBackupTarget, words: EXPORT_WORDS });
 
   return (
     <>
@@ -219,13 +155,13 @@ function Backup() {
         <FormStack>
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-0 flex-1">
-              <Field label={T.backupPath} note={T.backupPathNote}>{(f) => (<Input {...f} data-testid="backup-path" className="rp-mono" autoComplete="off" spellCheck={false} value={path} onChange={(e) => { setPath(e.target.value); }} />)}</Field>
+              <Field label={T.backupPath} note={T.backupPathNote}>{(f) => (<Input {...f} data-testid="backup-path" className="rp-mono" autoComplete="off" spellCheck={false} value={path} onChange={(e) => backup.setPath(e.target.value)} />)}</Field>
             </div>
-            <Button variant="secondary" data-testid="backup-path-browse" disabled={busy} onClick={() => void browse()}>{T.backupBrowse}</Button>
+            <Button variant="secondary" data-testid="backup-path-browse" disabled={busy} onClick={() => void backup.browse()}>{T.backupBrowse}</Button>
           </div>
-          <Checkbox label={T.backupOverwrite} checked={overwrite} onChange={setOverwrite} />
+          <Checkbox label={T.backupOverwrite} checked={overwrite} onChange={backup.setOverwrite} />
         </FormStack>
-        <div><Button variant="primary" data-testid="backup-export" disabled={busy || path.trim() === ""} onClick={() => void run()}>{T.backupExport}</Button></div>
+        <div><Button variant="primary" data-testid="backup-export" disabled={busy || !backup.ready()} onClick={() => void backup.run()}>{T.backupExport}</Button></div>
       </section>
     </>
   );

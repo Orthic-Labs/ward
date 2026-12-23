@@ -1,6 +1,6 @@
 // Wording for the enrollment screens and the enrollment worker. Plain text, our own sentences only: the core's own messages
 // are never shown. The package supplies the codes; the sentences for them are ours.
-import { EnrollError, type EnrollCopy, type EnrollErrorCode } from "@rightkit/vault-web";
+import { describeEnrollError, type EnrollCopy, type EnrollErrorCode } from "@rightkit/vault-web";
 
 /** Wording the UI may show, one per error code. Never the core's own message: it is not ours to forward. */
 export const ENROLL_MESSAGES: Readonly<Record<EnrollErrorCode, string>> = {
@@ -40,18 +40,5 @@ export const ENROLL_COPY: EnrollCopy = {
   noVault: "This browser holds no vault.",
 };
 
-export const isEnrollCode = (code: string): code is EnrollErrorCode => Object.hasOwn(ENROLL_MESSAGES, code);
-
 /** Text for any error that reached the UI. Our own wording only. */
-export function enrollMessage(error: unknown): string {
-  // Thrown on this thread (the passkey ceremonies): its `message` is the bare code unless a sentence was given.
-  if (error instanceof EnrollError) return error.text ?? ENROLL_MESSAGES[error.code];
-  const code = (error as { code?: unknown } | null)?.code;
-  if (typeof code === "string" && isEnrollCode(code)) {
-    const text = (error as Error).message;
-    // Some worker errors carry a sentence written here for this exact case (an existing vault, a bad invitation).
-    return text && text.length <= 200 ? text : ENROLL_MESSAGES[code];
-  }
-  if (code === "unavailable" || code === "blocked") return STORAGE_MESSAGE;
-  return ENROLL_MESSAGES.internal;
-}
+export const enrollMessage = describeEnrollError(ENROLL_COPY);

@@ -17,40 +17,28 @@
 mod windows_main {
     use std::process::ExitCode;
 
+    use rightkit_passkeys::plugin::engine::Engine;
     use rightkit_passkeys::plugin::host::{PluginState, RegisterError};
-    use rightkit_passkeys::plugin::win::{
-        register, serve, show_notice, status, unregister, ServerOptions,
-    };
+    use rightkit_passkeys::plugin::win::{run_provider, Provider, ServerOptions};
     use rightpass_win_passkey::engine::{engine, METHODS};
     use rightpass_win_passkey::{CLSID_U128, DISPLAY_NAME, FRAMING, IDLE_EXIT};
 
-    const TITLE: &str = "RightPass passkey provider";
     const SETTINGS_PATH: &str = "Settings > Accounts > Passkeys > Advanced options";
-    const EXIT_FAILED: u8 = 1;
-    const EXIT_USAGE: u8 = 2;
-    const EXIT_UNSUPPORTED: u8 = 3;
 
-    fn failure(error: RegisterError) -> ExitCode {
-        let (text, code) = match error {
-            RegisterError::Unsupported => (
+    fn failure_text(error: RegisterError) -> String {
+        match error {
+            RegisterError::Unsupported => {
                 "This version of Windows does not offer the passkey plugin API. It needs Windows 11 24H2 or 25H2 with a recent update."
-                    .to_string(),
-                EXIT_UNSUPPORTED,
+                    .to_string()
+            }
+            RegisterError::Refused(hr) => format!(
+                "Windows refused the request (0x{:08X}). The command must be started from the installed RightPass package, not from a loose copy of the program.",
+                hr as u32
             ),
-            RegisterError::Refused(hr) => (
-                format!(
-                    "Windows refused the request (0x{:08X}). The command must be started from the installed RightPass package, not from a loose copy of the program.",
-                    hr as u32
-                ),
-                EXIT_FAILED,
-            ),
-            RegisterError::BadResult => (
-                "Windows answered in a way this program does not understand.".to_string(),
-                EXIT_FAILED,
-            ),
-        };
-        show_notice(TITLE, &text, true);
-        ExitCode::from(code)
+            RegisterError::BadResult => {
+                "Windows answered in a way this program does not understand.".to_string()
+            }
+        }
     }
 
     fn state_text(state: PluginState) -> String {
@@ -64,73 +52,29 @@ mod windows_main {
         }
     }
 
-    fn report_status() -> ExitCode {
-        match status(CLSID_U128) {
-            Ok(state) => {
-                show_notice(TITLE, &state_text(state), false);
-                ExitCode::SUCCESS
-            }
-            Err(error) => failure(error),
-        }
-    }
-
-    /// Runs the COM server to its idle exit.
-    fn activated() -> ExitCode {
-        let options = ServerOptions {
-            clsid: CLSID_U128,
-            idle_exit: IDLE_EXIT,
-            methods: METHODS,
-            framing: FRAMING,
+    pub fn run() -> ExitCode {
+        let provider = Provider {
+            server: ServerOptions {
+                clsid: CLSID_U128,
+                idle_exit: IDLE_EXIT,
+                methods: METHODS,
+                framing: FRAMING,
+            },
+            display_name: DISPLAY_NAME,
+            engine: &|| engine().map(|engine| Box::new(engine) as Box<dyn Engine>),
+            title: "RightPass passkey provider",
+            failed: &failure_text,
+            state: &state_text,
+            unregistered: "RightPass is no longer registered as a passkey provider.",
+            usage: "Usage: rightpass-passkey-provider [--register | --unregister | --status]",
         };
-        match engine() {
-            Ok(engine) => match serve(&options, Box::new(engine)) {
-                Ok(()) => ExitCode::SUCCESS,
-                Err(_) => ExitCode::from(EXIT_FAILED),
-            },
-            Err(_) => ExitCode::from(EXIT_FAILED),
-        }
-    }
-
-    pub fn run(args: &[String]) -> ExitCode {
-        match args.first().map(String::as_str) {
-            Some("-PluginActivated") => activated(),
-            // Started from the Start menu or the alias with no argument: registering is the only useful thing to do.
-            None | Some("--register") => match register(CLSID_U128, DISPLAY_NAME) {
-                Ok(_) => report_status(),
-                Err(error) => failure(error),
-            },
-            Some("--unregister") => match unregister(CLSID_U128) {
-                Ok(()) => {
-                    show_notice(
-                        TITLE,
-                        "RightPass is no longer registered as a passkey provider.",
-                        false,
-                    );
-                    ExitCode::SUCCESS
-                }
-                Err(error) => failure(error),
-            },
-            Some("--status") => report_status(),
-            Some(_) => {
-                show_notice(
-                    TITLE,
-                    "Usage: rightpass-passkey-provider [--register | --unregister | --status]",
-                    true,
-                );
-                ExitCode::from(EXIT_USAGE)
-            }
-        }
+        run_provider(&provider, std::env::args_os().skip(1))
     }
 }
 
 #[cfg(windows)]
 fn main() -> std::process::ExitCode {
-    // `args_os`: `args` panics on an argument that is not valid Unicode.
-    let args: Vec<String> = std::env::args_os()
-        .skip(1)
-        .map(|arg| arg.to_string_lossy().into_owned())
-        .collect();
-    windows_main::run(&args)
+    windows_main::run()
 }
 
 #[cfg(not(windows))]
