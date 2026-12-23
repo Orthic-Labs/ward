@@ -3,7 +3,6 @@
 // @rightkit/vault-ui; views import its helpers and types directly. The words this app shows for them are bound here.
 import { COPY } from "../copy";
 import { DETAIL } from "../copy/detail";
-import { LIST } from "../copy/list";
 import {
   createAgentClient,
   createBackupClient,
@@ -75,5 +74,5 @@ export const REFUSAL_WORDS = {
 /** The words shown for a refusal. A secret or the request is never shown. */
 export const explain = (e: unknown): string => explainRefusal(e, REFUSAL_WORDS, errorText);
 
-/** Plural names of the item kinds: the app's nav words, plus the names the engine returns that the kind list does not name. */
-export const KIND_NAMES: Readonly<Record<string, string | undefined>> = { ...COPY.nav, ...LIST.kinds };
+/** Plural names of the item kinds. */
+export const KIND_NAMES: Readonly<Record<string, string | undefined>> = COPY.nav;

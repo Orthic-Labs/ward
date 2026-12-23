@@ -7,7 +7,7 @@ import { messageOf, useSession } from "./session";
 const V = COPY.vault;
 const KIND_LABEL: Record<ItemKind, string> = {
   login: COPY.nav.login, passkey: COPY.nav.passkey, api_credential: COPY.nav.api_credential, ssh_key: COPY.nav.ssh_key,
-  card: COPY.nav.card, note: COPY.nav.note, identity: COPY.nav.identity, password: "Passwords", record: "Records",
+  card: COPY.nav.card, note: COPY.nav.note, identity: COPY.nav.identity, password: COPY.nav.password, record: COPY.nav.record,
 };
 
 /**

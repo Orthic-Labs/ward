@@ -1,12 +1,10 @@
 import { COPY } from "./copy";
+import { PRF_UNLOCK_WIRED } from "../enroll/config";
 import PrfPanel from "../enroll/PrfPanel";
 import SyncPanel from "./SyncPanel";
 import { useSession } from "./session";
 
-/**
- * Stub. Device enrollment, the signed roster and revocation are W3-07 and W3-01; until they land this page only says
- * what this browser is and that sync is off. It shows no key, no fingerprint and nothing it cannot back up.
- */
+/** What this browser is, its sync, and passkey unlock once a build has it. It shows no key and no fingerprint. */
 export default function DevicesPage() {
   const { account } = useSession();
   return (
@@ -18,7 +16,7 @@ export default function DevicesPage() {
         {account ? <div><div className="rp-muted rp-small">{COPY.web.accountId}</div><div className="rp-mono rp-break">{account}</div></div> : null}
       </div>
       <SyncPanel />
-      <PrfPanel />
+      {PRF_UNLOCK_WIRED ? <PrfPanel /> : null}
     </section>
   );
 }

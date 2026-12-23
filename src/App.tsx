@@ -16,6 +16,7 @@ import { shell, shellBridge } from "./lib/shell";
 import { updates } from "./lib/updates";
 import Setup from "./Setup";
 import { browsersCopy } from "./copy/browsers";
+import { securityCopy } from "./copy/recovery";
 import { COPY } from "./copy";
 import BrowsersPanel from "./views/BrowsersPanel";
 import SecuritySettings from "./views/SecuritySettings";
@@ -78,7 +79,7 @@ export default function App() {
   // The list views search again when this changes identity, so it changes only with the items or the destination.
   const shownItems = useMemo(() => itemsIn(items, active), [items, active]);
 
-  if (phase.kind === "loading") return <p className="p-4" data-testid="loading">Loading…</p>;
+  if (phase.kind === "loading") return <p className="p-4" data-testid="loading">{COPY.loading}</p>;
   if (phase.kind === "error") return <p className="p-4" role="alert" data-testid="startup-error">{errorText(phase.error)}</p>;
   if (phase.kind === "setup") return <Setup licensing={phase.licensing} onDone={finish} />;
 
@@ -86,7 +87,7 @@ export default function App() {
   const nav = navFor(collections, items, pending, syncStatus?.conflicts ?? 0);
   return (
     <AppShell
-      title={active === "settings" ? "Settings" : titleFor(nav, active)}
+      title={active === "settings" ? N.settings : titleFor(nav, active)}
       groups={nav}
       activeId={active}
       onNavigate={setActive}
@@ -145,7 +146,7 @@ export default function App() {
             sections={[
               {
                 id: "security",
-                label: COPY.security.sectionLabel,
+                label: securityCopy.sectionLabel,
                 order: 50,
                 keywords: ["biometric", "touch id", "windows hello", "password", "master password"],
                 render: () => <SecuritySettings status={status} onChanged={() => void refresh()} onLocked={locked} />,

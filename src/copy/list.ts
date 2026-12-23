@@ -1,10 +1,8 @@
 // Wording for the list plane: search, the trash, and the generator's passphrase, user name and kept values.
-// Plain words. The lead adds `LIST` to the copy in `src/copy.ts`.
+// Plain words.
 import type { GeneratedKind, SortKey } from "@rightkit/vault-ui";
 
 export const LIST = {
-  /** Names for the kinds the engine returns that the TypeScript item kind list does not name. */
-  kinds: { password: "Passwords", record: "Records" },
   list: {
     searchLabel: "Search this list",
     sortLabel: "Sort by",

@@ -55,7 +55,7 @@ export default function Workspace(p: WorkspaceProps) {
   let body: ReactNode;
   if (p.active === "settings") body = p.settings;
   else if (p.phase === "error") body = <p className="p-4" role="alert" data-testid="vault-error">{p.vaultError}</p>;
-  else if (p.phase === "loading" || !p.status) body = <p className="p-4">Loading…</p>;
+  else if (p.phase === "loading" || !p.status) body = <p className="p-4">{COPY.loading}</p>;
   else if (p.phase === "locked") body = <UnlockView status={p.status} onUnlocked={p.onRefresh} />;
   else if (agentsSection) body = <AgentsView section={agentsSection} />;
   else if (syncSection) body = <SyncView section={syncSection} />;
