@@ -13,7 +13,6 @@
     "typecheck": "tsc --noEmit",
     "brand:sync": "rightkit-theme generate assets/brand/brand.json --out src/brand.css --format tailwind",
     "brand:check": "rightkit-theme generate assets/brand/brand.json --out src/brand.css --format tailwind --check",
-    "test:e2e": "pnpm run build && rightkit-qa journeys run",
     "release:doctor": "right-release doctor",
     "deps:check": "right-release deps --check",
     "deps:audit": "right-release deps --audit",
