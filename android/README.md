@@ -47,7 +47,7 @@ physical-device and OEM tests."
 | `app/build.gradle.kts` | The app module, the pins, and the files RightKit's two release gates read (accessibility, placeholder allowlist). |
 | `app/src/main/AndroidManifest.xml` | The provider service (`BIND_CREDENTIAL_PROVIDER_SERVICE`), the Autofill service (`BIND_AUTOFILL_SERVICE`), five unexported activities, `INTERNET` and `USE_BIOMETRIC` only. |
 | `app/src/main/res/xml/provider.xml` | Provider capabilities: `androidx.credentials.TYPE_PUBLIC_KEY_CREDENTIAL`, `android.credentials.TYPE_PASSWORD_CREDENTIAL`. |
-| `app/src/main/res/xml/{backup_rules,data_extraction_rules}.xml` | Keeps the device-unlock blob and the Keystore-backed store out of backup and device transfer. |
+| `app/src/main/res/xml/{backup_rules,data_extraction_rules}.xml` | Keeps everything of the app out of backup and device transfer. |
 | `app/src/main/assets/privileged_browsers.json` | **Placeholder** (`{"apps": []}`) for the privileged-browser allowlist. Fetch before a release (below). |
 | `app/src/main/kotlin/.../provider/` | `RightPassCredentialProviderService`, `UnlockActivity`, `GetCredentialActivity`, `CreateCredentialActivity`: this app's text and classes over RightKit's `credentials` base classes. |
 | `app/src/main/kotlin/.../autofill/` | `RightPassAutofillService`, `AutofillAuthActivity`, `SaveLoginActivity`. |

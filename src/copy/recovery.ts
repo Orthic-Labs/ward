@@ -1,6 +1,5 @@
 // RightPass wording for recovery, backup, restore, travel, the owner's event log and account defaults. Plain words.
 // Components take their text from here. Where a refusal has no wording of its own, the engine's message is shown.
-// The lead can set `recovery: recoveryCopy` and `security: securityCopy` in src/copy.ts.
 
 /** A count of items in words: "1 item", "2 items". */
 const itemCount = (n: number): string => (n === 1 ? "1 item" : `${n} items`);

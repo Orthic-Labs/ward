@@ -5,10 +5,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const WEB = fileURLToPath(new URL("../../web/", import.meta.url));
@@ -79,8 +79,9 @@ test("the site check on a copy of the built site: it passes; a changed, unlisted
 });
 
 test("the web build on a copy of its settings: a policy value that would add a rule stops it", () => {
-  const folder = join(WEB, ".cache/refused-policy");
-  mkdirSync(folder, { recursive: true });
+  mkdirSync(join(WEB, ".cache"), { recursive: true });
+  const folder = mkdtempSync(join(WEB, ".cache/refused-policy-"));
+  after(() => rmSync(folder, { recursive: true, force: true }));
   copyFileSync(join(WEB, "package.json"), join(folder, "package.json"));
   const settings = readFileSync(join(WEB, "vite.config.ts"), "utf8");
   const changed = settings.replace(`"base-uri": "'none'"`, `"base-uri": "'none'; script-src *"`);

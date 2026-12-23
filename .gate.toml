@@ -37,14 +37,14 @@ build = [
 # The harness test starts no app; the journeys themselves are never run from gate.
 tests = ["go vet ./...", "go test -count=1 -run ^TestACondition ."]
 
-# The checks of the extension, the window's permissions and the legal contract, in Go. They start no app; the extension's
+# The checks of the extension, the window's permissions, the legal contract and the Apple identifiers, in Go. They start no app; the extension's
 # build runs on a copy in the temp folder.
 [workspace.qa-checks]
 dir = "qa-e2e/go"
 kind = "go"
 toolchain = "go1.27.5"
 systems = ["macos", "windows"]
-extra_reads = ["extension", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "src/generated", "legal"]
+extra_reads = ["apple", "extension", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "src/generated", "legal"]
 build = ["go vet ./checks"]
 tests = ["go test -count=1 -skip ^TestWeb ./checks"]
 
@@ -54,6 +54,6 @@ dir = "qa-e2e/go"
 kind = "go"
 toolchain = "go1.27.5"
 systems = ["macos", "windows"]
-extra_reads = ["web"]
+extra_reads = ["web", "src/copy.ts"]
 build = ["pnpm --dir ../../web install --frozen-lockfile", "pnpm --dir ../../web run build:release", "go vet ./checks"]
 tests = ["go test -count=1 -run ^TestWeb ./checks"]

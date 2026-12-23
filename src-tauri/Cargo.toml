@@ -20,7 +20,7 @@ rightkit-build-script = "=0.1.0"
 
 [dependencies]
 rightpass-protocol = { path = "../crates/protocol" }
-tauri = { version = "2", features = ["protocol-asset"] }
+tauri = "2"
 
 # Tauri plugin crates: exact, equal to their npm counterparts (@tauri-apps/plugin-*).
 tauri-plugin-dialog = "=2.8.4"

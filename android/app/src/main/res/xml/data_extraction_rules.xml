@@ -1,12 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- android:dataExtractionRules (API 31+): cloud backup and device-to-device transfer. -->
+<!-- android:dataExtractionRules (API 31+): cloud backup and device-to-device transfer. Nothing of this
+     app goes to either. From Android 12 a transfer ignores allowBackup="false" on some devices, so these rules name every domain
+     the app stores in (it uses no device-protected storage). -->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="file" path="vault/" />
-        <exclude domain="file" path="rightkit-credentials/" />
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="file" path="vault/" />
-        <exclude domain="file" path="rightkit-credentials/" />
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
     </device-transfer>
 </data-extraction-rules>

@@ -91,7 +91,7 @@ internal class MainActivity : AppCompatActivity(), UnlockHost<FragmentActivity> 
             enrolRootKey = { password, secret -> enrolRootKey(password, secret) },
             worker = worker,
         )
-        controller.start(libraryMatches = abiMatches())
+        controller.start(libraryMatches = RightPassEngine.abiMatches)
     }
 
     override fun onStop() {
@@ -103,9 +103,6 @@ internal class MainActivity : AppCompatActivity(), UnlockHost<FragmentActivity> 
         worker.shutdown()
         super.onDestroy()
     }
-
-    private fun abiMatches(): Boolean =
-        NativeCall.abiMatches(NativeVault.ABI_VERSION) { NativeVault.nativeAbiVersion() }
 
     /** The list answer for the root key [key], or null when the vault refused. The controller wipes the key. */
     private fun readAnswer(key: ByteArray): JSONObject? {

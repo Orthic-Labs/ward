@@ -7,7 +7,7 @@ export const COPY = {
   web: {
     enrollTitle: "Create your vault in this browser",
     enrollBody: "Your master password and a Secret Key are made here, in this browser. Neither is sent to a server.",
-    recoverHint: "Already have a vault? Pairing from a trusted device and recovery arrive with device enrollment.",
+    recoverHint: "Already have a vault? Reload this page, then pair with a trusted device or sign in to recover.",
     noVaultTitle: "No vault in this browser",
     sessionNote: "This is a temporary session. Locking clears keys and decrypted data from this tab.",
     unsupported: "This browser cannot run the vault. Use a current Chrome, Edge, Firefox or Safari, or the native app.",
@@ -16,7 +16,7 @@ export const COPY = {
     storageBlocked: "Browser storage is unavailable (private mode or blocked). RightPass cannot keep a vault here.",
     lockedIdle: "Locked after 5 minutes without activity.",
     sync: "Sync", syncNotConfigured: "Sync is not set up yet", syncOff: "Changes are kept in this browser only.",
-    devicesTitle: "Devices", devicesBody: "Enrolled devices, pairing and revocation will be managed here once device enrollment is available.",
+    devicesTitle: "Devices", devicesBody: "This browser and its sync. Add or remove a device in RightPass on your computer.",
     thisBrowser: "This browser", accountId: "Account",
     search: "Search titles, user names and websites", results: "Results", newItem: "New item", noSelection: "Select an item or create one.",
     showing: (n: number) => (n === 1 ? "1 item" : `${n} items`),

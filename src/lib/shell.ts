@@ -9,7 +9,7 @@ import { createShell } from "@rightkit/tauri-shell";
 export const shell = isTauri() ? createShell() : undefined;
 export const shellBridge: AppShellBridge | undefined = shell?.bridge();
 
-/** Tell the host the renderer is mounted: the shell reveals the main window (tauri.conf.json starts it hidden). No-op outside Tauri. */
+/** Tell the host the renderer listens, so it delivers the links that waited. The shell shows the window itself, earlier. No-op outside Tauri. */
 export async function shellReady(): Promise<void> {
   await shell?.ready();
 }

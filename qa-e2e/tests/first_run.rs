@@ -62,6 +62,11 @@ fn first_run_scenario(sc: &Scenario) -> Step<()> {
         return Err("the accepted agreement is shown again on relaunch".to_owned());
     }
     must("stop the app again", app.stop_checked())?;
+    if !gate_shown {
+        return Err(format!(
+            "BLOCKED: {RECEIPT} already recorded an acceptance, so the agreement was not shown and the first run was not exercised"
+        ));
+    }
     Ok(())
 }
 

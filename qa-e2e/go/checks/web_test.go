@@ -114,11 +114,15 @@ func TestWebTheSiteCheckRefusesChangedFilesAndForeignScript(t *testing.T) {
 // where the build finds its packages.
 func TestWebAPolicyValueThatWouldAddARuleStopsTheBuild(t *testing.T) {
 	web := repo(t, "web")
-	folder := filepath.Join(web, ".cache", "refused-policy")
-	must(t, "make the folder of the copy", os.MkdirAll(folder, 0o700))
-	if _, err := os.Stat(filepath.Join(folder, "dist")); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("%s already holds a site, so this check would prove nothing: %v", folder, err)
-	}
+	cache := filepath.Join(web, ".cache")
+	must(t, "make the build's cache folder", os.MkdirAll(cache, 0o700))
+	folder, err := os.MkdirTemp(cache, "refused-policy-")
+	must(t, "make the folder of the copy", err)
+	t.Cleanup(func() {
+		if err := os.RemoveAll(folder); err != nil {
+			t.Errorf("remove the copy: %v", err)
+		}
+	})
 	write(t, filepath.Join(folder, "package.json"), read(t, filepath.Join(web, "package.json")))
 	settings := filepath.Join(folder, "vite.config.ts")
 	write(t, settings, changed(t, read(t, filepath.Join(web, "vite.config.ts")),

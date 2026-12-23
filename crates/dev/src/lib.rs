@@ -55,7 +55,7 @@ fn tester(run: Option<&str>) -> Result<Identity, String> {
 
 /// Takes the tester identity, or ends the process: running on as the installed app would open the owner's vault.
 pub fn become_dev() {
-    let run = std::env::var_os(RUN_ENV)
+    let run = rightpass_env::value(RUN_ENV)
         .map(|value| {
             value
                 .into_string()
