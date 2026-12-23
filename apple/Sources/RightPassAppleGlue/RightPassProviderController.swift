@@ -3,11 +3,6 @@ import AuthenticationServices
 import Foundation
 import RightKitVaultProvider
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
 // The app's skin on the shared credential provider controller (RightKitVaultProvider `VaultProviderController`): the words
 // the person reads and the views they see. Every rule (verification, one request at a time, stale identities, error codes)
@@ -17,19 +12,19 @@ import AppKit
 open class RightPassProviderController: VaultProviderController {
     open override func showPhase(_ phase: VaultProviderPhase) {
         switch phase {
-        case .verifying: embed(MessageView(message: "Verifying…", close: nil))
-        case .creatingPasskey: embed(MessageView(message: "Creating passkey…", close: nil))
+        case .verifying: host(MessageView(message: "Verifying…", close: nil))
+        case .creatingPasskey: host(MessageView(message: "Creating passkey…", close: nil))
         }
     }
 
     open override func presentCandidates(_ candidates: [PasswordIdentityRecord],
                                          onSelect: @escaping (PasswordIdentityRecord) -> Void,
                                          onCancel: @escaping () -> Void) {
-        embed(CandidateListView(candidates: candidates, onSelect: onSelect, onCancel: onCancel))
+        host(CandidateListView(candidates: candidates, onSelect: onSelect, onCancel: onCancel))
     }
 
     open override func presentNeedsApp(_ reason: NeedsAppReason) {
-        embed(MessageView(
+        host(MessageView(
             message: Self.message(for: reason),
             close: { [weak self] in self?.cancel(.userCanceled) }
         ))
@@ -44,41 +39,8 @@ open class RightPassProviderController: VaultProviderController {
         }
     }
 
-    private var hosted: [AnyObject] = []
-
-    private func embed<Content: View>(_ content: Content) {
-        for old in hosted {
-            #if canImport(UIKit)
-            if let controller = old as? UIViewController {
-                controller.willMove(toParent: nil)
-                controller.view.removeFromSuperview()
-                controller.removeFromParent()
-            }
-            #elseif canImport(AppKit)
-            if let controller = old as? NSViewController {
-                controller.view.removeFromSuperview()
-                controller.removeFromParent()
-            }
-            #endif
-        }
-        hosted.removeAll()
-        #if canImport(UIKit)
-        let host = UIHostingController(rootView: content)
-        addChild(host)
-        host.view.frame = view.bounds
-        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(host.view)
-        host.didMove(toParent: self)
-        hosted.append(host)
-        #elseif canImport(AppKit)
-        preferredContentSize = NSSize(width: 360, height: 240)
-        let host = NSHostingController(rootView: content)
-        addChild(host)
-        host.view.frame = view.bounds
-        host.view.autoresizingMask = [.width, .height]
-        view.addSubview(host.view)
-        hosted.append(host)
-        #endif
+    private func host<Content: View>(_ content: Content) {
+        embed(content, macOSContentSize: CGSize(width: 360, height: 240))
     }
 }
 

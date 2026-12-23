@@ -1,154 +1,23 @@
 package com.orthiclabs.rightpass.android.provider
 
-import android.app.Activity
-import android.content.Intent
-import android.os.Bundle
 import androidx.annotation.RequiresApi
-import androidx.credentials.GetCredentialResponse
-import androidx.credentials.GetPublicKeyCredentialOption
-import androidx.credentials.PasswordCredential
-import androidx.credentials.PublicKeyCredential
-import androidx.credentials.exceptions.GetCredentialCancellationException
-import androidx.credentials.exceptions.GetCredentialUnknownException
-import androidx.credentials.provider.PendingIntentHandler
-import androidx.credentials.provider.ProviderGetCredentialRequest
-import com.orthiclabs.rightkit.android.provider.NativeCall
-import com.orthiclabs.rightkit.android.unlock.UnlockFailure
-import com.orthiclabs.rightpass.android.NativeVault
-import com.orthiclabs.rightpass.android.PrivilegedAllowlist
-import com.orthiclabs.rightpass.android.PromptActivity
+import androidx.fragment.app.FragmentActivity
+import com.orthiclabs.rightkit.android.credentials.ProviderGetActivity
+import com.orthiclabs.rightkit.android.provider.PrivilegedAllowlist
+import com.orthiclabs.rightkit.android.provider.VaultEngine
+import com.orthiclabs.rightkit.android.unlock.UnlockDevice
+import com.orthiclabs.rightpass.android.PRIVILEGED_BROWSERS_ASSET
 import com.orthiclabs.rightpass.android.R
+import com.orthiclabs.rightpass.android.RightPassEngine
+import com.orthiclabs.rightpass.android.deviceUnlock
 
-/**
- * The activity behind one entry the person chose: a passkey sign-in or a password.
- *
- * Order, and why:
- *  1. Collect what the OS verified about the caller (package, signing certificates, the privileged origin and the client
- *     data hash a privileged browser supplied) and, for a caller that is not a privileged browser, the relying party's
- *     assetlinks file. Refuse early, before the person is prompted, when the assetlinks file does not bind the caller.
- *  2. `BiometricPrompt` with the auth-per-use key. This is the verification that signs: it releases the root key for this
- *     one call and is passed to Rust as `PROOF_VERIFICATION`.
- *  3. One native call that decides the caller again (the passkey core runs the origin, relying-party and app-binding checks
- *     before it reads a key), signs, and returns the WebAuthn JSON. The root key is wiped when the call returns.
- *
- * API NAMES TO CONFIRM against androidx.credentials 1.5.0: `PendingIntentHandler.retrieveProviderGetCredentialRequest`,
- * `ProviderGetCredentialRequest.credentialOptions` and `.callingAppInfo`, `GetPublicKeyCredentialOption.requestJson` and
- * `.clientDataHash`, `PublicKeyCredential(String)`, `PasswordCredential(String, String)`, `GetCredentialResponse(Credential)`,
- * `PendingIntentHandler.setGetCredentialResponse`, `PendingIntentHandler.setGetCredentialException`.
- */
+/** The activity behind one entry the person chose. The flow is RightKit's [ProviderGetActivity]. */
 @RequiresApi(34)
-internal class GetCredentialActivity : PromptActivity() {
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val request = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent)
-        val kind = intent.getStringExtra(EXTRA_KIND)
-        val id = intent.getStringExtra(EXTRA_ID)
-        if (request == null || id.isNullOrEmpty()) {
-            finishWithUnknown()
-            return
-        }
-        val allowlist = PrivilegedAllowlist.load(this)
-        when (kind) {
-            KIND_PASSKEY -> startPasskey(request, id, allowlist)
-            KIND_PASSWORD -> startPassword(request, id, allowlist)
-            else -> finishWithUnknown()
-        }
-    }
-
-    private fun startPasskey(request: ProviderGetCredentialRequest, credentialId: String, allowlist: String) {
-        val appInfo = request.callingAppInfo
-        val option = request.credentialOptions.filterIsInstance<GetPublicKeyCredentialOption>().firstOrNull()
-        if (option == null) {
-            finishWithUnknown()
-            return
-        }
-        val requestJson = option.requestJson
-        background {
-            val callerJson = RightPassCaller.prepare(
-                appInfo, allowlist, NativeVault.PURPOSE_GET, requestJson, option.clientDataHash,
-            )
-            foreground {
-                if (callerJson == null) {
-                    finishWithUnknown()
-                    return@foreground
-                }
-                unlock(
-                    call = { key ->
-                        NativeCall.of(
-                            NativeVault.nativeGetAssertion(
-                                key, callerJson, requestJson, credentialId, NativeVault.PROOF_VERIFICATION,
-                            ),
-                        )
-                    },
-                    onAnswer = { answer ->
-                        val responseJson = answer.okText("response_json")
-                        if (responseJson == null) {
-                            finishWithUnknown()
-                        } else {
-                            deliver(GetCredentialResponse(PublicKeyCredential(responseJson)))
-                        }
-                    },
-                )
-            }
-        }
-    }
-
-    private fun startPassword(request: ProviderGetCredentialRequest, itemId: String, allowlist: String) {
-        val targetJson = RightPassCaller.of(request.callingAppInfo, allowlist).targetJson()
-        unlock(
-            call = { key -> NativeCall.of(NativeVault.nativeRevealLogin(key, itemId, targetJson)) },
-            onAnswer = { answer ->
-                val username = answer.okText("username")
-                val password = answer.okText("password")
-                if (username == null || password == null) {
-                    finishWithUnknown()
-                } else {
-                    deliver(GetCredentialResponse(PasswordCredential(username, password)))
-                }
-            },
-        )
-    }
-
-    private fun unlock(call: (ByteArray) -> NativeCall, onAnswer: (NativeCall) -> Unit) {
-        verified.run(
-            title = getString(R.string.prompt_title_sign_in),
-            subtitle = null,
-            negative = getString(R.string.prompt_negative),
-            call = call,
-            onResult = onAnswer,
-            onFailure = { failure ->
-                explain(failure)
-                if (failure == UnlockFailure.CANCELLED) finishWithCancel() else finishWithUnknown()
-            },
-        )
-    }
-
-    private fun deliver(response: GetCredentialResponse) {
-        val result = Intent()
-        PendingIntentHandler.setGetCredentialResponse(result, response)
-        setResult(Activity.RESULT_OK, result)
-        finish()
-    }
-
-    private fun finishWithCancel() {
-        val result = Intent()
-        PendingIntentHandler.setGetCredentialException(result, GetCredentialCancellationException())
-        setResult(Activity.RESULT_OK, result)
-        finish()
-    }
-
-    private fun finishWithUnknown() {
-        val result = Intent()
-        PendingIntentHandler.setGetCredentialException(result, GetCredentialUnknownException())
-        setResult(Activity.RESULT_OK, result)
-        finish()
-    }
-
-    companion object {
-        const val EXTRA_KIND = "com.orthiclabs.rightpass.extra.KIND"
-        const val EXTRA_ID = "com.orthiclabs.rightpass.extra.ID"
-        const val KIND_PASSKEY = "passkey"
-        const val KIND_PASSWORD = "password"
-    }
+internal class GetCredentialActivity : ProviderGetActivity() {
+    override val engine: VaultEngine get() = RightPassEngine
+    override fun createUnlockDevice(): UnlockDevice<FragmentActivity> = deviceUnlock(this)
+    override fun privilegedAllowlist(): String = PrivilegedAllowlist.load(this, PRIVILEGED_BROWSERS_ASSET)
+    override val promptNegative: String get() = getString(R.string.prompt_negative)
+    override val notSetUpMessage: String get() = getString(R.string.not_set_up)
+    override val signInPromptTitle: String get() = getString(R.string.prompt_title_sign_in)
 }

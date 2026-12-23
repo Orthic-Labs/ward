@@ -11,16 +11,13 @@ Every Apple API name below is listed with how sure I am of it; where I was not s
 
 | Path | What |
 | --- | --- |
-| `../crates/apple-ffi` | Rust static library: the minimal C ABI the iOS path links (workspace member `rightpass-apple-ffi`) |
-| `Sources/CRightPassApple` | The C header of that ABI (`rightpass_apple.h`), written by hand; SwiftPM C target |
-| `Sources/RightPassProviderCore` | This app's configuration values, the C ABI status table, and the vault copy's item models. The provider logic is in `RightKitVaultProvider` (RightKitSwift) |
-| `Sources/RightPassAppleGlue` | The C ABI wrapper (vault-copy reads and writes) and the app's SwiftUI views on the shared `VaultProviderController` (`RightPassProviderController`) |
+| `../crates/apple-ffi` | Rust static library the iOS path links (workspace member `rightpass-apple-ffi`): this app's vault layout over RightKit's `rightkit-vault-provider-ffi` |
+| `Sources/RightPassProviderCore` | This app's configuration values. The provider logic, status table and item models are in `RightKitVaultProvider` (RightKitSwift) |
+| `Sources/RightPassAppleGlue` | The app's vault-copy backend and SwiftUI views on the shared `VaultProviderController` (`RightPassProviderController`) |
 | `Extension/Shared` | The extension's principal class (one file, both platforms) |
 | `Extension/iOS`, `Extension/macOS` | `Info.plist` and entitlement templates for the extension targets |
 | `App/iOS`, `App/macOS` | Host app `Info.plist` (iOS declares iPhone and iPad) and entitlements |
 | `project.yml` | XcodeGen definition of the four Xcode targets (two apps, two extensions) |
-| `Tests/RightPassProviderCoreTests` | XCTest for the C ABI status table (synthetic data). The provider logic is tested in RightKitSwift's `RightKitVaultProviderTests` |
-
 ## Design
 
 ### Why two paths, and why the vault copy exists at all
@@ -53,7 +50,7 @@ tens of megabytes. So:
    `userInteractionRequired`: a fill needs a fresh biometric, which needs UI.)
 2. The backend verifies the person: iOS vault copy, the biometric read of the root key; macOS engine, `LocalAuthenticationVerifier`.
    Nothing is prompted when there is nothing to open (no vault copy, no key: "open RightPass").
-3. **Native verification in Rust** (`crates/apple-ffi/src/session.rs`):
+3. **Native verification in Rust** (RightKit's `rightkit-vault-provider`):
    * password: the item is a login, not in the reserved agent collection, its saved origins contain the requested service
      **exactly** (`rightkit-password-vault` `fills_on`: https only, no subdomain, suffix or registrable-domain match), and its
      user name equals the identity's. Otherwise nothing is released.
@@ -94,9 +91,9 @@ key, then **replaces** the whole `ASCredentialIdentityStore` content with the cu
    * build `-p rightpass-apple-ffi --release` for each target (`--target aarch64-apple-ios` for devices,
      `aarch64-apple-ios-sim` for the simulator, `*-apple-darwin` for the Mac extension). Output:
      `target/<triple>/release/librightpass_apple_ffi.a`.
-   * Combine into an XCFramework: `xcodebuild -create-xcframework -library <ios .a> -headers apple/Sources/CRightPassApple/include
-     -library <sim .a> -headers ... -output RightPassFFI.xcframework`, or add each `.a` per configuration with *Library Search
-     Paths* and `-lrightpass_apple_ffi` in *Other Linker Flags*.
+   * Combine into an XCFramework: `xcodebuild -create-xcframework -library <ios .a> -library <sim .a> -output
+     RightPassFFI.xcframework`, or add each `.a` per configuration with *Library Search Paths* and `-lrightpass_apple_ffi`
+     in *Other Linker Flags*. No `-headers`: the C header comes with RightKitSwift's `RightKitVaultProviderFFI` product.
    * The workspace's `Cargo.lock` must be refreshed first: `rightkit-passkeys 0.2.0` and `psl` are new to the lock for this crate.
 2. Swift package: edit the `RightKitSwift` dependency in `Package.swift` (placeholder path), then `swift build` / `swift test`
    on a Mac. The provider logic and its tests live in RightKitSwift (`RightKitVaultProvider`, `RightKitVaultProviderTests`),
@@ -122,38 +119,19 @@ key, then **replaces** the whole `ASCredentialIdentityStore` content with the cu
 | `NSFaceIDUsageDescription` | iOS extension and app Info.plist | Without it Face ID evaluation fails. |
 | Signed with one team | app, extension, engine, helper | The engine admits a caller only if it is signed by the RightPass owner identity (`crates/engine/src/owner.rs`, still unset). |
 
-## C ABI (`rightpass_apple.h`, ABI version 2)
+## C ABI
 
-All return a status `i32` (0 ok); on non-zero the output is empty. Rust allocates outputs; `rpa_buffer_free` zeroes and frees.
-
-| Function | Does |
-| --- | --- |
-| `rpa_abi_version()` | the ABI version; Swift refuses another |
-| `rpa_vault_open(path, root_key, len, &vault)` | open the sealed file from the App Group with the 32-byte root key |
-| `rpa_vault_close(vault)` | drop the keys |
-| `rpa_vault_identities(vault, &buf)` | JSON: password logins (record id, user, origins) and passkeys (rp id, credential id, user handle, `fillable`); no secret |
-| `rpa_password_fill(vault, record, service_url, expected_user, &buf)` | `{user, password}` only after the exact-origin and user check |
-| `rpa_passkey_assert(vault, &request, &buf)` | ES256 assertion through `rightkit-passkeys`; refuses unless `user_verified == 1` and the credential's counter is fixed at 0 |
-| `rpa_vault_fill_items(vault, &buf)` | JSON of the cards and addresses a chooser may offer; no card number, no security code |
-| `rpa_card_fill(vault, record, &buf)` | `{cardholder, number, expiry, cvc}`; reading the root key is the person's verification |
-| `rpa_address_fill(vault, record, address, &buf)` | one address's lines and parts; no secret |
-| `rpa_vault_enrol(path, password, secret_key, &root_key)` | enrolment: the 32-byte root key, once; seal it under the platform key |
-| `rpa_save_login(path, root_key, len, target, title, user, password, &buf)` | writes `{id}`; a new login only, never an overwrite; the host app calls it (`VaultWriter.saveLogin`) |
-| `rpa_passkey_create(path, root_key, len, caller, request, user_verified, &buf)` | writes `{response_json}`, the registration response; `user_verified` must be 1 (`VaultWriter.createPasskey`) |
-| `rpa_generate_password(options, &buf)` | `{password}` from the generator options; no vault (`VaultCopyFFI.generatePassword`) |
-| `rpa_buffer_free(&buf)` | zero and free |
+The calls, status codes and buffer and thread rules are in `rightkit_vault_provider_ffi.h`, the header of RightKit's
+`rightkit-vault-provider-ffi` crate (ABI version 3, `rkvp_*` names). The Swift side is `VaultCopyFFI` in RightKitSwift's
+`RightKitVaultProviderFFI` product. `crates/apple-ffi` states this app's `Layout` with `export_layout_abi!`, which defines
+`rkvp_vault_open`, `rkvp_save_login` and `rkvp_passkey_create` in this app's static library.
 
 Swift writes (host app only): RightKitVaultProvider's `VaultWriter` over `VaultCopyFFI`. A save or a create takes the root key after a
 fresh verification and holds no vault handle, so the thread is never one that the ABI would refuse. A save origin and a
 create origin must be a `PlatformVerifiedOrigin`, which the platform reported; the host app has no such source yet.
 
-Status codes (never renumbered): 1 invalid argument, 2 no file, 3 unlock failed, 4 locked, 5 bad vault, 6 no record,
-7 origin mismatch, 8 user mismatch, 9 no credential, 10 denied, 11 counter not persistable, 12 not verified, 99 internal.
-
-Unsafe code is in `crates/apple-ffi/src/ffi.rs` only. The crate has its own lint table (the workspace's, without
-`unsafe_code = "forbid"`, plus `undocumented_unsafe_blocks` and `missing_safety_doc`), every other module opens with
-`#![forbid(unsafe_code)]`, and no lint is waived. The ownership scanner may want an exception for
-the missing `[lints] workspace = true`.
+The hand-written unsafe code is in the RightKit crate. `crates/apple-ffi` keeps its own lint table (without
+`unsafe_code = "forbid"`) because `export_layout_abi!` expands to unsafe exported functions there.
 
 ## Apple APIs used, and how sure I am
 

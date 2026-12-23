@@ -16,13 +16,6 @@ internal object NativeVault {
     /** The ABI this Kotlin side was written against; [nativeAbiVersion] must answer exactly this. */
     const val ABI_VERSION = 2
 
-    /** `purpose` of [nativeRelyingParty]. */
-    const val PURPOSE_GET = 0
-    const val PURPOSE_CREATE = 1
-
-    /** The only `userProof` that signs or creates: the person was verified by BiometricPrompt for this operation. */
-    const val PROOF_VERIFICATION = 2
-
     @JvmStatic external fun nativeAbiVersion(): Int
 
     /** The root key for the Keystore to seal (the caller wipes it), or null. Password and Secret Key are Java Strings. */

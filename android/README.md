@@ -44,14 +44,14 @@ physical-device and OEM tests."
 | Path | What |
 | --- | --- |
 | `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties` | Gradle root. Includes `:app` and the `:rightkit-android` module from the pinned crate. |
-| `app/build.gradle.kts` | The app module, the pins, and the two gate tasks (accessibility, placeholder allowlist). |
+| `app/build.gradle.kts` | The app module, the pins, and the files RightKit's two release gates read (accessibility, placeholder allowlist). |
 | `app/src/main/AndroidManifest.xml` | The provider service (`BIND_CREDENTIAL_PROVIDER_SERVICE`), the Autofill service (`BIND_AUTOFILL_SERVICE`), five unexported activities, `INTERNET` and `USE_BIOMETRIC` only. |
 | `app/src/main/res/xml/provider.xml` | Provider capabilities: `androidx.credentials.TYPE_PUBLIC_KEY_CREDENTIAL`, `android.credentials.TYPE_PASSWORD_CREDENTIAL`. |
 | `app/src/main/res/xml/{backup_rules,data_extraction_rules}.xml` | Keeps the device-unlock blob and the Keystore-backed store out of backup and device transfer. |
 | `app/src/main/assets/privileged_browsers.json` | **Placeholder** (`{"apps": []}`) for the privileged-browser allowlist. Fetch before a release (below). |
-| `app/src/main/kotlin/.../provider/` | `RightPassCredentialProviderService`, `UnlockActivity`, `GetCredentialActivity`, `CreateCredentialActivity`, `RightPassCaller` (this app's facts and engine calls for the caller check). |
+| `app/src/main/kotlin/.../provider/` | `RightPassCredentialProviderService`, `UnlockActivity`, `GetCredentialActivity`, `CreateCredentialActivity`: this app's text and classes over RightKit's `credentials` base classes. |
 | `app/src/main/kotlin/.../autofill/` | `RightPassAutofillService`, `AutofillAuthActivity`, `SaveLoginActivity`. |
-| `app/src/main/kotlin/.../` | `RightPassApplication`, `MainActivity` (the launcher screen: views and strings), `RightPassDeviceUnlock` (key alias, blob location, associated data), `PrivilegedAllowlist`, `NativeVault` (the JNI object), `PromptActivity`. |
+| `app/src/main/kotlin/.../` | `RightPassApplication`, `MainActivity` (the launcher screen: views and strings), `RightPassDeviceUnlock` (key alias, blob location, associated data), `NativeVault` (the JNI object), `RightPassEngine` (the JNI calls as RightKit's `VaultEngine`). |
 | `../crates/android-ffi` | The Rust half. Library `rightpass_android_ffi`, a `cdylib` plus `rlib`. |
 
 ## Reuse of rightkit-android
@@ -67,7 +67,8 @@ The app also uses these Kotlin packages of the module (`com.orthiclabs.rightkit.
 
 | Package | Used for |
 | --- | --- |
-| `autofill` | `FormParser` and `PendingSave`, in the Autofill service and the save confirmation. |
+| `autofill` | The Autofill service, fill activity and save confirmation base classes. |
+| `credentials` | The Credential Manager service and activity base classes (`rightkit.credentials=true`). |
 | `items` | `ItemIndex`, `ListItem`, `RowKind`, for the searchable list. |
 | `provider` | `AssetLinks` and `CallerPreparation`, behind the Credential Manager activities. |
 | `unlock` | `DeviceUnlockKey` and `UnlockController`, for the biometric key and the launcher's lock state. |
@@ -92,7 +93,7 @@ the native side itself failed; none throws. Errors carry a code and a fixed deta
 | `nativeRevealLogin(rootKey, itemId, targetJson)` | yes | The one secret read: a login's username and password, after the target is decided again. |
 | `nativeSaveLogin(rootKey, targetJson, title, username, password)` | yes | Save a new login (never an overwrite). |
 
-`userProof` must be `2` (verification) for create and sign; anything else is refused before the vault file is opened. The root
+`userProof` must be `1` (verification; `PasskeyCeremony.PROOF_VERIFICATION` in RightKit) for create and sign; anything else is refused before the vault file is opened. The root
 key is copied into a zeroizing buffer in Rust and wiped when the call returns; Kotlin wipes its array. A revealed password
 crosses as a Java `String`, which cannot be wiped (a limit of JNI and of the Autofill framework).
 
@@ -128,7 +129,7 @@ Rules that a wrong implementation would still pass ordinary tests under (each ha
    (package plus signing certificate, read from `PackageManager`) is on the privileged-browser allowlist, and only for an
    `https` scheme. An empty allowlist trusts no browser, so a browser then fills nothing: the safe direction.
 6. A native-app login matches only an item that lists that package and certificate in its `app_bindings` field.
-7. Nothing is signed, created or revealed without `userProof = 2`, and a refused caller never causes the vault file to be read.
+7. Nothing is signed, created or revealed without `userProof = 1`, and a refused caller never causes the vault file to be read.
 
 `rightkit_password_vault::corpus_check()` runs inside the Rust test suite, so a registry bump that breaks the matcher fails here.
 

@@ -16,14 +16,13 @@ crate-type = ["cdylib", "rlib"]
 # The Android bridge (W2-05 reuses it instead of its own JNI context capture): `RightKit.init` captures the JavaVM, the
 # application Context and the app-private paths, and `handle()` hands the files directory to this crate. Its exported JNI
 # symbol is re-exported from `src/jni_boundary.rs` so the linker keeps it in this cdylib.
-rightkit-android = "=0.3.9"
+rightkit-android = { version = "=0.3.9", features = ["vault-jni"] }
 # The decisions both phone providers share: opening, fills, saves and passkeys.
 rightkit-vault-provider = "=0.1.0"
 # The exports of `src/jni_boundary.rs`. rightkit-android does not re-export it. DECISION for the integration owner: the
 # ownership fingerprint `android.cargo.jni` (advise) will flag this direct dependency; it is the app cdylib's own surface,
 # which rightkit-android's README says belongs here.
 jni = "0.22.4"
-serde_json = "1"
 zeroize = "1.9"
 
 # This crate cannot take `[lints] workspace = true`: the workspace table sets `unsafe_code = "forbid"`, and the JNI

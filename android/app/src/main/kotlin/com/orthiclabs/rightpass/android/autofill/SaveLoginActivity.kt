@@ -1,61 +1,33 @@
 package com.orthiclabs.rightpass.android.autofill
 
-import android.app.Activity
-import android.os.Bundle
 import androidx.appcompat.app.AlertDialog
-import com.orthiclabs.rightkit.android.autofill.PendingSave
-import com.orthiclabs.rightkit.android.autofill.PendingSaveSlot
-import com.orthiclabs.rightkit.android.provider.NativeCall
-import com.orthiclabs.rightpass.android.NativeVault
-import com.orthiclabs.rightpass.android.PromptActivity
+import androidx.fragment.app.FragmentActivity
+import com.orthiclabs.rightkit.android.autofill.ConfirmSaveLoginActivity
+import com.orthiclabs.rightkit.android.provider.VaultEngine
+import com.orthiclabs.rightkit.android.unlock.UnlockDevice
 import com.orthiclabs.rightpass.android.R
+import com.orthiclabs.rightpass.android.RightPassEngine
+import com.orthiclabs.rightpass.android.deviceUnlock
 
 /**
- * The confirmation behind an Autofill save request: shows where the login would be saved (the page host or the package
- * name, and the username, never the password), and on "Save" verifies the person with `BiometricPrompt` before one new
- * login item is written. Never an overwrite of an existing login; a duplicate is the person's to delete.
+ * The confirmation behind an Autofill save request. The flow is RightKit's [ConfirmSaveLoginActivity]; this is its dialog:
+ * where the login would be saved and the username, never the password.
  */
-internal class SaveLoginActivity : PromptActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val entry = PendingSave.take()
-        if (entry == null) {
-            finish()
-            return
-        }
-        val what = if (entry.username.isBlank()) entry.title else "${entry.title} (${entry.username})"
+internal class SaveLoginActivity : ConfirmSaveLoginActivity() {
+    override val engine: VaultEngine get() = RightPassEngine
+    override fun createUnlockDevice(): UnlockDevice<FragmentActivity> = deviceUnlock(this)
+    override val promptNegative: String get() = getString(R.string.prompt_negative)
+    override val notSetUpMessage: String get() = getString(R.string.not_set_up)
+    override val savePromptTitle: String get() = getString(R.string.prompt_title_save)
+    override val saveFailedMessage: String get() = getString(R.string.save_failed)
+
+    override fun confirm(label: String, onSave: () -> Unit, onDismiss: () -> Unit) {
         AlertDialog.Builder(this)
             .setTitle(R.string.save_title)
-            .setMessage(what)
-            .setPositiveButton(R.string.save_confirm) { _, _ -> verifyAndSave(entry) }
-            .setNegativeButton(R.string.save_cancel) { _, _ -> finish() }
-            .setOnCancelListener { finish() }
+            .setMessage(label)
+            .setPositiveButton(R.string.save_confirm) { _, _ -> onSave() }
+            .setNegativeButton(R.string.save_cancel) { _, _ -> onDismiss() }
+            .setOnCancelListener { onDismiss() }
             .show()
-    }
-
-    private fun verifyAndSave(entry: PendingSaveSlot.Entry) {
-        verified.run(
-            title = getString(R.string.prompt_title_save),
-            subtitle = entry.title,
-            negative = getString(R.string.prompt_negative),
-            call = { key ->
-                NativeCall.of(
-                    NativeVault.nativeSaveLogin(key, entry.targetJson, entry.title, entry.username, entry.password),
-                )
-            },
-            onResult = { answer ->
-                if (answer.ok) {
-                    setResult(Activity.RESULT_OK)
-                } else {
-                    tell(R.string.save_failed)
-                    setResult(Activity.RESULT_CANCELED)
-                }
-                finish()
-            },
-            onFailure = { failure ->
-                explain(failure)
-                finish()
-            },
-        )
     }
 }

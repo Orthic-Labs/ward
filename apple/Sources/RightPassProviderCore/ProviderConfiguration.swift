@@ -24,21 +24,3 @@ public extension ProviderConfiguration {
         #endif
     }
 }
-
-/// The C ABI's status codes (`rightpass_apple.h`) as provider errors. Pure, so the table is tested without the library.
-public enum VaultCopyStatus {
-    public static func providerError(_ code: Int32) -> ProviderError {
-        switch code {
-        case 2: return .needsApp(.notEnrolled)                 // RPA_NOT_FOUND: no vault file
-        case 3, 5: return .needsApp(.vaultKeyMismatch)         // RPA_UNLOCK_FAILED, RPA_VAULT_FORMAT
-        case 6, 9: return .recordNotFound                      // RPA_NO_RECORD, RPA_NO_CREDENTIAL
-        case 7: return .refused("the saved origins do not include this service")
-        case 8: return .refused("the user name differs from the identity's")
-        case 10: return .refused("the passkey core refused the request")
-        case 11: return .refused("this passkey is device-bound and cannot be signed from the vault copy")
-        case 12: return .refused("the person was not verified for this request")
-        case 1, 4: return .failed("the request was not valid")
-        default: return .failed("the vault library failed")
-        }
-    }
-}
