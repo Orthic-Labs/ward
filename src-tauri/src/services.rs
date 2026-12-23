@@ -53,8 +53,8 @@ pub const LICENSE: Option<LicenseRegistration> = None;
 /// The manifest `legal-snapshot` writes, compiled in. The renderer imports the same file.
 const LEGAL_MANIFEST_JSON: &str = include_str!("../../legal/legal-manifest.json");
 
-/// The manifest the receipt service compares a declaration with, read by RightKit. A test below checks that the
-/// generated contract names the same acceptance version and material digest.
+/// The manifest the receipt service compares a declaration with, read by RightKit. The release
+/// check compares it with the generated contract's acceptance version and material digest.
 pub fn legal_manifest() -> Result<LegalManifest, String> {
     LegalManifest::from_browser_manifest_json(LEGAL_MANIFEST_JSON).map_err(|e| e.to_string())
 }
@@ -132,20 +132,4 @@ pub fn host_services(data_root: &Path, license: LicenseClient) -> Result<HostSer
         .logs(trust())
         .build()
         .map_err(|e| e.to_string())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_generated_contract_names_the_bundled_manifest() -> Result<(), String> {
-        let contract: serde_json::Value =
-            serde_json::from_str(include_str!("../../src/generated/legal-contract.json"))
-                .map_err(|e| e.to_string())?;
-        let manifest = legal_manifest()?;
-        assert_eq!(contract["acceptanceVersion"], manifest.version());
-        assert_eq!(contract["materialSha256"], manifest.documents_hash());
-        Ok(())
-    }
 }
