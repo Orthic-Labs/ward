@@ -1,6 +1,6 @@
 # RightPass completion: swarm plan
 
-Written 2026-12-22 from app commit `67ce1be` and RightKit `origin/main` `4dd23794d`. Status: waiting for Adrian to set it as the goal. Nothing here has started.
+Written 2026-12-22 from app commit `67ce1be` and RightKit `origin/main` `4dd23794d`. Status: set as the goal on 2026-12-22; waves 0 to 4 are written, built and tested on the Mac and the Dell. What is left needs a person or a device: see `docs/HANDOFF.md`.
 
 The spec is the ratified register, `../2026-12-11-competitive/REGISTER.md` (RP-C01 to RP-C90), and decisions RP-D01 to RP-D14. This plan says who writes what and in which order. It changes no ruling, except that this chat now owns the packages the register gave to "Neon" and "Savant" (Adrian, 22 Dec).
 

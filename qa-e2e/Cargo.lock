@@ -2340,7 +2340,7 @@ dependencies = [
 
 [[package]]
 name = "rightpass-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rightkit-daemon",
  "rightkit-password-vault",
@@ -2369,7 +2369,7 @@ dependencies = [
 
 [[package]]
 name = "rightpass-engine"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rightkit-agent-tools",
  "rightkit-crash",
