@@ -185,8 +185,8 @@ func dataFile(t testing.TB, name string) (string, bool, error) {
 
 // J-003: on the installed app, the first run records the legal acceptance in the native receipt, keeps the setup progress
 // in the settings document, and is not shown again on relaunch. The window shows neither, so both are read from the app's
-// data root, which the snapshot covers and restores. Data that already holds an acceptance cannot exercise the first run,
-// so the journey ends BLOCKED there.
+// data root, which the snapshot covers and restores. Data that already holds an acceptance cannot exercise the first run:
+// the rest is checked, and the journey ends BLOCKED.
 func TestTheFirstRunAgreementIsRecordedAndNotShownAgain(t *testing.T) {
 	needsJourneys(t)
 	journey(t, "journey J-003", func(t *testing.T, sc *owner.Scenario) {
@@ -201,15 +201,14 @@ func TestTheFirstRunAgreementIsRecordedAndNotShownAgain(t *testing.T) {
 		must(t, "read the receipt before agreeing", err)
 		accepted := present && strings.Contains(before, "individual")
 		switch {
-		case !shown && accepted:
-			t.Fatalf("BLOCKED: the agreement was not shown because %s already records an acceptance, so the first run "+
-				"was not exercised", receiptFile)
-		case !shown:
+		case !shown && !accepted:
 			t.Fatal("the agreement was not shown, and no receipt records an acceptance")
-		case accepted:
+		case shown && accepted:
 			t.Fatal("a receipt with an eligibility basis exists before the user agreed")
 		}
-		accept(t, app)
+		if shown {
+			accept(t, app)
+		}
 		within(t, app, "reach the main view", owner.NewWaitSpec(owner.Css(platformText), owner.StatePresent))
 
 		receipt, present, err := dataFile(t, receiptFile)
@@ -242,5 +241,9 @@ func TestTheFirstRunAgreementIsRecordedAndNotShownAgain(t *testing.T) {
 			t.Fatal("the accepted agreement is shown again on relaunch")
 		}
 		stopAgain()
+		if !shown {
+			t.Fatalf("BLOCKED: %s already recorded an acceptance, so the agreement was not shown and the first run was not "+
+				"exercised; the receipt, the settings and the relaunch were checked", receiptFile)
+		}
 	})
 }

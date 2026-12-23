@@ -15,8 +15,8 @@
 // The window read cannot see what the page probe masks: the text and value of password fields, one-time-code fields and
 // anything under data-rk-secret. So it does not prove that a password field was emptied. The number masked is logged.
 //
-// The app log (the dev app's stdout and stderr, as right-ctl keeps them), the tester's data folder (the vault file, the
-// app's logs and its crash folder) and the session folder are searched for all four after the session closed; closing
+// The app log (the dev app's stdout and stderr, as right-ctl keeps them), the whole folder of the tester's run (the vault
+// file, the app's logs and its crash folder) and the session folder are searched for all four after the session closed; closing
 // removes none of them. The engine is started by the app, so the engine's stderr is searched only if the app's supervisor
 // sends it to one of these. Not covered here: export files, agent answers, the rp command line, the browser native messaging host,
 // the FFI boundary and the IPC boundary. Each needs its own surface.
@@ -152,7 +152,7 @@ func canaryJourney(t *testing.T, dev tester, before string) {
 	if saved.Size() == 0 {
 		t.Fatal("the saved vault is empty")
 	}
-	must(t, "the tester's data folder", canary.ScanSurface("tester data folder", dev.data, canaries))
+	must(t, "the tester's data folder", canary.ScanSurface("tester data folder", filepath.Dir(dev.data), canaries))
 	must(t, "the session folder", canary.ScanSurface("session folder", filepath.Dir(logPath), canaries))
 }
 

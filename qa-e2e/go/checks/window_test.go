@@ -3,6 +3,7 @@ package checks
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -44,10 +45,103 @@ func TestOnlyTheMainWindowMayReachTheVaultOrTheClipboard(t *testing.T) {
 type legalDocument struct {
 	ID        string `json:"id"`
 	Role      string `json:"role"`
+	Title     string `json:"title"`
 	Version   string `json:"version"`
 	SHA256    string `json:"sha256"`
+	Path      string `json:"path"`
+	PublicURL string `json:"publicUrl"`
 	Treatment string `json:"treatment"`
 	Material  bool   `json:"material"`
+}
+
+type legalManifest struct {
+	Schema            int             `json:"schema"`
+	Suite             string          `json:"suite"`
+	AppKey            string          `json:"appKey"`
+	ProductName       string          `json:"productName"`
+	Licensor          string          `json:"licensor"`
+	EffectiveDate     string          `json:"effectiveDate"`
+	AcceptanceVersion string          `json:"acceptanceVersion"`
+	Profile           *string         `json:"profile"`
+	Documents         []legalDocument `json:"documents"`
+	Appendices        []struct {
+		ID     string `json:"id"`
+		Title  string `json:"title"`
+		SHA256 string `json:"sha256"`
+		Path   string `json:"path"`
+	} `json:"appendices"`
+}
+
+var (
+	appKey    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,63}$`)
+	plainDate = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
+	fileHash  = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
+	drivePath = regexp.MustCompile(`^[a-zA-Z]:/`)
+	// How each document is put to the user. The four a user agrees to are material.
+	treatments = map[string]string{
+		"license": "agree", "eula": "agree", "acceptable_use": "agree", "product_schedule": "agree",
+		"privacy_notice": "acknowledge", "third_party_notices": "notice",
+	}
+)
+
+func blank(texts ...string) bool {
+	return slices.ContainsFunc(texts, func(text string) bool { return strings.TrimSpace(text) == "" })
+}
+
+func safePath(path string) bool {
+	path = strings.ReplaceAll(path, `\`, "/")
+	return !blank(path) && !strings.HasPrefix(path, "/") && !drivePath.MatchString(path) &&
+		!slices.Contains(strings.Split(path, "/"), "..") && !strings.Contains(path, "\x00")
+}
+
+// problem is why @rightkit/legal would refuse the manifest, or empty. RightPass sells licences, so all six documents are
+// required.
+func (m legalManifest) problem() string {
+	switch {
+	case m.Schema != 2:
+		return "the schema is not 2"
+	case m.Suite != "right-suite-desktop":
+		return "the suite is not right-suite-desktop"
+	case !appKey.MatchString(m.AppKey):
+		return "the app key is invalid"
+	case blank(m.ProductName, m.Licensor, m.AcceptanceVersion):
+		return "a name or the acceptance version is empty"
+	case !plainDate.MatchString(m.EffectiveDate):
+		return "the date is not YYYY-MM-DD"
+	case m.Profile != nil && *m.Profile != "proprietary":
+		return "the profile is not proprietary"
+	}
+	roles, ids := map[string]bool{}, map[string]bool{}
+	for _, d := range m.Documents {
+		treatment, known := treatments[d.Role]
+		address, err := url.Parse(d.PublicURL)
+		switch {
+		case !known || roles[d.Role]:
+			return "an unknown or repeated role: " + d.Role
+		case blank(d.ID, d.Title, d.Version) || ids[d.ID]:
+			return d.Role + ": an empty field or a repeated id"
+		case !fileHash.MatchString(d.SHA256):
+			return d.Role + ": the hash is not SHA-256"
+		case !safePath(d.Path):
+			return d.Role + ": the path is not a safe relative one"
+		case err != nil || address.Scheme != "https" || address.Host == "":
+			return d.Role + ": the public address is not HTTPS"
+		case d.Treatment != treatment || treatment == "agree" && !d.Material:
+			return d.Role + ": put to the user in the wrong way"
+		}
+		roles[d.Role], ids[d.ID] = true, true
+	}
+	if len(roles) != len(treatments) {
+		return "a required document is missing"
+	}
+	appendices := map[string]bool{}
+	for _, a := range m.Appendices {
+		if blank(a.ID, a.Title) || appendices[a.ID] || !fileHash.MatchString(a.SHA256) || !safePath(a.Path) {
+			return "an invalid appendix: " + a.ID
+		}
+		appendices[a.ID] = true
+	}
+	return ""
 }
 
 // The version and digest the window asks for must be those of the manifest the shell compiles in. If they differ, the
@@ -58,44 +152,19 @@ func TestTheGeneratedLegalContractIsTheBundledManifests(t *testing.T) {
 		AcceptanceVersion string `json:"acceptanceVersion"`
 		MaterialSHA256    string `json:"materialSha256"`
 	}](t, repo(t, "src/generated/legal-contract.json"))
-	manifest := parse[struct {
-		Schema            int             `json:"schema"`
-		AcceptanceVersion string          `json:"acceptanceVersion"`
-		Documents         []legalDocument `json:"documents"`
-	}](t, repo(t, "legal/legal-manifest.json"))
-	if manifest.Schema != 2 || manifest.AcceptanceVersion == "" {
-		t.Fatalf("not a manifest this digest is defined for: schema %d", manifest.Schema)
+	manifest := parse[legalManifest](t, repo(t, "legal/legal-manifest.json"))
+	if problem := manifest.problem(); problem != "" {
+		t.Fatalf("the manifest is not valid: %s", problem)
 	}
 
-	hash := regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
-	treatments := map[string]string{
-		"license": "agree", "eula": "agree", "acceptable_use": "agree", "product_schedule": "agree",
-		"privacy_notice": "acknowledge", "third_party_notices": "notice",
-	}
+	documents := slices.Clone(manifest.Documents)
+	slices.SortFunc(documents, func(a, b legalDocument) int { return strings.Compare(a.Role, b.Role) })
 	var lines []string
-	seen := map[string]bool{}
-	for _, d := range manifest.Documents {
-		treatment, known := treatments[d.Role]
-		if !known || seen[d.Role] || d.ID == "" || d.Version == "" || !hash.MatchString(d.SHA256) || d.Treatment != treatment {
-			t.Fatalf("the manifest's document %q is not valid", d.Role)
-		}
-		seen[d.Role] = true
-		if treatment == "agree" && !d.Material {
-			t.Fatalf("%s is an agreement but not material", d.Role)
-		}
+	for _, d := range documents {
 		if d.Material {
 			lines = append(lines, strings.Join([]string{d.Role, d.ID, d.Version, strings.ToLower(d.SHA256)}, "|"))
 		}
 	}
-	if len(seen) != len(treatments) {
-		t.Fatalf("the manifest holds %d of %d documents", len(seen), len(treatments))
-	}
-	// The role leads each line and is unique, so this is the order by role.
-	slices.SortFunc(lines, func(a, b string) int {
-		roleA, _, _ := strings.Cut(a, "|")
-		roleB, _, _ := strings.Cut(b, "|")
-		return strings.Compare(roleA, roleB)
-	})
 	digest := sha256.Sum256([]byte(strings.Join(lines, "\n")))
 	if got := hex.EncodeToString(digest[:]); contract.MaterialSHA256 != got {
 		t.Errorf("the contract's digest is %s, the manifest's %s", contract.MaterialSHA256, got)

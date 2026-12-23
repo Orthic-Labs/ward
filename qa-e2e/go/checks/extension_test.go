@@ -54,6 +54,16 @@ func TestTheExtensionPolicyRefusesUnsafeChanges(t *testing.T) {
 		write(t, manifest, before)
 	}
 	refusedBy("the restored copy", "")
+
+	// A space Go's own \s leaves out, and code on the line after an empty comment, hide nothing.
+	source := filepath.Join(e.root, "src", "popup.ts")
+	code := read(t, source)
+	for _, hidden := range []string{"\nfetch\u00a0(1);\n", "\nlet a = 1; //\nfetch(1);\n"} {
+		write(t, source, code+hidden)
+		refusedBy("a network call in the popup", remoteCodeRule)
+	}
+	write(t, source, code)
+	refusedBy("the restored copy", "")
 }
 
 // The real extension check, run as a person or a release runs it: the copy's build passes, and each unsafe change to the

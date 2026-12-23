@@ -32,6 +32,7 @@ const (
 	chromiumHost    = "native-host-manifests/com.rightpass.vault.json"
 	firefoxHost     = "native-host-manifests/com.rightpass.vault.firefox.json"
 	installerPath   = "__ABSOLUTE_PATH_TO_"
+	remoteCodeRule  = "sources: no remote code, no dynamic code, no HTML injection"
 	permissionsRule = "manifest: MV3, no incognito, exactly these permissions and no host permissions"
 )
 
@@ -39,8 +40,13 @@ const (
 var (
 	blockComment    = regexp.MustCompile(`(?s)/\*.*?\*/`)
 	lineComment     = regexp.MustCompile(`(^|[\n\r\x{2028}\x{2029}])[^\S\n\r]*//[^\n\r\x{2028}\x{2029}]*`)
-	trailingComment = regexp.MustCompile(`\s//\s[^\n\r\x{2028}\x{2029}]*`)
+	trailingComment = regexp.MustCompile(`\s//[^\S\n\r][^\n\r\x{2028}\x{2029}]*`)
 )
+
+// script compiles a pattern whose \s is every space a script may hold: Go's own leaves out the no-break space and others.
+func script(pattern string) *regexp.Regexp {
+	return regexp.MustCompile(strings.ReplaceAll(pattern, `\s`, `[\s\v\p{Z}\x{FEFF}]`))
+}
 
 func codeOnly(source string) string {
 	source = blockComment.ReplaceAllString(source, "")
@@ -116,7 +122,7 @@ func table(object map[string]any, key string) map[string]any {
 func bans(patterns map[string]string) func(e extension) error {
 	compiled := map[string]*regexp.Regexp{}
 	for what, pattern := range patterns {
-		compiled[what] = regexp.MustCompile(pattern)
+		compiled[what] = script(pattern)
 	}
 	return func(e extension) error {
 		var paths []string
@@ -144,7 +150,7 @@ func bans(patterns map[string]string) func(e extension) error {
 
 var (
 	remoteOrUnsafe = regexp.MustCompile(`unsafe-eval|unsafe-inline|wasm-unsafe-eval|https?:|\*`)
-	moduleSyntax   = regexp.MustCompile(`(^|[\n\r\x{2028}\x{2029}])\s*(import|export)\b`)
+	moduleSyntax   = script(`(^|[\n\r\x{2028}\x{2029}])\s*(import|export)\b`)
 	pageRule       = regexp.MustCompile(`pageRules\.(\w+)`)
 	touchesPage    = regexp.MustCompile(`onMessage|sendMessage|addEventListener|querySelector|elementFromPoint|document\.forms|\.value\b`)
 )
@@ -208,7 +214,7 @@ var extensionRules = []rule{
 			want("action.default_popup", table(m, "action")["default_popup"], "popup.html"),
 			absent(m, "options_ui", "chrome_url_overrides"))
 	}},
-	{"sources: no remote code, no dynamic code, no HTML injection", bans(map[string]string{
+	{remoteCodeRule, bans(map[string]string{
 		"eval":           `\beval\s*\(`,
 		"new Function":   `new\s+Function\b`,
 		"importScripts":  `\bimportScripts\b`,
