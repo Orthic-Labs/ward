@@ -146,6 +146,12 @@ func canaryJourney(t *testing.T, dev tester, before string) {
 	closed(t, s)
 
 	must(t, "the app log", canary.ScanSurface("app log", logPath, canaries))
+	// A scan of a folder without the vault would prove nothing.
+	saved, err := os.Stat(filepath.Join(dev.data, "vault", "vault.rkpv"))
+	must(t, "find the saved vault in the tester's data folder", err)
+	if saved.Size() == 0 {
+		t.Fatal("the saved vault is empty")
+	}
 	must(t, "the tester's data folder", canary.ScanSurface("tester data folder", dev.data, canaries))
 	must(t, "the session folder", canary.ScanSurface("session folder", filepath.Dir(logPath), canaries))
 }

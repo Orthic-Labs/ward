@@ -6,8 +6,9 @@
 // J-004, J-005, P46 and J-006 are about the dev entry, rightpass-dev, through `right-ctl qa` (rightkit qa/go/rightctl).
 // Each journey names a new data folder for it (RIGHTPASS_DEV_RUN), and before anything is typed its engine must report
 // the tester identity and that folder, apart from the owner's. Around the session a journey holds the run lock the owner
-// door takes and a snapshot of the owner's data, and afterwards it shows that no tester process is left and that the
-// owner's data did not change. They only look and act as a person would: DOM, accessibility, screenshot, pointer and
+// door takes, with the installed app closed, and afterwards it shows that no tester process is left and that the owner's
+// data did not change; it restores nothing there. The run folders are never deleted, and all tester vaults share one key
+// store entry, so an older one asks for its Secret Key: remove `rightpass-dev/run-*` by hand. They only look and act as a person would: DOM, accessibility, screenshot, pointer and
 // keys, no script and no private command.
 //
 // The test binary runs without a timeout (-test.timeout=0), or not at all: a killed binary closes no session and restores
@@ -232,11 +233,11 @@ func proveFolder(t testing.TB, exe, run string) string {
 	return data
 }
 
-// guard holds, around a tester session: the run lock, a snapshot of the owner's data, and after the session closed the
-// checks that no tester process is left and that the owner's data did not change. It is called before the session opens,
-// so its cleanups run after the close: the checks, then the restore, then the lock's release. The close itself fails on a
-// process the app started that is still running; the check by name here also sees the engine of an app that crashed
-// before the close, which the close cannot.
+// guard holds, around a tester session: the run lock, and after the session closed the checks that no tester process is
+// left and that the owner's data did not change. A tester session never writes that data, so nothing is restored: a
+// restore could only undo what the owner saved meanwhile. It is called before the session opens, so its cleanups run after
+// the close: the checks, then the lock's release. The close itself fails on a process the app started that is still
+// running; the check by name here also sees the engine of an app that crashed before the close, which the close cannot.
 func guard(t testing.TB, journey, exe string) {
 	t.Helper()
 	lock, err := owner.AcquireRunLock(filepath.Join(os.TempDir(), runLock), appID+":"+journey, owner.LockOptions{
@@ -254,13 +255,11 @@ func guard(t testing.TB, journey, exe string) {
 	config := qaConfig(t)
 	snapshot, err := config.RequireSnapshot()
 	must(t, "read [snapshot]", err)
-	armed, err := owner.ArmSnapshot(appID, snapshot, "")
-	must(t, "snapshot the owner's data", err)
-	t.Cleanup(func() {
-		if _, err := armed.Restore(); err != nil {
-			t.Errorf("restore the owner's data (marker %s is kept for the next run): %v", armed.MarkerPath(), err)
-		}
-	})
+	open, err := owner.RunningProcesses(snapshot.ProcessNames)
+	must(t, "list the installed app's processes", err)
+	if len(open) > 0 {
+		t.Fatalf("BLOCKED: the installed app is running (%s), so a change of its data would prove nothing", strings.Join(open, ", "))
+	}
 
 	before, err := config.ReadDataState()
 	must(t, "read the owner's data before the session", err)
@@ -281,7 +280,7 @@ func guard(t testing.TB, journey, exe string) {
 			return
 		}
 		if changed := before.Changed(after); len(changed) > 0 {
-			t.Errorf("the owner's data changed during the journey:\n%s", strings.Join(changed, "\n"))
+			t.Errorf("the owner's data changed during the journey, by it or by the installed app if it was opened meanwhile:\n%s", strings.Join(changed, "\n"))
 		}
 	})
 }
