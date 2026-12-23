@@ -65,9 +65,8 @@ No crate in the lock is licensed GPL, LGPL or AGPL on its own. The MPL-2.0 crate
   `rightkit-vault-ssh`, `rightkit-vault-connectors`, `rightkit-vault-cli`, `rightkit-vault-mcp`,
   `rightkit-vault-native-host`, `rightkit-vault-provider` and `rightkit-qa-host` (each `RK/<name>/Cargo.toml`).
   `rightkit-qa-driver` declares `publish = false` (`RK/rightkit-qa-driver/Cargo.toml:12`); it is not in section 7.
-* `APP/docs/READINESS.md` line 70 records "Open source under GPL-3.0", and line 79 says the RightKit vault crates carry
-  GPL-3.0. The manifests above show `MIT OR Apache-2.0`, so line 79 is out of date for those crates. The owner must
-  decide the record. This is the licence choice listed as open in `docs/plans/2026-12-22-completion/PLAN.md`.
+* Adrian's decision of 3 December 2026 was "Open source under GPL-3.0", with GPL-3.0 on the RightKit vault crates too. The
+  manifests above show `MIT OR Apache-2.0`. The owner must decide the record; `docs/HANDOFF.md` lists it as open.
 * `APP/legal/LICENSE.md` is the Right Suite Desktop License v1.0, a proprietary ownership notice. It is not GPL.
 * The app's own crates are `publish = false` (for example `APP/crates/engine/Cargo.toml:6`).
 

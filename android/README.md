@@ -5,7 +5,7 @@ Gradle, no emulator, no device. Every Android API name below is from the author'
 and each Kotlin file marks the names it is least sure of with `API NAME TO CONFIRM`. The test matrix at the end is the work
 this order still owes before it can be called done.
 
-Requirement (`docs/pack-v2/05_Implementation.md`, W2-05): "Credential Manager and Autofill service, verified calling app,
+Requirement: "Credential Manager and Autofill service, verified calling app,
 physical-device and OEM tests."
 
 ## What it is
@@ -213,11 +213,9 @@ bump it and re-read each `API NAME TO CONFIRM`. minSdk 28 is the floor of the ri
   for a site RightPass has nothing for. A non-secret identity index readable while locked (as iOS's identity store is) would
   remove that; it keeps site and user names in a file readable without a prompt. Not decided here.
 * **`app_bindings` item field** (`android:<package>:<64 hex>` per line, other platforms' lines ignored) is the convention this
-  code invented for "which apps may an item fill into". The item model (`02_Architecture.md` section E, `app_bindings` in
-  `core-types.rs.txt`) has no format for it yet. The desktop and Apple clients must read the same one.
-* **Vault convention copied.** `store.rs` copies the engine's passkey item layout (kind `passkey`, fields `rp_id` and
-  `credential_id`, secret `passkey_record`, the reserved agent collection name) from `crates/engine/src/passkey.rs` because it
-  is behind the engine binary. A shared home for it is wanted; until then a change in one is a change in the other.
+  code invented for "which apps may an item fill into". The item model (`docs/pack-v2/02_Architecture.md` section E) has no format for it. The desktop and Apple clients must read the same one.
+* **Vault convention.** The passkey item field names this provider reads are in `crates/android-ffi/src/layout.rs`. They must match
+  what `rightkit-vault-engine` (`src/passkey.rs`) writes.
 * **Concurrent writers.** One lock per process serialises the services and activities. If the main app's sync ever runs in a
   second Android process, two processes could write `vault.rkpv` at once; the vault crate has no cross-process lock.
 * **New passkeys are backup eligible** (BE=1, BS=0, counter 0), as the engine does. A device-bound mode is a product decision.

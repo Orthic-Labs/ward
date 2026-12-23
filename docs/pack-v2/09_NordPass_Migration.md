@@ -2,7 +2,7 @@
 
 The goal is to replace NordPass completely, so you are not left maintaining two password managers. The work is an import, a reconciliation you can trust, a second registration of every passkey, and the safe destruction of the plaintext export.
 
-This file is new in version 2 and is work order W3-10. It runs after milestone M2, under the real-secrets rule in `05_Implementation.md` section 5.
+Not started. It runs only after the independent cryptography review, because no real password may enter RightPass before then (`../HANDOFF.md`).
 
 ## 1. What NordPass will and will not give you
 

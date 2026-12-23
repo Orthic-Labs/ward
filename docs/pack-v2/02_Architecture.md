@@ -2,7 +2,7 @@
 
 The server is treated as hostile. It stores and orders ciphertext, and every key and every sharing decision is checked on a device the owner controls. One Rust core holds the cryptography, data model, matching, passkey authenticator, sync and policy, and every client embeds it.
 
-Everything in this file is a proposal for specialist review. No algorithm, composition or wire format is approved until work order G0-02 in `05_Implementation.md` closes.
+Everything in this file is a proposal for specialist review. No algorithm, composition or wire format is approved until the independent cryptography review (`../security-review/`) closes.
 
 ## A. Goals and non-goals
 
@@ -281,7 +281,7 @@ Also supported: payment cards, secure notes, identities, documents, licence keys
 
 - `allowed_uses` on a field says what may be done with it: fill, sign, inject into a request, reveal to the owner.
 - Extensions are versioned, and unknown fields are preserved on round trip.
-- `schemas/core-types.rs.txt` is a starter for these types.
+- The types are in the RightKit vault crates.
 
 ### E.2 Local store
 
@@ -366,7 +366,7 @@ One Worker fronts a Durable Object per account. It signs devices in, checks acce
 
 - No KV for counters, revocation or access control.
 - Every table and every mutation is keyed by vault, so a shared vault can later live in its own Durable Object without a wire-format change. Decision D8.
-- `schemas/directory-d1.sql` and `schemas/account-do.sql` are starter schemas.
+- The server schema is in `@rightkit/sync-worker`.
 
 ### G.1 Endpoints, versioned under `/v1`
 

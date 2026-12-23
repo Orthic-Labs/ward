@@ -28,7 +28,9 @@ use rightkit_qa::disposable::Disposable;
 use rightkit_qa::harness::Scenario;
 use rightpass_qa_e2e::*;
 
-use rightpass_qa_e2e::support::app::{launch_dev_app, UNLOCK_ERROR, UNLOCK_PASSWORD, UNLOCK_SUBMIT};
+use rightpass_qa_e2e::support::app::{
+    launch_dev_app, UNLOCK_ERROR, UNLOCK_PASSWORD, UNLOCK_SUBMIT,
+};
 use rightpass_qa_e2e::support::disposable::open_fresh;
 use rightpass_qa_e2e::support::window::VAULT;
 use rightpass_qa_e2e::support::CANARY_PREFIX;

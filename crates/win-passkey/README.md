@@ -36,10 +36,10 @@ browser or app -> Windows -> IPluginAuthenticator (this program, COM server)
 
 ### The engine endpoint
 
-The engine hosts a second local service, `rightpass-passkey` (`crates/engine/src/passkey.rs`), next to the vault
+The engine hosts a second local service, `rightpass-passkey` (`rightkit-vault-engine`, `src/passkey.rs`), next to the vault
 broker. It is not a label on the broker: the broker's method lists belong to the published vault crate, and the window
 list includes `reveal`. The endpoint serves four methods for the app label `rp-passkey` only, and admits a caller only if
-it is signed by the RightPass owner identity (`crates/engine/src/owner.rs`, still unset, so nothing is admitted yet) and
+it is signed by the RightPass owner identity (`crates/engine/src/owner.rs`: the macOS team and the Windows signer) and
 is the `rightpass-passkey-provider` executable installed beside the engine.
 
 | Method | Needs | Answer |
@@ -118,7 +118,7 @@ None of this can be checked here. In the order a first device test should look a
 * A request with more than one matching passkey is declined (`NTE_NOT_FOUND`), because the provider has no chooser yet.
 * Extensions (PRF, hmac-secret, credProtect) are not supported and not claimed. Attestation is `none`.
 * A new passkey reaches sync on the next pass, not at once; calls do not reset the vault's idle lock clock (both in
-  `crates/engine/src/passkey.rs`).
+  `rightkit-vault-engine`, `src/passkey.rs`).
 * Internationalised RP IDs are refused (the plugin and the engine accept plain ASCII host names only).
 
 ## Where the code is, and unsafe code

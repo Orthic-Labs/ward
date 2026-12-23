@@ -60,7 +60,7 @@ Run without a browser (`pnpm run test`):
 
 * `policy.test.ts`: static checks over the manifest and sources (permissions, CSP, isolated world, no persistence, no dynamic code, no network from the extension, the lockdown check ahead of every vault call, fill checked before and after the host, frame re-read before delivery).
 
-The engine side has its own unit tests in `crates/engine/src/browser.rs` (sessions, leases, epoch, lock).
+The engine side has its own unit tests in `rightkit-vault-engine` (`src/browser.rs`) (sessions, leases, epoch, lock).
 
 **Browser tests still needed** (a real Chromium and a real Firefox, with a test native host or a stub port; none has been run):
 

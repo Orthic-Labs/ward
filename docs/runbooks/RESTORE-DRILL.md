@@ -82,4 +82,4 @@ names are not visible there, record the drill as blocked; do not run it from the
 ## Not covered
 
 * Restores on a device with Touch ID or Windows Hello (the device record is separate; see `ROLLBACK.md`).
-* Restores from the sync server (the web recovery path is a later packet, P22 and P30).
+* Restores from the sync server (the web recovery path has its own steps).

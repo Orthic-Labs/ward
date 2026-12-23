@@ -168,7 +168,7 @@ High: written from memory of the documented signature, and (marked R) also used 
    `.biometryCurrentSet`, so nothing ships weaker by accident: either ask the RightKitCredentials owner for a
    `.biometryCurrentSet` requirement (then change one line in `RightKitRootKeyStore.swift`, RightKitSwift), or pass `minimumProtection:
    .userPresenceWithBiometricGate` deliberately.
-2. **macOS engine path needs engine changes I may not make here.** (a) `admit()` in `crates/engine/src/passkey.rs` accepts only
+2. **macOS engine path needs engine changes I may not make here.** (a) `admit()` in `rightkit-vault-engine` (`src/passkey.rs`) accepts only
    the owner-signed `rightpass-passkey-provider` executable beside the engine; the AutoFill extension is another executable, so
    today the engine refuses it. Either a bundled helper with that name relays for the extension (XPC), or `admit` learns an
    Apple team-id rule. (b) The service has no password method, and `vault.passkey.list` withholds the user handle, so a Mac
