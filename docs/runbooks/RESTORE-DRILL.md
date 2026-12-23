@@ -1,6 +1,8 @@
 # Restore drill
 
-Status: a drafted procedure. It has not been run. Nothing in this runbook has been tested against a built RightPass. Use
+Status: run in the tester window with 10,000 synthetic items, on the Mac (2026-12-22) and the Dell (2026-12-23): backup
+written, backup check read 10,000 items, wrong password refused, restore into an empty profile brought back 10,000. Not
+run with attachments, and the write check under "Results to report" was not made. Use
 synthetic data only and a disposable profile until `rightpass-dev` is qualified and the owner approves otherwise.
 Citations were checked against source on 2026-12-22 (second pass). `RK` is the RightKit tree (`crates/`, published from commit `707dee49b`), and
 `APP` is this repository; the RightKit tree was read with uncommitted changes, so pin a commit before running the drill.
@@ -81,4 +83,3 @@ names are not visible there, record the drill as blocked; do not run it from the
 
 * Restores on a device with Touch ID or Windows Hello (the device record is separate; see `ROLLBACK.md`).
 * Restores from the sync server (the web recovery path is a later packet, P22 and P30).
-* A restore on the Dell. This drill has not been run on either machine.

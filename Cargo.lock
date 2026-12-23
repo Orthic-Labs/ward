@@ -4546,7 +4546,7 @@ dependencies = [
 
 [[package]]
 name = "rightpass"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rightkit-app-settings",
  "rightkit-automation",
@@ -4596,7 +4596,7 @@ dependencies = [
 
 [[package]]
 name = "rightpass-browser-host"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rightkit-vault-native-host",
  "rightpass-protocol",
@@ -4604,7 +4604,7 @@ dependencies = [
 
 [[package]]
 name = "rightpass-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rightkit-daemon",
  "rightkit-password-vault",
@@ -4627,7 +4627,7 @@ dependencies = [
 
 [[package]]
 name = "rightpass-engine"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rightkit-agent-tools",
  "rightkit-crash",
@@ -4653,7 +4653,7 @@ version = "0.1.0"
 
 [[package]]
 name = "rightpass-mcp"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rightkit-daemon",
  "rightkit-vault-mcp",

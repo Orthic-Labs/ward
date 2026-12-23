@@ -21,7 +21,7 @@ use rightkit_device::{credentials::CredentialStore, DeviceService};
 use rightkit_job_queue::{EngineSupervisor, SupervisorConfig};
 use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
 use rightkit_tauri_shell::Shell;
-use rightpass_protocol::app_data_root;
+use rightpass_protocol::{app_data_root, identity};
 use serde_json::Value;
 use tauri::Manager;
 
@@ -177,7 +177,7 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
         ),
     );
     // The shell plugin goes first so single-instance arbitration runs before any other plugin works.
-    let shell = Shell::builder("rightpass")
+    let shell = Shell::builder(identity().name)
         .app_name("RightPass")
         .frameless(true)
         .state_dir(data_root.join("shell"))

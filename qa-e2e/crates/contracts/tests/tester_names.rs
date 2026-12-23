@@ -12,6 +12,8 @@ use rightpass_protocol::{
 fn the_tester_copy_shares_no_name_with_the_installed_app() {
     tester::become_dev();
     assert_ne!(identity().app.dir_name(), INSTALLED.app.dir_name());
+    // The window's single-instance lock: sharing it would make the installed app hand over to an open tester and quit.
+    assert_ne!(identity().name, INSTALLED.name);
     assert_eq!(vault_service(), "rightpass-dev-vault");
     assert_eq!(
         credential_namespace_of("vault"),

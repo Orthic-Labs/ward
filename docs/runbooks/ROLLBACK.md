@@ -1,7 +1,7 @@
 # Rollback
 
-Status: a drafted procedure, from source, on 2026-12-22. It has not been run. No app build rollback exists yet: the update
-rollback is packet P48 and is not built. Steps that need a person or a device are marked blocked until they are run.
+Status: drafted from source on 2026-12-22. Sections 1 and 6 were run on the Mac on 2026-12-23 with synthetic data; the
+rest has not been run. Steps that need a person or a device are marked blocked until they are run.
 Use synthetic data until `rightpass-dev` is qualified and the owner approves otherwise. Citations were checked against
 source in a second pass on 2026-12-22; `RK` is the RightKit tree (`crates/`, published from commit `707dee49b`), read with uncommitted changes.
 
@@ -17,8 +17,9 @@ owner approves.
 
 * This build writes `rightkit-password-vault/2` (`RK/rightkit-password-vault/src/vault.rs:63`). It still reads format 1
   and migrates it on open (`vault.rs:664`, `migrate`).
-* A build older than this one is not known to read format 2. The source reviewed does not state it. **Blocked until tested**:
-  open a copy of a format 2 vault with the older build on a scratch machine before any downgrade.
+* **Pass, 2026-12-23, Mac.** 0.1.1 to the 0.1.0 vault library and back, on one five-item vault with sync on: each build
+  opened it, showed all five items and saved an edit; the last build held every version. Both used the tester identity
+  (`rightkit-password-vault` 0.3.3 and 0.3.2). A build older than 0.1.0 is not tested.
 * Items sealed by an older build bind the revision counter and are re-sealed when next saved or exported
   (`RK/rightkit-password-vault/src/keys.rs:19-32`). A downgrade after such a save may not open them. Check before downgrading.
 
@@ -61,7 +62,9 @@ owner approves.
 
 ### 6. App build
 
-* No rollback of an installed build is implemented in the source reviewed. It is P48 ("update rollback"). **Blocked.**
+* **Pass, 2026-12-23, Mac.** `right-release install-app` replaced the signed 0.1.1 with the signed 0.1.0 and then 0.1.1
+  again; macOS accepted each. The updater itself never offers an older version. Windows: not run, there is no signed
+  0.1.0 for it.
 * The release contract for updates, signing and installers is in RightKit (`@rightkit/release`). Nothing here changes it.
 
 ## Steps
@@ -84,4 +87,4 @@ owner approves.
 
 * Signing-key compromise and user notification. No runbook for it exists in this repository. The owner must supply one.
 * Rollback on Windows, Android and the web vault: their code paths were not read in this pass.
-* Any rollback on the Dell or the Mac. Nothing here has been run on either machine.
+* Any rollback on the Dell.
