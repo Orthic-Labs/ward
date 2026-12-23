@@ -39,13 +39,14 @@
 //! `byte[]` from `nativeEnrol` is the Kotlin side's to seal and then wipe. A Java `String` (a password, a revealed password
 //! or a card number) cannot be wiped at all.
 
-use std::path::PathBuf;
-
 use jni::objects::{JByteArray, JClass, JObject, JString};
 use jni::sys::jint;
-use jni::{Env, EnvUnowned, Outcome};
-use rightkit_vault_provider::{ops, Failure};
-use serde_json::Value;
+use jni::EnvUnowned;
+use rightkit_android::proof::user_verified;
+use rightkit_android::vault_jni::{
+    answer, answer_bytes, answer_secret, key_of, string_of, vault_path,
+};
+use rightkit_vault_provider::ops;
 use zeroize::Zeroizing;
 
 use crate::layout::layout;
@@ -57,88 +58,6 @@ pub use rightkit_android::jni_entry::Java_com_orthiclabs_rightkit_android_RightK
 
 /// The ABI version `nativeAbiVersion` answers. The Kotlin side refuses to run against another value.
 const ABI_VERSION: jint = 2;
-
-fn bad_argument() -> Failure {
-    Failure::malformed("argument")
-}
-
-fn not_initialised() -> Failure {
-    Failure::new("not_initialised", "RightKit.init has not run")
-}
-
-/// The vault file under the app's files directory.
-fn vault_path() -> Result<PathBuf, Failure> {
-    let handle = rightkit_android::handle().map_err(|_| not_initialised())?;
-    let files_dir = PathBuf::from(handle.paths().files_dir.clone());
-    Ok(layout().vault_path(&files_dir))
-}
-
-fn string_of(env: &Env<'_>, value: &JString<'_>) -> Result<String, Failure> {
-    value.try_to_string(env).map_err(|_| bad_argument())
-}
-
-fn key_of(env: &Env<'_>, value: &JByteArray<'_>) -> Result<Zeroizing<Vec<u8>>, Failure> {
-    env.convert_byte_array(value)
-        .map(Zeroizing::new)
-        .map_err(|_| bad_argument())
-}
-
-/// Runs `work` in the native method's frame and returns its JSON as a Java string, or null when the native side failed.
-fn answer<'local>(
-    env: &mut EnvUnowned<'local>,
-    work: impl FnOnce(&mut Env<'local>) -> Result<Value, Failure>,
-) -> JObject<'local> {
-    let outcome = env
-        .with_env(|env| -> jni::errors::Result<JObject<'local>> {
-            let text = ops::envelope(work(&mut *env));
-            Ok(JObject::from(env.new_string(text)?))
-        })
-        .into_outcome();
-    match outcome {
-        Outcome::Ok(object) => object,
-        Outcome::Err(_) | Outcome::Panic(_) => JObject::null(),
-    }
-}
-
-/// Runs `work` in the native method's frame and returns its envelope as a Java string, built in a buffer that zeroes itself,
-/// so this crate keeps no copy of a secret. The copy `jni` makes to build the Java string, and that string, cannot be wiped; the Kotlin side must not keep it.
-fn answer_secret<'local>(
-    env: &mut EnvUnowned<'local>,
-    work: impl FnOnce(&mut Env<'local>) -> Result<Zeroizing<Vec<u8>>, Failure>,
-) -> JObject<'local> {
-    let outcome = env
-        .with_env(|env| -> jni::errors::Result<JObject<'local>> {
-            let reply = ops::envelope_secret(work(&mut *env));
-            match std::str::from_utf8(reply.as_slice()) {
-                Ok(text) => Ok(JObject::from(env.new_string(text)?)),
-                Err(_) => Ok(JObject::null()),
-            }
-        })
-        .into_outcome();
-    match outcome {
-        Outcome::Ok(object) => object,
-        Outcome::Err(_) | Outcome::Panic(_) => JObject::null(),
-    }
-}
-
-/// Runs `work` in the native method's frame and returns its bytes as a Java byte array, or null for any refusal.
-fn answer_bytes<'local>(
-    env: &mut EnvUnowned<'local>,
-    work: impl FnOnce(&mut Env<'local>) -> Result<Zeroizing<Vec<u8>>, Failure>,
-) -> JByteArray<'local> {
-    let outcome = env
-        .with_env(|env| -> jni::errors::Result<JByteArray<'local>> {
-            match work(&mut *env) {
-                Ok(bytes) => env.byte_array_from_slice(bytes.as_slice()),
-                Err(_) => Ok(JByteArray::null()),
-            }
-        })
-        .into_outcome();
-    match outcome {
-        Outcome::Ok(array) => array,
-        Outcome::Err(_) | Outcome::Panic(_) => JByteArray::null(),
-    }
-}
 
 /// `fun nativeAbiVersion(): Int`
 #[no_mangle]
@@ -213,7 +132,7 @@ pub extern "system" fn Java_com_orthiclabs_rightpass_android_NativeVault_nativeE
     answer_bytes(&mut env, |env| {
         let password = Zeroizing::new(string_of(env, &password)?);
         let secret = Zeroizing::new(string_of(env, &secret_key)?);
-        ops::enrol(&vault_path()?, &password, &secret)
+        ops::enrol(&vault_path(&layout())?, &password, &secret)
     })
 }
 
@@ -232,7 +151,7 @@ pub extern "system" fn Java_com_orthiclabs_rightpass_android_NativeVault_nativeL
         let key = key_of(env, &root_key)?;
         let caller = string_of(env, &caller_json)?;
         let request = string_of(env, &request_json)?;
-        ops::list_passkeys(&vault_path()?, &layout(), &key, &caller, &request)
+        ops::list_passkeys(&vault_path(&layout())?, &layout(), &key, &caller, &request)
     })
 }
 
@@ -255,12 +174,12 @@ pub extern "system" fn Java_com_orthiclabs_rightpass_android_NativeVault_nativeC
         let caller = string_of(env, &caller_json)?;
         let request = string_of(env, &request_json)?;
         ops::create_passkey(
-            &vault_path()?,
+            &vault_path(&layout())?,
             &layout(),
             &key,
             &caller,
             &request,
-            user_proof == 1,
+            user_verified(user_proof),
         )
     })
 }
@@ -287,13 +206,13 @@ pub extern "system" fn Java_com_orthiclabs_rightpass_android_NativeVault_nativeG
         let request = string_of(env, &request_json)?;
         let credential = string_of(env, &credential_id)?;
         ops::get_assertion(
-            &vault_path()?,
+            &vault_path(&layout())?,
             &layout(),
             &key,
             &caller,
             &request,
             &credential,
-            user_proof == 1,
+            user_verified(user_proof),
         )
     })
 }
@@ -311,7 +230,7 @@ pub extern "system" fn Java_com_orthiclabs_rightpass_android_NativeVault_nativeL
     answer(&mut env, |env| {
         let key = key_of(env, &root_key)?;
         let target = string_of(env, &target_json)?;
-        ops::list_logins(&vault_path()?, &layout(), &key, &target)
+        ops::list_logins(&vault_path(&layout())?, &layout(), &key, &target)
     })
 }
 
@@ -330,7 +249,7 @@ pub extern "system" fn Java_com_orthiclabs_rightpass_android_NativeVault_nativeR
         let key = key_of(env, &root_key)?;
         let item = string_of(env, &item_id)?;
         let target = string_of(env, &target_json)?;
-        ops::reveal_login(&vault_path()?, &layout(), &key, &item, &target)
+        ops::reveal_login(&vault_path(&layout())?, &layout(), &key, &item, &target)
     })
 }
 
@@ -353,7 +272,7 @@ pub extern "system" fn Java_com_orthiclabs_rightpass_android_NativeVault_nativeS
         let username = string_of(env, &username)?;
         let password = Zeroizing::new(string_of(env, &password)?);
         ops::save_login(
-            &vault_path()?,
+            &vault_path(&layout())?,
             &layout(),
             &key,
             &target,
@@ -373,7 +292,7 @@ pub extern "system" fn Java_com_orthiclabs_rightpass_android_NativeVault_nativeF
 ) -> JObject<'local> {
     answer(&mut env, |env| {
         let key = key_of(env, &root_key)?;
-        ops::fill_items(&vault_path()?, &layout(), &key)
+        ops::fill_items(&vault_path(&layout())?, &layout(), &key)
     })
 }
 
@@ -388,7 +307,7 @@ pub extern "system" fn Java_com_orthiclabs_rightpass_android_NativeVault_nativeC
     answer_secret(&mut env, |env| {
         let key = key_of(env, &root_key)?;
         let record = string_of(env, &record_id)?;
-        ops::card_fill(&vault_path()?, &layout(), &key, &record)
+        ops::card_fill(&vault_path(&layout())?, &layout(), &key, &record)
     })
 }
 
@@ -407,6 +326,6 @@ pub extern "system" fn Java_com_orthiclabs_rightpass_android_NativeVault_nativeA
         let key = key_of(env, &root_key)?;
         let record = string_of(env, &record_id)?;
         let address = string_of(env, &address_id)?;
-        ops::address_fill(&vault_path()?, &layout(), &key, &record, &address)
+        ops::address_fill(&vault_path(&layout())?, &layout(), &key, &record, &address)
     })
 }

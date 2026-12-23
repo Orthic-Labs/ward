@@ -1,143 +1,24 @@
 package com.orthiclabs.rightpass.android.provider
 
-import android.app.Activity
-import android.content.Intent
-import android.os.Bundle
 import androidx.annotation.RequiresApi
-import androidx.credentials.CreatePasswordRequest
-import androidx.credentials.CreatePasswordResponse
-import androidx.credentials.CreatePublicKeyCredentialRequest
-import androidx.credentials.CreatePublicKeyCredentialResponse
-import androidx.credentials.exceptions.CreateCredentialCancellationException
-import androidx.credentials.exceptions.CreateCredentialUnknownException
-import androidx.credentials.provider.CallingAppInfo
-import androidx.credentials.provider.PendingIntentHandler
-import com.orthiclabs.rightkit.android.autofill.AutofillRules
-import com.orthiclabs.rightkit.android.provider.NativeCall
-import com.orthiclabs.rightkit.android.unlock.UnlockFailure
-import com.orthiclabs.rightpass.android.NativeVault
-import com.orthiclabs.rightpass.android.PrivilegedAllowlist
-import com.orthiclabs.rightpass.android.PromptActivity
+import androidx.fragment.app.FragmentActivity
+import com.orthiclabs.rightkit.android.credentials.ProviderCreateActivity
+import com.orthiclabs.rightkit.android.provider.PrivilegedAllowlist
+import com.orthiclabs.rightkit.android.provider.VaultEngine
+import com.orthiclabs.rightkit.android.unlock.UnlockDevice
+import com.orthiclabs.rightpass.android.PRIVILEGED_BROWSERS_ASSET
 import com.orthiclabs.rightpass.android.R
+import com.orthiclabs.rightpass.android.RightPassEngine
+import com.orthiclabs.rightpass.android.deviceUnlock
 
-/**
- * The activity behind the "Save to RightPass" create entry: a new passkey or a new password.
- *
- * A passkey: the caller is collected and (for an app that is not a privileged browser) checked against the relying
- * party's assetlinks file before the person is prompted; `BiometricPrompt` verifies the person and releases the root key;
- * one native call decides the caller again, creates the credential, stores it in the vault, and only then returns the
- * registration JSON. A relying party is never given a credential the vault does not hold.
- *
- * A password: saved as a new login, bound to the page (a privileged browser's origin, resolved by the framework) or to the
- * calling app (package and signing certificate). Never an overwrite.
- *
- * API NAMES TO CONFIRM against androidx.credentials 1.5.0: `PendingIntentHandler.retrieveProviderCreateCredentialRequest`,
- * `ProviderCreateCredentialRequest.callingRequest` and `.callingAppInfo`, `CreatePublicKeyCredentialRequest.requestJson`
- * and `.clientDataHash`, `CreatePasswordRequest.id` and `.password`, `CreatePublicKeyCredentialResponse(String)`,
- * `CreatePasswordResponse()`, `PendingIntentHandler.setCreateCredentialResponse` and `.setCreateCredentialException`.
- */
+/** The activity behind the "Save to RightPass" create entry. The flow is RightKit's [ProviderCreateActivity]. */
 @RequiresApi(34)
-internal class CreateCredentialActivity : PromptActivity() {
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val request = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent)
-        if (request == null) {
-            finishWithUnknown()
-            return
-        }
-        val appInfo = request.callingAppInfo
-        val allowlist = PrivilegedAllowlist.load(this)
-        when (val calling = request.callingRequest) {
-            is CreatePublicKeyCredentialRequest ->
-                createPasskey(appInfo, allowlist, calling.requestJson, calling.clientDataHash)
-            is CreatePasswordRequest -> savePassword(appInfo, allowlist, calling.id, calling.password)
-            else -> finishWithUnknown()
-        }
-    }
-
-    private fun createPasskey(
-        appInfo: CallingAppInfo,
-        allowlist: String,
-        requestJson: String,
-        clientDataHash: ByteArray?,
-    ) {
-        background {
-            val callerJson = RightPassCaller.prepare(
-                appInfo, allowlist, NativeVault.PURPOSE_CREATE, requestJson, clientDataHash,
-            )
-            foreground {
-                if (callerJson == null) {
-                    finishWithUnknown()
-                    return@foreground
-                }
-                unlock(
-                    title = R.string.prompt_title_create,
-                    call = { key ->
-                        NativeCall.of(
-                            NativeVault.nativeCreatePasskey(
-                                key, callerJson, requestJson, NativeVault.PROOF_VERIFICATION,
-                            ),
-                        )
-                    },
-                    onAnswer = { answer ->
-                        val responseJson = answer.okText("response_json")
-                        if (responseJson == null) {
-                            finishWithUnknown()
-                        } else {
-                            deliver(CreatePublicKeyCredentialResponse(responseJson))
-                        }
-                    },
-                )
-            }
-        }
-    }
-
-    private fun savePassword(appInfo: CallingAppInfo, allowlist: String, username: String, password: String) {
-        val caller = RightPassCaller.of(appInfo, allowlist)
-        val targetJson = caller.targetJson()
-        val title = AutofillRules.loginTitle(caller.privilegedOrigin, caller.packageName)
-        unlock(
-            title = R.string.prompt_title_save,
-            call = { key -> NativeCall.of(NativeVault.nativeSaveLogin(key, targetJson, title, username, password)) },
-            onAnswer = { answer ->
-                if (answer.ok) deliver(CreatePasswordResponse()) else finishWithUnknown()
-            },
-        )
-    }
-
-    private fun unlock(title: Int, call: (ByteArray) -> NativeCall, onAnswer: (NativeCall) -> Unit) {
-        verified.run(
-            title = getString(title),
-            subtitle = null,
-            negative = getString(R.string.prompt_negative),
-            call = call,
-            onResult = onAnswer,
-            onFailure = { failure ->
-                explain(failure)
-                if (failure == UnlockFailure.CANCELLED) finishWithCancel() else finishWithUnknown()
-            },
-        )
-    }
-
-    private fun deliver(response: androidx.credentials.CreateCredentialResponse) {
-        val result = Intent()
-        PendingIntentHandler.setCreateCredentialResponse(result, response)
-        setResult(Activity.RESULT_OK, result)
-        finish()
-    }
-
-    private fun finishWithCancel() {
-        val result = Intent()
-        PendingIntentHandler.setCreateCredentialException(result, CreateCredentialCancellationException())
-        setResult(Activity.RESULT_OK, result)
-        finish()
-    }
-
-    private fun finishWithUnknown() {
-        val result = Intent()
-        PendingIntentHandler.setCreateCredentialException(result, CreateCredentialUnknownException())
-        setResult(Activity.RESULT_OK, result)
-        finish()
-    }
+internal class CreateCredentialActivity : ProviderCreateActivity() {
+    override val engine: VaultEngine get() = RightPassEngine
+    override fun createUnlockDevice(): UnlockDevice<FragmentActivity> = deviceUnlock(this)
+    override fun privilegedAllowlist(): String = PrivilegedAllowlist.load(this, PRIVILEGED_BROWSERS_ASSET)
+    override val promptNegative: String get() = getString(R.string.prompt_negative)
+    override val notSetUpMessage: String get() = getString(R.string.not_set_up)
+    override val createPasskeyPromptTitle: String get() = getString(R.string.prompt_title_create)
+    override val savePasswordPromptTitle: String get() = getString(R.string.prompt_title_save)
 }

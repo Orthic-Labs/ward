@@ -1,6 +1,7 @@
 import AuthenticationServices
 import Foundation
 import RightKitVaultProvider
+import RightKitVaultProviderFFI
 import RightPassAppleGlue
 import RightPassProviderCore
 
@@ -22,43 +23,14 @@ final class CredentialProviderViewController: RightPassProviderController {
     #endif
 
     override func makeEnvironment() -> ProviderEnvironment? {
-        guard let vaultURL = configuration.vaultFileURL(),
-              let rootKeys = try? RightKitRootKeyStore(configuration: configuration)
-        else { return nil }
-        let vaultCopy = VaultCopyBackend(library: VaultCopyFFI(), vaultURL: vaultURL, rootKeys: rootKeys,
-                                         reasons: .rightPass)
-
         #if os(macOS)
-        var backend: CredentialBackend = vaultCopy
-        if let engineLocation {
-            let engine = MacEngineConnection.makeAttachedEngine(
-                stateDirectory: engineLocation.stateDirectory,
-                engineExecutable: engineLocation.executable,
-                app: "rp-passkey",
-                engineName: "rightpass-engine"
-            )
-            let viaEngine = EnginePasskeyBackend(
-                configuration: EnginePasskeyConfiguration(
-                    signInReason: { "Sign in with a passkey for \($0)" },
-                    createReason: { "Create a passkey for \($0)" }
-                ),
-                transport: EngineClientTransport(client: engine),
-                verifier: LocalAuthenticationVerifier()
-            )
-            backend = FallbackBackend(primary: viaEngine, fallback: vaultCopy)
+        let engine = engineLocation.map {
+            VaultProviderEngine(stateDirectory: $0.stateDirectory, executable: $0.executable,
+                                app: "rp-passkey", engineName: "rightpass-engine")
         }
         #else
-        let backend: CredentialBackend = vaultCopy
+        let engine: VaultProviderEngine? = nil
         #endif
-
-        // The extension never reads the vault to list identities on its own; it only forgets a stale one. The host app owns
-        // the sync (README, "Identity-store sync").
-        let sync = IdentitySyncCoordinator(
-            source: VaultCopyIdentitySource(library: VaultCopyFFI(), vaultURL: vaultURL,
-                                            rootKey: { throw ProviderError.needsApp(.notEnrolled) }),
-            store: ASIdentityStoreClient(),
-            clearPolicy: configuration.identityClearPolicy
-        )
-        return ProviderEnvironment(backend: backend, identitySync: sync)
+        return ProviderEnvironment.vaultCopy(configuration: configuration, library: VaultCopyFFI(), reasons: .rightPass, engine: engine)
     }
 }

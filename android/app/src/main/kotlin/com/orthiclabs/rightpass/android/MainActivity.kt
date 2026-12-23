@@ -105,29 +105,17 @@ internal class MainActivity : AppCompatActivity(), UnlockHost<FragmentActivity> 
     }
 
     private fun abiMatches(): Boolean =
-        try {
-            NativeVault.nativeAbiVersion() == NativeVault.ABI_VERSION
-        } catch (e: UnsatisfiedLinkError) {
-            false
-        }
+        NativeCall.abiMatches(NativeVault.ABI_VERSION) { NativeVault.nativeAbiVersion() }
 
     /** The list answer for the root key [key], or null when the vault refused. The controller wipes the key. */
     private fun readAnswer(key: ByteArray): JSONObject? {
-        val answer = try {
-            NativeCall.of(NativeVault.nativeFillItems(key))
-        } catch (e: UnsatisfiedLinkError) {
-            NativeCall.of(null)
-        }
+        val answer = NativeCall.guarded { NativeVault.nativeFillItems(key) }
         return if (answer.ok) answer.json else null
     }
 
     /** The root key the vault gives for a password and Secret Key, or null when it refuses. The controller wipes it. */
     private fun enrolRootKey(password: String, secret: String): ByteArray? =
-        try {
-            NativeVault.nativeEnrol(password, secret)
-        } catch (e: UnsatisfiedLinkError) {
-            null
-        }
+        NativeCall.linked { NativeVault.nativeEnrol(password, secret) }
 
     /** Takes the typed password and Secret Key from the fields, and clears the fields at once. */
     private fun submitEnrol() {

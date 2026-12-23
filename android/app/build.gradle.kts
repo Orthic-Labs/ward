@@ -7,8 +7,6 @@
 // `androidx.credentials:credentials` carries the `androidx.credentials.provider` package used here; 1.5.0 is the line the
 // API names in the Kotlin sources were checked against (each source file marks the names it is least sure of).
 
-import groovy.json.JsonSlurper
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -81,32 +79,9 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
 }
 
-// Gate A6 (docs/pack-v2/08_Deterministic_Gates.md): the manifest declares no accessibility service for fill.
-val verifyNoAccessibilityService by tasks.registering {
-    val manifest = layout.projectDirectory.file("src/main/AndroidManifest.xml")
-    doLast {
-        // Comments declare nothing; the manifest explains there what it leaves out.
-        val text = manifest.asFile.readText().replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
-        check(!text.contains("BIND_ACCESSIBILITY_SERVICE") && !text.contains("android.accessibilityservice")) {
-            "The manifest declares an accessibility service; RightPass does not fill through accessibility (gate A6)."
-        }
-    }
-}
-
-// A release must not ship the placeholder allowlist: with no privileged browser listed, Chrome and Samsung Internet are
-// treated as ordinary apps and refused. Fetch the published list first (../README.md, "Privileged-browser allowlist").
-val verifyPrivilegedAllowlist by tasks.registering {
-    val allowlist = layout.projectDirectory.file("src/main/assets/privileged_browsers.json")
-    doLast {
-        val parsed = JsonSlurper().parseText(allowlist.asFile.readText()) as? Map<*, *>
-        val apps = parsed?.get("apps") as? List<*>
-        check(apps != null && apps.isNotEmpty()) {
-            "assets/privileged_browsers.json is still the placeholder (no apps). Fetch the published allowlist before a release build."
-        }
-    }
-}
-
-tasks.configureEach {
-    if (name == "preBuild") dependsOn(verifyNoAccessibilityService)
-    if (name == "preReleaseBuild") dependsOn(verifyPrivilegedAllowlist)
-}
+// The release gates are RightKit's: no accessibility service in the manifest (gate A6,
+// docs/pack-v2/08_Deterministic_Gates.md), and no release with the placeholder allowlist (../README.md,
+// "Privileged-browser allowlist").
+extra["rightkit.gates.manifest"] = file("src/main/AndroidManifest.xml")
+extra["rightkit.gates.allowlist"] = file("src/main/assets/privileged_browsers.json")
+apply(from = project(":rightkit-android").projectDir.resolve("release-gates.gradle.kts"))
