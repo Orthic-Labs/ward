@@ -62,7 +62,6 @@ rightpass/
     sync-worker/       TypeScript Worker, Durable Object, R2
     workload-broker/   optional dedicated process, agent-only keys
   protocol/            versioned schemas, canonical encoding, fixtures
-  schemas/             starter SQL, Rust types and MCP tools from this pack
   tests/               conformance, integration, adversarial, restore
   docs/                threat model, ADRs, licence ledger, runbooks
 ```
@@ -185,7 +184,7 @@ Each work order has one owner, an evidence artefact and an acceptance test. Sequ
 | W4-01 | Policy engine | W1-01 | Deterministic typed grants, default deny, expiry, budget and revocation, property tests |
 | W4-02 | CLI and local IPC | W1-04, W4-01 | Status, request, call and receipts, bounded non-interactive output, no arbitrary plaintext read |
 | W4-03 | Service connectors | W4-02 | A GitHub read and pull-request action and one business API read connector, with scope and request-forgery tests. Owner-defined custom actions with a fixed host, method and path template |
-| W4-04 | MCP and SDK | W4-02, W4-03 | Typed tools only, matching `schemas/mcp-tools.json`. CodeRight and Prana integration on synthetic secrets. No vault search, generic HTTP or process tool |
+| W4-04 | MCP and SDK | W4-02, W4-03 | Typed tools only, matching `rightkit-vault-mcp` `src/mcp-tools.json`. CodeRight and Prana integration on synthetic secrets. No vault search, generic HTTP or process tool |
 | W4-05 | Approval UI | W4-01, W4-02, W1-05 | Native request details, verification bound to hash and nonce, deny, cancel and timeout |
 | W4-06 | SSH signing agent | W4-01, W4-05 | Sign-only protocol, constrained key list, host and session policy tests |
 | W4-07 | Isolated browser login | W2-06, W4-05 | The agent cannot reach the raw credential, DOM or cookies at the protected boundary. Extension lockdown while an agent drives the browser. Fail closed without isolation |

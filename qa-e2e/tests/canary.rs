@@ -15,7 +15,7 @@
 //! folder (the vault file, the app's logs and its crash folder) and the run folder are searched for all four once the
 //! app has stopped. The app's stdout and stderr go to its log in the run folder, which is searched. The engine is started
 //! by the app, so the engine's stderr is searched only if the app's supervisor sends it to that log; this journey has no
-//! separate capture of it, and that is not verified here. Not covered here (open in the P45 report): export files, agent answers, the
+//! separate capture of it, and that is not verified here. Not covered here: export files, agent answers, the
 //! `rp` command line, the browser native messaging host, the FFI boundary and the IPC boundary. Each needs its own surface.
 //!
 //! The owner's pasteboard is read before the journey and put back as text afterwards. Non-text contents are not kept.

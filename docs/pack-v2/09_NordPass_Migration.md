@@ -2,7 +2,7 @@
 
 The goal is to replace NordPass completely, so you are not left maintaining two password managers. The work is an import, a reconciliation you can trust, a second registration of every passkey, and the safe destruction of the plaintext export.
 
-Not started. It runs only after the independent cryptography review, because no real password may enter RightPass before then (`../HANDOFF.md`).
+Not started. It runs only after the independent cryptography review, because no real password may enter RightPass before then (`../HANDOFF.md`, and `05_Implementation.md` section 5).
 
 ## 1. What NordPass will and will not give you
 
