@@ -36,9 +36,8 @@ pub fn declaration() -> Result<AppContract, String> {
 }
 
 fn tools() -> Vec<AppTool> {
-    let words = |items: Value, least: u32| json!({ "type": "array", "prefixItems": items, "minItems": least });
+    let one = |about: &str| json!({ "type": "array", "items": { "type": "string", "description": about }, "minItems": 1, "maxItems": 1 });
     let none = || json!({ "type": "array", "maxItems": 0 });
-    let text = |about: &str| json!({ "type": "string", "description": about });
     vec![
         AppTool::for_use(
             "doctor",
@@ -71,35 +70,42 @@ fn tools() -> Vec<AppTool> {
         AppTool::for_use(
             "rp list",
             "List non-secret item summaries (titles, usernames, origins, field names) from the unlocked vault.",
-            words(json!([{ "const": "--query" }, text("words to filter by")]), 0),
+            json!({
+                "type": "array",
+                "description": "nothing, or --query and the words to filter by",
+                "oneOf": [
+                    { "maxItems": 0 },
+                    { "prefixItems": [{ "const": "--query" }, { "type": "string" }], "minItems": 2, "maxItems": 2 },
+                ],
+            }),
             object(),
             ToolUse::Read,
         ),
         AppTool::for_use(
             "rp match",
             "Find non-secret vault items matching an exact https origin.",
-            words(json!([text("a URL or an https origin")]), 1),
+            one("a URL or an https origin"),
             object(),
             ToolUse::Read,
         ),
         AppTool::for_use(
             "rp generate",
             "Generate a fresh random password using the vault engine's CSPRNG.",
-            json!({ "type": "array", "description": "--length <n> and --no-symbols, each at most once" }),
+            json!({ "type": "array", "description": "--length <n> and --no-symbols, each at most once", "maxItems": 3 }),
             object(),
             ToolUse::Generate,
         ),
         AppTool::for_use(
             "rp read",
             "Print one field of an item, named by an rp:// reference, after the owner approves it in the window.",
-            words(json!([text("rp://collection/item/field")]), 1),
+            one("rp://collection/item/field"),
             plain(),
             ToolUse::Secret(AppEffect::Read),
         ),
         AppTool::for_use(
             "rp totp",
             "Print an item's current one-time code after the owner approves it in the window.",
-            words(json!([text("collection/item")]), 1),
+            one("collection/item"),
             plain(),
             ToolUse::Secret(AppEffect::Read),
         ),
@@ -113,7 +119,7 @@ fn tools() -> Vec<AppTool> {
         AppTool::for_use(
             "rp inject",
             "Fill a template's secret references after the owner approves them in the window.",
-            json!({ "type": "array", "description": "--in <template> [--out <file> [--force]]", "minItems": 2 }),
+            json!({ "type": "array", "description": "--in <template> [--out <file> [--force]]", "minItems": 2, "maxItems": 5 }),
             plain(),
             ToolUse::Secret(AppEffect::Write),
         ),
