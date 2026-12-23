@@ -30,7 +30,7 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
     password, confirm, secretKey, needKey, error, busy, deviceBusy, kit,
     creating, deviceOffered: canDeviceUnlock, mechanism, canSubmit,
     setPassword, setConfirm, setSecretKey, submit, unlockWithDevice, acknowledgeKit,
-  } = useUnlock({ vault, status, onUnlocked });
+  } = useUnlock({ vault, status, keepTypedOnFailure: true, onUnlocked });
   const [joining, setJoining] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const deviceUnlock = status.device_unlock;

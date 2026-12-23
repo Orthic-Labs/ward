@@ -50,6 +50,8 @@ fn engine(program: PathBuf) -> Result<(EngineSpec, EnginePolicy), String> {
     let policy = EnginePolicy::default()
         .allow_methods(window_methods())
         .restart_policy(restart)
+        // The window opens before the engine is ready: its first call waits as long as the engine may take to start.
+        .supervisor_config(|config| config.with_ready_wait(Duration::from_secs(30)))
         .shutdown_drain(Duration::ZERO);
     Ok((spec, policy))
 }
