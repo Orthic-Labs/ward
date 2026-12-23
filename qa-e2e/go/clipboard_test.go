@@ -157,6 +157,7 @@ func canaryJourney(t *testing.T, dev tester, before string) {
 }
 
 func TestATypedSecretNeverReachesTheWindowTheAccessibilityTreeTheClipboardTheLogOrTheData(t *testing.T) {
+	needsJourneys(t)
 	// The safety check comes first: nothing is typed, saved or written before the folder is proved.
 	dev := startTester(t, "J-004")
 	// The owner's text is read before anything writes the pasteboard, and is put back whatever the outcome. A cleanup, so
@@ -188,6 +189,7 @@ func refused(what, reason string, err error) error {
 // not take. Only doctor and version run, which open no user data; no app is launched and no vault is opened, whatever the
 // answers are.
 func TestAWritingJourneyRefusesTheInstalledAppAndAFolderTheTesterDoesNotServe(t *testing.T) {
+	needsJourneys(t)
 	holdRunLock(t, "J-006")
 	config := qaConfig(t)
 	installed, err := owner.InstalledBinary(config)

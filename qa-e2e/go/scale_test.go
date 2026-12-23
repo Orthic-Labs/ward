@@ -80,6 +80,7 @@ func importSet(t testing.TB, s *rightctl.Session, csv string) (time.Duration, er
 // Creates the vault in the window, imports the synthetic set through the Import and export screen, then searches,
 // reaches the one result from the keyboard, names every control, and prints the measurements.
 func TestTenThousandItemsImportSearchAndStayKeyboardReachableWithNamedControls(t *testing.T) {
+	needsJourneys(t)
 	dev := startTester(t, "P46")
 	s := dev.open(t, "P46")
 	passGate(t, s)
@@ -157,6 +158,7 @@ func typeInFocus(t testing.TB, s *rightctl.Session, what, text string) {
 // controls and every control is named. The unlock button is disabled, and so out of Tab's reach, until a password is
 // typed; the one typed there is made at run time, is not the vault's and is never submitted. Neither is printed.
 func TestTheUnlockFormIsReachableByKeyboardAndEveryControlIsNamed(t *testing.T) {
+	needsJourneys(t)
 	dev := startTester(t, "J-005")
 	s := dev.open(t, "J-005")
 	passGate(t, s)

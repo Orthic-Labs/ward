@@ -14,6 +14,9 @@
 // The test binary runs without a timeout (-test.timeout=0), or not at all: a killed binary closes no session and restores
 // nothing, the clipboard included, and `go test` kills after ten minutes by default.
 //
+// No journey starts by itself: without RIGHTPASS_QA_JOURNEYS=1 each one is reported as skipped, and only the harness test
+// runs.
+//
 // The test operator sets RIGHTPASS_QA_DEV_UI_BINARY (rightpass-dev), RIGHTPASS_QA_RIGHT_CTL (right-ctl) and, to keep the
 // screenshots, RIGHTPASS_QA_EVIDENCE (a folder).
 package journeys
@@ -36,10 +39,23 @@ import (
 	"github.com/bogusyogi/rightkit/qa/go/vaultscreen"
 )
 
-// TestMain refuses a test timeout before anything is touched.
+// journeysOn tells whether this run may start journeys: only the value 1 does.
+func journeysOn() bool { return os.Getenv(journeysEnv) == "1" }
+
+// needsJourneys is the first line of every test that starts an app or its engine.
+func needsJourneys(t testing.TB) {
+	t.Helper()
+	if !journeysOn() {
+		t.Skipf("a journey drives the real app: set %s=1 to run it", journeysEnv)
+	}
+}
+
+// TestMain refuses a test timeout before a journey touches anything. Without the switch no journey runs, so the harness
+// test needs no flag.
 func TestMain(m *testing.M) {
 	flag.Parse()
-	if timeout := flag.Lookup("test.timeout"); timeout == nil || timeout.Value.String() != "0s" {
+	timeout := flag.Lookup("test.timeout")
+	if journeysOn() && (timeout == nil || timeout.Value.String() != "0s") {
 		fmt.Fprintln(os.Stderr, "BLOCKED: run these journeys with -test.timeout=0 (go test -timeout=0). A test binary "+
 			"killed by its timeout closes no session and restores neither the owner's data nor the clipboard. "+
 			"Nothing was touched.")
@@ -166,6 +182,7 @@ const (
 	devIdentity = "rightpass-dev"
 	// runEnv names one run's data folder to the dev entry (crates/dev RUN_ENV).
 	runEnv         = "RIGHTPASS_DEV_RUN"
+	journeysEnv    = "RIGHTPASS_QA_JOURNEYS"
 	devUIBinaryEnv = "RIGHTPASS_QA_DEV_UI_BINARY"
 	rightCtlEnv    = "RIGHTPASS_QA_RIGHT_CTL"
 	evidenceEnv    = "RIGHTPASS_QA_EVIDENCE"

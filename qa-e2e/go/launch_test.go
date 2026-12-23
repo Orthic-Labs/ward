@@ -143,6 +143,7 @@ func accept(t testing.TB, app *owner.App) {
 // J-002: the installed app launches hidden on the owner's real data under a snapshot and restore, passes the first-run
 // agreement when it is shown, supervises its engine and answers the doctor call from the window.
 func TestTheAppLaunchesSupervisesItsEngineAndAnswersTheDoctorCall(t *testing.T) {
+	needsJourneys(t)
 	journey(t, "journey J-002", func(t *testing.T, sc *owner.Scenario) {
 		app, stop := launchInstalled(t, sc)
 		defer stop()
@@ -187,6 +188,7 @@ func dataFile(t testing.TB, name string) (string, bool, error) {
 // data root, which the snapshot covers and restores. Data that already holds an acceptance cannot exercise the first run,
 // so the journey ends BLOCKED there.
 func TestTheFirstRunAgreementIsRecordedAndNotShownAgain(t *testing.T) {
+	needsJourneys(t)
 	journey(t, "journey J-003", func(t *testing.T, sc *owner.Scenario) {
 		app, stop := launchInstalled(t, sc)
 		defer stop()
