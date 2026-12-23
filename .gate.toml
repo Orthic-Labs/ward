@@ -1,5 +1,6 @@
 # The gate discovers every Cargo workspace itself. This adds the one thing it cannot: the browser extension's static
-# policy (permissions, CSP, no persistence, no network, the host manifests' ids). It reads files only.
+# policy (permissions, CSP, no persistence, no network, the host manifests' ids), then the real build and checks on a copy in the
+# temp folder, which must refuse each unsafe change.
 [[check]]
 id = "extension-policy"
 workspace = "rightpass-browser-host"

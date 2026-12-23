@@ -18,7 +18,7 @@ rightpass-protocol = { path = "../protocol" }
 # The typed-tools-only MCP server over stdio and its link to the engine's agent endpoint. Not published yet: the pin
 # resolves once the integration owner releases it (as with rightkit-automation 0.7.9 in src-tauri/Cargo.toml).
 # `broker` is the workload broker's side, for `--broker`.
-rightkit-vault-mcp = { version = "=0.1.1", features = ["broker"] }
+rightkit-vault-mcp = { version = "=0.2.0", features = ["broker"] }
 
 [lints]
 workspace = true

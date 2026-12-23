@@ -14,6 +14,7 @@
     "build:release": "pnpm run wasm:build && pnpm exec vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5192 --strictPort",
     "typecheck": "tsc --noEmit",
+    "test": "node ../qa-e2e/web/run.ts",
     "brand:sync": "rightkit-theme generate ../assets/brand/brand.json --out src/brand.css --format suite"
   },
   "dependencies": {
