@@ -188,6 +188,7 @@ func refused(what, reason string, err error) error {
 // not take. Only doctor and version run, which open no user data; no app is launched and no vault is opened, whatever the
 // answers are.
 func TestAWritingJourneyRefusesTheInstalledAppAndAFolderTheTesterDoesNotServe(t *testing.T) {
+	holdRunLock(t, "J-006")
 	config := qaConfig(t)
 	installed, err := owner.InstalledBinary(config)
 	must(t, "resolve the installed app", err)

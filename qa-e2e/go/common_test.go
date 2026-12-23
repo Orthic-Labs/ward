@@ -233,6 +233,15 @@ func proveFolder(t testing.TB, exe, run string) string {
 	return data
 }
 
+// holdRunLock waits for the lock every native journey of this app holds, and keeps it until the test ends.
+func holdRunLock(t testing.TB, journey string) {
+	t.Helper()
+	lock, err := owner.AcquireRunLock(filepath.Join(os.TempDir(), runLock), appID+":"+journey, owner.LockOptions{
+		Timeout: 60 * time.Minute, Stale: owner.DefaultLockOptions().Stale, Poll: owner.DefaultLockOptions().Poll})
+	must(t, "take the run lock", err)
+	t.Cleanup(lock.Release)
+}
+
 // guard holds, around a tester session: the run lock, and after the session closed the checks that no tester process is
 // left and that the owner's data did not change. A tester session never writes that data, so nothing is restored: a
 // restore could only undo what the owner saved meanwhile. It is called before the session opens, so its cleanups run after
@@ -240,10 +249,7 @@ func proveFolder(t testing.TB, exe, run string) string {
 // running; the check by name here also sees the engine of an app that crashed before the close, which the close cannot.
 func guard(t testing.TB, journey, exe string) {
 	t.Helper()
-	lock, err := owner.AcquireRunLock(filepath.Join(os.TempDir(), runLock), appID+":"+journey, owner.LockOptions{
-		Timeout: 60 * time.Minute, Stale: owner.DefaultLockOptions().Stale, Poll: owner.DefaultLockOptions().Poll})
-	must(t, "take the run lock", err)
-	t.Cleanup(lock.Release)
+	holdRunLock(t, journey)
 
 	name := []string{filepath.Base(exe)}
 	left, err := owner.RunningProcesses(name)
