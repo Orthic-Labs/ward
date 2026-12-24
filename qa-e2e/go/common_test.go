@@ -1,35 +1,25 @@
-// RightPass's native journeys, in two kinds.
+// RightPass journeys use rightpass-dev on a new synthetic profile only. Nothing reads, snapshots, restores, or
+// launches the daily profile. Resolve the tester from Gate before executing it, then prove its engine identity and
+// fresh run folder before touching any test data. Native window journeys use right-ctl qa.
 //
-// J-002 and J-003 drive the installed, signed app through the owner door of its rightkit-control service, on the owner's
-// real data under a snapshot and restore (rightkit qa/go/owner): packaging matters in them.
-//
-// J-004, J-005, P46 and J-006 are about the dev entry, rightpass-dev, through `right-ctl qa` (rightkit qa/go/rightctl).
-// Each journey names a new data folder for it (RIGHTPASS_DEV_RUN), and before anything is typed its engine must report
-// the tester identity and that folder, apart from the owner's. Around the session a journey holds the run lock the owner
-// door takes, with the installed app closed, and afterwards it shows that no tester process is left and that the owner's
-// data did not change; it restores nothing there. The run folders are never deleted, and all tester vaults share one key
-// store entry, so an older one asks for its Secret Key: remove `rightpass-dev/run-*` by hand. They only look and act as a person would: DOM, accessibility, screenshot, pointer and
-// keys, no script and no private command.
-//
-// The test binary runs without a timeout (-test.timeout=0), or not at all: a killed binary closes no session and restores
-// nothing, the clipboard included, and `go test` kills after ten minutes by default.
-//
-// No journey starts by itself: without RIGHTPASS_QA_JOURNEYS=1 each one is reported as skipped, and only the harness test
-// runs.
-//
-// The test operator sets RIGHTPASS_QA_DEV_UI_BINARY (rightpass-dev), RIGHTPASS_QA_RIGHT_CTL (right-ctl) and, to keep the
-// screenshots, RIGHTPASS_QA_EVIDENCE (a folder).
+// A run must be armed with RIGHTPASS_QA_JOURNEYS=1 and have no test timeout.
 package journeys
 
 import (
+	"bytes"
+	"context"
 	"flag"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/bogusyogi/rightkit/qa/go/disposable"
+	"github.com/bogusyogi/rightkit/qa/go/gateoutput"
 	suite "github.com/bogusyogi/rightkit/qa/go/journeys"
 	"github.com/bogusyogi/rightkit/qa/go/legalgate"
 	"github.com/bogusyogi/rightkit/qa/go/owner"
@@ -149,14 +139,13 @@ func must(t testing.TB, what string, err error) {
 	}
 }
 
-// repoRoot is two folders above this file's folder, as the path was at compile time.
+// qa-journeys sets cwd to the declared Go package folder. Gate's source paths can be trimmed, so runtime.Caller is
+// not a filesystem path. Resolve the real checkout upward from the runner's working directory instead.
 func repoRoot(t testing.TB) string {
 	t.Helper()
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("the journeys' source folder is unknown")
-	}
-	found, err := owner.AppRootFrom(filepath.Dir(filepath.Dir(file)))
+	cwd, err := os.Getwd()
+	must(t, "resolve the journey working directory", err)
+	found, err := owner.AppRootFrom(cwd)
 	must(t, "resolve the app's root", err)
 	return found
 }
@@ -172,35 +161,46 @@ const (
 	// devIdentity is the identity the dev entry's engine reports, and the name of the tester's folder.
 	devIdentity = "rightpass-dev"
 	// runEnv names one run's data folder to the dev entry (crates/dev RUN_ENV).
-	runEnv         = "RIGHTPASS_DEV_RUN"
-	journeysEnv    = "RIGHTPASS_QA_JOURNEYS"
-	devUIBinaryEnv = "RIGHTPASS_QA_DEV_UI_BINARY"
-	rightCtlEnv    = "RIGHTPASS_QA_RIGHT_CTL"
-	evidenceEnv    = "RIGHTPASS_QA_EVIDENCE"
-	doctorTimeout  = 60 * time.Second
+	runEnv        = "RIGHTPASS_DEV_RUN"
+	journeysEnv   = "RIGHTPASS_QA_JOURNEYS"
+	rightCtlEnv   = "RIGHTPASS_QA_RIGHT_CTL"
+	evidenceEnv   = "RIGHTPASS_QA_EVIDENCE"
+	doctorTimeout = 60 * time.Second
 )
 
 // The tester executable runs as its own engine under --engine; proving any other file would say nothing about the one
 // the journey then drives.
 var doctor = []string{"--engine", "doctor"}
 
-// devUIBinary is the tester build's executable, from the test operator's environment. Refused when it is the installed
-// app.
-func devUIBinary(t testing.TB) string {
-	t.Helper()
-	binary, err := owner.TesterBinary(qaConfig(t), devUIBinaryEnv, os.Getenv(devUIBinaryEnv))
-	must(t, "resolve the tester build", err)
-	return binary
-}
-
-// devEngine is the tester executable with its links resolved.
+// devEngine uses the verified output of the current checkout's Gate build. In particular, neither the former
+// RIGHTKIT_QA_ENGINE nor the former QA_DEV_UI_BINARY path can make this test launch an installed executable.
 func devEngine(t testing.TB) string {
 	t.Helper()
-	engine, err := filepath.EvalSymlinks(devUIBinary(t))
-	must(t, "resolve the tester engine", err)
-	engine, err = filepath.Abs(engine)
-	must(t, "resolve the tester engine", err)
-	return engine
+	root := repoRoot(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	head, err := exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "--verify", "HEAD").Output()
+	if err != nil {
+		t.Fatalf("BLOCKED: resolve the QA source commit: %v", err)
+	}
+	commit := strings.TrimSpace(string(head))
+	stored, err := exec.CommandContext(ctx, "gate", "stored", root, "--commit", commit, "--to", "build", "--workspace", devIdentity).Output()
+	if err != nil {
+		t.Fatalf("BLOCKED: read Gate's tester output: %v", err)
+	}
+	record, err := gateoutput.ParseRecord(bytes.NewReader(stored))
+	if err != nil {
+		t.Fatalf("BLOCKED: parse Gate's tester output: %v", err)
+	}
+	ref := devIdentity + "/release/" + devIdentity
+	if runtime.GOOS == "windows" {
+		ref += ".exe"
+	}
+	out, err := gateoutput.Resolve(record, commit, ref, func(p string) (io.ReadCloser, error) { return os.Open(p) })
+	if err != nil || !out.Verified() {
+		t.Fatalf("BLOCKED: build and retain the exact RightPass tester with gate before this journey: %v", err)
+	}
+	return out.Path
 }
 
 func realDataRoot(t testing.TB) string {
@@ -237,7 +237,7 @@ func startTester(t *testing.T, journey string) tester {
 	if rightCtl == "" {
 		t.Fatalf("BLOCKED: set %s to the right-ctl executable", rightCtlEnv)
 	}
-	testrun.Guard(t, qaConfig(t), runLock, appID+":"+journey, exe)
+	testrun.HoldLock(t, runLock, appID+":"+journey)
 	data := testrun.ProveFolder(t, exe, testerProof(t, testrun.NewRun(t, runEnv)))
 	evidence := os.Getenv(evidenceEnv)
 	if evidence == "" {
