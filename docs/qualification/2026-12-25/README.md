@@ -41,3 +41,9 @@ The combined [RightKit candidate 10bf76469](https://github.com/bogusyogi/rightki
 also passed canonical Mac Gate in all four named workspaces, including the 50 native sync tests and 257 extension tests.
 See `rightkit-integrated-mac-gate.txt` for exact source, executed outcomes and named witnesses. Sync checks cover local
 sealed-blob storage and recovery, not hosted sync admission or R2 parity.
+
+## Follow-up to the handoff review
+
+- The exact `rightpass-dev` and Rust CLI contract fixes are not executed or qualified. A clean canonical fetch at original main `e517943` reproduced missing `rightkit-crash =0.4.7` and `rightkit-qa-host =0.1.2`; those blockers predate the patches. `rightkit-vault-wasm =0.3.0` also blocked the candidate at offline preflight; the isolated frontend install rejected the frozen lock. The baseline fetch did not build the base or separately check its WASM pin.
+- The Apple identity test was updated at `d595350` (one iOS host and two extension targets, with Tauri retaining the desktop ID). Run its `qa-checks` workspace as part of full app Gate after pin repair. Xcode project generation is not the Go test.
+- See `rightpass-chromium-policy-97368a5.txt` for the actual 14-case static and packaged output. For 257 shared extension tests in canonical Gate, use `rightkit-integrated-mac-gate.txt`; the integrated commit carries the same gesture core tree. Neither receipt is a browser install or release lock pass.
