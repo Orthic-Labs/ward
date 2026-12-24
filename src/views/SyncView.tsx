@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { Button, ConfirmDialog, DescriptionList, EmptyState, Field, FormStack, Input, Notice, SectionTitle, Textarea } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
-import { syncIssues, syncNowAllowed, syncSeverity, usePairing, useSyncConflicts, useSyncDevices, useSyncSettings, useSyncStatus, type ConflictHead, type PairingReason, type SyncDevice, type SyncIssue, type SyncStatus, type VaultConflict } from "@rightkit/vault-ui";
+import { errorText, useVaultGuard, syncIssues, syncNowAllowed, syncSeverity, usePairing, useSyncConflicts, useSyncDevices, useSyncSettings, useSyncStatus, type ConflictHead, type PairingReason, type SyncDevice, type SyncIssue, type SyncStatus, type VaultConflict } from "@rightkit/vault-ui";
 import { sync } from "../lib/clients";
 import { copyText } from "../lib/clipboard";
-import { errorText, useVaultGuard } from "../lib/session";
 
 const T = COPY.sync;
 export type SyncSection = "sync" | "devices";

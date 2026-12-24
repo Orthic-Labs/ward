@@ -3,9 +3,8 @@ import { Button, Checkbox, EmptyState, Input, Notice, PromptDialog, Select } fro
 import { useWindowedList } from "@rightkit/platform-ui/headless";
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
-import { kindLabel, SORT_KEYS, useVaultList, type SortKey, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, kindLabel, SORT_KEYS, useVaultList, type SortKey, type Collection, type ItemSummary } from "@rightkit/vault-ui";
 import { KIND_NAMES, search, vault } from "../lib/clients";
-import { useVaultGuard } from "../lib/session";
 import GeneratorDialog from "./GeneratorDialog";
 import ItemDetail from "./ItemDetail";
 import ItemForm from "./ItemForm";

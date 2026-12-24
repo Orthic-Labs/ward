@@ -1,8 +1,7 @@
 import { Button, Field, FormStack, Input, Notice, Select, SectionTitle } from "@rightkit/react-shell/react";
 import { securityCopy } from "../copy/recovery";
-import { deviceUnlockAction, useAccountDefaults, useDeviceUnlock, usePasswordChange, useViewGuard, type VaultStatus } from "@rightkit/vault-ui";
+import { useVaultGuard, deviceUnlockAction, useAccountDefaults, useDeviceUnlock, usePasswordChange, useViewGuard, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
-import { useVaultGuard } from "../lib/session";
 import EventsPanel from "./EventsPanel";
 import TravelPanel from "./TravelPanel";
 

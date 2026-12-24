@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { Button, Checkbox, ConfirmDialog, EmptyState, Field, FormStack, Input, Notice, SectionTitle, Select, Textarea } from "@rightkit/react-shell/react";
-import { useEnrollment, useWorkloadList, type AgentDraft, type PairingReason, type ServiceDraft, type Workload } from "@rightkit/vault-ui";
+import { errorText, useVaultGuard, useEnrollment, useWorkloadList, type AgentDraft, type PairingReason, type ServiceDraft, type Workload } from "@rightkit/vault-ui";
 import { vault, workloads } from "../lib/clients";
 import { COPY } from "../copy";
 import { copyText } from "../lib/clipboard";
-import { errorText, useVaultGuard } from "../lib/session";
 
 const T = COPY.workloads;
 

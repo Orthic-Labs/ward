@@ -3,5 +3,9 @@
 #![windows_subsystem = "windows"]
 
 fn main() {
+    // After an update this program is also the restart helper, which must end before anything else starts.
+    if let Some(code) = rightkit_tauri_shell::relaunch::dispatch(&rightpass::relaunch_protocol()) {
+        std::process::exit(code);
+    }
     rightpass::run(&rightpass::NoExtension);
 }

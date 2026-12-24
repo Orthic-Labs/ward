@@ -1,1 +1,2 @@
-export { errorText, useVaultGuard, VaultSessionProvider } from "@rightkit/vault-ui";
+// Nothing lives here. Import errorText, useVaultGuard and VaultSessionProvider from @rightkit/vault-ui.
+export {};

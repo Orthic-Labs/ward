@@ -1,9 +1,8 @@
 import { Button, DescriptionList } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
-import { shownSecrets, useCopyAction, useHotp, useItemAgents, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, shownSecrets, useCopyAction, useHotp, useItemAgents, type Collection, type ItemSummary } from "@rightkit/vault-ui";
 import { agents, records, REFUSAL_WORDS } from "../lib/clients";
 import { copySecret, copyText } from "../lib/clipboard";
-import { useVaultGuard } from "../lib/session";
 import Attachments from "./Attachments";
 import ItemHistory from "./ItemHistory";
 import RecoveryCodes from "./RecoveryCodes";

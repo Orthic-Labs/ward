@@ -1,8 +1,7 @@
 import { Button, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { AGENT_COPY as T } from "../copy/agents";
-import { usePairAgent, type PairAgentRefusal } from "@rightkit/vault-ui";
+import { useVaultGuard, usePairAgent, type PairAgentRefusal } from "@rightkit/vault-ui";
 import { agents } from "../lib/clients";
-import { useVaultGuard } from "../lib/session";
 
 /** The words for the refusals a person can correct. Any other refusal reads as a plain failure. */
 const REFUSALS: Record<PairAgentRefusal, string> = { user_required: T.userRequired, invalid: T.invalid, limit: T.limit };

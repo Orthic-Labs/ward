@@ -1,8 +1,7 @@
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { LIST } from "../copy/list";
-import { kindLabel, useTrash } from "@rightkit/vault-ui";
+import { useVaultGuard, kindLabel, useTrash } from "@rightkit/vault-ui";
 import { KIND_NAMES, trash } from "../lib/clients";
-import { useVaultGuard } from "../lib/session";
 
 const T = LIST.trash;
 

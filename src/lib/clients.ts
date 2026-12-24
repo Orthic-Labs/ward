@@ -4,6 +4,7 @@
 import { COPY } from "../copy";
 import { DETAIL } from "../copy/detail";
 import {
+  errorText,
   createAgentClient,
   createBackupClient,
   createBrowserClient,
@@ -28,7 +29,6 @@ import {
   explainRefusal,
   type EngineCommand,
 } from "@rightkit/vault-ui";
-import { errorText } from "./session";
 import { shell } from "./shell";
 
 /** Internal to the typed clients. Nothing is logged here: inputs and results may hold secrets. */

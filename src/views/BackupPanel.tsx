@@ -1,9 +1,8 @@
 import { Button, DescriptionList, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { recoveryCopy } from "../copy/recovery";
-import { useBackupPanel, type BackupPanelWords } from "@rightkit/vault-ui";
+import { errorText, useVaultGuard, useBackupPanel, type BackupPanelWords } from "@rightkit/vault-ui";
 import { backup } from "../lib/clients";
 import { pickFile, pickFolder } from "../lib/files";
-import { errorText, useVaultGuard } from "../lib/session";
 
 const T = recoveryCopy;
 const A = recoveryCopy.backupAuto;

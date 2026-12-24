@@ -1,9 +1,8 @@
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { pickFile, pickSave } from "../lib/files";
-import { useItemAttachments, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, useItemAttachments, type ItemSummary } from "@rightkit/vault-ui";
 import { records, REFUSAL_WORDS } from "../lib/clients";
-import { useVaultGuard } from "../lib/session";
 
 const T = DETAIL.attachments;
 

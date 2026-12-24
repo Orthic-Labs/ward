@@ -1,9 +1,8 @@
 import { Button, Checkbox, ConfirmDialog, DescriptionList, Field, FormStack, Input, Notice, SectionTitle, Select } from "@rightkit/react-shell/react";
 import { migrationCopy as T } from "../copy/migration";
-import { IMPORT_FORMATS, exportLeftOut, importNeeds, useImport, usePlainExport, useSealedExport, type Collection, type DuplicateMode, type FolderMode, type ImportFormat, type ImportPlan, type ImportReport, type PlaintextKind, type SourceRef } from "@rightkit/vault-ui";
+import { useVaultGuard, IMPORT_FORMATS, exportLeftOut, importNeeds, useImport, usePlainExport, useSealedExport, type Collection, type DuplicateMode, type FolderMode, type ImportFormat, type ImportPlan, type ImportReport, type PlaintextKind, type SourceRef } from "@rightkit/vault-ui";
 import { defaults, SEALED_FORMAT, migration } from "../lib/clients";
 import { pickFile, pickSave } from "../lib/files";
-import { useVaultGuard } from "../lib/session";
 
 const refLabel = (ref: SourceRef): string => ref.title || ref.record;
 

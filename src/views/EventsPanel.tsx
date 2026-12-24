@@ -1,8 +1,7 @@
 import { Button, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { securityCopy } from "../copy/recovery";
-import { eventLabel, useOwnerEvents } from "@rightkit/vault-ui";
+import { useVaultGuard, eventLabel, useOwnerEvents } from "@rightkit/vault-ui";
 import { events } from "../lib/clients";
-import { useVaultGuard } from "../lib/session";
 
 const T = securityCopy.events;
 

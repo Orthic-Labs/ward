@@ -16,7 +16,7 @@ export default function UnlockScreen({ creating }: { creating: boolean }) {
   const { notice, resume, resumed } = session;
   const [sources] = useState(() => unlockViewSources(session, { creating, describe: messageOf }));
   const unlock = useUnlock(sources);
-  const { password, confirm, secretKey, needKey, busy, kit } = unlock;
+  const { password, confirm, secretKey, needKey, canSubmit, kit } = unlock;
 
   // A recovery begun before a restart is finished here, before the vault opens.
   if (resume) return <RecoveryFinish onSaved={resumed} />;
@@ -58,7 +58,7 @@ export default function UnlockScreen({ creating }: { creating: boolean }) {
           </label>
         ) : null}
         {error ? <p className="rp-notice" data-tone="bad" role="alert" data-testid="unlock-error">{error}</p> : null}
-        <div><button className="rp-btn" data-variant="primary" type="submit" data-testid="unlock-submit" disabled={busy || password.length === 0}>{creating ? T.create : T.unlock}</button></div>
+        <div><button className="rp-btn" data-variant="primary" type="submit" data-testid="unlock-submit" disabled={!canSubmit}>{creating ? T.create : T.unlock}</button></div>
         <p className="rp-faint rp-small">{COPY.web.sessionNote}</p>
         {creating ? <p className="rp-faint rp-small">{COPY.web.recoverHint}</p> : null}
         <p className="rp-faint rp-small">{T.review}</p>

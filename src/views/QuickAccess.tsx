@@ -3,9 +3,8 @@ import { CommandPalette, useToast } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
 import { copySecret, copyText } from "../lib/clipboard";
-import { keepRanked, quickAccessCommands, useVaultSearch } from "@rightkit/vault-ui";
+import { useVaultGuard, keepRanked, quickAccessCommands, useVaultSearch } from "@rightkit/vault-ui";
 import { KIND_NAMES, search, vault } from "../lib/clients";
-import { useVaultGuard } from "../lib/session";
 
 const T = COPY.quick;
 const L = LIST.quick;

@@ -2,9 +2,7 @@
 // only while the clipboard still holds it, and only a keyed digest of the value is kept for the wait.
 import { createSecretClipboard } from "@rightkit/vault-ui";
 
-const clipboard = createSecretClipboard({
-  text: { writeText: (t) => navigator.clipboard.writeText(t), readText: () => navigator.clipboard.readText() },
-});
+const clipboard = createSecretClipboard({});
 
 export const copyText = clipboard.copyText;
 export const copySecret = clipboard.copySecret;

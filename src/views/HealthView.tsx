@@ -2,9 +2,8 @@ import { useMemo, useState } from "react";
 import { Button, ConfirmDialog, EmptyState, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { healthCopy as T } from "../copy/health";
 import { pickFolder } from "../lib/files";
-import { MAX_DEV_FOLDERS, adviceParts, findingParts, healthRows, useHealthView, type Advice, type FindingKind, type HealthFilter, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, MAX_DEV_FOLDERS, adviceParts, findingParts, healthRows, useHealthView, type Advice, type FindingKind, type HealthFilter, type ItemSummary } from "@rightkit/vault-ui";
 import { health } from "../lib/clients";
-import { useVaultGuard } from "../lib/session";
 
 /** The words for the engine's advice. */
 function adviceText(advice: Advice): { step: string; reason: string } {

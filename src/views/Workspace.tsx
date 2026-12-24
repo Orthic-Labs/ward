@@ -1,9 +1,8 @@
 import { type ReactNode } from "react";
 import { Button, Notice, useShortcuts } from "@rightkit/react-shell/react";
-import { matchCapture, useCaptureConfirm, type CapturedLogin, type Collection, type ItemSummary, type VaultPhase, type VaultStatus } from "@rightkit/vault-ui";
+import { VaultSessionProvider, matchCapture, useCaptureConfirm, type CapturedLogin, type Collection, type ItemSummary, type VaultPhase, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
 import { COPY } from "../copy";
-import { VaultSessionProvider } from "../lib/session";
 import AgentsView, { type AgentsSection } from "./AgentsView";
 import HealthView from "./HealthView";
 import MigrationView from "./MigrationView";
