@@ -55,7 +55,18 @@ type syntheticSidecar struct {
 
 func startSyntheticSidecar(t testing.TB, exe, root string) syntheticSidecar {
 	t.Helper()
+	return startSyntheticSidecarWithStore(t, exe, root, false)
+}
+
+func startSyntheticSidecarWithStore(t testing.TB, exe, root string, requireNative bool) syntheticSidecar {
+	t.Helper()
 	command := proc.NewCommand(exe).Args("--engine", "--stdio").Stdin(proc.StdioPiped).Stdout(proc.StdioPiped).Stderr(proc.StdioNull)
+	const nativeStore = "RIGHTPASS_DEV_NATIVE_RECORD_STORE"
+	if requireNative {
+		command.Env(nativeStore, "1")
+	} else {
+		command.EnvRemove(nativeStore)
+	}
 	child, err := proc.Owned(command).KillOnParentExit(true).Spawn(t)
 	must(t, "start the synthetic engine", err)
 	in := child.TakeStdin()

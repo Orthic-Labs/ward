@@ -23,7 +23,11 @@ fn main() {
         .next_if(|arg| arg == rightpass_dev::ENGINE_ARG)
         .is_some()
     {
-        rightpass_engine::run(args.collect());
+        if rightpass_dev::native_record_store_requested() {
+            rightpass_engine::run_dev_record_store(args.collect());
+        } else {
+            rightpass_engine::run(args.collect());
+        }
     } else {
         // Held until the app ends: it is the tester's admission, for this launch only.
         let _session = rightkit_qa_host::isolated::admit_or_exit("rightpass-dev");

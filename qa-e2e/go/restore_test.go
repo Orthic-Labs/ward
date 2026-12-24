@@ -54,7 +54,7 @@ func syntheticBackupRestore(t *testing.T, journey string, requireNative bool) {
 	testrun.HoldLock(t, runLock, appID+":"+journey)
 	engine := devEngine(t)
 	source := testrun.ProveFolder(t, engine, testerProof(t, testrun.NewRun(t, runEnv)))
-	producer := startSyntheticSidecar(t, engine, source)
+	producer := startSyntheticSidecarWithStore(t, engine, source, requireNative)
 	if state := producer.ok(t, "vault.status", nil); state["exists"] != false || state["unlocked"] != false {
 		t.Fatal("the backup fixture is not a fresh tester vault")
 	}
@@ -113,7 +113,7 @@ func syntheticBackupRestore(t *testing.T, journey string, requireNative bool) {
 	if target == source {
 		t.Fatal("restore target reused the source")
 	}
-	consumer := startSyntheticSidecar(t, engine, target)
+	consumer := startSyntheticSidecarWithStore(t, engine, target, requireNative)
 	wantEmpty := func() {
 		t.Helper()
 		if state := consumer.ok(t, "vault.status", nil); state["exists"] != false || state["unlocked"] != false {
@@ -165,7 +165,7 @@ func syntheticBackupRestore(t *testing.T, journey string, requireNative bool) {
 		requireNativeRecordFile(t, target)
 	}
 
-	again := startSyntheticSidecar(t, engine, target)
+	again := startSyntheticSidecarWithStore(t, engine, target, requireNative)
 	again.ok(t, "vault.unlock", map[string]any{"password": password, "secret_key": kit})
 	witness := again.ok(t, "vault.get", map[string]any{"id": itemID})
 	if witness["title"] != title || again.ok(t, "vault.reveal", map[string]any{"id": itemID, "field": "password"})["value"] != login {
