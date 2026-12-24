@@ -9,6 +9,10 @@ Citations were checked against source on 2026-12-22 (second pass). `RK` is the R
 
 ## Automated native engine journey (J-008)
 
+The 10,000-item results above predate this exact journey and did not cover attachments, a loader refusal or restart
+with byte-exact attachment readback. The current J-008 candidate has not run: Gate could not build the exact tester
+with the staged package pins. A blocked run is not a restore result.
+
 Build `rightpass-dev` and `qa-go` through Gate for the same clean commit. Use the Gate-held `qa-journeys` and
 `gate stored . --commit SHA --to build --workspace qa-go` for its report. Arm only `J-008`:
 `RIGHTPASS_QA_JOURNEYS=1 qa-journeys run --commit SHA --stored stored.json --out NEWDIR --id J-008`.

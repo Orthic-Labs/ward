@@ -14,3 +14,13 @@ Evidence only. The product and shipping requirements are in the repository's can
 App correction [da93852](https://github.com/bogusyogi/rightpass/commit/da9385296daff7e8f0130672095f697dbceedd61) adds a locked frontend build to the tester and updates the Rust CLI contract.
 
 Canonical Mac Gate confirmed the requested workspaces and stopped before compile: `rightkit-crash =0.4.7` and `rightkit-qa-host =0.1.2` could not be fetched. Offline preflight also refused `rightkit-vault-wasm =0.3.0`. The isolated frozen frontend install independently refused the stale npm lock/config. This is not a frontend or native binary pass. No clean native tester, no first real J-008, and no signed install were obtained. A clean, exact dependency chain is needed, not an old `dist/` or registry pin substitution.
+
+## Separate Chromium source diagnostic
+
+Tested the [shared core at 2b3f3bf1](https://github.com/bogusyogi/rightkit/commit/2b3f3bf1d49774a6a83e851506fc52d79f29a81a)
+and [app adoption at 97368a5](https://github.com/bogusyogi/rightpass/commit/97368a576ea534eeb9f8d6fd0d8df277a2ff4ed2)
+in isolation on macOS with TypeScript 7.0.2 and Node 26.15.0. Core compiler targets and 257/257 tests passed; app typecheck,
+packaged build and 14/14 static/package policy cases passed, including refusal of declarative injection and alarms.
+The diagnostic compiled the exact reviewed core locally; it did not use a published 0.3.2 package or the release installer.
+No Gate/browser/profile execution, runtime document-race proof, or frozen adoption lock was obtained. The previous tracked
+extension lock and available registry version resolve 0.2.0; the adoption branch requires qualified 0.3.2 before lock refresh.
