@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { Button, Notice, useShortcuts } from "@rightkit/react-shell/react";
-import { VaultSessionProvider, matchCapture, useCaptureConfirm, type CapturedLogin, type Collection, type ItemSummary, type VaultPhase, type VaultStatus } from "@rightkit/vault-ui";
+import { VaultSessionProvider, contentView, matchCapture, useCaptureConfirm, type CapturedLogin, type Collection, type ItemSummary, type VaultPhase, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
 import { COPY } from "../copy";
 import AgentsView, { type AgentsSection } from "./AgentsView";
@@ -46,16 +46,17 @@ export interface WorkspaceProps {
  * when the vault is locked, or an engine call answers `locked`, the window shows UnlockView and holds no items.
  */
 export default function Workspace(p: WorkspaceProps) {
-  const unlocked = p.status?.unlocked === true;
+  const content = contentView(p.active === "settings", p.phase, p.status);
+  const { unlocked } = content;
   useShortcuts([{ id: "rightpass.quick-access", chord: QUICK_ACCESS_CHORD, label: COPY.quick.title, group: COPY.app, allowInInput: true, when: () => unlocked, run: () => p.onQuickOpen(true) }]);
 
   const agentsSection = AGENT_SECTIONS.find((x) => x === p.active);
   const syncSection = SYNC_SECTIONS.find((x) => x === p.active);
   let body: ReactNode;
-  if (p.active === "settings") body = p.settings;
-  else if (p.phase === "error") body = <p className="p-4" role="alert" data-testid="vault-error">{p.vaultError}</p>;
-  else if (p.phase === "loading" || !p.status) body = <p className="p-4">{COPY.loading}</p>;
-  else if (p.phase === "locked") body = <UnlockView status={p.status} onUnlocked={p.onRefresh} />;
+  if (content.view === "settings") body = p.settings;
+  else if (content.view === "error") body = <p className="p-4" role="alert" data-testid="vault-error">{p.vaultError}</p>;
+  else if (content.view === "loading") body = <p className="p-4">{COPY.loading}</p>;
+  else if (content.view === "locked") body = <UnlockView status={content.status} onUnlocked={p.onRefresh} />;
   else if (agentsSection) body = <AgentsView section={agentsSection} />;
   else if (syncSection) body = <SyncView section={syncSection} />;
   else if (p.active === "recovery") body = <RecoveryView />;

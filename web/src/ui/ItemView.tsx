@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { formatUnixDateTime } from "@rightkit/platform-ui/headless";
 import { describedGuard, itemReader, secretReader, totpReader, type ItemSummary } from "@rightkit/vault-web";
-import { shownSecrets, useLatestValue, useSecretReveal, useTotpReveal } from "@rightkit/vault-ui";
+import { shownSecrets, useCopyAction, useLatestValue, useSecretReveal, useTotpReveal } from "@rightkit/vault-ui";
 import { copySecret, copyText } from "./clipboard";
 import { COPY } from "./copy";
 import { messageOf, useSession } from "./session";
@@ -54,9 +54,10 @@ function CodeRow({ itemId }: { itemId: string }) {
 export default function ItemView({ id, revisionKey, onEdit, onDelete }: { id: string; revisionKey: number; onEdit: (item: ItemSummary) => void; onDelete: (item: ItemSummary) => void }) {
   const { call } = useSession();
   const { value: item, error } = useLatestValue(`${id}:${revisionKey}`, itemReader(call, id), messageOf);
-  const [note, setNote] = useState("");
+  const [copyGuard] = useState(() => describedGuard(() => COPY.web.copyFailed));
+  const copy = useCopyAction(copyGuard);
 
-  useEffect(() => setNote(""), [id, revisionKey]);
+  useEffect(() => { copy.clear(); }, [id, revisionKey, copy.clear]);
 
   if (error) return <div className="rp-notice" data-tone="bad" role="alert">{error}</div>;
   if (!item) return null;
@@ -74,7 +75,7 @@ export default function ItemView({ id, revisionKey, onEdit, onDelete }: { id: st
           <div className="rp-muted rp-small">{V.username}</div>
           <div className="rp-row-plain">
             <div className="rp-grow rp-break">{item.username}</div>
-            <button className="rp-btn" data-variant="ghost" onClick={() => void copyText(item.username ?? "").then(() => setNote(COPY.quick.copiedPlain), () => setNote(COPY.web.copyFailed))}>{V.copy}</button>
+            <button className="rp-btn" data-variant="ghost" onClick={() => void copy.run(() => copyText(item.username ?? ""))}>{V.copy}</button>
           </div>
         </div>
       ) : null}
@@ -91,7 +92,7 @@ export default function ItemView({ id, revisionKey, onEdit, onDelete }: { id: st
         </div>
       ) : null}
       <div className="rp-faint rp-small">{V.updated} {formatUnixDateTime(item.updatedAt)}</div>
-      {note ? <div className="rp-muted rp-small" role="status">{note}</div> : null}
+      {copy.copied || copy.problem ? <div className="rp-muted rp-small" role="status">{copy.problem || COPY.quick.copiedPlain}</div> : null}
     </article>
   );
 }

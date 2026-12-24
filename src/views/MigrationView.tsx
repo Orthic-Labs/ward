@@ -151,8 +151,8 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
             <div className="rp-panel flex flex-col gap-2 p-4" data-testid="import-failed">
               <SectionTitle as="h3">{T.failedTitle}</SectionTitle>
               <Notice tone="warn">{T.failedCount(done.failed.length)}</Notice>
-              <ul className="rp-muted m-0 list-disc pl-5 text-xs">
-                {done.failed.slice(0, 20).map((entry, idx) => (
+              <ul className="rp-muted m-0 max-h-64 list-disc overflow-y-auto pl-5 text-xs" tabIndex={0}>
+                {done.failed.map((entry, idx) => (
                   <li key={idx}>{sourceLabel(entry.source)}: {entry.reason}</li>
                 ))}
               </ul>
@@ -221,15 +221,15 @@ function ReportView({ report }: { report: ImportReport }) {
         </div>
       ) : null}
       {report.rejected.length > 0 ? (
-        <ul className="rp-muted m-0 list-disc pl-5 text-xs">
-          {report.rejected.slice(0, 10).map((entry, idx) => (
+        <ul className="rp-muted m-0 max-h-64 list-disc overflow-y-auto pl-5 text-xs" tabIndex={0}>
+          {report.rejected.map((entry, idx) => (
             <li key={idx}>{sourceLabel(entry.item)}: {entry.reason}</li>
           ))}
         </ul>
       ) : null}
       {report.must_register_again.length > 0 ? (
-        <ul className="rp-muted m-0 list-disc pl-5 text-xs">
-          {report.must_register_again.slice(0, 10).map((entry, idx) => (
+        <ul className="rp-muted m-0 max-h-64 list-disc overflow-y-auto pl-5 text-xs" tabIndex={0}>
+          {report.must_register_again.map((entry, idx) => (
             <li key={idx}>{sourceLabel(entry.item)}: {entry.reason}</li>
           ))}
         </ul>

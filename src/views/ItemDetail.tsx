@@ -1,7 +1,7 @@
 import { formatUnixDate } from "@rightkit/platform-ui";
 import { Button, DescriptionList } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
-import { useVaultGuard, collectionName, shownSecrets, useCopyAction, useHotp, useItemAgents, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, collectionName, revealKeys, shownSecrets, useCopyAction, useHotp, useItemAgents, type Collection, type ItemSummary } from "@rightkit/vault-ui";
 import { agents, records, REFUSAL_WORDS } from "../lib/clients";
 import { copySecret, copyText } from "../lib/clipboard";
 import Attachments from "./Attachments";
@@ -20,6 +20,7 @@ const T = DETAIL;
 export default function ItemDetail({ item, collections, onEdit, onChanged }: { item: ItemSummary; collections: readonly Collection[]; onEdit: () => void; onChanged: () => void }) {
   const nameOf = (id: string) => collectionName(collections, id);
   const plainSecrets = shownSecrets(item.secret_fields, item.hidden_fields);
+  const keys = revealKeys(item);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-6" data-testid="item-detail">
@@ -34,10 +35,10 @@ export default function ItemDetail({ item, collections, onEdit, onChanged }: { i
 
       <div className="rp-panel divide-y" style={{ borderColor: "var(--rk-line)" }}>
         {item.username ? <UsernameRow value={item.username} /> : null}
-        {item.codes.totp ? <TotpRow key={`totp:${item.id}:${item.revision}`} id={item.id} /> : null}
-        {item.codes.hotp ? <HotpRow key={`hotp:${item.id}`} item={item} onChanged={onChanged} /> : null}
+        {item.codes.totp ? <TotpRow key={keys.totp} id={item.id} /> : null}
+        {item.codes.hotp ? <HotpRow key={keys.hotp} item={item} onChanged={onChanged} /> : null}
         {plainSecrets.map((field) => (
-          <SecretRow key={`${item.id}:${item.revision}:${field}`} id={item.id} field={field} />
+          <SecretRow key={keys.secret(field)} id={item.id} field={field} />
         ))}
       </div>
 
