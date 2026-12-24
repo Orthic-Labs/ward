@@ -4,22 +4,18 @@
 use std::path::Path;
 
 use rightkit_vault_native_host::commands::BrowserCommands;
-use rightpass_protocol::{identity, Identity, BROWSER_HOST_NAME, INSTALLED};
+use rightpass_protocol::{identity, BROWSER_HOST_NAME, INSTALLED};
 
 /// Where the manifests go on Windows, under the app data root. The registry names them there.
 const WINDOWS_MANIFESTS: &str = "browser-hosts";
 
-/// Browsers know one host by its name. A tester copy that took it over would redirect the owner's extension.
-fn owns_host(copy: &Identity) -> bool {
-    copy == &INSTALLED
-}
-
 /// `window`: the window asked, so a change is allowed. The one-shot command line only reports.
 pub fn commands(data: &Path, window: bool) -> BrowserCommands {
-    BrowserCommands::new(
+    BrowserCommands::for_copy(
         BROWSER_HOST_NAME,
         data.join(WINDOWS_MANIFESTS),
-        owns_host(identity()),
+        identity(),
+        &INSTALLED,
         "only the installed app may change which program the browsers use",
     )
     .serve_changes(window)
@@ -28,10 +24,11 @@ pub fn commands(data: &Path, window: bool) -> BrowserCommands {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rightpass_protocol::Identity;
 
+    // The rule is RightKit's `for_copy`; this pins what it rests on here: a tester identity is not the installed one.
     #[test]
-    fn only_the_installed_copy_owns_the_browsers_host() {
-        assert!(owns_host(&INSTALLED));
+    fn a_tester_copy_is_not_the_installed_copy() {
         for other in [
             Identity {
                 app: INSTALLED.app.with_dev_dir("rightpass-dev"),
@@ -42,7 +39,7 @@ mod tests {
                 ..INSTALLED
             },
         ] {
-            assert!(!owns_host(&other));
+            assert_ne!(other, INSTALLED);
         }
     }
 }
