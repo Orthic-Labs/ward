@@ -3,9 +3,9 @@
 macOS 14+ and iOS 17+. A cold app extension fills passwords and passkeys with native verification, and the host app keeps the
 system identity store in step with the vault.
 
-**Nothing here has been built or run.** It was written without Xcode, a Swift toolchain or a device. The Swift is in an
-Xcode-free SwiftPM package (`Package.swift`); the app and extension themselves are Xcode targets you create from the templates.
-Every Apple API name below is listed with how sure I am of it; where I was not sure, there is a marked seam instead of a guess.
+The native host is an AutoFill status shell, not the vault UI. It reports the OS switch and does not create, unlock,
+enrol or replicate a vault. The native project has been generated and the Swift parsed; Xcode linking, signing and
+device behaviour are still unqualified.
 
 ## Layout
 
@@ -84,29 +84,30 @@ key, then **replaces** the whole `ASCredentialIdentityStore` content with the cu
 * a refresh that started before a lock, a sign-out or an invalidated key sets no session key and
   writes no identities after it, also when the lock keeps the identities. A clear lands after a replace that was already being written.
 
-## Build steps (not run)
+## Build and qualification
 
-1. Rust static library. From the repository root:
-   * `rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin x86_64-apple-darwin`
-   * build `-p rightpass-apple-ffi --release` for each target (`--target aarch64-apple-ios` for devices,
-     `aarch64-apple-ios-sim` for the simulator, `*-apple-darwin` for the Mac extension). Output:
-     `target/<triple>/release/librightpass_apple_ffi.a`.
-   * Combine into an XCFramework: `xcodebuild -create-xcframework -library <ios .a> -library <sim .a> -output
-     RightPassFFI.xcframework`, or add each `.a` per configuration with *Library Search Paths* and `-lrightpass_apple_ffi`
-     in *Other Linker Flags*. No `-headers`: the C header comes with RightKitSwift's `RightKitVaultProviderFFI` product.
-   * The workspace's `Cargo.lock` must be refreshed first: `rightkit-passkeys 0.2.0` and `psl` are new to the lock for this crate.
-2. Swift package: edit the `RightKitSwift` dependency in `Package.swift` (placeholder path), then `swift build` / `swift test`
-   on a Mac. The provider logic and its tests live in RightKitSwift (`RightKitVaultProvider`, `RightKitVaultProviderTests`),
-   which need no framework beyond Foundation, CryptoKit and the RightKit targets they depend on.
-3. Xcode project: `project.yml` (XcodeGen) defines four targets: `RightPass-iOS` and `RightPass-macOS` (the host apps, with
-   `App/iOS/Info.plist` declaring iPhone and iPad, and `App/macOS/Info.plist`), and `RightPassAutoFill-iOS` and
-   `RightPassAutoFill-macOS` (the extensions, principal class `Extension/Shared/CredentialProviderViewController.swift`).
-   Run `xcodegen generate` in `apple/` on a Mac to write `RightPass.xcodeproj`. The generated project is not checked in.
-   * Not in `project.yml` yet: the host app's Swift sources (`App/iOS`, `App/macOS` hold no Swift), the static library
-     `librightpass_apple_ffi.a` and its link flags, the marketing and build versions, and the real bundle ids. The bundle ids
-     are placeholders (`com.example.rightpass`) that must match `ProviderConfiguration.placeholder`.
-   * The team id is the published one, `6KLGD3LLKF`. Nothing else about signing is set in the repository.
-   * Deployment targets iOS 17.0, macOS 14.0.
+1. **Use one RightKit candidate for both languages.** Pin the Swift manifest and resolution plus the Rust provider
+   and provider-FFI versions and Cargo lock together. The current published Swift 0.13.2 and Rust 0.1.0 pins are
+   not evidence of ABI 4. Do not claim the bounded path using old pins, and do not mix an ABI 4 Swift overlay with
+   an ABI 3 archive.
+2. Gate-build rightpass-apple-ffi release archives for iOS device arm64, iOS simulator arm64 (include x86_64 if
+   supported), and macOS arm64 and x86_64. Combine architectures of each platform separately when needed, never
+   device and simulator in one archive. Check each archive exports `_rkvp_password_fill_at` with `xcrun nm -gU`.
+   Package the three platform archives via `xcodebuild -create-xcframework -library <ios> -library <simulator>
+   -library <macos> -output Artifacts/RightPassFFI.xcframework` from this directory. The header comes from the
+   resolved RightKitSwift package; the XCFramework is static and linked, not embedded. Keep generated artifacts
+   out of source control.
+3. Run `xcodegen generate` in `apple/`. The two apps embed their corresponding extension; XcodeGen references
+   the checked-in Info.plists and entitlement files without rewriting them. Build using the explicit host
+   scheme and appropriate destination. Supply the release build number and marketing version from the release
+   candidate; host and extension must agree. The native Mac shell uses the existing RightPass app identity and
+   is **not** a second install next to the Tauri app; qualify it on a separate test system until the release
+   chooses how the Mac extension is packaged.
+4. Provision host and extension for team `6KLGD3LLKF` with the scopes below. Inspect the signed bundles and their
+   actual entitlements, including prefix, App Group, shared Keychain group and the embedded extension, before
+   touching a real phone. Deny qualification if any profile/identifier is missing or mismatched. Use a disposable
+   test vault and production-style signed packages for the matrix below; no simulator or syntax result substitutes
+   for a real-device AutoFill and biometric test.
 
 ## Signing and entitlements
 
@@ -122,7 +123,7 @@ key, then **replaces** the whole `ASCredentialIdentityStore` content with the cu
 ## C ABI
 
 The calls, status codes and buffer and thread rules are in `rightkit_vault_provider_ffi.h`, the header of RightKit's
-`rightkit-vault-provider-ffi` crate (ABI version 3, `rkvp_*` names). The Swift side is `VaultCopyFFI` in RightKitSwift's
+`rightkit-vault-provider-ffi` crate (ABI version 4 for the bounded password path, `rkvp_*` names). The Swift side is `VaultCopyFFI` in RightKitSwift's
 `RightKitVaultProviderFFI` product. `crates/apple-ffi` states this app's `Layout` with `export_layout_abi!`, which defines
 `rkvp_vault_open`, `rkvp_save_login` and `rkvp_passkey_create` in this app's static library.
 
@@ -179,8 +180,7 @@ High: written from memory of the documented signature, and (marked R) also used 
 4. **The host writes the vault copy.** `ProviderSyncHost` needs `Vault::to_bytes` and `Vault::export_root_key` from the app's own
    core, and on a Mac with a Tauri host, a small native helper to run it; neither is written. The C ABI is read-only on purpose.
 5. **Lint table.** `crates/apple-ffi` has a table of its own (see above); the scanner may require an exception.
-6. `Package.swift` points at RightKitSwift by a placeholder path, and builds in Swift 5 language mode because strict
-   concurrency could not be checked without a compiler.
+6. The pinned Swift and Rust releases must be updated together for ABI 4. The Swift package currently uses Swift 5 language mode.
 
 ## What must be verified on real devices
 

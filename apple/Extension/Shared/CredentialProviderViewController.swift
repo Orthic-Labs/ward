@@ -14,8 +14,7 @@ import RightPassProviderCore
 //          The engine path is dormant until `engineLocation` is filled in (see README, "Decisions").
 
 final class CredentialProviderViewController: RightPassProviderController {
-    /// PLACEHOLDER values; keep them equal to the entitlements.
-    private let configuration = ProviderConfiguration.placeholder
+    private let configuration = ProviderConfiguration.rightPass
 
     #if os(macOS)
     /// SEAM: where the engine's discovery record and executable are on a Mac. nil leaves the engine path off.

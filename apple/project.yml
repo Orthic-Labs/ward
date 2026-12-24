@@ -7,9 +7,8 @@
 #   RightPassAutoFill-iOS     iOS credential provider extension (Extension/Shared, Extension/iOS)
 #   RightPassAutoFill-macOS   macOS credential provider extension (Extension/Shared, Extension/macOS)
 #
-# Not set here, so the owner or the gate supplies them: the Rust static library (librightpass_apple_ffi.a, crates/apple-ffi)
-# and its link flags, the marketing and build versions, and the real bundle ids (the ones below are placeholders that match
-# ProviderConfiguration.placeholder). The team id is the published one.
+# Produce Artifacts/RightPassFFI.xcframework using the same RightKit candidate as the Swift package.
+# The app and its embedded extension are one signed distribution unit.
 
 name: RightPass
 
@@ -25,6 +24,8 @@ settings:
     CODE_SIGN_STYLE: Automatic
     GENERATE_INFOPLIST_FILE: NO
     SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.2"
+    CURRENT_PROJECT_VERSION: "1"
 
 packages:
   RightPassApple:
@@ -35,19 +36,20 @@ targets:
     type: application
     platform: iOS
     sources:
+      - path: App/Shared
       - path: App/iOS
         excludes:
           - Info.plist
           - RightPass.entitlements
-    info:
-      path: App/iOS/Info.plist
-    entitlements:
-      path: App/iOS/RightPass.entitlements
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.rightpass
+        INFOPLIST_FILE: App/iOS/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/iOS/RightPass.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: com.orthiclabs.rightpass
         TARGETED_DEVICE_FAMILY: "1,2"
     dependencies:
+      - framework: Artifacts/RightPassFFI.xcframework
+        embed: false
       - target: RightPassAutoFill-iOS
       - package: RightPassApple
         product: RightPassAppleGlue
@@ -56,19 +58,20 @@ targets:
     type: application
     platform: macOS
     sources:
+      - path: App/Shared
       - path: App/macOS
         excludes:
           - Info.plist
           - RightPass.entitlements
-    info:
-      path: App/macOS/Info.plist
-    entitlements:
-      path: App/macOS/RightPass.entitlements
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.rightpass
+        INFOPLIST_FILE: App/macOS/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/macOS/RightPass.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: com.orthiclabs.rightpass
         ENABLE_HARDENED_RUNTIME: YES
     dependencies:
+      - framework: Artifacts/RightPassFFI.xcframework
+        embed: false
       - target: RightPassAutoFill-macOS
       - package: RightPassApple
         product: RightPassAppleGlue
@@ -78,15 +81,15 @@ targets:
     platform: iOS
     sources:
       - path: Extension/Shared
-    info:
-      path: Extension/iOS/Info.plist
-    entitlements:
-      path: Extension/iOS/RightPassAutoFill.entitlements
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.rightpass.autofill
+        INFOPLIST_FILE: Extension/iOS/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Extension/iOS/RightPassAutoFill.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: com.orthiclabs.rightpass.autofill
         TARGETED_DEVICE_FAMILY: "1,2"
     dependencies:
+      - framework: Artifacts/RightPassFFI.xcframework
+        embed: false
       - package: RightPassApple
         product: RightPassAppleGlue
       - package: RightPassApple
@@ -97,15 +100,15 @@ targets:
     platform: macOS
     sources:
       - path: Extension/Shared
-    info:
-      path: Extension/macOS/Info.plist
-    entitlements:
-      path: Extension/macOS/RightPassAutoFill.entitlements
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.rightpass.autofill
+        INFOPLIST_FILE: Extension/macOS/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Extension/macOS/RightPassAutoFill.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: com.orthiclabs.rightpass.autofill
         ENABLE_HARDENED_RUNTIME: YES
     dependencies:
+      - framework: Artifacts/RightPassFFI.xcframework
+        embed: false
       - package: RightPassApple
         product: RightPassAppleGlue
       - package: RightPassApple

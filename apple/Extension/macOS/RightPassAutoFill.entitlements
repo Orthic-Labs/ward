@@ -2,16 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- The team id is the published one. The bundle-id part is a placeholder; keep these identical to ProviderConfiguration (Sources/RightPassProviderCore). -->
 	<key>com.apple.developer.authentication-services.autofill-credential-provider</key>
 	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>6KLGD3LLKF.group.com.example.rightpass</string>
+		<string>6KLGD3LLKF.group.com.orthiclabs.rightpass</string>
 	</array>
 	<key>keychain-access-groups</key>
 	<array>
-		<string>$(AppIdentifierPrefix)com.example.rightpass.shared</string>
+		<string>$(AppIdentifierPrefix)com.orthiclabs.rightpass.shared</string>
 	</array>
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
