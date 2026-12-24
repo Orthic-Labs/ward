@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { formatUnixDateTime } from "@rightkit/platform-ui/headless";
 import { describedGuard, itemReader, secretReader, totpReader, type ItemSummary } from "@rightkit/vault-web";
 import { shownSecrets, useLatestValue, useSecretReveal, useTotpReveal } from "@rightkit/vault-ui";
 import { copySecret, copyText } from "./clipboard";
@@ -60,7 +61,7 @@ export default function ItemView({ id, revisionKey, onEdit, onDelete }: { id: st
   if (error) return <div className="rp-notice" data-tone="bad" role="alert">{error}</div>;
   if (!item) return null;
   // Seeds, the passkey record and attachment keys get no row: the package drops them and the core refuses to reveal them.
-  const secrets = shownSecrets(item.secretFields, []).filter((f) => !f.startsWith("attachment."));
+  const secrets = shownSecrets(item.secretFields, []);
   return (
     <article className="rp-stack" data-testid="item-view" aria-label={item.title}>
       <header className="rp-row-plain">
@@ -89,7 +90,7 @@ export default function ItemView({ id, revisionKey, onEdit, onDelete }: { id: st
           {Object.entries(item.fields).map(([k, v]) => <div key={k}><span className="rp-muted">{k}: </span><span className="rp-break">{v}</span></div>)}
         </div>
       ) : null}
-      <div className="rp-faint rp-small">{V.updated} {new Date(item.updatedAt * 1000).toLocaleString()}</div>
+      <div className="rp-faint rp-small">{V.updated} {formatUnixDateTime(item.updatedAt)}</div>
       {note ? <div className="rp-muted rp-small" role="status">{note}</div> : null}
     </article>
   );

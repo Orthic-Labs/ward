@@ -28,7 +28,7 @@ const EXPORT_WORDS = {
   refusal: (reason: RecoveryRefusal, error: unknown): string => (reason === "exists" ? T.backupExists : errorText(error)),
 };
 
-const pickBackupTarget = () => pickSave({ title: T.backupSaveTitle, defaultPath: "rightpass-backup.rkbackup", filters: [{ name: T.backupFileType, extensions: [BACKUP_EXTENSION] }] });
+const pickBackupTarget = () => pickSave({ title: T.backupSaveTitle, defaultPath: `rightpass-backup.${BACKUP_EXTENSION}`, filters: [{ name: T.backupFileType, extensions: [BACKUP_EXTENSION] }] });
 
 /**
  * The recovery view: the access recovery code, the Emergency Kit, the encrypted backup and the automatic backups. A

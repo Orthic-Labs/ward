@@ -7,6 +7,5 @@
 //! The C header is the FFI crate's `include/rightkit_vault_provider_ffi.h`. Nothing here has been built or run on a device.
 //! `apple/README.md` lists what must be checked on one.
 
-pub mod layout;
 
-rightkit_vault_provider_ffi::export_layout_abi!(layout::layout);
+rightkit_vault_provider_ffi::export_layout_abi!(rightkit_vault_provider::Layout::standard);

@@ -1,17 +1,7 @@
-[package]
-name = "rightpass-qa-e2e"
-version = "0.1.0"
-edition = "2021"
-rust-version = "1.98.0"
-publish = false
-description = "Native QA of the RightPass desktop app on rightkit-qa: drives the installed app through the owner door (ADR-0005)."
-
+# The boundary checks of the app's Rust crates. The journeys are in Go (qa-e2e/go, journeys.toml).
 [workspace]
-members = ["crates/contracts", "crates/env"]
-
-[dependencies]
-rightkit-qa = { version = "=0.11.0", default-features = false }
-rightpass-qa-env = { path = "crates/env" }
+members = ["crates/contracts"]
+resolver = "2"
 
 [profile.release]
 panic = "unwind"
@@ -33,6 +23,3 @@ todo = "deny"
 unimplemented = "deny"
 dbg_macro = "deny"
 disallowed_methods = "deny"
-
-[lints]
-workspace = true

@@ -13,4 +13,4 @@
 //! workspace's `unsafe_code = "forbid"` (see the note in `Cargo.toml`) and why every other file of the crate forbids unsafe
 //! code by its own attribute.
 
-rightkit_android::export_vault_jni!(crate::layout::layout);
+rightkit_android::export_vault_jni!(rightkit_vault_provider::Layout::standard);

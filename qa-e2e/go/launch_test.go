@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bogusyogi/rightkit/qa/go/legalgate"
 	"github.com/bogusyogi/rightkit/qa/go/owner"
 	"github.com/bogusyogi/rightkit/qa/go/vaultscreen"
 )
@@ -27,50 +28,6 @@ func journey(t *testing.T, name string, body func(t *testing.T, sc *owner.Scenar
 	harness.RunScenario(t, name, "fast", []string{platform}, func(sc *owner.Scenario) {
 		body(t, sc)
 	}).RequireRan(t)
-}
-
-// launchInstalled is the installed app, hidden and muted, and the call that quits it and checks that its process is gone
-// and its endpoint closed. The caller defers stop, so a failed journey checks it too; a second call does nothing.
-func launchInstalled(t testing.TB, sc *owner.Scenario) (app *owner.App, stop func()) {
-	t.Helper()
-	config := qaConfig(t)
-	binary, err := owner.InstalledBinary(config)
-	must(t, "launch the app: resolve the installed app", err)
-	spec := owner.LaunchFromConfig(config, binary, sc.Scratch("run")).
-		WithHidden(true).
-		WithMute(true).
-		WithFreshStart(false).
-		WithReady(owner.Css("#root *"))
-	app, err = owner.Launch(spec, sc.Tracker(), owner.DefaultGuards())
-	must(t, "launch the app", err)
-	stopped := false
-	return app, func() {
-		if stopped {
-			return
-		}
-		stopped = true
-		report, err := app.Quit()
-		if err != nil {
-			t.Errorf("stop the app: %v", err)
-			return
-		}
-		if !report.ProcessGone || !report.EndpointClosed {
-			t.Errorf("app pid %d not fully stopped (process_gone=%t, endpoint_closed=%t)",
-				report.PID, report.ProcessGone, report.EndpointClosed)
-		}
-	}
-}
-
-func ownerHealthy(t testing.TB, app *owner.App) {
-	t.Helper()
-	health, err := app.Health("")
-	must(t, "the owner door reports health", err)
-	if !health.OwnerSession {
-		t.Fatal("the owner door did not report an owner session")
-	}
-	if health.App != appID {
-		t.Fatalf("the owner door answers for `%s`, not `%s`", health.App, appID)
-	}
 }
 
 // within is one wait of the owner door; a condition that does not come true in ui ends the journey.
@@ -113,31 +70,7 @@ func press(t testing.TB, app *owner.App, css string) {
 // accept passes the first-run agreement: it checks each box, agrees and sees the gate close, then ends setup.
 func accept(t testing.TB, app *owner.App) {
 	t.Helper()
-	within(t, app, "the agree button", owner.NewWaitSpec(owner.Css(legal.Agree), owner.StatePresent))
-	for _, box := range legal.Boxes {
-		within(t, app, "a box of the agreement", owner.NewWaitSpec(owner.Css(box), owner.StatePresent))
-		// Never clicked while it is checked: a second click would clear it. A click just after the page is drawn can be
-		// lost, so there are up to five.
-		for try := 0; try < 5; try++ {
-			found, err := app.DomOne(owner.Css(box), "")
-			must(t, "read a box of the agreement", err)
-			if found.State.Checked != nil && *found.State.Checked {
-				break
-			}
-			press(t, app, box)
-			reply, err := app.Wait(owner.NewWaitSpec(owner.Css(box), owner.StateChecked).WithTimeout(2*time.Second), "")
-			must(t, "wait for a box of the agreement", err)
-			if reply.Matched {
-				break
-			}
-		}
-		within(t, app, "a checked box", owner.NewWaitSpec(owner.Css(box), owner.StateChecked))
-	}
-	within(t, app, "the agree button enabled", owner.NewWaitSpec(owner.Css(legal.Agree), owner.StateEnabled))
-	press(t, app, legal.Agree)
-	within(t, app, "the legal gate to close", owner.NewWaitSpec(owner.Css(legal.Screen), owner.StateAbsent))
-	within(t, app, "the end of setup", owner.NewWaitSpec(owner.Css(setupFinish), owner.StatePresent))
-	press(t, app, setupFinish)
+	legalgate.AcceptOwner(t, app, legal, setupFinish, ui)
 }
 
 // J-002: the installed app launches hidden on the owner's real data under a snapshot and restore, passes the first-run
@@ -145,9 +78,9 @@ func accept(t testing.TB, app *owner.App) {
 func TestTheAppLaunchesSupervisesItsEngineAndAnswersTheDoctorCall(t *testing.T) {
 	needsJourneys(t)
 	journey(t, "journey J-002", func(t *testing.T, sc *owner.Scenario) {
-		app, stop := launchInstalled(t, sc)
+		app, stop := owner.LaunchHidden(t, qaConfig(t), sc, owner.Css("#root *"))
 		defer stop()
-		ownerHealthy(t, app)
+		owner.RequireHealth(t, app, appID)
 		within(t, app, "#root has rendered text", owner.WaitTextNonEmpty(owner.Css(root)))
 
 		gateOrMain(t, app)
@@ -190,9 +123,9 @@ func dataFile(t testing.TB, name string) (string, bool, error) {
 func TestTheFirstRunAgreementIsRecordedAndNotShownAgain(t *testing.T) {
 	needsJourneys(t)
 	journey(t, "journey J-003", func(t *testing.T, sc *owner.Scenario) {
-		app, stop := launchInstalled(t, sc)
+		app, stop := owner.LaunchHidden(t, qaConfig(t), sc, owner.Css("#root *"))
 		defer stop()
-		ownerHealthy(t, app)
+		owner.RequireHealth(t, app, appID)
 		within(t, app, "#root has rendered text", owner.WaitTextNonEmpty(owner.Css(root)))
 
 		gateOrMain(t, app)
@@ -232,9 +165,9 @@ func TestTheFirstRunAgreementIsRecordedAndNotShownAgain(t *testing.T) {
 			t.FailNow()
 		}
 
-		again, stopAgain := launchInstalled(t, sc)
+		again, stopAgain := owner.LaunchHidden(t, qaConfig(t), sc, owner.Css("#root *"))
 		defer stopAgain()
-		ownerHealthy(t, again)
+		owner.RequireHealth(t, again, appID)
 		within(t, again, "the main view is shown after the restart",
 			owner.NewWaitSpec(owner.Css(platformText), owner.StatePresent))
 		if count(t, again, legal.Screen) > 0 {

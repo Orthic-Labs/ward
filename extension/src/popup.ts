@@ -1,10 +1,10 @@
 // Popup: the user's gesture. Shows summaries only (titles, user names, a card's last digits, an address's city). The state,
 // the requests and what each answer means are the core's (startPopup); this file draws each view and words it. Text is set
 // with textContent, never as HTML.
-import { startPopup, type PopupView } from "@rightkit/vault-extension-core";
+import { extensionApi, startPopup, type PopupView } from "@rightkit/vault-extension-core";
 import { refusalText, TEXT, LOCK_TEXT } from "./copy.ts";
 
-const api: ExtApi = globalThis.browser ?? globalThis.chrome;
+const api = extensionApi<ExtApi>();
 const root = document.getElementById("root");
 
 function el(tag: string, text?: string, attrs: Record<string, string> = {}): HTMLElement {

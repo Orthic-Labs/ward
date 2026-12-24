@@ -13,11 +13,9 @@
 package journeys
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -102,7 +100,7 @@ func TestTenThousandItemsImportSearchAndStayKeyboardReachableWithNamedControls(t
 
 	must(t, "keyboard focus reaches the search field", vaultscreen.TabTo(s, vaultSearch, mainKeyboardStops))
 	typing := time.Now()
-	typeInFocus(t, s, "type the search", searchText)
+	s.Write(searchText)
 	must(t, "the search to show one result", waitForOneRow(s))
 	searchMS := time.Since(typing).Milliseconds()
 	title, err := vaultscreen.TextOf(s, itemRow)
@@ -113,45 +111,21 @@ func TestTenThousandItemsImportSearchAndStayKeyboardReachableWithNamedControls(t
 
 	must(t, "select the search text", vaultscreen.Press(s, "cmd+a"))
 	broadStart := time.Now()
-	typeInFocus(t, s, "type the broad search", broadText)
+	s.Write(broadText)
 	must(t, "the broad search to show the whole set", waitForWholeSet(s, "the broad search to show the whole set"))
 	broadMS := time.Since(broadStart).Milliseconds()
 
 	must(t, "select the search text", vaultscreen.Press(s, "cmd+a"))
-	typeInFocus(t, s, "type the search again", searchText)
+	s.Write(searchText)
 	must(t, "the search to show one result again", waitForOneRow(s))
 	must(t, "keyboard focus reaches the result row", vaultscreen.TabTo(s, itemRow, mainKeyboardStops))
 
 	must(t, "every control has a name", vaultscreen.AssertControlsNamed(s, "the main view"))
 	// Measurements only: C71 sets no threshold, so no pass or fail follows from these figures.
 	fmt.Fprintf(os.Stderr, "P46 measurements (no threshold set): items=%d import_ms=%d ui_search_ms=%d ui_broad_ms=%d app_pid=%s\n",
-		scaleCount, imported.Milliseconds(), searchMS, broadMS, appPid(t))
+		scaleCount, imported.Milliseconds(), searchMS, broadMS, rightctl.AppPid(t, appID))
 
 	closed(t, s)
-}
-
-// appPid is the open session's app process id, or the reason it is unknown. The record also holds the session's token,
-// which is not read.
-func appPid(t testing.TB) string {
-	t.Helper()
-	text, err := os.ReadFile(filepath.Join(sessionFolder(t), "session.json"))
-	if err != nil {
-		return fmt.Sprintf("unavailable (right-ctl's session record cannot be read: %v)", err)
-	}
-	var record struct {
-		Pid uint32 `json:"pid"`
-	}
-	if err := json.Unmarshal(text, &record); err != nil || record.Pid == 0 {
-		return "unavailable (right-ctl's session record names no pid)"
-	}
-	return strconv.FormatUint(uint64(record.Pid), 10)
-}
-
-// typeInFocus types into whatever holds focus, with no click that would move it.
-func typeInFocus(t testing.TB, s *rightctl.Session, what, text string) {
-	t.Helper()
-	_, err := s.Do("type", map[string]any{"text": text})
-	must(t, what, err)
 }
 
 // J-005 on the dev entry's vault: the vault is created and locked in the window, then Tab reaches the unlock form's

@@ -22,45 +22,36 @@
 package journeys
 
 import (
-	"encoding/json"
 	"flag"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/bogusyogi/rightkit/qa/go/disposable"
+	suite "github.com/bogusyogi/rightkit/qa/go/journeys"
 	"github.com/bogusyogi/rightkit/qa/go/legalgate"
 	"github.com/bogusyogi/rightkit/qa/go/owner"
 	"github.com/bogusyogi/rightkit/qa/go/rightctl"
+	"github.com/bogusyogi/rightkit/qa/go/testrun"
 	"github.com/bogusyogi/rightkit/qa/go/vaultscreen"
 )
 
 // journeysOn tells whether this run may start journeys: only the value 1 does.
-func journeysOn() bool { return os.Getenv(journeysEnv) == "1" }
+func journeysOn() bool { return suite.Armed(journeysEnv) }
 
 // needsJourneys is the first line of every test that starts an app or its engine.
 func needsJourneys(t testing.TB) {
 	t.Helper()
-	if !journeysOn() {
-		t.Skipf("a journey drives the real app: set %s=1 to run it", journeysEnv)
-	}
+	suite.Gate(t, journeysEnv, "a journey drives the real app")
 }
 
 // TestMain refuses a test timeout before a journey touches anything. Without the switch no journey runs, so the harness
 // test needs no flag.
 func TestMain(m *testing.M) {
 	flag.Parse()
-	timeout := flag.Lookup("test.timeout")
-	if journeysOn() && (timeout == nil || timeout.Value.String() != "0s") {
-		fmt.Fprintln(os.Stderr, "BLOCKED: run these journeys with -test.timeout=0 (go test -timeout=0). A test binary "+
-			"killed by its timeout closes no session and restores neither the owner's data nor the clipboard. "+
-			"Nothing was touched.")
-		os.Exit(1)
-	}
+	suite.RefuseTimeout(journeysEnv)
 	os.Exit(m.Run())
 }
 
@@ -219,15 +210,6 @@ func realDataRoot(t testing.TB) string {
 	return found
 }
 
-// newRun names a new data folder to the dev entry and returns the name. Every process the test starts inherits it, so a
-// close and a second open stay on the same folder.
-func newRun(t *testing.T) string {
-	t.Helper()
-	run := fmt.Sprintf("run-%x-%d", time.Now().UnixNano(), os.Getpid())
-	t.Setenv(runEnv, run)
-	return run
-}
-
 func testerProof(t testing.TB, run string) disposable.TesterProof {
 	t.Helper()
 	return disposable.TesterProof{
@@ -237,75 +219,6 @@ func testerProof(t testing.TB, run string) disposable.TesterProof {
 		RealDataRoot: realDataRoot(t),
 		Timeout:      doctorTimeout,
 	}
-}
-
-// proveFolder is the data folder the tester engine serves for this run: `<tester root>/<run>/data`.
-func proveFolder(t testing.TB, exe, run string) string {
-	t.Helper()
-	data, err := disposable.ProveTester(t, exe, testerProof(t, run))
-	must(t, "prove the tester build", err)
-	if filepath.Base(filepath.Dir(filepath.Dir(data))) != devIdentity {
-		t.Fatalf("BLOCKED: the run's data folder %s is not under the tester's own folder; nothing was typed", data)
-	}
-	return data
-}
-
-// holdRunLock waits for the lock every native journey of this app holds, and keeps it until the test ends.
-func holdRunLock(t testing.TB, journey string) {
-	t.Helper()
-	lock, err := owner.AcquireRunLock(filepath.Join(os.TempDir(), runLock), appID+":"+journey, owner.LockOptions{
-		Timeout: 60 * time.Minute, Stale: owner.DefaultLockOptions().Stale, Poll: owner.DefaultLockOptions().Poll})
-	must(t, "take the run lock", err)
-	t.Cleanup(lock.Release)
-}
-
-// guard holds, around a tester session: the run lock, and after the session closed the checks that no tester process is
-// left and that the owner's data did not change. A tester session never writes that data, so nothing is restored: a
-// restore could only undo what the owner saved meanwhile. It is called before the session opens, so its cleanups run after
-// the close: the checks, then the lock's release. The close itself fails on a process the app started that is still
-// running; the check by name here also sees the engine of an app that crashed before the close, which the close cannot.
-func guard(t testing.TB, journey, exe string) {
-	t.Helper()
-	holdRunLock(t, journey)
-
-	name := []string{filepath.Base(exe)}
-	left, err := owner.RunningProcesses(name)
-	must(t, "list the processes", err)
-	if len(left) > 0 {
-		t.Fatalf("BLOCKED: the tester build is already running (%s); quit it first", strings.Join(left, ", "))
-	}
-
-	config := qaConfig(t)
-	snapshot, err := config.RequireSnapshot()
-	must(t, "read [snapshot]", err)
-	open, err := owner.RunningProcesses(snapshot.ProcessNames)
-	must(t, "list the installed app's processes", err)
-	if len(open) > 0 {
-		t.Fatalf("BLOCKED: the installed app is running (%s), so a change of its data would prove nothing", strings.Join(open, ", "))
-	}
-
-	before, err := config.ReadDataState()
-	must(t, "read the owner's data before the session", err)
-	t.Cleanup(func() {
-		err := vaultscreen.WaitUntil("no process of the tester build", 10*time.Second, func() (bool, error) {
-			left, err := owner.RunningProcesses(name)
-			if err == nil && len(left) > 0 {
-				err = fmt.Errorf("still running: %s", strings.Join(left, ", "))
-			}
-			return err == nil, err
-		})
-		if err != nil {
-			t.Errorf("after the close: %v", err)
-		}
-		after, err := config.ReadDataState()
-		if err != nil {
-			t.Errorf("read the owner's data after the session: %v", err)
-			return
-		}
-		if changed := before.Changed(after); len(changed) > 0 {
-			t.Errorf("the owner's data changed during the journey, by it or by the installed app if it was opened meanwhile:\n%s", strings.Join(changed, "\n"))
-		}
-	})
 }
 
 // tester is the dev entry, proved: its executable and the data folder its engine serves.
@@ -324,8 +237,8 @@ func startTester(t *testing.T, journey string) tester {
 	if rightCtl == "" {
 		t.Fatalf("BLOCKED: set %s to the right-ctl executable", rightCtlEnv)
 	}
-	guard(t, journey, exe)
-	data := proveFolder(t, exe, newRun(t))
+	testrun.Guard(t, qaConfig(t), runLock, appID+":"+journey, exe)
+	data := testrun.ProveFolder(t, exe, testerProof(t, testrun.NewRun(t, runEnv)))
 	evidence := os.Getenv(evidenceEnv)
 	if evidence == "" {
 		var err error
@@ -340,27 +253,9 @@ func startTester(t *testing.T, journey string) tester {
 func (d tester) open(t testing.TB, journey string) *rightctl.Session {
 	t.Helper()
 	s := rightctl.Open(t, d.config, journey)
-	healthy(t, s)
+	s.RequireHealth()
 	s.WaitFor(map[string]any{"selector": root, "state": "text", "nonEmpty": true}, ui)
 	return s
-}
-
-// healthy is the control service answering in an owner session, for this app.
-func healthy(t testing.TB, s *rightctl.Session) {
-	t.Helper()
-	answer, err := s.Do("health", nil)
-	must(t, "the control service reports health", err)
-	var health struct {
-		App          string `json:"app"`
-		OwnerSession bool   `json:"ownerSession"`
-	}
-	must(t, "read the health answer", json.Unmarshal(answer, &health))
-	if !health.OwnerSession {
-		t.Fatal("the control service did not report an owner session")
-	}
-	if health.App != appID {
-		t.Fatalf("the control service answers for `%s`, not `%s`", health.App, appID)
-	}
 }
 
 // passGate accepts the first-run agreement when the folder has none, once the gate or the vault is on the page.
@@ -376,16 +271,7 @@ func passGate(t testing.TB, s *rightctl.Session) {
 // emptyVault ends a journey that creates a vault unless the window offers to create one. Nothing here removes a vault.
 func (d tester) emptyVault(t testing.TB, s *rightctl.Session) {
 	t.Helper()
-	// The create form and a locked vault both show the password field; an open vault enables the lock button.
-	s.WaitFor(map[string]any{
-		"anyOf": []map[string]any{{"selector": unlockPassword}, {"selector": lockEnabled}},
-		"state": "present",
-	}, ui)
-	offered, err := vaultscreen.Count(s, unlockConfirm)
-	must(t, "read the vault's form", err)
-	if offered == 0 {
-		t.Fatalf("BLOCKED: the run's new data folder %s already holds a vault", d.data)
-	}
+	vaultscreen.RequireNoVault(t, s, unlockPassword, unlockConfirm, lockEnabled, d.data, ui)
 }
 
 // closed closes the session, which stops the app, and ends the journey if the close or its restore failed.

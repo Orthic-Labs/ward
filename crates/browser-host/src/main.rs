@@ -6,7 +6,7 @@
 use std::process::ExitCode;
 
 use rightkit_vault_native_host::register::command_line::{self, LockdownNames, Registration};
-use rightkit_vault_native_host::{run_host, HostProfile, ManifestFolder};
+use rightkit_vault_native_host::{run_host, HostProfile, ManifestFolder, LOCKDOWN};
 use rightpass_protocol::{BROWSER_APP, ENGINE_NAME, VAULT_EXTENSION_APP};
 
 fn main() -> ExitCode {
@@ -20,7 +20,7 @@ fn main() -> ExitCode {
                 lockdown: Some(LockdownNames {
                     service: &rightpass_protocol::browser_service(),
                     app: BROWSER_APP,
-                    method: "vault.browser.lockdown",
+                    method: LOCKDOWN,
                 }),
             },
             args,

@@ -4,7 +4,7 @@
 // its look. It has no imports on purpose: it is a classic script, built as one file.
 (() => {
   "use strict";
-  const api: ExtApi = globalThis.browser ?? globalThis.chrome;
+  const api = pageRules.extensionApi<ExtApi>();
 
   const showBanner = pageRules.pageNotice({
     text: "RightPass is locked while an agent is using the browser. No logins are filled or saved.",

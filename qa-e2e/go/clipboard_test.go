@@ -36,24 +36,16 @@ import (
 
 	"github.com/bogusyogi/rightkit/qa/go/canary"
 	"github.com/bogusyogi/rightkit/qa/go/clipboard"
-	"github.com/bogusyogi/rightkit/qa/go/daemon"
 	"github.com/bogusyogi/rightkit/qa/go/disposable"
 	"github.com/bogusyogi/rightkit/qa/go/owner"
 	"github.com/bogusyogi/rightkit/qa/go/rightctl"
+	"github.com/bogusyogi/rightkit/qa/go/testrun"
 	"github.com/bogusyogi/rightkit/qa/go/vaultscreen"
 )
 
 // clipboardProbe is a fixed text with no secret in it. The pasteboard holds it before the copy chord, so the read must
 // return it.
 const clipboardProbe = "rightpass-qa clipboard probe"
-
-// sessionFolder is where right-ctl keeps the open session and the dev app's log.
-func sessionFolder(t testing.TB) string {
-	t.Helper()
-	suite, err := daemon.PerUserDefault()
-	must(t, "find the suite folder", err)
-	return filepath.Join(suite.ServiceDir("control-"+appID+"-owner"), "session")
-}
 
 // windowClean searches the window and says how many fields the read could not see.
 func windowClean(t testing.TB, s *rightctl.Session, what string, canaries []*canary.Canary) {
@@ -117,7 +109,7 @@ func canaryJourney(t *testing.T, dev tester, before string) {
 	s := dev.open(t, "J-004")
 	passGate(t, s)
 	dev.emptyVault(t, s)
-	logPath := filepath.Join(sessionFolder(t), "app.log")
+	logPath := filepath.Join(rightctl.SessionFolder(t, appID), "app.log")
 	_, err := os.Stat(logPath)
 	must(t, "find the app log before anything is typed", err)
 
@@ -190,7 +182,7 @@ func refused(what, reason string, err error) error {
 // answers are.
 func TestAWritingJourneyRefusesTheInstalledAppAndAFolderTheTesterDoesNotServe(t *testing.T) {
 	needsJourneys(t)
-	holdRunLock(t, "J-006")
+	testrun.HoldLock(t, runLock, appID+":J-006")
 	config := qaConfig(t)
 	installed, err := owner.InstalledBinary(config)
 	must(t, "resolve the installed app", err)
@@ -214,8 +206,8 @@ func TestAWritingJourneyRefusesTheInstalledAppAndAFolderTheTesterDoesNotServe(t 
 			disposable.Prove(t, engine, unserved, proof)))
 
 	// The proof the journeys use passes for this run's folder, so each refusal below is for its own reason.
-	run := newRun(t)
-	data := proveFolder(t, engine, run)
+	run := testrun.NewRun(t, runEnv)
+	data := testrun.ProveFolder(t, engine, testerProof(t, run))
 	const overlaps = "overlaps the owner's real data"
 	for _, c := range []struct {
 		what, reason string

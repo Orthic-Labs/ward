@@ -1,6 +1,5 @@
-// Package checks holds the checks of RightPass's files and builds: the browser extension's policy and build, the web
-// vault's build, the window's permissions, the legal contract and the Apple identifiers. They start no app and touch no
-// vault. The repository is only read; every changed file is a copy.
+// Package checks holds the checks of RightPass's files and builds: the web vault's built site and the Apple
+// identifiers. They start no app and touch no vault. The repository is only read; every changed file is a copy.
 package checks
 
 import (

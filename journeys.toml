@@ -6,7 +6,7 @@
 #   RIGHTPASS_QA_JOURNEYS=1 qa-journeys run --commit SHA --stored stored.json --out NEWDIR [--id J-001]
 #
 # surface: "engine" and "installed" act on the installed release, under a snapshot and restore of the owner's data; "dev" acts on
-# rightpass-dev with made-up data only. The Rust versions in qa-e2e/tests stay until the Go ones have passed on the installed app.
+# rightpass-dev with made-up data only.
 version = 1
 app = "rightpass"
 

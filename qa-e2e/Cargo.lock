@@ -2400,19 +2400,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rightpass-qa-e2e"
-version = "0.1.0"
-dependencies = [
- "rightkit-qa",
- "rightpass-qa-env",
- "serde_json",
-]
-
-[[package]]
-name = "rightpass-qa-env"
-version = "0.1.0"
-
-[[package]]
 name = "ring"
 version = "0.17.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"

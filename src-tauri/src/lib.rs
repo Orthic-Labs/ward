@@ -13,7 +13,6 @@ pub mod services;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use rightkit_child_process::OwnedCommand;
 use rightkit_crash::{install_process_hook, CrashConfig, ProcessKind};
 use rightkit_credentials::{Config, Namespace, Store};
 use rightkit_tauri_shell::bundled_program::bundled_program_path;
@@ -37,15 +36,7 @@ fn engine(program: PathBuf) -> Result<(EngineSpec, EnginePolicy), String> {
         Duration::from_secs(2),
     )
     .map_err(|e| e.to_string())?;
-    let mut spec = EngineSpec::new(move || {
-        let mut command = OwnedCommand::new(&program);
-        command
-            .command_mut()
-            .args(rightpass_protocol::identity().engine_args)
-            .arg("--stdio");
-        command.windows_hide();
-        command
-    });
+    let mut spec = EngineSpec::stdio(program, rightpass_protocol::identity().engine_args);
     spec.shutdown_grace = Duration::from_secs(2);
     spec.call_timeout = Some(Duration::from_secs(30));
     // No drain: on exit the engine, which holds the keys, stops at once rather than after calls in flight.
