@@ -1,9 +1,8 @@
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { clipboard } from "../lib/clipboard";
-import { shownSecrets, type VersionInfo, useItemVersions, useSecretField, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, shownSecrets, type VersionInfo, useItemVersions, useSecretField, type ItemSummary } from "@rightkit/vault-ui";
 import { records, REFUSAL_WORDS } from "../lib/clients";
-import { useVaultGuard } from "../lib/session";
 
 const T = DETAIL.history;
 

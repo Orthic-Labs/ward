@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore, type FormEvent } from "react";
-import { ITEM_KINDS, createItemEditor, type ItemKind, type ItemSummary } from "@rightkit/vault-web";
+import { ITEM_KINDS, LIMITS, createItemEditor, type ItemKind, type ItemSummary } from "@rightkit/vault-web";
 import { COPY } from "./copy";
 import Generator from "./Generator";
 import { messageOf, useSession } from "./session";
@@ -25,7 +25,7 @@ export default function ItemForm({ item, collection, onSaved, onCancel }: { item
   return (
     <form className="rp-stack" data-testid="item-form" onSubmit={submit}>
       <h2>{item ? V.edit : V.newItem}</h2>
-      <label className="rp-field">{V.title}<input data-testid="item-title" value={fields.title} onChange={(e) => editor.set("title", e.target.value)} autoFocus required maxLength={512} /></label>
+      <label className="rp-field">{V.title}<input data-testid="item-title" value={fields.title} onChange={(e) => editor.set("title", e.target.value)} autoFocus required maxLength={LIMITS.titleChars} /></label>
       <label className="rp-field">{V.kind}
         <select value={fields.kind} onChange={(e) => editor.set("kind", e.target.value as ItemKind)} disabled={kindLocked}>
           {ITEM_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}

@@ -1,9 +1,8 @@
 import { Button } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { copySecret } from "../lib/clipboard";
-import { formatTotpCode, totpExpiring, useCopyAction, useTotp } from "@rightkit/vault-ui";
+import { useVaultGuard, formatTotpCode, totpExpiring, useCopyAction, useTotp } from "@rightkit/vault-ui";
 import { records } from "../lib/clients";
-import { useVaultGuard } from "../lib/session";
 
 const T = DETAIL;
 

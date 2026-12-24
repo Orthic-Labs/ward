@@ -20,7 +20,7 @@ export default function Generator({ onUse, onClose }: { onUse?: (value: string) 
   const { call } = useSession();
   const [sources] = useState(() => ({ vault: generatorVault(call), guard: describedGuard(messageOf), copySecret, initial: SETTINGS }));
   const generator = useGenerator(sources);
-  const { settings, generated, noClass, shownValue } = generator;
+  const { settings, generated, noClass, shownValue, usable } = generator;
   const error = generator.error === "copy" ? COPY.web.copyFailed : generator.error === "generate" ? (generator.errorDetail ?? COPY.web.errorGeneric) : "";
 
   return (
@@ -46,7 +46,7 @@ export default function Generator({ onUse, onClose }: { onUse?: (value: string) 
       {error ? <p className="rp-notice" data-tone="bad" role="alert">{error}</p> : null}
       <div className="rp-row-plain">
         <button className="rp-btn" disabled={noClass} onClick={() => void generator.generate()}>{T.regenerate}</button>
-        {onUse ? <button className="rp-btn" data-variant="primary" disabled={generated === undefined} onClick={() => { if (generated !== undefined) { onUse(generated.value); onClose(); } }}>{T.use}</button> : null}
+        {onUse ? <button className="rp-btn" data-variant="primary" disabled={usable === undefined} onClick={() => { if (usable !== undefined) { onUse(usable); onClose(); } }}>{T.use}</button> : null}
         <button className="rp-btn" data-variant="ghost" onClick={onClose}>{T.close}</button>
       </div>
     </section>

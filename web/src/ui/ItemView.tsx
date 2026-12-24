@@ -7,6 +7,9 @@ import { messageOf, useSession } from "./session";
 
 const V = COPY.vault;
 
+/** Seed fields make one-time codes. They are never offered as plain secrets to reveal or copy. */
+const SEED_FIELDS = ["totp_seed", "totp", "hotp_seed", "passkey_record"];
+
 /** One secret field: masked by default, shown for 20 seconds on request, copied with a 30 second verified clear. */
 function SecretRow({ itemId, field }: { itemId: string; field: string }) {
   const { call } = useSession();
@@ -59,7 +62,7 @@ export default function ItemView({ id, revisionKey, onEdit, onDelete }: { id: st
 
   if (error) return <div className="rp-notice" data-tone="bad" role="alert">{error}</div>;
   if (!item) return null;
-  const secrets = shownSecrets(item.secretFields, ["totp"]);
+  const secrets = shownSecrets(item.secretFields, SEED_FIELDS);
   return (
     <article className="rp-stack" data-testid="item-view" aria-label={item.title}>
       <header className="rp-row-plain">
@@ -77,7 +80,7 @@ export default function ItemView({ id, revisionKey, onEdit, onDelete }: { id: st
         </div>
       ) : null}
       {secrets.map((f) => <SecretRow key={`${item.id}:${f}`} itemId={item.id} field={f} />)}
-      {item.secretFields.includes("totp") ? <CodeRow itemId={item.id} /> : null}
+      {item.secretFields.includes("totp_seed") || item.secretFields.includes("totp") ? <CodeRow itemId={item.id} /> : null}
       <div className="rp-detail">
         <div className="rp-muted rp-small">{V.fillsOn}</div>
         {item.origins.length === 0 ? <div className="rp-faint">{V.noOrigin}</div> : item.origins.map((o) => <div key={o} className="rp-mono rp-break">{o}</div>)}

@@ -1,5 +1,6 @@
 package com.orthiclabs.rightpass.android
 
+import android.text.method.PasswordTransformationMethod
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -7,6 +8,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -29,6 +31,15 @@ class LockOnStopTest {
             scenario.onActivity {
                 assertSame("the system made a new screen, so this proves nothing", left, it)
                 assertEquals("", passwordField(it).text.toString())
+            }
+        }
+    }
+
+    @Test
+    fun aTypedPasswordIsShownMasked() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                assertTrue(passwordField(it).transformationMethod is PasswordTransformationMethod)
             }
         }
     }

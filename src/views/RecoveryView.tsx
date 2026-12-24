@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { Button, Checkbox, ConfirmDialog, DescriptionList, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { recoveryCopy } from "../copy/recovery";
-import { recoveryAction, recoveryReady, useAccessCode, useBackupExport, useEmergencyKit, type RecoveryRefusal, type RecoveryStatus } from "@rightkit/vault-ui";
+import { errorText, useVaultGuard, recoveryAction, recoveryReady, useAccessCode, useBackupExport, useEmergencyKit, type RecoveryRefusal, type RecoveryStatus } from "@rightkit/vault-ui";
 import { recovery } from "../lib/clients";
 import { pickSave } from "../lib/files";
-import { errorText, useVaultGuard } from "../lib/session";
 import BackupPanel from "./BackupPanel";
 
 const T = recoveryCopy;

@@ -273,8 +273,9 @@ internal class MainActivity : AppCompatActivity(), UnlockHost<FragmentActivity> 
 
     private fun secretEdit(hint: Int): EditText = EditText(this).apply {
         setHint(hint)
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        // Single line first: set after the password type it replaces the masking and shows the text.
         isSingleLine = true
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         setSaveEnabled(false)
         setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
     }

@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { createItemPane, describedGuard, firstCollection, searchSource, type SearchHit } from "@rightkit/vault-web";
+import { createItemPane, describedGuard, firstCollection, LIMITS, searchSource, type SearchHit } from "@rightkit/vault-web";
 import { useDefaultCollection, useVaultSearch } from "@rightkit/vault-ui";
 import Generator from "./Generator";
 import { COPY } from "./copy";
@@ -31,7 +31,7 @@ export default function VaultScreen() {
   return (
     <div className="rp-split">
       <nav className="rp-list" aria-label={COPY.web.results}>
-        <input className="rp-search" type="search" data-testid="vault-search" placeholder={COPY.web.search} aria-label={V.search} value={query} onChange={(e) => { pane.clearError(); setQuery(e.target.value); }} maxLength={256} autoComplete="off" />
+        <input className="rp-search" type="search" data-testid="vault-search" placeholder={COPY.web.search} aria-label={V.search} value={query} onChange={(e) => { pane.clearError(); setQuery(e.target.value); }} maxLength={LIMITS.queryChars} autoComplete="off" />
         <div className="rp-row-plain">
           <button className="rp-btn" data-variant="primary" data-testid="new-item" disabled={collection === ""} onClick={pane.create}>{COPY.web.newItem}</button>
           <button className="rp-btn" data-variant="ghost" onClick={pane.generator}>{V.generator}</button>

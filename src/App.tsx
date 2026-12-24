@@ -2,18 +2,16 @@ import { useMemo, useState } from "react";
 import type { NavGroup } from "@rightkit/react-shell";
 import { AppShell, Button, StatusRow } from "@rightkit/react-shell/react";
 import { useStartupGate } from "@rightkit/onboarding";
-import { relaunch } from "@tauri-apps/plugin-process";
+import { getPlatform } from "@rightkit/platform-ui";
 import { SettingsPanel, standardSections, type SettingsSection } from "@rightkit/settings-ui";
 import "@rightkit/settings-ui/settings.css";
 import { clipboard } from "./lib/clipboard";
-import { itemsIn, kindLabel, syncSeverity, useDoctor, useVaultSession, ITEM_KINDS, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { errorText, itemsIn, kindLabel, syncSeverity, useDoctor, useVaultSession, ITEM_KINDS, type Collection, type ItemSummary } from "@rightkit/vault-ui";
 import { doctorClient, KIND_NAMES, agents, sync, vault } from "./lib/clients";
 import { legalDocuments, requiredDocumentsHash, requiredVersion } from "./lib/legal";
-import { detectPlatform } from "./lib/platform";
 import { license, licensingEnabled, settings } from "./lib/services";
-import { errorText } from "./lib/session";
 import { shell, shellBridge } from "./lib/shell";
-import { updates } from "./lib/updates";
+import { restartForUpdate, updates } from "./lib/updates";
 import Setup from "./Setup";
 import { browsersCopy } from "./copy/browsers";
 import { securityCopy } from "./copy/recovery";
@@ -63,7 +61,7 @@ export default function App() {
   const [active, setActive] = useState("all");
   const { reply: doctor, run: runDoctor } = useDoctor(doctorClient);
   const [quickOpen, setQuickOpen] = useState(false);
-  const platform = detectPlatform();
+  const platform = getPlatform();
 
   // What the window holds, when it is read and when it is dropped, a copied secret included, is @rightkit/vault-ui's.
   // On a drop the app closes its overlay.
@@ -160,7 +158,7 @@ export default function App() {
               } satisfies SettingsSection,
               ...standardSections({
                 appearance: false,
-                updates: { client: updates, currentVersion: version, onRestart: () => void relaunch() },
+                updates: { client: updates, currentVersion: version, onRestart: () => void restartForUpdate() },
                 about: { appName: COPY.app, version, platform, openExternal },
                 license: phase.licensing ? { client: license, openExternal } : false,
                 legal: { documents: legalDocuments, openExternal },

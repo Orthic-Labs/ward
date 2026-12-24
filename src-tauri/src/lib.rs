@@ -18,6 +18,7 @@ use rightkit_crash::{install_process_hook, CrashConfig, ProcessKind};
 use rightkit_credentials::{Config, Namespace, Store};
 use rightkit_tauri_shell::engine::{EnginePolicy, EngineSpec, RestartMode, RestartPolicy};
 use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
+use rightkit_tauri_shell::relaunch::{self, Protocol};
 use rightkit_tauri_shell::Shell;
 use rightkit_vault_engine::assembly::window_methods;
 use rightpass_protocol::{app_data_root, identity};
@@ -73,24 +74,15 @@ fn credential_store() -> Result<Store, String> {
     Ok(Store::open(Config::new(namespace)))
 }
 
-pub type Builder = tauri::Builder<tauri::Wry>;
+/// What an entry point adds to the app before its window opens (`NoExtension`, the shipped one, adds nothing).
+pub use rightkit_tauri_shell::startup_extension::{Builder, NoExtension, StartupExtension};
 
-/// What an entry point adds to the app before its window opens. The shipped executable adds nothing.
-pub trait StartupExtension {
-    fn attach(&self, builder: Builder) -> Builder;
+/// The private restart after an update: the helper is this program again, started with this flag.
+pub fn relaunch_protocol() -> Protocol {
+    Protocol::new("--rightpass-update-relaunch-helper")
 }
 
-/// The shipped entry point's extension.
-pub struct NoExtension;
-
-impl StartupExtension for NoExtension {
-    fn attach(&self, builder: Builder) -> Builder {
-        builder
-    }
-}
-
-/// Starts the app and runs it until the last window closes. A start that fails is reported on stderr and ends the
-/// process with exit code 1: there is no window yet to show it in.
+/// Starts the app and runs it until the last window closes. A start that fails is reported on stderr, with exit code 1.
 pub fn run(extension: &dyn StartupExtension) {
     if let Err(error) = start(extension) {
         eprintln!("RightPass could not start: {error}");
@@ -132,6 +124,7 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
+            relaunch::install(app.handle(), relaunch_protocol(), None);
             // Settings, legal receipt and licence, under one caller policy (main window only). Installed before
             // the log commands, which then ask the same policy.
             services::host_services(&data_root, license)?.install(app.handle())?;

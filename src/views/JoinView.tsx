@@ -1,9 +1,8 @@
 import { Button, Field, FormStack, Input, Notice, Textarea } from "@rightkit/react-shell/react";
-import { useJoin, type PairingReason } from "@rightkit/vault-ui";
+import { errorText, useJoin, type PairingReason } from "@rightkit/vault-ui";
 import { sync } from "../lib/clients";
 import { COPY } from "../copy";
 import { copyText } from "../lib/clipboard";
-import { errorText } from "../lib/session";
 
 const T = COPY.join;
 

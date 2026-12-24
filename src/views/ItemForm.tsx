@@ -1,8 +1,7 @@
 import { Button, Checkbox, ConfirmDialog, Field, FormStack, Input, Notice, Select, Textarea } from "@rightkit/react-shell/react";
-import { useItemForm, type Collection, type ItemEditError, type ItemSummary, type RecordTemplate, type TemplateFieldKind } from "@rightkit/vault-ui";
+import { useVaultGuard, useItemForm, type Collection, type ItemEditError, type ItemSummary, type RecordTemplate, type TemplateFieldKind } from "@rightkit/vault-ui";
 import { defaults, checkItem, editItem, listTemplates, trashItem, vault } from "../lib/clients";
 import { FIELD_LABELS, FORM, TEMPLATE_LABELS } from "../copy/form";
-import { useVaultGuard } from "../lib/session";
 import GeneratorDialog from "./GeneratorDialog";
 
 /** The words for the first thing wrong with a form's field names. */

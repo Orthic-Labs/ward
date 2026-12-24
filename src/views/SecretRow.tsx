@@ -2,9 +2,8 @@ import { Button } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
 import { DETAIL } from "../copy/detail";
 import { clipboard } from "../lib/clipboard";
-import { secretLabel, useSecretField } from "@rightkit/vault-ui";
+import { useVaultGuard, secretLabel, useSecretField } from "@rightkit/vault-ui";
 import { records } from "../lib/clients";
-import { useVaultGuard } from "../lib/session";
 
 const T = DETAIL;
 

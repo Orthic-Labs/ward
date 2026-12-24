@@ -1,9 +1,8 @@
 import { useRef, useState } from "react";
 import { Button, ConfirmDialog, DescriptionList, EmptyState, Notice, SectionTitle } from "@rightkit/react-shell/react";
-import { ONCE_APPROVAL_SECONDS, isOneTimeApproval, isTruncatedExact, receiptOutcome, useActivity, useApprovalCard, useApprovalQueue, useKillSwitch, usePrincipals, type AgentPrincipal, type AgentReceipt, type ApprovalRequest, type KillOutcome } from "@rightkit/vault-ui";
+import { useVaultGuard, ONCE_APPROVAL_SECONDS, isOneTimeApproval, isTruncatedExact, receiptOutcome, useActivity, useApprovalCard, useApprovalQueue, useKillSwitch, usePrincipals, type AgentPrincipal, type AgentReceipt, type ApprovalRequest, type KillOutcome } from "@rightkit/vault-ui";
 import { agents } from "../lib/clients";
 import { AGENT_COPY as T } from "../copy/agents";
-import { useVaultGuard } from "../lib/session";
 import PairAgent from "./PairAgent";
 import WorkloadsPanel from "./WorkloadsPanel";
 

@@ -2,9 +2,8 @@ import { useState } from "react";
 import { Button, ConfirmDialog, Field, Notice, Textarea } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { copySecret } from "../lib/clipboard";
-import { useRecoveryCodes, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, useRecoveryCodes, type ItemSummary } from "@rightkit/vault-ui";
 import { explain, records } from "../lib/clients";
-import { useVaultGuard } from "../lib/session";
 
 const T = DETAIL.recovery;
 

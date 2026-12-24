@@ -2,9 +2,6 @@
 //! script gives it one; this tester has its own, or it exits (0xc0000139) before its window opens.
 
 fn main() {
-    println!("cargo:rerun-if-changed=windows.manifest");
-    #[cfg(all(windows, target_env = "msvc"))]
-    rightkit_build_script::windows::embed_manifest_in_bins(
-        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("windows.manifest"),
-    );
+    println!("cargo:rerun-if-changed=build.rs");
+    rightkit_build_script::link_secondary_bin();
 }

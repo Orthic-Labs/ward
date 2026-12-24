@@ -1,9 +1,8 @@
 import { Button, Field, FormStack, Input, Notice } from "@rightkit/react-shell/react";
-import { useRestore, type RecoveryWords } from "@rightkit/vault-ui";
+import { errorText, useRestore, type RecoveryWords } from "@rightkit/vault-ui";
 import { recovery } from "../lib/clients";
 import { pickFile } from "../lib/files";
 import { recoveryCopy } from "../copy/recovery";
-import { errorText } from "../lib/session";
 
 const T = recoveryCopy;
 
