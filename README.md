@@ -1,6 +1,6 @@
 # RightPass
 
-A password manager for Windows, macOS, iPhone, Android, browsers and the web, with credential access for coding agents. The MCP server never reads a credential. After the owner approves each request in the window, `rp read` and `rp totp` print a secret, `rp run` gives secrets to a program, and `rp inject` prints a filled template or writes it to a file. An agent running these commands can see what they print. Not released. Use only synthetic data until the cryptography review is done.
+A password manager for Windows, macOS, iPhone, Android, browsers and the web, with credential access for coding agents. The desktop CLI reports minimal status, locks the vault and generates new passwords. It does not expose stored items or credentials. The owner can reveal a specific field in the app. Paired agents use separately authorized typed connector operations; the MCP caller never receives the stored credential. This separation is not a guarantee against another process with equivalent OS access. Not released. Use only synthetic data until the cryptography review is done.
 
 This repository holds the app's names, wording, screens, configuration and journeys. All logic is in the RightKit packages it pins (RightKit `docs/APP-BOUNDARY.md`).
 

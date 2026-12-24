@@ -5,14 +5,13 @@ The RightPass command line. `rp` is a thin client of the vault broker that `righ
 ```text
 rp status
 rp lock
-rp list [--query Q]
-rp match <url-or-origin>
 rp generate [--length N] [--no-symbols]
+rp completions <bash|zsh|fish|powershell>
 ```
 
 ## Output
 
-Each run prints one JSON object on stdout:
+Each broker command prints one JSON object on stdout. Completions prints a shell script without connecting:
 
 ```text
 { version, request_id, status, error_code?, result?, receipt_id?, expires_at? }
@@ -32,12 +31,11 @@ Failures carry a fixed `error_code` such as `invalid`, `locked` or `service_unav
 
 ## Behaviour
 
-- Only the broker's CLI methods are reachable: status, lock, list, matches and generate. There is no reveal, unlock, save or delete.
+- Status and lock report only whether a vault exists and is unlocked. No accounts, item metadata or stored credentials are returned.
+- `list`, `match`, `read`, `totp`, `run` and `inject` are not offered. Open RightPass to search or deliberately reveal a credential; a paired agent uses a supported typed connector and receives only the permitted result and receipt.
 - The engine must be the program installed beside `rp` (`rightpass-engine`, with `.exe` on Windows). The OS identifies it before anything is sent.
 - The suite comes from the account database through `rightpass_protocol::app_suite`. The environment is never read.
 - Every call is bounded by the client's 10 second deadline. The CLI never prompts and never retries.
-- `list --query` filters the returned items locally, since `vault.list` takes no parameters. It uses the shared vault search: title, username, site host, tags, folder and non-secret field values. Every word must match, a word of four or more letters may be one edit off, and the best match comes first. The collection is not searched.
-- `match` takes an exact https origin or a URL on one. An app identifier is refused as `invalid_request`.
 - `generate` prints the new password in `result.value`. It is not stored. That is the command's purpose.
 
 ## Arguments
