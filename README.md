@@ -1,10 +1,8 @@
 # RightPass
 
-A password manager for Windows, macOS, iPhone, Android, browsers and the web, with credential access for coding agents that
-never shows them a secret. Private, not released. Use only synthetic data until the cryptography review is done.
+A password manager for Windows, macOS, iPhone, Android, browsers and the web, with credential access for coding agents. The MCP server never reads a credential. After the owner approves each request in the window, `rp read` and `rp totp` print a secret, `rp run` gives secrets to a program, and `rp inject` prints a filled template or writes it to a file. An agent running these commands can see what they print. Not released. Use only synthetic data until the cryptography review is done.
 
-This repository holds the app's names, wording, screens, configuration and journeys. All logic is in the RightKit packages it
-pins (RightKit `docs/APP-BOUNDARY.md`).
+This repository holds the app's names, wording, screens, configuration and journeys. All logic is in the RightKit packages it pins (RightKit `docs/APP-BOUNDARY.md`).
 
 | Folder | What it is |
 | --- | --- |
@@ -18,7 +16,6 @@ pins (RightKit `docs/APP-BOUNDARY.md`).
 | Read | For |
 | --- | --- |
 | `docs/HANDOFF.md` | What works, what was tested and what is still open |
-| `docs/plans/2026-12-11-competitive` | The ratified decisions and the feature register |
 | `docs/pack-v2` | The design: architecture, web vault, agent access, work orders and gates, risks, leaving NordPass |
 | `docs/security-review`, `docs/runbooks` | The cryptography review pack; restore and rollback |
 | `docs/BROWSER_ISOLATION.md`, `docs/WORKLOAD_BROKER.md`, `docs/LINUX.md` | Agents in a browser, unattended machines, Linux |
