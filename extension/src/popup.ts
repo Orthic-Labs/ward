@@ -45,25 +45,12 @@ function draw(view: PopupView): void {
     case "appLocked": return say(TEXT.appLocked);
     case "noPage": return say(TEXT.noPage);
     case "waiting": return say(TEXT.waiting);
-    case "sent": return say(TEXT.sent);
+    case "sent": return say(TEXT.fillOnly);
     // A refusal is shown with a way back to the list. The message is the words for the reason code, never the code itself.
     case "refused": return root?.replaceChildren(el("p", refusalText(view.code)), button(TEXT.back, view.back));
   }
   const origin = view.origin ?? TEXT.unknownAccount;
   const nodes: HTMLElement[] = [el("h1", origin)];
-  const pending = view.pending;
-  if (pending) {
-    const box = el("div", undefined, { class: "banner" });
-    const who = pending.username || TEXT.thisAccount;
-    box.append(
-      el("p", pending.update ? `${TEXT.updateLogin} "${pending.updateTitle}" for ${who}?` : `${TEXT.saveLogin} ${who}?`),
-      el("p", TEXT.notChanged, { class: "muted" }),
-      button(pending.update ? TEXT.sendUpdate : TEXT.sendNew, pending.save),
-      button(TEXT.dismiss, pending.dismiss),
-    );
-    nodes.push(box);
-  }
-
   nodes.push(el("h2", TEXT.logins));
   if (view.logins.length === 0) nodes.push(el("p", TEXT.noLogins, { class: "muted" }));
   for (const login of view.logins) nodes.push(actionButton(login.title || origin, login.username, login.fill));
@@ -78,6 +65,7 @@ function draw(view: PopupView): void {
 
   if (view.addresses.length > 0) nodes.push(el("h2", TEXT.addresses));
   for (const address of view.addresses) nodes.push(actionButton(`${TEXT.fillAddress}: ${address.title}`, address.label, address.fill));
+  nodes.push(el("p", TEXT.fillOnly, { class: "muted" }));
   root?.replaceChildren(...nodes);
 }
 

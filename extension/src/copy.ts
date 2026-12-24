@@ -36,23 +36,16 @@ export const TEXT = {
   fillCard: "Fill card",
   fillCardWithCode: "Fill card with security code",
   fillAddress: "Fill address",
-  waiting: "Approve this in the RightPass app. Waiting for your answer.",
-  sent: "Sent. Confirm it in the RightPass app.",
-  saveLogin: "Save the login for",
-  updateLogin: "Update the saved login",
-  notChanged: "You confirm it in the RightPass app. Nothing is changed before that.",
-  sendNew: "Send to RightPass",
-  sendUpdate: "Send update to RightPass",
-  dismiss: "Dismiss",
+  waiting: "Checking the page and RightPass. If the app asks for approval, confirm there.",
+  fillOnly: "Fills only when you choose an item here. Save or update items in the RightPass app.",
   back: "Back",
-  thisAccount: "this account",
   failed: "RightPass could not do that.",
   unknownAccount: "RightPass",
 };
 
 export const LOCK_TEXT = {
-  locked: "RightPass is locked while an agent is using the browser. Nothing is filled or saved.",
-  unconfirmed: "RightPass cannot confirm that no agent is using the browser. Nothing is filled or saved.",
+  locked: "An agent is using this browser. RightPass won’t fill anything while it’s active.",
+  unconfirmed: "RightPass couldn’t confirm the browser is ready to fill. Check the browser link or open RightPass and try again.",
 };
 
 // Reason codes from the background and the core, as the person reads them.

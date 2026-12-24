@@ -19,16 +19,16 @@ for (const check of core.extensionPolicy({
   root: fileURLToPath(EXTENSION),
   sources: ["background.ts", "content.ts", "popup.ts"],
   coreModules: ["background.js", "page.js", "wire.js", "popup.js"],
-  permissions: ["activeTab", "alarms", "nativeMessaging", "webNavigation"],
+  permissions: ["activeTab", "scripting", "nativeMessaging", "webNavigation"],
   extensionCsp: "default-src 'none'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
-  contentMatches: ["https://*/*"],
+  contentMatches: [],
+  contentMode: "gesture",
   contentScript: "content.js",
   serviceWorker: "background.js",
   popupPage: "popup.html",
   nativeHost: {
     name: "com.rightpass.vault",
     chromium: "native-host-manifests/com.rightpass.vault.json",
-    firefox: "native-host-manifests/com.rightpass.vault.firefox.json",
   },
 })) {
   test(check.name, check.run);
@@ -45,8 +45,7 @@ test("background: it only starts the core's background controller, with this app
       'import { ADDRESS_LABELS, CARD_LABELS } from "./copy.ts";',
       "const api = extensionApi<ExtApi>();",
       'startBackground(api, { hostName: "com.rightpass.vault", popupPage: "popup.html",',
-      'pollAlarm: "rp-lock-poll",',
-      'badge: { locked: "LOCK", unconfirmed: "!", pending: "1" }, cardLabels: CARD_LABELS, addressLabels: ADDRESS_LABELS, });',
+      'gesturePageScript: "content.js", cardLabels: CARD_LABELS, addressLabels: ADDRESS_LABELS, });',
     ].join(" "),
   );
 });
