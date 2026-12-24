@@ -7,7 +7,7 @@ import { messageOf, useSession } from "./session";
 
 const V = COPY.vault;
 
-/** Seed fields make one-time codes. They are never offered as plain secrets to reveal or copy. */
+/** Seed fields make one-time codes and `attachment.*` fields hold attachment keys. Neither is offered to reveal or copy. */
 const SEED_FIELDS = ["totp_seed", "totp", "hotp_seed", "passkey_record"];
 
 /** One secret field: masked by default, shown for 20 seconds on request, copied with a 30 second verified clear. */
@@ -62,7 +62,7 @@ export default function ItemView({ id, revisionKey, onEdit, onDelete }: { id: st
 
   if (error) return <div className="rp-notice" data-tone="bad" role="alert">{error}</div>;
   if (!item) return null;
-  const secrets = shownSecrets(item.secretFields, SEED_FIELDS);
+  const secrets = shownSecrets(item.secretFields, SEED_FIELDS).filter((f) => !f.startsWith("attachment."));
   return (
     <article className="rp-stack" data-testid="item-view" aria-label={item.title}>
       <header className="rp-row-plain">
