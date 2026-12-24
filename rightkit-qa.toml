@@ -1,6 +1,5 @@
-# QA harness config. There is one build (ADR-0005, GATE-CONTRACT GC-A07): QA drives the installed app through the owner door
-# of its rightkit-control service, on the owner's real data under the [snapshot] below, with system audio muted and no network.
-# The Go journeys (journeys.toml) read this file from the app root.
+# RightPass Go journeys launch only the Gate-verified tester. This legacy installed identity configuration is used
+# to resolve the protected daily data root for the path-only comparison and J-006's non-execution refusal.
 app = "rightpass"
 app_root = "."
 scenarios = ["tests/scenarios"]
@@ -28,7 +27,7 @@ startup_timeout_s = 90
 [audio]
 system_mute = true
 
-# Real data, snapshot and restore (rightkit#1437): required. The run refuses to start while the app runs.
+# The app name identifies the protected daily root; RightPass journeys do not snapshot or read it.
 [snapshot]
 app_name = "rightpass"
 process_names = ["RightPass", "rightpass-engine"]

@@ -7,6 +7,18 @@ synthetic data only and a disposable profile until `rightpass-dev` is qualified 
 Citations were checked against source on 2026-12-22 (second pass). `RK` is the RightKit tree (`crates/`, published from commit `707dee49b`), and
 `APP` is this repository; the RightKit tree was read with uncommitted changes, so pin a commit before running the drill.
 
+## Automated native engine journey (J-008)
+
+Build `rightpass-dev` and `qa-go` through Gate for the same clean commit. Use the Gate-held `qa-journeys` and
+`gate stored . --commit SHA --to build --workspace qa-go` for its report. Arm only `J-008`:
+`RIGHTPASS_QA_JOURNEYS=1 qa-journeys run --commit SHA --stored stored.json --out NEWDIR --id J-008`.
+It resolves and rehashes the tester executable from Gate for the checkout's commit; caller-supplied binary and profile
+paths do not select an engine. The test starts synthetic source and target profiles, saves one login with a known
+attachment, reads the complete and deliberately incomplete sealed backup, checks wrong-password/corrupt-archive
+refusals, restores into the empty target, refuses an overwrite, and checks the restored login and byte-exact attachment
+after process restart. This does not qualify production packaging, an actual failed disk/network, or a hardware passkey.
+Do not manually substitute an installed app, a daily profile, or a daily backup.
+
 ## What the source provides
 
 The methods are in the RightKit sync crate, module `driver` (`RK/rightkit-vault-sync/src/driver/`). The app's engine mounts

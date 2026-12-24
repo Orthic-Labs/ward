@@ -1,12 +1,11 @@
 # RightPass's end-to-end journeys, in Go (qa-e2e/go). RightKit's qa-journeys (qa/go/README.md, "Running journeys") reads this file and
 # runs the test program that the gate stored; it compiles nothing. QA informs the owner and never blocks a release.
 #
-#   gate build . --workspace qa-go
+#   gate build . --workspace rightpass-dev --workspace qa-go
 #   gate stored . --commit SHA --to build --workspace qa-go > stored.json
 #   RIGHTPASS_QA_JOURNEYS=1 qa-journeys run --commit SHA --stored stored.json --out NEWDIR [--id J-001]
 #
-# surface: "engine" and "installed" act on the installed release, under a snapshot and restore of the owner's data; "dev" acts on
-# rightpass-dev with made-up data only.
+# Every surface uses the Gate-held rightpass-dev tester and a fresh synthetic profile. No installed app is launched.
 version = 1
 app = "rightpass"
 
@@ -16,17 +15,17 @@ untagged_baseline = 0
 
 [[journey]]
 id = "J-001"
-title = "The installed engine answers its command table on the owner's real data under a snapshot and restore, as a sidecar and as a command line"
+title = "The candidate tester engine answers the real sidecar and CLI command table on a disposable synthetic profile"
 platforms = ["macos", "windows"]
-surface = "engine"
+surface = "dev"
 tier = "fast"
-go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTheInstalledEngineAnswersAsASidecarAndAsACommandLine" }
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTheSyntheticEngineAnswersAsASidecarAndAsACommandLine" }
 
 [[journey]]
 id = "J-002"
-title = "The installed app launches hidden, supervises its engine, and the health screen answers the doctor call"
+title = "The candidate tester app launches hidden, supervises its engine, and the health screen answers the doctor call"
 platforms = ["macos", "windows"]
-surface = "installed"
+surface = "dev"
 tier = "fast"
 tokens = ["gui-session"]
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTheAppLaunchesSupervisesItsEngineAndAnswersTheDoctorCall" }
@@ -35,7 +34,7 @@ go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTheAppLaunch
 id = "J-003"
 title = "First run records the legal acceptance in the native receipt, keeps the setup progress in the settings document, and is not shown again on relaunch"
 platforms = ["macos", "windows"]
-surface = "installed"
+surface = "dev"
 tier = "fast"
 tokens = ["gui-session"]
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTheFirstRunAgreementIsRecordedAndNotShownAgain" }
@@ -83,3 +82,11 @@ surface = "dev"
 tier = "slow"
 tokens = ["gui-session"]
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTenThousandItemsImportSearchAndStayKeyboardReachableWithNamedControls" }
+
+[[journey]]
+id = "J-008"
+title = "A sealed backup drills without mutation, refuses wrong credentials, and restores an item and exact attachment bytes into a fresh synthetic profile"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestASyntheticBackupRestoresIntoAFreshProfileWithAttachments" }

@@ -20,8 +20,13 @@ reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.
 # The tester build carries no bundled helpers: it is its own engine. Without this, Tauri's build step asks for them.
 [workspace.rightpass-dev]
 clear_tauri_bundle = true
+# Retain the exact tester executable so a journey can verify it before executing it.
+build = [
+  { systems = ["macos"], cmd = "TAURI_CONFIG='{\"bundle\":{\"externalBin\":null,\"resources\":null}}' cargo build -p rightpass-dev --locked --release", outputs = ["release/rightpass-dev"] },
+  { systems = ["windows"], cmd = "set TAURI_CONFIG={\"bundle\":{\"externalBin\":null,\"resources\":null}}&& cargo build -p rightpass-dev --locked --release", outputs = ["release/rightpass-dev.exe"] },
+]
 
-# The journeys in Go. Compiled here; they run on the installed app outside gate.
+# The journeys in Go. Compiled here; armed journeys run outside Gate against only its verified tester output.
 [workspace.qa-go]
 dir = "qa-e2e/go"
 kind = "go"
