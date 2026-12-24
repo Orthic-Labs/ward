@@ -8,7 +8,7 @@ import { messageOf, useSession } from "./session";
 const V = COPY.vault;
 
 /** Seed fields make one-time codes. They are never offered as plain secrets to reveal or copy. */
-const SEED_FIELDS = ["totp_seed", "totp", "hotp_seed"];
+const SEED_FIELDS = ["totp_seed", "totp", "hotp_seed", "passkey_record"];
 
 /** One secret field: masked by default, shown for 20 seconds on request, copied with a 30 second verified clear. */
 function SecretRow({ itemId, field }: { itemId: string; field: string }) {

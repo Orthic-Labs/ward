@@ -19,7 +19,6 @@ use rightkit_credentials::{Config, Namespace, Store};
 use rightkit_tauri_shell::engine::{EnginePolicy, EngineSpec, RestartMode, RestartPolicy};
 use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
 use rightkit_tauri_shell::relaunch::{self, Protocol};
-use rightkit_tauri_shell::startup_error::{self, StartupErrorOptions};
 use rightkit_tauri_shell::Shell;
 use rightkit_vault_engine::assembly::window_methods;
 use rightpass_protocol::{app_data_root, identity};
@@ -83,15 +82,10 @@ pub fn relaunch_protocol() -> Protocol {
     Protocol::new("--rightpass-update-relaunch-helper")
 }
 
-/// Starts the app and runs it until the last window closes. A start that fails is reported on stderr and in a native
-/// dialog, which closes itself so that an unattended launch still ends, with exit code 1.
+/// Starts the app and runs it until the last window closes. A start that fails is reported on stderr, with exit code 1.
 pub fn run(extension: &dyn StartupExtension) {
     if let Err(error) = start(extension) {
-        // With a time limit the shell writes the prefix and the message to stderr before it shows the dialog.
-        let options = StartupErrorOptions::new()
-            .stderr_prefix("RightPass could not start: ")
-            .give_up_after(Duration::from_secs(60));
-        startup_error::show_with("RightPass could not start", &error.to_string(), &options);
+        eprintln!("RightPass could not start: {error}");
         std::process::exit(1);
     }
 }
