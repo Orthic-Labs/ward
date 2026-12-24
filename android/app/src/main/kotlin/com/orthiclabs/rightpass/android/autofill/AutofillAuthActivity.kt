@@ -1,5 +1,6 @@
 package com.orthiclabs.rightpass.android.autofill
 
+import android.view.WindowManager
 import android.widget.RemoteViews
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
@@ -29,11 +30,14 @@ internal class AutofillAuthActivity : LoginAutofillAuthActivity() {
 
     override fun choose(logins: List<LoginChoice>, onPick: (Int) -> Unit, onCancel: () -> Unit) {
         val labels = logins.map { AutofillRules.loginLabel(it.title, it.username) }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.chooser_title)
             .setItems(labels.toTypedArray()) { _, which -> onPick(which) }
             .setOnCancelListener { onCancel() }
-            .show()
+            .create()
+        // The dialog is its own window: it blocks screen capture itself.
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        dialog.show()
     }
 
     override fun noLogin() {

@@ -1,5 +1,6 @@
 package com.orthiclabs.rightpass.android.autofill
 
+import android.view.WindowManager
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import com.orthiclabs.rightkit.android.autofill.ConfirmSaveLoginActivity
@@ -22,12 +23,15 @@ internal class SaveLoginActivity : ConfirmSaveLoginActivity() {
     override val saveFailedMessage: String get() = getString(R.string.save_failed)
 
     override fun confirm(label: String, onSave: () -> Unit, onDismiss: () -> Unit) {
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.save_title)
             .setMessage(label)
             .setPositiveButton(R.string.save_confirm) { _, _ -> onSave() }
             .setNegativeButton(R.string.save_cancel) { _, _ -> onDismiss() }
             .setOnCancelListener { onDismiss() }
-            .show()
+            .create()
+        // The dialog is its own window: it blocks screen capture itself.
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        dialog.show()
     }
 }
