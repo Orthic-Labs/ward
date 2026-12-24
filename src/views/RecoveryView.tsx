@@ -1,14 +1,13 @@
-import { useState } from "react";
+import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, Checkbox, ConfirmDialog, DescriptionList, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { recoveryCopy } from "../copy/recovery";
-import { errorText, useVaultGuard, recoveryAction, recoveryReady, useAccessCode, useBackupExport, useEmergencyKit, type RecoveryRefusal, type RecoveryStatus } from "@rightkit/vault-ui";
+import { BACKUP_EXTENSION, errorText, useVaultGuard, recoveryAction, recoveryReady, recoverySeverity, staleReasons, useAccessCode, useBackupExport, useConfirm, useEmergencyKit, type RecoveryRefusal, type RecoveryStatus } from "@rightkit/vault-ui";
 import { recovery } from "../lib/clients";
 import { pickSave } from "../lib/files";
 import BackupPanel from "./BackupPanel";
 
 const T = recoveryCopy;
 
-const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
 const codeText = (status: RecoveryStatus): string => (T.codes as Record<string, string>)[status.code] ?? status.code;
 const stateText = (status: RecoveryStatus): string => (T.states as Record<string, string>)[status.state] ?? status.state;
 const reasonText = (reason: string): string => (T.reasons as Record<string, string>)[reason] ?? reason;
@@ -29,7 +28,7 @@ const EXPORT_WORDS = {
   refusal: (reason: RecoveryRefusal, error: unknown): string => (reason === "exists" ? T.backupExists : errorText(error)),
 };
 
-const pickBackupTarget = () => pickSave({ title: T.backupSaveTitle, defaultPath: "rightpass-backup.rkbackup", filters: [{ name: T.backupFileType, extensions: ["rkbackup"] }] });
+const pickBackupTarget = () => pickSave({ title: T.backupSaveTitle, defaultPath: "rightpass-backup.rkbackup", filters: [{ name: T.backupFileType, extensions: [BACKUP_EXTENSION] }] });
 
 /**
  * The recovery view: the access recovery code, the Emergency Kit, the encrypted backup and the automatic backups. A
@@ -54,15 +53,14 @@ export default function RecoveryView() {
 function Code() {
   const guard = useVaultGuard();
   const [{ status, issued, busy, notice }, code] = useAccessCode({ recovery, guard, words: CODE_WORDS });
-  const [confirm, setConfirm] = useState(false);
-
-  const issue = (rotate: boolean) => { setConfirm(false); void code.issue(rotate); };
+  const [{ pending: confirm }, rotation] = useConfirm(() => void code.issue(true));
 
   const rows = status ? [
     { label: T.generation, value: String(status.generation) },
-    { label: T.confirmedAt, value: status.registered_at ? stamp(status.registered_at) : <span className="rp-muted">{T.never}</span> },
+    { label: T.confirmedAt, value: status.registered_at ? formatUnixDateTime(status.registered_at) : <span className="rp-muted">{T.never}</span> },
   ] : [];
   const ready = recoveryReady(status);
+  const severity = status ? recoverySeverity(status) : "idle";
 
   if (issued) {
     return (
@@ -87,23 +85,23 @@ function Code() {
         {status ? (
           <>
             <header className="flex items-center gap-3">
-              <span className="rp-tag" data-tone={status.state === "stale" ? "bad" : status.state === "active" ? undefined : "idle"} data-testid="recovery-state">{stateText(status)}</span>
+              <span className="rp-tag" data-tone={severity === "ok" ? undefined : severity} data-testid="recovery-state">{stateText(status)}</span>
               <div className="min-w-0 flex-1" role="status" aria-live="polite" data-testid="recovery-code-text">{codeText(status)}</div>
             </header>
-            {status.state === "stale" ? status.reasons.map((r) => <Notice key={r} tone="warn" data-testid="recovery-reason">{reasonText(r)}</Notice>) : null}
+            {staleReasons(status).map((r) => <Notice key={r} tone="warn" data-testid="recovery-reason">{reasonText(r)}</Notice>)}
             {rows.length ? <DescriptionList dense items={rows} /> : null}
             {ready ? null : <Notice tone="info" data-testid="recovery-need-server">{T.needServer}</Notice>}
             <div className="flex gap-2">
               {recoveryAction(status) === "setup" ? (
-                <Button variant="primary" data-testid="recovery-setup" disabled={busy || !ready} onClick={() => issue(false)}>{busy ? T.working : T.setup}</Button>
+                <Button variant="primary" data-testid="recovery-setup" disabled={busy || !ready} onClick={() => void code.issue(false)}>{busy ? T.working : T.setup}</Button>
               ) : (
-                <Button variant={status.state === "stale" ? "primary" : "secondary"} data-testid="recovery-rotate" disabled={busy || !ready} onClick={() => setConfirm(true)}>{busy ? T.working : T.rotate}</Button>
+                <Button variant={status.state === "stale" ? "primary" : "secondary"} data-testid="recovery-rotate" disabled={busy || !ready} onClick={() => rotation.ask(true)}>{busy ? T.working : T.rotate}</Button>
               )}
             </div>
           </>
         ) : null}
       </section>
-      {confirm ? <ConfirmDialog title={T.rotateTitle} description={T.rotateBody} confirmLabel={T.confirm} cancelLabel={T.cancel} onConfirm={() => issue(true)} onCancel={() => setConfirm(false)} /> : null}
+      {confirm ? <ConfirmDialog title={T.rotateTitle} description={T.rotateBody} confirmLabel={T.confirm} cancelLabel={T.cancel} onConfirm={rotation.confirm} onCancel={rotation.cancel} /> : null}
     </>
   );
 }

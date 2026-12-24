@@ -44,9 +44,18 @@ test("background: it only starts the core's background controller, with this app
       'import { startBackground } from "@rightkit/vault-extension-core";',
       'import { ADDRESS_LABELS, CARD_LABELS } from "./copy.ts";',
       "const api: ExtApi = globalThis.browser ?? globalThis.chrome;",
-      'startBackground(api, { hostName: "com.rightpass.vault", popupPage: "popup.html", requestTimeoutMs: 15000,',
-      'pollAlarm: "rp-lock-poll", pollMinutes: 0.5, maxMatches: 50, maxChoices: 50, maxItemIdChars: 128,',
+      'startBackground(api, { hostName: "com.rightpass.vault", popupPage: "popup.html",',
+      'pollAlarm: "rp-lock-poll",',
       'badge: { locked: "LOCK", unconfirmed: "!", pending: "1" }, cardLabels: CARD_LABELS, addressLabels: ADDRESS_LABELS, });',
     ].join(" "),
   );
+});
+
+// background.ts passes no limits, so the installed core's defaults are what this extension runs with.
+test("background: the core's default limits are the ones this app allows", async () => {
+  const CORE: string = "../../extension/node_modules/@rightkit/vault-extension-core/dist/background.js";
+  const { BACKGROUND_DEFAULTS } = (await import(CORE)) as { BACKGROUND_DEFAULTS: Record<string, number> };
+  assert.deepEqual({ ...BACKGROUND_DEFAULTS }, {
+    requestTimeoutMs: 15000, pollMinutes: 0.5, maxMatches: 50, maxChoices: 50, maxItemIdChars: 128,
+  });
 });

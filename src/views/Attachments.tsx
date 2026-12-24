@@ -1,7 +1,7 @@
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { pickFile, pickSave } from "../lib/files";
-import { useVaultGuard, useItemAttachments, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, attachmentSizeKb, useItemAttachments, type ItemSummary } from "@rightkit/vault-ui";
 import { records, REFUSAL_WORDS } from "../lib/clients";
 
 const T = DETAIL.attachments;
@@ -43,7 +43,7 @@ export default function Attachments({ item, onChanged }: { item: ItemSummary; on
           <div className="min-w-0 flex-1">
             <div className="truncate font-medium" data-testid={`attachment-name-${file.id}`}>{file.name}</div>
             <div className="rp-muted text-xs">
-              {T.sizeKb(Math.max(1, Math.ceil(file.size / 1024)))}{file.stored ? "" : ` · ${T.notStored}`}
+              {T.sizeKb(attachmentSizeKb(file.size))}{file.stored ? "" : ` · ${T.notStored}`}
             </div>
           </div>
           <Button variant="ghost" size="sm" data-testid={`attachment-save-${file.id}`} aria-label={`${T.save}: ${file.name}`} disabled={!file.stored} onClick={() => void save(file)}>{T.save}</Button>

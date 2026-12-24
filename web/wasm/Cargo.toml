@@ -17,7 +17,7 @@ path = "src/lib.rs"
 
 [dependencies]
 # Exact pin. Review pin changes together with Cargo.lock.
-rightkit-vault-wasm = "=0.2.0"
+rightkit-vault-wasm = "=0.3.0"
 # Must equal the wasm-bindgen CLI version on PATH (rightkit-vault-wasm-build checks it) and the crate's own dependency.
 wasm-bindgen = "=0.2.130"
 

@@ -16,6 +16,7 @@ use std::time::Duration;
 use rightkit_child_process::OwnedCommand;
 use rightkit_crash::{install_process_hook, CrashConfig, ProcessKind};
 use rightkit_credentials::{Config, Namespace, Store};
+use rightkit_tauri_shell::bundled_program::bundled_program_path;
 use rightkit_tauri_shell::engine::{EnginePolicy, EngineSpec, RestartMode, RestartPolicy};
 use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
 use rightkit_tauri_shell::relaunch::{self, Protocol};
@@ -57,16 +58,6 @@ fn engine(program: PathBuf) -> Result<(EngineSpec, EnginePolicy), String> {
     Ok((spec, policy))
 }
 
-/// Packaged: Tauri places `externalBin` next to the executable (triple suffix stripped), else in the resource
-/// folder. There is one build, so QA launches the installed app and its bundled engine; no environment
-/// variable names another engine.
-fn engine_path(package: &tauri::PackageInfo) -> std::io::Result<PathBuf> {
-    rightkit_daemon::locate_program(rightpass_protocol::identity().engine, || {
-        tauri::utils::platform::resource_dir(package, &tauri::utils::Env::default())
-            .map_err(std::io::Error::other)
-    })
-}
-
 /// The app's credential store (namespace = bundle identifier): the device identity and the licence record.
 fn credential_store() -> Result<Store, String> {
     let namespace =
@@ -102,7 +93,10 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
         ),
     );
     let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
-    let (engine_spec, engine_policy) = engine(engine_path(context.package_info())?)?;
+    // The bundled engine, beside this executable or in the resource folder. There is one build, so QA launches the
+    // installed app and its bundled engine; no environment variable names another engine.
+    let engine_program = bundled_program_path(identity().engine, context.package_info())?;
+    let (engine_spec, engine_policy) = engine(engine_program)?;
     // The shell plugin goes first of all that work at setup, so single-instance arbitration runs before any other.
     let shell = Shell::builder(identity().name)
         .app_name("RightPass")

@@ -1,14 +1,11 @@
 package com.orthiclabs.rightpass.android
 
 import android.graphics.Typeface
-import android.os.Bundle
 import android.text.Editable
-import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -17,35 +14,25 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
-import androidx.fragment.app.FragmentActivity
-import com.orthiclabs.rightkit.android.provider.NativeCall
 import com.orthiclabs.rightkit.android.items.ItemIndex
 import com.orthiclabs.rightkit.android.items.ListItem
 import com.orthiclabs.rightkit.android.items.RowKind
-import com.orthiclabs.rightkit.android.unlock.UnlockController
-import com.orthiclabs.rightkit.android.unlock.UnlockHost
+import com.orthiclabs.rightkit.android.launcher.VaultLauncherActivity
+import com.orthiclabs.rightkit.android.unlock.SecretFields
 import com.orthiclabs.rightkit.android.unlock.UnlockMode
 import com.orthiclabs.rightkit.android.unlock.UnlockNotice
 import com.orthiclabs.rightkit.android.unlock.UnlockPrompts
-import org.json.JSONObject
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 
 /**
  * The launcher screen: turns device unlock on (enrolment), unlocks it, locks it, turns it back on after a biometric change, and
  * shows a searchable list of the cards and addresses in the vault.
  *
- * The state machine (modes, notices, the lock epoch and the secret hand-off) is RightKit's [UnlockController]. This activity owns
- * the views and the app's strings, and calls the native vault for the two answers the controller asks for.
+ * The screen's lifecycle, its capture block, the state machine and the native vault calls are RightKit's
+ * [VaultLauncherActivity]. This activity owns the views and the app's strings.
  *
  * Password and Secret Key are Java Strings: they cannot be wiped, a limit of the platform, said in the README.
  */
-internal class MainActivity : AppCompatActivity(), UnlockHost<FragmentActivity> {
-    private val worker: ExecutorService = Executors.newSingleThreadExecutor()
-    private lateinit var root: FrameLayout
-    private lateinit var controller: UnlockController<FragmentActivity>
-
+internal class MainActivity : VaultLauncherActivity() {
     private var passwordField: EditText? = null
     private var secretField: EditText? = null
     private var submitButton: Button? = null
@@ -59,81 +46,19 @@ internal class MainActivity : AppCompatActivity(), UnlockHost<FragmentActivity> 
         override fun afterTextChanged(s: Editable?) = Unit
     }
 
-    override val activity: FragmentActivity
-        get() = this
+    override fun unlockPrompts(): UnlockPrompts = UnlockPrompts(
+        unlockTitle = getString(R.string.prompt_title_unlock),
+        enrolTitle = getString(R.string.prompt_title_enrol),
+        negative = getString(R.string.prompt_negative),
+    )
 
-    override val gone: Boolean
-        get() = isFinishing || isDestroyed
-
-    override fun runOnMain(block: () -> Unit) {
-        runOnUiThread { block() }
-    }
-
-    override fun stateChanged() {
-        render()
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        // No screenshot or recents thumbnail of the password fields or the list.
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        root = FrameLayout(this)
-        setContentView(root)
-        controller = UnlockController(
-            device = deviceUnlock(this),
-            host = this,
-            prompts = UnlockPrompts(
-                unlockTitle = getString(R.string.prompt_title_unlock),
-                enrolTitle = getString(R.string.prompt_title_enrol),
-                negative = getString(R.string.prompt_negative),
-            ),
-            readAnswer = { key -> readAnswer(key) },
-            enrolRootKey = { password, secret -> enrolRootKey(password, secret) },
-            worker = worker,
-        )
-        controller.start(libraryMatches = RightPassEngine.abiMatches)
-    }
-
-    override fun onStop() {
-        controller.lock()
-        super.onStop()
-    }
-
-    override fun onDestroy() {
-        worker.shutdown()
-        super.onDestroy()
-    }
-
-    /** The list answer for the root key [key], or null when the vault refused. The controller wipes the key. */
-    private fun readAnswer(key: ByteArray): JSONObject? {
-        val answer = NativeCall.guarded { NativeVault.nativeFillItems(key) }
-        return if (answer.ok) answer.json else null
-    }
-
-    /** The root key the vault gives for a password and Secret Key, or null when it refuses. The controller wipes it. */
-    private fun enrolRootKey(password: String, secret: String): ByteArray? =
-        NativeCall.linked { NativeVault.nativeEnrol(password, secret) }
-
-    /** Takes the typed password and Secret Key from the fields, and clears the fields at once. */
-    private fun submitEnrol() {
-        val password = passwordField?.text?.toString().orEmpty()
-        val secret = secretField?.text?.toString().orEmpty()
-        passwordField?.text?.clear()
-        secretField?.text?.clear()
-        submitButton?.isEnabled = false
-        controller.submitEnrol(password, secret)
-    }
-
-    private fun render() {
-        val screen: View = when (controller.mode) {
+    override fun screen(): View =
+        when (controller.mode) {
             UnlockMode.BROKEN -> brokenView()
             UnlockMode.ENROL, UnlockMode.REENROL -> enrolView()
             UnlockMode.LOCKED -> lockedView()
             UnlockMode.UNLOCKED -> unlockedView()
         }
-        root.removeAllViews()
-        root.addView(screen, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-    }
 
     private fun brokenView(): View {
         val col = column()
@@ -171,7 +96,7 @@ internal class MainActivity : AppCompatActivity(), UnlockHost<FragmentActivity> 
         col.addRow(secret)
         val button = Button(this).apply {
             setText(R.string.enrol_submit)
-            setOnClickListener { submitEnrol() }
+            setOnClickListener { submitEnrol(passwordField, secretField, submitButton) }
         }
         submitButton = button
         col.addRow(button)
@@ -273,11 +198,8 @@ internal class MainActivity : AppCompatActivity(), UnlockHost<FragmentActivity> 
 
     private fun secretEdit(hint: Int): EditText = EditText(this).apply {
         setHint(hint)
-        // Single line first: set after the password type it replaces the masking and shows the text.
-        isSingleLine = true
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        setSaveEnabled(false)
-        setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
+        // Masked, one line, not saved and not offered to Autofill. Set neither line mode nor input type after this.
+        SecretFields.harden(this)
     }
 
     private fun matchWrap(): LinearLayout.LayoutParams =

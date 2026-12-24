@@ -37,9 +37,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       channel: LOCK_CHANNEL,
       idleReason: COPY.web.lockedIdle,
       beforeLock: clearIfOurs,
-      // A lock ends any passkey or pairing session held in the enroll worker.
-      onLock: () => enrollClient.stop(),
-      recovery: { pending: () => enrollClient.call("recovery_pending", {}), end: () => enrollClient.stop() },
+      // A lock ends any passkey or pairing session held in the enroll worker, and an unfinished recovery is read from it.
+      enroll: enrollClient,
     }),
   );
   const state = useSyncExternalStore(session.subscribe, session.getState);

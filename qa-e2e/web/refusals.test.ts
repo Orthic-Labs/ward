@@ -84,11 +84,17 @@ test("the web build on a copy of its settings: a policy value that would add a r
   after(() => rmSync(folder, { recursive: true, force: true }));
   copyFileSync(join(WEB, "package.json"), join(folder, "package.json"));
   const settings = readFileSync(join(WEB, "vite.config.ts"), "utf8");
-  const changed = settings.replace(`"base-uri": "'none'"`, `"base-uri": "'none'; script-src *"`);
-  assert.notEqual(changed, settings, "the settings no longer hold the value this journey changes");
-  writeFileSync(join(folder, "vite.config.ts"), changed);
-  const { status, output } = run(folder, join(WEB, "node_modules/vite/bin/vite.js"), "build", "--config", join(folder, "vite.config.ts"));
-  assert.notEqual(status, 0, output);
-  assert.match(output, /csp: directives base-uri has a bad value/);
+  // A `;` in a value the app gives the policy would start another directive: the production list and the dev one.
+  for (const [value, injected, reason] of [
+    ["connect: [syncOrigin]", 'connect: ["https://a.example.test;sandbox"]', /csp: directives connect-src has a bad value/],
+    ['devConnect: "ws://127.0.0.1:5191"', 'devConnect: "ws://127.0.0.1:5191;sandbox"', /csp: development\.prepend connect-src has a bad value/],
+  ] as const) {
+    const changed = settings.replace(value, injected);
+    assert.notEqual(changed, settings, "the settings no longer hold the value this journey changes");
+    writeFileSync(join(folder, "vite.config.ts"), changed);
+    const { status, output } = run(folder, join(WEB, "node_modules/vite/bin/vite.js"), "build", "--config", join(folder, "vite.config.ts"));
+    assert.notEqual(status, 0, output);
+    assert.match(output, reason);
+  }
   assert.equal(existsSync(join(folder, "dist")), false, "a refused build wrote a site");
 });

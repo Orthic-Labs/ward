@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
-import type { NavGroup } from "@rightkit/react-shell";
+import { navLabel, type NavGroup } from "@rightkit/react-shell";
 import { AppShell, Button, StatusRow } from "@rightkit/react-shell/react";
 import { useStartupGate } from "@rightkit/onboarding";
 import { getPlatform } from "@rightkit/platform-ui";
 import { SettingsPanel, standardSections, type SettingsSection } from "@rightkit/settings-ui";
 import "@rightkit/settings-ui/settings.css";
 import { clipboard } from "./lib/clipboard";
-import { errorText, itemsIn, kindLabel, syncSeverity, useDoctor, useVaultSession, ITEM_KINDS, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { errorText, itemsIn, kindLabel, syncSeverity, syncShownState, useDoctor, useVaultSession, ITEM_KINDS, type Collection, type ItemSummary } from "@rightkit/vault-ui";
 import { doctorClient, KIND_NAMES, agents, sync, vault } from "./lib/clients";
 import { legalDocuments, requiredDocumentsHash, requiredVersion } from "./lib/legal";
 import { license, licensingEnabled, settings } from "./lib/services";
@@ -51,11 +51,6 @@ function navFor(collections: readonly Collection[], items: readonly ItemSummary[
   ];
 }
 
-function titleFor(nav: readonly NavGroup[], id: string): string {
-  for (const g of nav) for (const i of g.items) if (i.id === id) return i.label;
-  return COPY.app;
-}
-
 export default function App() {
   const { phase, finish } = useStartupGate({ settings, licensingEnabled, requirements: { requiredVersion, requiredDocumentsHash } });
   const [active, setActive] = useState("all");
@@ -83,9 +78,10 @@ export default function App() {
 
   const openExternal = (url: string) => shell?.openExternal(url);
   const nav = navFor(collections, items, pending, syncStatus?.conflicts ?? 0);
+  const syncState = syncShownState(syncStatus);
   return (
     <AppShell
-      title={active === "settings" ? N.settings : titleFor(nav, active)}
+      title={active === "settings" ? N.settings : navLabel(nav, active, COPY.app)}
       groups={nav}
       activeId={active}
       onNavigate={setActive}
@@ -103,7 +99,7 @@ export default function App() {
       statusFooter={
         <>
           <StatusRow tone={doctor ? "ok" : "idle"} label={COPY.status.engine} value={doctor ? COPY.status.engineRunning : COPY.status.engineValue} />
-          <StatusRow tone={syncSeverity(syncStatus)} label={COPY.status.sync} value={syncStatus && syncStatus.state !== "off" ? (COPY.sync.states as Record<string, string>)[syncStatus.state] ?? syncStatus.state : COPY.status.syncValue} />
+          <StatusRow tone={syncSeverity(syncStatus)} label={COPY.status.sync} value={syncState ? (COPY.sync.states as Record<string, string>)[syncState] ?? syncState : COPY.status.syncValue} />
           <StatusRow tone={pending > 0 ? "ok" : "idle"} label={COPY.status.agents} value={pending > 0 ? COPY.status.agentsWaiting(pending) : COPY.status.agentsValue} />
           <div className="rp-faint flex items-center justify-between px-2 text-xs">
             <span data-testid="platform">{platform}</span>

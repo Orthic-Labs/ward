@@ -22,8 +22,8 @@ rightpass-engine = { path = "../engine" }
 rightpass-env = { path = "../env" }
 rightpass-protocol = { path = "../protocol" }
 rightkit-control = "=0.6.13"
-rightkit-qa-host = "=0.1.1"
-rightkit-roots = "=0.3.5"
+rightkit-qa-host = "=0.1.2"
+rightkit-roots = "=0.3.6"
 tauri = "2"
 
 [build-dependencies]

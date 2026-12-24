@@ -125,11 +125,17 @@ func TestWebAPolicyValueThatWouldAddARuleStopsTheBuild(t *testing.T) {
 	})
 	write(t, filepath.Join(folder, "package.json"), read(t, filepath.Join(web, "package.json")))
 	settings := filepath.Join(folder, "vite.config.ts")
-	write(t, settings, changed(t, read(t, filepath.Join(web, "vite.config.ts")),
-		`"base-uri": "'none'"`, `"base-uri": "'none'; script-src *"`))
-	code, output := node(t, folder, filepath.Join(web, "node_modules/vite/bin/vite.js"), "build", "--config", settings)
-	refuses(t, "csp: directives base-uri has a bad value", code, output)
-	if _, err := os.Stat(filepath.Join(folder, "dist")); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("a refused build wrote a site: %v", err)
+	original := read(t, filepath.Join(web, "vite.config.ts"))
+	// A `;` in a value the app gives the policy would start another directive: the production list and the dev one.
+	for _, c := range []struct{ value, injected, reason string }{
+		{`connect: [syncOrigin]`, `connect: ["https://a.example.test;sandbox"]`, "csp: directives connect-src has a bad value"},
+		{`devConnect: "ws://127.0.0.1:5191"`, `devConnect: "ws://127.0.0.1:5191;sandbox"`, `csp: development\.prepend connect-src has a bad value`},
+	} {
+		write(t, settings, changed(t, original, c.value, c.injected))
+		code, output := node(t, folder, filepath.Join(web, "node_modules/vite/bin/vite.js"), "build", "--config", settings)
+		refuses(t, c.reason, code, output)
+		if _, err := os.Stat(filepath.Join(folder, "dist")); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("a refused build wrote a site: %v", err)
+		}
 	}
 }

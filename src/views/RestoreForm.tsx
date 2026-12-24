@@ -1,5 +1,5 @@
 import { Button, Field, FormStack, Input, Notice } from "@rightkit/react-shell/react";
-import { errorText, useRestore, type RecoveryWords } from "@rightkit/vault-ui";
+import { BACKUP_EXTENSION, errorText, useRestore, type RecoveryWords } from "@rightkit/vault-ui";
 import { recovery } from "../lib/clients";
 import { pickFile } from "../lib/files";
 import { recoveryCopy } from "../copy/recovery";
@@ -16,7 +16,7 @@ const WORDS: RecoveryWords = {
   },
 };
 
-const pickBackup = () => pickFile({ title: T.restoreTitle, filters: [{ name: T.backupFileType, extensions: ["rkbackup"] }] });
+const pickBackup = () => pickFile({ title: T.restoreTitle, filters: [{ name: T.backupFileType, extensions: [BACKUP_EXTENSION] }] });
 
 /**
  * Restore a backup file into an empty vault slot. The engine opens the backup in memory with the password and Secret

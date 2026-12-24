@@ -1,6 +1,7 @@
+import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, DescriptionList, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { recoveryCopy } from "../copy/recovery";
-import { errorText, useVaultGuard, useBackupPanel, type BackupPanelWords } from "@rightkit/vault-ui";
+import { BACKUP_EXTENSION, errorText, useVaultGuard, useBackupPanel, type BackupPanelWords } from "@rightkit/vault-ui";
 import { backup } from "../lib/clients";
 import { pickFile, pickFolder } from "../lib/files";
 
@@ -20,9 +21,7 @@ const WORDS: BackupPanelWords = {
 };
 
 const pickBackupFolder = (start: string | undefined) => pickFolder({ title: A.folder, directory: start });
-const pickBackupFile = () => pickFile({ title: A.drillFile, filters: [{ name: T.backupFileType, extensions: ["rkbackup"] }] });
-
-const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
+const pickBackupFile = () => pickFile({ title: A.drillFile, filters: [{ name: T.backupFileType, extensions: [BACKUP_EXTENSION] }] });
 
 /**
  * Automatic backups and the restore check. The engine makes every backup, reads it back, opens it with the vault's own
@@ -38,8 +37,8 @@ export default function BackupPanel() {
     { label: A.folderLabel, value: <span className="rp-mono break-all" data-testid="backup-status-folder">{status.folder}</span> },
     { label: A.scheduleName, value: A.scheduleLabel(status.every_hours ?? 0) },
     { label: A.keepName, value: A.keepLabel(status.keep ?? 0) },
-    { label: A.lastLabel, value: status.last_at ? <span data-testid="backup-status-last">{stamp(status.last_at)}</span> : <span className="rp-muted">{A.never}</span> },
-    { label: A.lastDrillLabel, value: status.last_drill_at ? <span data-testid="backup-status-drill">{stamp(status.last_drill_at)}</span> : <span className="rp-muted">{A.never}</span> },
+    { label: A.lastLabel, value: status.last_at ? <span data-testid="backup-status-last">{formatUnixDateTime(status.last_at)}</span> : <span className="rp-muted">{A.never}</span> },
+    { label: A.lastDrillLabel, value: status.last_drill_at ? <span data-testid="backup-status-drill">{formatUnixDateTime(status.last_drill_at)}</span> : <span className="rp-muted">{A.never}</span> },
   ] : [];
 
   return (

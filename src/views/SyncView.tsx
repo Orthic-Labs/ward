@@ -1,20 +1,15 @@
-import { useState } from "react";
+import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, ConfirmDialog, DescriptionList, EmptyState, Field, FormStack, Input, Notice, SectionTitle, Textarea } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
-import { errorText, useVaultGuard, syncIssues, syncNowAllowed, syncSeverity, usePairing, useSyncConflicts, useSyncDevices, useSyncSettings, useSyncStatus, type ConflictHead, type PairingReason, type SyncDevice, type SyncIssue, type SyncStatus, type VaultConflict } from "@rightkit/vault-ui";
+import { useVaultGuard, canRevokeDevice, pairingRefusal, shortId, spacedCode, syncIssues, syncNowAllowed, syncRetryAt, syncSettingsReady, syncSeverity, useConfirm, usePairing, useSyncConflicts, useSyncDevices, useSyncSettings, useSyncStatus, type ConflictHead, type PairingReason, type SyncDevice, type SyncIssue, type SyncStatus, type VaultConflict } from "@rightkit/vault-ui";
 import { sync } from "../lib/clients";
 import { copyText } from "../lib/clipboard";
 
 const T = COPY.sync;
 export type SyncSection = "sync" | "devices";
 
-/** How often the status is read while this view is visible. The engine decides when to sync; this only looks. */
-export const SYNC_POLL_MS = 5_000;
-
-const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
 const codeText = (status: SyncStatus): string => (T.codes as Record<string, string>)[status.code] ?? status.message;
 const stateText = (status: SyncStatus): string => (T.states as Record<string, string>)[status.state] ?? status.state;
-const short = (id: string) => `${id.slice(0, 8)}…`;
 const issueText = ({ id, count }: SyncIssue): string => {
   switch (id) {
     case "not_member": return T.notMember;
@@ -42,17 +37,18 @@ export default function SyncView({ section }: { section: SyncSection }) {
 
 function Status() {
   const guard = useVaultGuard();
-  const [{ status, busy, notice }, control] = useSyncStatus({ sync, guard, words: T, pollMs: SYNC_POLL_MS });
+  const [{ status, busy, notice }, control] = useSyncStatus({ sync, guard, words: T });
 
   const off = status?.state === "off";
-  const bad = syncSeverity(status) === "bad";
+  const severity = syncSeverity(status);
+  const retryAt = status ? syncRetryAt(status) : undefined;
   const rows = status && !off ? [
     { label: T.server, value: status.host ? <span className="rp-mono">{status.host}</span> : <span className="rp-muted">{T.never}</span> },
-    { label: T.lastSync, value: status.last_sync_at ? stamp(status.last_sync_at) : <span className="rp-muted">{T.never}</span> },
-    ...(status.retry_at && status.state === "backoff" ? [{ label: T.retryAt, value: stamp(status.retry_at) }] : []),
+    { label: T.lastSync, value: status.last_sync_at ? formatUnixDateTime(status.last_sync_at) : <span className="rp-muted">{T.never}</span> },
+    ...(retryAt !== undefined ? [{ label: T.retryAt, value: formatUnixDateTime(retryAt) }] : []),
     { label: T.pending, value: String(status.pending_ops ?? 0) },
     { label: T.devices, value: String(status.active_devices ?? 0) },
-    { label: T.thisDevice, value: status.device_id ? <span className="rp-mono">{short(status.device_id)}</span> : "" },
+    { label: T.thisDevice, value: status.device_id ? <span className="rp-mono">{shortId(status.device_id)}</span> : "" },
   ] : [];
   const counts = syncIssues(status).map(issueText);
 
@@ -63,7 +59,7 @@ function Status() {
       {status ? (
         <section className="rp-panel flex flex-col gap-4 p-5" data-testid="sync-status" data-code={status.code} aria-label={T.statusTitle}>
           <header className="flex items-center gap-3">
-            <span className="rp-tag" data-tone={bad ? "bad" : status.state === "idle" ? undefined : "idle"} data-testid="sync-state">{stateText(status)}</span>
+            <span className="rp-tag" data-tone={severity === "ok" ? undefined : severity} data-testid="sync-state">{stateText(status)}</span>
             <div className="min-w-0 flex-1" role="status" aria-live="polite" data-testid="sync-code-text">{codeText(status)}</div>
             <Button variant="secondary" size="sm" data-testid="sync-now" disabled={!syncNowAllowed(status, busy)} onClick={() => void control.now()}>{busy ? T.syncing : T.now}</Button>
           </header>
@@ -85,7 +81,9 @@ const DONE_TEXT = { saved: T.settings.saved, token_stored: T.settings.tokenStore
  */
 function Settings() {
   const guard = useVaultGuard();
-  const [{ host, token, tokenPresent, loaded, busy, notice, done }, settings] = useSyncSettings({ sync, guard, words: T });
+  const [state, settings] = useSyncSettings({ sync, guard, words: T });
+  const { host, token, tokenPresent, loaded, notice, done } = state;
+  const can = syncSettingsReady(state);
   const info = done ? DONE_TEXT[done] : "";
 
   return (
@@ -97,12 +95,12 @@ function Settings() {
         {info ? <Notice tone="info" data-testid="settings-info">{info}</Notice> : null}
         <FormStack>
           <Field label={T.settings.host} note={T.settings.hostNote}>{(f) => (<Input {...f} data-testid="settings-host" className="rp-mono" autoComplete="off" spellCheck={false} disabled={!loaded} value={host} onChange={(e) => settings.setHost(e.target.value)} />)}</Field>
-          <div><Button variant="primary" data-testid="settings-save-host" disabled={busy || !loaded} onClick={() => void settings.saveHost()}>{T.settings.save}</Button></div>
+          <div><Button variant="primary" data-testid="settings-save-host" disabled={!can.saveHost} onClick={() => void settings.saveHost()}>{T.settings.save}</Button></div>
           <div className="rp-muted text-sm" data-testid="settings-token-state">{tokenPresent ? T.settings.tokenSet : T.settings.tokenNone}</div>
           <Field label={T.settings.tokenNew} note={T.settings.tokenNote}>{(f) => (<Input {...f} data-testid="settings-token" className="rp-mono" type="password" autoComplete="off" spellCheck={false} value={token} onChange={(e) => settings.setToken(e.target.value)} />)}</Field>
           <div className="flex gap-2">
-            <Button variant="primary" data-testid="settings-save-token" disabled={busy || token.trim() === ""} onClick={() => void settings.saveToken()}>{T.settings.tokenSave}</Button>
-            <Button variant="secondary" data-testid="settings-clear-token" disabled={busy || !tokenPresent} onClick={() => void settings.clearToken()}>{T.settings.tokenClear}</Button>
+            <Button variant="primary" data-testid="settings-save-token" disabled={!can.saveToken} onClick={() => void settings.saveToken()}>{T.settings.tokenSave}</Button>
+            <Button variant="secondary" data-testid="settings-clear-token" disabled={!can.clearToken} onClick={() => void settings.clearToken()}>{T.settings.tokenClear}</Button>
           </div>
         </FormStack>
       </section>
@@ -114,13 +112,8 @@ const headTitle = (h: ConflictHead): string => (h.tombstone ? T.deleted : h.summ
 
 function Conflicts() {
   const guard = useVaultGuard();
-  const [{ list, loaded, notice }, conflicts] = useSyncConflicts({ sync, guard, words: T, pollMs: SYNC_POLL_MS });
-  const [pick, setPick] = useState<{ conflict: VaultConflict; head: ConflictHead } | undefined>();
-
-  const resolve = (c: VaultConflict, h: ConflictHead) => {
-    setPick(undefined);
-    void conflicts.resolve(c, h);
-  };
+  const [{ list, loaded, notice }, conflicts] = useSyncConflicts({ sync, guard, words: T });
+  const [{ pending: pick }, picking] = useConfirm<{ conflict: VaultConflict; head: ConflictHead }>(({ conflict, head }) => void conflicts.resolve(conflict, head));
 
   return (
     <>
@@ -135,10 +128,10 @@ function Conflicts() {
               <div className="min-w-0 flex-1">
                 <div className="font-medium">{headTitle(h)}</div>
                 <div className="rp-muted text-sm">
-                  {h.summary?.username ? `${h.summary.username} · ` : ""}{T.updated} {stamp(h.updated_at)}
+                  {h.summary?.username ? `${h.summary.username} · ` : ""}{T.updated} {formatUnixDateTime(h.updated_at)}
                 </div>
               </div>
-              <Button variant="secondary" size="sm" data-testid="conflict-keep" aria-label={`${T.keepLabel} ${stamp(h.updated_at)}: ${headTitle(h)}`} onClick={() => setPick({ conflict: c, head: h })}>{T.keep}</Button>
+              <Button variant="secondary" size="sm" data-testid="conflict-keep" aria-label={`${T.keepLabel} ${formatUnixDateTime(h.updated_at)}: ${headTitle(h)}`} onClick={() => picking.ask({ conflict: c, head: h })}>{T.keep}</Button>
             </div>
           ))}
         </article>
@@ -149,8 +142,8 @@ function Conflicts() {
           description={`${headTitle(pick.head)}. ${pick.head.tombstone ? T.resolveDelete : T.resolveBody}`}
           confirmLabel={T.keep}
           cancelLabel={T.cancel}
-          onConfirm={() => resolve(pick.conflict, pick.head)}
-          onCancel={() => setPick(undefined)}
+          onConfirm={picking.confirm}
+          onCancel={picking.cancel}
         />
       ) : null}
     </>
@@ -159,14 +152,9 @@ function Conflicts() {
 
 function Devices() {
   const guard = useVaultGuard();
-  const [{ list, loaded, off, notice, rotated }, devices] = useSyncDevices({ sync, guard, words: T, pollMs: SYNC_POLL_MS });
-  const [confirm, setConfirm] = useState<SyncDevice | undefined>();
+  const [{ list, loaded, off, notice, rotated }, devices] = useSyncDevices({ sync, guard, words: T });
+  const [{ pending: confirm }, revoking] = useConfirm<SyncDevice>((d) => void devices.revoke(d));
   const info = rotated === undefined ? "" : T.revokeDone(rotated);
-
-  const revoke = (d: SyncDevice) => {
-    setConfirm(undefined);
-    void devices.revoke(d);
-  };
 
   return (
     <>
@@ -180,21 +168,21 @@ function Devices() {
             <div key={d.id} role="listitem" data-testid="device-row" data-device-id={d.id} className="rp-line flex items-center gap-3 border-b px-4 py-3 last:border-b-0">
               <span className="rp-glyph" aria-hidden="true">{d.id.slice(0, 1).toUpperCase()}</span>
               <div className="min-w-0 flex-1">
-                <div className="font-medium"><span className="rp-mono">{short(d.id)}</span>{d.this_device ? ` · ${T.you}` : ""}{d.root ? ` · ${T.root}` : ""}</div>
+                <div className="font-medium"><span className="rp-mono">{shortId(d.id)}</span>{d.this_device ? ` · ${T.you}` : ""}{d.root ? ` · ${T.root}` : ""}</div>
                 <div className="rp-muted text-sm">
-                  {T.approvedBy} <span className="rp-mono">{short(d.approved_by)}</span>
-                  {d.revoked_by ? <> · {T.removedBy} <span className="rp-mono">{short(d.revoked_by)}</span></> : null}
+                  {T.approvedBy} <span className="rp-mono">{shortId(d.approved_by)}</span>
+                  {d.revoked_by ? <> · {T.removedBy} <span className="rp-mono">{shortId(d.revoked_by)}</span></> : null}
                 </div>
               </div>
               <span className="rp-tag" data-tone={d.status === "active" ? undefined : "idle"}>{d.status === "active" ? T.active : T.revoked}</span>
-              {d.status === "active" && !d.this_device ? (
-                <Button variant="danger" size="sm" data-testid="device-revoke" aria-label={`${T.revoke} ${short(d.id)}`} onClick={() => setConfirm(d)}>{T.revoke}</Button>
+              {canRevokeDevice(d) ? (
+                <Button variant="danger" size="sm" data-testid="device-revoke" aria-label={`${T.revoke} ${shortId(d.id)}`} onClick={() => revoking.ask(d)}>{T.revoke}</Button>
               ) : null}
             </div>
           ))}
         </div>
       ) : null}
-      {confirm ? <ConfirmDialog danger title={T.revokeTitle} description={`${short(confirm.id)}. ${T.revokeBody}`} confirmLabel={T.revoke} cancelLabel={T.cancel} onConfirm={() => revoke(confirm)} onCancel={() => setConfirm(undefined)} /> : null}
+      {confirm ? <ConfirmDialog danger title={T.revokeTitle} description={`${shortId(confirm.id)}. ${T.revokeBody}`} confirmLabel={T.revoke} cancelLabel={T.cancel} onConfirm={revoking.confirm} onCancel={revoking.cancel} /> : null}
     </>
   );
 }
@@ -212,7 +200,7 @@ function Pair() {
   const [state, pairing] = usePairing({
     sync,
     guard,
-    words: { notJson: T.pair.notJson, refusal: (reason, error) => PAIR_REFUSALS[reason] ?? (errorText(error) || T.failed) },
+    words: { notJson: T.pair.notJson, refusal: pairingRefusal(PAIR_REFUSALS, T.failed) },
     copyText,
   });
   const { step, input, typed, out, code, busy, notice, copied } = state;
@@ -288,7 +276,7 @@ function Pair() {
             <p className="m-0">{T.pair.stepCode}</p>
             <div>
               <div className="rp-muted text-xs">{T.pair.code}</div>
-              <div className="rp-mono text-2xl font-semibold" data-testid="pair-code" aria-label={`${T.pair.code}: ${code.split("").join(" ")}`}>{code}</div>
+              <div className="rp-mono text-2xl font-semibold" data-testid="pair-code" aria-label={`${T.pair.code}: ${spacedCode(code)}`}>{code}</div>
             </div>
             <Notice tone="info">{T.pair.codeNote}</Notice>
             <Field label={T.pair.typed}>{(f) => (<Input {...f} data-testid="pair-typed" className="rp-mono" inputMode="numeric" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />)}</Field>

@@ -24,18 +24,18 @@ physical-device and OEM tests."
         |   BiometricPrompt + Keystore key (auth per use, strong biometric, StrongBox first)
         |   releases the 32-byte root key for this one call
         v
- NativeVault (JNI, 8 functions)  ->  crates/android-ffi  ->  rightkit-passkeys, rightkit-password-vault
+ NativeVault (JNI, RightKit)  ->  crates/android-ffi  ->  rightkit-vault-provider (passkeys, vault)
                                                  |
                                        <files>/vault/vault.rkpv   (the engine's file name and passkey item layout)
 ```
 
 * **Rust holds every decision; Kotlin passes facts.** Who is calling, whether an origin is believed, whether an app is bound
-  to a relying party, what may be offered and what is signed are all in `crates/android-ffi` and, for passkeys, again in
+  to a relying party, what may be offered and what is signed are all in `rightkit-vault-provider` and, for passkeys, again in
   `rightkit-passkeys`. Kotlin collects what the OS verified and runs the prompts.
 * **No resident state.** Each native call opens the vault file, unlocks it with the root key it was handed, works, persists
   what changed, and drops everything. There is no unlocked singleton, no key cache and no handle across the boundary.
 * **Auth per use.** The root key is wrapped by an AES-GCM key in the Android Keystore that needs a strong biometric for
-  every use (RightKit's `DeviceUnlockKey`, configured in `RightPassDeviceUnlock.kt`). A get request therefore prompts twice (once to list, once to sign); see "Decisions".
+  every use (RightKit's `DeviceUnlockKey`, configured in `RightPassApplication.kt`). A get request therefore prompts twice (once to list, once to sign); see "Decisions".
 * **No accessibility service** is declared or used (gate A6). `verifyNoAccessibilityService` in `app/build.gradle.kts`
   fails the build if the manifest ever declares one.
 
@@ -51,7 +51,7 @@ physical-device and OEM tests."
 | `app/src/main/assets/privileged_browsers.json` | **Placeholder** (`{"apps": []}`) for the privileged-browser allowlist. Fetch before a release (below). |
 | `app/src/main/kotlin/.../provider/` | `RightPassCredentialProviderService`, `UnlockActivity`, `GetCredentialActivity`, `CreateCredentialActivity`: this app's text and classes over RightKit's `credentials` base classes. |
 | `app/src/main/kotlin/.../autofill/` | `RightPassAutofillService`, `AutofillAuthActivity`, `SaveLoginActivity`. |
-| `app/src/main/kotlin/.../` | `RightPassApplication`, `MainActivity` (the launcher screen: views and strings), `RightPassDeviceUnlock` (key alias, blob location, associated data), `NativeVault` (the JNI object), `RightPassEngine` (the JNI calls as RightKit's `VaultEngine`). |
+| `app/src/main/kotlin/.../` | `RightPassApplication` (library name; key alias, blob location, associated data, allowlist asset and shared resources as RightKit's `VaultBinding`), `MainActivity` (the launcher screen: views and strings over RightKit's `VaultLauncherActivity`). |
 | `../crates/android-ffi` | The Rust half. Library `rightpass_android_ffi`, a `cdylib` plus `rlib`. |
 
 ## Reuse of rightkit-android
@@ -59,8 +59,8 @@ physical-device and OEM tests."
 The JNI context capture, the app-private paths and the Keystore bridge for `rightkit-credentials` come from `rightkit-android`
 (capability `android-bridge`); this work order writes none of that. `RightPassApplication` calls
 `RightKit.init(this, libraryName = "rightpass_android_ffi")`; `crates/android-ffi` re-exports the bridge's
-`Java_com_orthiclabs_rightkit_android_RightKitNative_nativeInit` so the one `.so` carries both, and reads the files directory
-from `rightkit_android::handle()`. The credentials Keystore key needs no user authentication (background callers never
+`Java_com_orthiclabs_rightkit_android_RightKitNative_nativeInit` so the one `.so` carries both (`export_vault_jni!` does it);
+the exports read the files directory from `rightkit_android::handle()`. The credentials Keystore key needs no user authentication (background callers never
 prompt), so the auth-per-use key is a separate class in the module's `unlock` package.
 
 The app also uses these Kotlin packages of the module (`com.orthiclabs.rightkit.android.*`):
@@ -70,15 +70,18 @@ The app also uses these Kotlin packages of the module (`com.orthiclabs.rightkit.
 | `autofill` | The Autofill service, fill activity and save confirmation base classes. |
 | `credentials` | The Credential Manager service and activity base classes (`rightkit.credentials=true`). |
 | `items` | `ItemIndex`, `ListItem`, `RowKind`, for the searchable list. |
+| `launcher` | `VaultLauncherActivity`, under `MainActivity` (`rightkit.launcher=true`). |
+| `vault` | `NativeVault` (the JNI object) and `NativeVaultEngine`. |
 | `provider` | `AssetLinks` and `CallerPreparation`, behind the Credential Manager activities. |
 | `unlock` | `DeviceUnlockKey` and `UnlockController`, for the biometric key and the launcher's lock state. |
 
-Version note: `crates/android-ffi/Cargo.toml` pins `rightkit-android` `=0.3.8`, the version whose Android module carries the
-four packages above.
+Version note: `crates/android-ffi/Cargo.toml` pins `rightkit-android` `=0.3.10`, the version whose Android module carries the
+packages above. The Gradle module and the crate must be the same version.
 
-## The JNI surface (`crates/android-ffi/src/jni_boundary.rs`)
+## The JNI surface (`export_vault_jni!`, invoked in `crates/android-ffi/src/jni_boundary.rs`)
 
-Kotlin object `com.orthiclabs.rightpass.android.NativeVault`, symbols `Java_com_orthiclabs_rightpass_android_NativeVault_*`.
+Kotlin object `com.orthiclabs.rightkit.android.vault.NativeVault`, symbols
+`Java_com_orthiclabs_rightkit_android_vault_NativeVault_*`.
 Every function returns a JSON string (`{"ok":true,...}` or `{"ok":false,"error":<code>,"detail":<fixed text>}`) or `null` if
 the native side itself failed; none throws. Errors carry a code and a fixed detail naming a rule, never a value.
 
@@ -100,8 +103,8 @@ crosses as a Java `String`, which cannot be wiped (a limit of JNI and of the Aut
 Unsafe code: the workspace says `unsafe_code = "forbid"`, which cannot be lifted for one module, and `#[no_mangle]` counts as
 unsafe. So `crates/android-ffi` has a lint table of its own (the workspace's minus that line, plus `indexing_slicing`, as
 `crates/win-passkey` does), every module file but `jni_boundary.rs` opens with `#![forbid(unsafe_code)]`, and
-`jni_boundary.rs` contains **no `unsafe` block**: jni 0.22's `EnvUnowned::with_env` is the safe way to write a native method and
-catches a panic instead of unwinding into the JVM. The workspace `[profile.release] panic = "unwind"` is therefore required.
+the macro's expansion contains **no `unsafe` block**: jni 0.22's `EnvUnowned::with_env` is the safe way to write a native
+method and catches a panic instead of unwinding into the JVM. The workspace `[profile.release] panic = "unwind"` is therefore required.
 
 ## Verified calling app (the part where a mistake looks right)
 
@@ -236,7 +239,7 @@ party serving its assetlinks, for the app-binding tests.
 Needs a build: all of it. Specific risks, most likely first:
 
 1. Kotlin API names for the provider (`PendingIntentHandler.*`, entry builders, `CallingAppInfo.getOrigin` and `signingInfo`).
-2. jni 0.22.4 call shapes in `jni_boundary.rs` (`EnvUnowned::with_env`, `JByteArray` as a native argument, `JObject::from(JString)`,
+2. jni 0.22.4 call shapes in rightkit-android's `vault_exports.rs` (`EnvUnowned::with_env`, `JByteArray` as a native argument, `JObject::from(JString)`,
    returning `JObject`), read from the crate source, never compiled; and the `pub use` of the bridge's `nativeInit` keeping its
    symbol in this `.so` (rightkit-android's README lists the same doubt).
 3. The `rightkit-passkeys`, `rightkit-password-vault` and `rightkit-android` APIs as read from source, with the `root-key`

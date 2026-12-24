@@ -1,5 +1,5 @@
 import { Button, Field, FormStack, Input, Notice, Textarea } from "@rightkit/react-shell/react";
-import { errorText, useJoin, type PairingReason } from "@rightkit/vault-ui";
+import { joinNeedsAccount, pairingRefusal, spacedCode, useJoin, type PairingReason } from "@rightkit/vault-ui";
 import { sync } from "../lib/clients";
 import { COPY } from "../copy";
 import { copyText } from "../lib/clipboard";
@@ -25,7 +25,7 @@ const REASON_TEXT: Partial<Record<PairingReason, string>> = {
 export default function JoinView({ onJoined, onCancel }: { onJoined: () => void; onCancel: () => void }) {
   const [state, join] = useJoin({
     sync,
-    words: { notJson: T.notJson, refusal: (reason, error) => REASON_TEXT[reason] ?? (errorText(error) || T.failed) },
+    words: { notJson: T.notJson, refusal: pairingRefusal(REASON_TEXT, T.failed) },
     copyText,
     onJoined,
   });
@@ -57,7 +57,7 @@ export default function JoinView({ onJoined, onCancel }: { onJoined: () => void;
       {step === "start" ? (
         <FormStack>
           <Field label={T.invitation} note={T.invitationNote}>{(f) => (<Textarea {...f} data-testid="join-invitation" className="rp-mono" rows={2} spellCheck={false} value={invitation} onChange={(e) => setInvitation(e.target.value)} />)}</Field>
-          {invitation.trim() === "" ? (
+          {joinNeedsAccount(invitation) ? (
             <Field label={T.account} note={T.accountNote}>{(f) => (<Input {...f} data-testid="join-account" className="rp-mono" autoComplete="off" spellCheck={false} value={account} onChange={(e) => setAccount(e.target.value)} />)}</Field>
           ) : null}
           <Field label={T.host} note={T.hostNote}>{(f) => (<Input {...f} data-testid="join-host" className="rp-mono" autoComplete="off" spellCheck={false} value={host} onChange={(e) => setHost(e.target.value)} />)}</Field>
@@ -95,7 +95,7 @@ export default function JoinView({ onJoined, onCancel }: { onJoined: () => void;
           <p className="m-0">{T.stepCode}</p>
           <div>
             <div className="rp-muted text-xs">{T.code}</div>
-            <div className="rp-mono text-2xl font-semibold" data-testid="join-code" aria-label={`${T.code}: ${code.split("").join(" ")}`}>{code}</div>
+            <div className="rp-mono text-2xl font-semibold" data-testid="join-code" aria-label={`${T.code}: ${spacedCode(code)}`}>{code}</div>
           </div>
           <Notice tone="info">{T.codeNote}</Notice>
           {!relayed ? (

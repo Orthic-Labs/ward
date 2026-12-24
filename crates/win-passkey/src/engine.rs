@@ -13,17 +13,12 @@ use std::time::Duration;
 
 use rightkit_passkeys::plugin::daemon::{DaemonEngine, DaemonEngineOptions};
 use rightkit_passkeys::plugin::engine::{EngineFailure, Methods};
-use rightkit_vault_engine::passkey::{CREATE, GET, LIST, METHODS as SERVED, STATUS};
+use rightkit_vault_engine::passkey::METHODS as SERVED;
 use rightpass_protocol::PASSKEY_APP;
 
 /// The engine's names for the four calls a ceremony makes. Nothing else is ever sent.
-pub const METHODS: Methods = Methods {
-    status: STATUS,
-    list: LIST,
-    create: CREATE,
-    get: GET,
-};
-// A method added to the endpoint's list must be given a place above.
+pub const METHODS: Methods = Methods::VAULT;
+// A method added to the endpoint's list must have a place in `Methods`.
 const _: () = assert!(SERVED.len() == 4);
 
 /// Bound on connecting and on each call.
@@ -40,4 +35,15 @@ pub fn engine() -> Result<DaemonEngine, EngineFailure> {
         suite,
         deadline: CALL_DEADLINE,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The names sent are the names the engine serves, in the same order.
+    #[test]
+    fn the_provider_sends_only_the_names_the_engine_serves() {
+        assert_eq!(&METHODS.all()[..], SERVED);
+    }
 }

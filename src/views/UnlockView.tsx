@@ -29,7 +29,7 @@ function errorWords(error: UnlockError): string {
 export default function UnlockView({ status, onUnlocked }: { status: VaultStatus; onUnlocked: () => void }) {
   const {
     password, confirm, secretKey, needKey, error, busy, deviceBusy, kit,
-    creating, deviceOffered: canDeviceUnlock, mechanism, canSubmit,
+    creating, deviceOffered: canDeviceUnlock, mechanism, canSubmit, deviceInvalidated, joinOffered, restoreOffered,
     setPassword, setConfirm, setSecretKey, submit, unlockWithDevice, acknowledgeKit,
   } = useUnlock({ vault, status, keepTypedOnFailure: true, onUnlocked });
   const [joining, setJoining] = useState(false);
@@ -66,7 +66,7 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
     <form className="mx-auto flex max-w-md flex-col gap-4 p-8" data-testid="unlock-view" onSubmit={(e) => { e.preventDefault(); void submit(creating); }}>
       <h1 className="m-0 text-xl font-semibold">{creating ? T.createTitle : T.unlockTitle}</h1>
       <p className="rp-muted m-0">{creating ? T.createBody : T.unlockBody}</p>
-      {!creating && deviceUnlock?.state === "invalidated" ? (
+      {deviceInvalidated ? (
         <Notice tone="warn" data-testid="device-unlock-invalidated">{T.deviceInvalidated}</Notice>
       ) : null}
       {canDeviceUnlock ? (
@@ -92,7 +92,12 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
       </FormStack>
       {error ? <Notice tone="bad" data-testid="unlock-error">{errorWords(error)}</Notice> : null}
       <div><Button variant={canDeviceUnlock ? "secondary" : "primary"} type="submit" data-testid="unlock-submit" disabled={!canSubmit}>{creating ? T.create : T.unlock}</Button></div>
-      {creating ? <div className="flex flex-wrap gap-2"><Button variant="secondary" type="button" data-testid="join-link" onClick={() => setJoining(true)}>{COPY.join.link}</Button><Button variant="secondary" type="button" data-testid="restore-link" onClick={() => setRestoring(true)}>{recoveryCopy.restoreLink}</Button></div> : null}
+      {joinOffered || restoreOffered ? (
+        <div className="flex flex-wrap gap-2">
+          {joinOffered ? <Button variant="secondary" type="button" data-testid="join-link" onClick={() => setJoining(true)}>{COPY.join.link}</Button> : null}
+          {restoreOffered ? <Button variant="secondary" type="button" data-testid="restore-link" onClick={() => setRestoring(true)}>{recoveryCopy.restoreLink}</Button> : null}
+        </div>
+      ) : null}
       <p className="rp-faint m-0 text-xs">{T.review}</p>
     </form>
   );
