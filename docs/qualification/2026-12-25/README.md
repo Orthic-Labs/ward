@@ -36,3 +36,8 @@ This is a native-library test, not macOS AutoFill, signed-device key custody, or
 The app and consumers are not switched to the candidate by these receipts. Initial owner open, index construction,
 and bulk operations still traverse the vault. A portable restore may still be required to move synthetic pre-v2
 databases; the old experimental local schema does not gain a production compatibility commitment.
+
+The combined [RightKit candidate 10bf76469](https://github.com/bogusyogi/rightkit/commit/10bf76469e8bc8cb10292cee3edd19eccb2e9699)
+also passed canonical Mac Gate in all four named workspaces, including the 50 native sync tests and 257 extension tests.
+See `rightkit-integrated-mac-gate.txt` for exact source, executed outcomes and named witnesses. Sync checks cover local
+sealed-blob storage and recovery, not hosted sync admission or R2 parity.
