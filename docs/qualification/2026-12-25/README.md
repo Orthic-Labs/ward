@@ -24,3 +24,15 @@ packaged build and 14/14 static/package policy cases passed, including refusal o
 The diagnostic compiled the exact reviewed core locally; it did not use a published 0.3.2 package or the release installer.
 No Gate/browser/profile execution, runtime document-race proof, or frozen adoption lock was obtained. The previous tracked
 extension lock and available registry version resolve 0.2.0; the adoption branch requires qualified 0.3.2 before lock refresh.
+
+## Revision storage and chooser proof
+
+Canonical Mac Gate ran `rightkit-password-vault` and `rightkit-vault-provider` at [2ec34829](https://github.com/bogusyogi/rightkit/commit/2ec34829c7a12392e763aedbb5b2a944b313b35e).
+Vault: 167 + 7 tests. Provider: 73 tests. Named witnesses: an ordinary edit did not touch the other item's rows;
+a selected read did not load an unrelated row; a stale writer lost; nominated candidates refused out-of-scope results;
+the encrypted origin chooser found the exact login, refused an incorrect index key, and refused after the vault generation changed.
+This is a native-library test, not macOS AutoFill, signed-device key custody, or app-side index adoption.
+
+The app and consumers are not switched to the candidate by these receipts. Initial owner open, index construction,
+and bulk operations still traverse the vault. A portable restore may still be required to move synthetic pre-v2
+databases; the old experimental local schema does not gain a production compatibility commitment.
