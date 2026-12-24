@@ -3,12 +3,14 @@
 #
 # Targets:
 #   RightPass-iOS             iPhone and iPad host app (App/iOS: Info.plist, entitlements)
-#   RightPass-macOS           macOS 14+ host app, sandboxed (App/macOS: Info.plist, entitlements)
 #   RightPassAutoFill-iOS     iOS credential provider extension (Extension/Shared, Extension/iOS)
-#   RightPassAutoFill-macOS   macOS credential provider extension (Extension/Shared, Extension/macOS)
+#   RightPassAutoFill-macOS   macOS credential provider build target, not embedded by the current release
+#
+# The Tauri app is the only macOS RightPass application. This project does not make a replacement Mac app with the
+# same bundle ID. Do not stage the macOS extension until the Tauri host, release and signed-device checks are ready.
 #
 # Produce Artifacts/RightPassFFI.xcframework using the same RightKit candidate as the Swift package.
-# The app and its embedded extension are one signed distribution unit.
+# The iOS app and its embedded extension are one signed distribution unit.
 
 name: RightPass
 
@@ -51,28 +53,6 @@ targets:
       - framework: Artifacts/RightPassFFI.xcframework
         embed: false
       - target: RightPassAutoFill-iOS
-      - package: RightPassApple
-        product: RightPassAppleGlue
-
-  RightPass-macOS:
-    type: application
-    platform: macOS
-    sources:
-      - path: App/Shared
-      - path: App/macOS
-        excludes:
-          - Info.plist
-          - RightPass.entitlements
-    settings:
-      base:
-        INFOPLIST_FILE: App/macOS/Info.plist
-        CODE_SIGN_ENTITLEMENTS: App/macOS/RightPass.entitlements
-        PRODUCT_BUNDLE_IDENTIFIER: com.orthiclabs.rightpass
-        ENABLE_HARDENED_RUNTIME: YES
-    dependencies:
-      - framework: Artifacts/RightPassFFI.xcframework
-        embed: false
-      - target: RightPassAutoFill-macOS
       - package: RightPassApple
         product: RightPassAppleGlue
 

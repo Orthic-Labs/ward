@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"encoding/json"
 	"regexp"
 	"slices"
 	"strings"
@@ -8,7 +9,7 @@ import (
 )
 
 // The App Group and the keychain group are written in the Swift configuration and in each target's entitlements. If one
-// differs, the app and its AutoFill extension do not share the vault, and nothing says so until a device runs them.
+// differs, the app and its AutoFill extension cannot share the vault. Keep the macOS app identity in Tauri only.
 func TestTheAppleIdentifiersAgree(t *testing.T) {
 	const team = "6KLGD3LLKF."
 	project := read(t, repo(t, "apple/project.yml"))
@@ -16,14 +17,26 @@ func TestTheAppleIdentifiersAgree(t *testing.T) {
 	for _, found := range regexp.MustCompile(`PRODUCT_BUNDLE_IDENTIFIER: (\S+)`).FindAllStringSubmatch(project, -1) {
 		bundles = append(bundles, found[1])
 	}
-	if len(bundles) != 4 {
-		t.Fatalf("the project names %d bundle ids, not one for each of its four targets", len(bundles))
+	var desktop struct {
+		Identifier string `json:"identifier"`
 	}
-	app := bundles[0]
-	if want := []string{app, app, app + ".autofill", app + ".autofill"}; !slices.Equal(bundles, want) {
-		t.Errorf("the bundle ids are %v, not %v", bundles, want)
+	if err := json.Unmarshal([]byte(read(t, repo(t, "src-tauri/tauri.conf.json"))), &desktop); err != nil {
+		t.Fatalf("read Tauri release identity: %v", err)
 	}
-
+	const app = "com.orthiclabs.rightpass"
+	if desktop.Identifier != app {
+		t.Fatalf("macOS Tauri upgrade identity changed: got %q; want %s", desktop.Identifier, app)
+	}
+	if want := []string{app, app + ".autofill", app + ".autofill"}; !slices.Equal(bundles, want) {
+		t.Errorf("the Xcode bundle IDs are %v; want one iOS host and two provider targets: %v", bundles, want)
+	}
+	apps := regexp.MustCompile(`(?m)^    type: application\s*$`).FindAllString(project, -1)
+	if len(apps) != 1 || !strings.Contains(project, "  RightPass-iOS:\n    type: application\n    platform: iOS") {
+		t.Error("Xcode must define only the iOS app; the shipping macOS app is Tauri")
+	}
+	if !strings.Contains(project, "  RightPassAutoFill-macOS:\n    type: app-extension\n    platform: macOS") {
+		t.Error("the macOS provider must remain an extension-only build target")
+	}
 	iosGroup, macGroup, keychain := "group."+app, team+"group."+app, app+".shared"
 	// RightKit writes each platform's form (`platformAppGroupID`); the configuration gives it the group id and the team.
 	configuration := read(t, repo(t, "apple/Sources/RightPassProviderCore/ProviderConfiguration.swift"))
@@ -41,7 +54,6 @@ func TestTheAppleIdentifiersAgree(t *testing.T) {
 	for file, group := range map[string]string{
 		"apple/App/iOS/RightPass.entitlements":                 iosGroup,
 		"apple/Extension/iOS/RightPassAutoFill.entitlements":   iosGroup,
-		"apple/App/macOS/RightPass.entitlements":               macGroup,
 		"apple/Extension/macOS/RightPassAutoFill.entitlements": macGroup,
 	} {
 		var named []string

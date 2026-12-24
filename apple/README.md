@@ -1,11 +1,12 @@
 # RightPass for Apple: AutoFill credential provider (W2-04)
 
-macOS 14+ and iOS 17+. A cold app extension fills passwords and passkeys with native verification, and the host app keeps the
-system identity store in step with the vault.
+macOS 14+ and iOS 17+ are the intended provider targets. This source is not proof of a working installed provider.
 
-The native host is an AutoFill status shell, not the vault UI. It reports the OS switch and does not create, unlock,
-enrol or replicate a vault. The native project has been generated and the Swift parsed; Xcode linking, signing and
-device behaviour are still unqualified.
+The native iOS host is an AutoFill status shell, not the vault UI. It reports the OS switch and does not create, unlock,
+enrol or replicate a vault. On macOS there is one product: the Tauri `RightPass.app` (`com.orthiclabs.rightpass`).
+The Xcode project can build a macOS provider extension but no standalone macOS application. The current Tauri
+artifact does not contain that extension and must not advertise native macOS AutoFill. Xcode linking, signing and
+device behaviour remain unqualified.
 
 ## Layout
 
@@ -16,8 +17,9 @@ device behaviour are still unqualified.
 | `Sources/RightPassAppleGlue` | The app's vault-copy backend and SwiftUI views on the shared `VaultProviderController` (`RightPassProviderController`) |
 | `Extension/Shared` | The extension's principal class (one file, both platforms) |
 | `Extension/iOS`, `Extension/macOS` | `Info.plist` and entitlement templates for the extension targets |
-| `App/iOS`, `App/macOS` | Host app `Info.plist` (iOS declares iPhone and iPad) and entitlements |
-| `project.yml` | XcodeGen definition of the four Xcode targets (two apps, two extensions) |
+| `App/iOS` | The iPhone/iPad host app's `Info.plist` and entitlements |
+| `project.yml` | XcodeGen definition: iOS app + embedded iOS extension; separate macOS extension build target only |
+| `../src-tauri` and `../right-release.config.json` | The only macOS app and its existing updater/installer identity |
 ## Design
 
 ### Why two paths, and why the vault copy exists at all
@@ -32,7 +34,7 @@ tens of megabytes. So:
   passes it to the Rust static library, which opens the file and answers. Every call opens the vault, does one thing and closes
   it. **No password KDF runs in the extension**: Argon2id would exceed the memory limit, which is why the key is the unwrapped
   *root* key and not the password plus Secret Key; the app does the Argon2id once, at unlock.
-* **macOS: the engine first.** The engine already holds the unlocked vault and the keys; asking it means no second copy of
+* **macOS engine-first design (not wired).** The engine holds the unlocked vault and the keys; asking it means no second copy of
   the key is needed for that request, and a new passkey is written by the vault's one writer. The extension verifies the person
   (Touch ID or the account password), then calls the same `rightpass-passkey` service the Windows provider uses
   (`vault.passkey.status`, `.get`, `.create`), and checks every answer itself before releasing it. When the engine is not
@@ -97,17 +99,43 @@ key, then **replaces** the whole `ASCredentialIdentityStore` content with the cu
    -library <macos> -output Artifacts/RightPassFFI.xcframework` from this directory. The header comes from the
    resolved RightKitSwift package; the XCFramework is static and linked, not embedded. Keep generated artifacts
    out of source control.
-3. Run `xcodegen generate` in `apple/`. The two apps embed their corresponding extension; XcodeGen references
-   the checked-in Info.plists and entitlement files without rewriting them. Build using the explicit host
-   scheme and appropriate destination. Supply the release build number and marketing version from the release
-   candidate; host and extension must agree. The native Mac shell uses the existing RightPass app identity and
-   is **not** a second install next to the Tauri app; qualify it on a separate test system until the release
-   chooses how the Mac extension is packaged.
+3. Run `xcodegen generate` in `apple/`. XcodeGen references the checked-in Info.plists and entitlements without
+   rewriting them. Build `RightPass-iOS` for a supported destination; it embeds only `RightPassAutoFill-iOS`. The Mac
+   target `RightPassAutoFill-macOS` is an extension, not an installable app. Set host/extension versions to the same
+   release candidate values before packaging.
 4. Provision host and extension for team `6KLGD3LLKF` with the scopes below. Inspect the signed bundles and their
    actual entitlements, including prefix, App Group, shared Keychain group and the embedded extension, before
    touching a real phone. Deny qualification if any profile/identifier is missing or mismatched. Use a disposable
    test vault and production-style signed packages for the matrix below; no simulator or syntax result substitutes
    for a real-device AutoFill and biometric test.
+
+## macOS integration acceptance (not in the current build)
+
+- Keep the existing Tauri bundle identifier and updater lineage. Do not ship, install or register a second
+  `RightPass.app` with that identity. The future signed provider belongs under the existing bundle's
+  `Contents/PlugIns`, not `Contents/Resources` or a download the user must install separately.
+- Implement the macOS provider data source in the one supported host before embedding it. A signed bundle
+  containing an empty provider is not a usable integration. The current extension's engine location is
+  disabled, the running engine is not qualified to admit this nested executable, and the Tauri host does not
+  write an enrolled App Group provider copy. Do not loosen admission to any same-team binary to make it work.
+- In the shared RightKit release pipeline, require the exact nested extension and matching provider ABI,
+  architectures, release versions and provisioned groups, then sign nested code before the outer app.
+  Produce the updater archive and DMG from that final app, not before insertion. Verify the signed outer and
+  nested artifacts, notarization and update with the stable app ID. Until that passes there is no Mac packaging
+  hook in this repository to stage the extension or inject its host entitlements.
+- Qualify on an isolated synthetic profile: stock Safari provider discovery, sign-in via the OS sheet and
+  owner verification, declined verification, wrong origin/item refusal, locked/restarted app, update and
+  uninstall. Separate proof for mobile, desktop Chrome and the macOS native provider.
+
+## Tauri close and reopen
+
+Desktop close still quits. The shared shell has destroy/recreate modes, but enabling one would deliberately
+change whether the owner process, sidecar and authorization state live after closing the last window. Do not
+claim a memory improvement by changing this flag alone. Qualify an installed test candidate on Mac and Dell:
+open the real UI and reveal a synthetic item, close, confirm no stale renderer or pending raw reveal survives,
+reopen from Dock/tray or second launch and prove the current vault/lock state and normal search. Verify explicit
+Quit terminates the shell and engine. Compare renderer/engine process trees and memory before close, while
+closed and after reopen across repeated cycles, with distinct reporting for the renderer and the retained engine.
 
 ## Signing and entitlements
 

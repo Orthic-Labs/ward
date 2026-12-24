@@ -55,7 +55,7 @@ dir = "qa-e2e/go"
 kind = "go"
 toolchain = "go1.27.5"
 systems = ["macos", "windows"]
-extra_reads = ["apple"]
+extra_reads = ["apple", "src-tauri/tauri.conf.json"]
 build = ["go vet ./checks"]
 tests = ["go test -count=1 -skip ^TestWeb ./checks"]
 
