@@ -90,3 +90,11 @@ platforms = ["macos", "windows"]
 surface = "dev"
 tier = "fast"
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestASyntheticBackupRestoresIntoAFreshProfileWithAttachments" }
+
+[[journey]]
+id = "J-009"
+title = "The synthetic native record store survives a sealed backup and restores into a second native record store"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestANativeRecordStoreBackupRestoresIntoANativeRecordStore" }
