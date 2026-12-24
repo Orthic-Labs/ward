@@ -57,7 +57,8 @@ pub fn credential_namespace_of(part: &str) -> String {
 
 /// The `hello` app label of the RightPass window: every `vault.*` method.
 pub const VAULT_WINDOW_APP: &str = "rightpass";
-/// The `hello` app label of the `rp` command line: status, lock, list, match and generate only.
+/// The `hello` app label of the non-disclosing `rp` broker client: status, lock and generation only.
+/// Shell completions are local and never open the broker.
 pub const VAULT_CLI_APP: &str = "rp";
 /// The `hello` app label of the agent endpoint (`rp-mcp`): the nine `vault.agent.*` agent methods and nothing else.
 pub const VAULT_AGENT_APP: &str = "rp-agent";

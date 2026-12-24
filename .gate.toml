@@ -20,6 +20,13 @@ reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.
 # The tester build carries no bundled helpers: it is its own engine. Without this, Tauri's build step asks for them.
 [workspace.rightpass-dev]
 clear_tauri_bundle = true
+# A tester embeds this candidate's frontend; it must not borrow a release build's ignored dist/.
+no_auto_setup = true
+extra_reads = ["index.html", "src", "vite.config.ts", "tsconfig.json", "legal", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
+setup = [
+  { cmd = "pnpm install --frozen-lockfile", reads = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"], outputs = ["node_modules"] },
+  { cmd = "pnpm run build", reads = ["index.html", "src", "vite.config.ts", "tsconfig.json", "legal", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"], outputs = ["dist"] },
+]
 # Retain the exact tester executable so a journey can verify it before executing it.
 build = [
   { systems = ["macos"], cmd = "TAURI_CONFIG='{\"bundle\":{\"externalBin\":null,\"resources\":null}}' cargo build -p rightpass-dev --locked --release", outputs = ["release/rightpass-dev"] },
