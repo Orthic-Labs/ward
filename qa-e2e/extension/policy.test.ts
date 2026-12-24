@@ -41,9 +41,9 @@ test("background: it only starts the core's background controller, with this app
   assert.equal(
     text,
     [
-      'import { startBackground } from "@rightkit/vault-extension-core";',
+      'import { extensionApi, startBackground } from "@rightkit/vault-extension-core";',
       'import { ADDRESS_LABELS, CARD_LABELS } from "./copy.ts";',
-      "const api: ExtApi = globalThis.browser ?? globalThis.chrome;",
+      "const api = extensionApi<ExtApi>();",
       'startBackground(api, { hostName: "com.rightpass.vault", popupPage: "popup.html",',
       'pollAlarm: "rp-lock-poll",',
       'badge: { locked: "LOCK", unconfirmed: "!", pending: "1" }, cardLabels: CARD_LABELS, addressLabels: ADDRESS_LABELS, });',

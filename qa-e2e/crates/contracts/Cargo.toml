@@ -12,16 +12,14 @@ description = "Drives RightPass's outer boundaries as their real callers do: the
 rightkit-qa-host = "=0.1.2"
 rightkit-roots = "=0.3.6"
 rightkit-vault-cli = { version = "=0.2.1", features = ["client"] }
-rightpass-android-ffi = { path = "../../../crates/android-ffi" }
-rightpass-apple-ffi = { path = "../../../crates/apple-ffi" }
+rightkit-vault-provider = "=0.1.0"
 rightpass-cli = { path = "../../../crates/cli" }
 rightpass-engine = { path = "../../../crates/engine" }
 rightpass-env = { path = "../../../crates/env" }
 rightpass-protocol = { path = "../../../crates/protocol" }
 
-# The workspace table forbids unsafe code, and calling a C ABI needs it, so this is that table without the one line (as
-# in `crates/apple-ffi`). Every unsafe block states why it is sound.
 [lints.rust]
+unsafe_code = "forbid"
 unused_must_use = "deny"
 unsafe_op_in_unsafe_fn = "deny"
 

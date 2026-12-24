@@ -1,7 +1,7 @@
 //! The foundation owners the window host registers once, under one caller policy
 //! (`rightkit_tauri_shell::host`, features `host-services` and `license`):
 //!
-//! * M10 settings: one `rightkit_app_settings` document under the data root, behind the
+//! * M10 settings: one settings document under the data root, behind the
 //!   `rightkit_settings_*` commands that `@rightkit/settings-ui/shell-adapter` and `@rightkit/onboarding` call.
 //! * M14 legal acceptance: the native legal receipt (`rightkit_legal_receipt_*`). The renderer declares what the
 //!   gate showed; the service compares it with the manifest compiled in here (`legal/legal-manifest.json`),
@@ -16,13 +16,12 @@
 
 use std::path::Path;
 
-use rightkit_app_settings::Document;
 use rightkit_credentials::Store;
 use rightkit_license::LicenseClient;
 pub use rightkit_tauri_shell::host::LicenseRegistration;
 use rightkit_tauri_shell::host::{
-    registered_http_client, registered_license_client, DocumentReceiptStore, HostServices,
-    LegalManifest, LegalReceiptService, ServiceTrust, SettingsHostService,
+    registered_http_client, registered_license_client, HostServices, LegalReceiptService,
+    ServiceTrust, SettingsHostService,
 };
 
 /// The only window the template has (`tauri.conf.json`); every host service trusts it and nothing else.
@@ -47,12 +46,6 @@ pub const LICENSE: Option<LicenseRegistration> = None;
 /// The manifest `legal-snapshot` writes, compiled in. The renderer imports the same file.
 const LEGAL_MANIFEST_JSON: &str = include_str!("../../legal/legal-manifest.json");
 
-/// The manifest the receipt service compares a declaration with, read by RightKit. The release
-/// check compares it with the generated contract's acceptance version and material digest.
-pub fn legal_manifest() -> Result<LegalManifest, String> {
-    LegalManifest::from_browser_manifest_json(LEGAL_MANIFEST_JSON).map_err(|e| e.to_string())
-}
-
 /// The settings bridge over `<data root>/settings.json`.
 pub fn settings_service(data_root: &Path) -> Result<SettingsHostService, String> {
     SettingsHostService::open_keyed(
@@ -66,12 +59,12 @@ pub fn settings_service(data_root: &Path) -> Result<SettingsHostService, String>
 
 /// The legal receipt over `<data root>/legal-receipt.json`.
 pub fn legal_service(data_root: &Path) -> Result<LegalReceiptService, String> {
-    let document = Document::open_path(data_root.join("legal-receipt.json"), LEGAL_NAMESPACE)
-        .map_err(|e| e.to_string())?;
-    Ok(LegalReceiptService::new(
-        legal_manifest()?,
-        DocumentReceiptStore::new(document),
-    ))
+    LegalReceiptService::open_document(
+        data_root,
+        "legal-receipt.json",
+        LEGAL_NAMESPACE,
+        LEGAL_MANIFEST_JSON,
+    )
 }
 
 /// The licence client over the app's credential store: disabled until [`LICENSE`] is registered.

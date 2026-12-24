@@ -18,4 +18,3 @@
 //! Compile status: written without a toolchain. Nothing here has been built or run. `android/README.md` lists what
 //! needs a device.
 pub mod jni_boundary;
-pub mod layout;

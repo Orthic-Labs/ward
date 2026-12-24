@@ -9,17 +9,5 @@ import { check } from "@tauri-apps/plugin-updater";
 // `check`. Licensed apps add `isEligible`/`getHeaders` from their license client.
 export const updates = createAutoUpdateClient({ check: tauriUpdateCheck(check) });
 
-/**
- * Restarts into an installed update. The shell's helper waits for this process to end before it starts the new one. The
- * shell has no helper for Linux, so only there does the process plugin restart the app.
- */
-export const restartForUpdate = () =>
-  relaunchForUpdate(
-    { invoke },
-    {
-      fallback: (error) => {
-        if (getPlatform() !== "linux") throw error;
-        return relaunch();
-      },
-    },
-  );
+/** Restarts into an installed update: RightKit's shell helper, and the process plugin where it has none. */
+export const restartForUpdate = () => relaunchForUpdate({ invoke }, { linux: { platform: getPlatform, relaunch } });

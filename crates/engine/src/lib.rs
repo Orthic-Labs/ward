@@ -38,14 +38,7 @@ fn vault() -> Result<VaultConfig, String> {
     Ok(VaultConfig {
         suite: app_suite()?,
         // Client sync keeps its state file beside the vault file.
-        files: VaultFiles {
-            vault_dir: "vault",
-            vault_file: "vault.rkpv",
-            halt_file: "agents-stopped",
-            sync_dir: "sync",
-            workload_dir: "workload",
-            ssh_dir: "ssh",
-        },
+        files: VaultFiles::STANDARD,
         credentials: VaultCredentials {
             vault: credential_namespace_of("vault"),
             key_account: "secret-key",

@@ -21,14 +21,15 @@ fn the_installed_names_are_frozen() {
 
 #[test]
 fn the_vault_is_where_the_other_platforms_keep_it() {
-    for layout in [
-        rightpass_apple_ffi::layout::layout(),
-        rightpass_android_ffi::layout::layout(),
-    ] {
-        assert_eq!(layout.vault_dir, "vault");
-        assert_eq!(layout.vault_file, "vault.rkpv");
-        assert!(layout.validate().is_ok());
-    }
+    let layout = rightkit_vault_provider::Layout::standard();
+    assert_eq!(layout.vault_dir, "vault");
+    assert_eq!(layout.vault_file, "vault.rkpv");
+    assert_eq!(layout.passkey_record_field, "passkey_record");
+    assert_eq!(layout.passkey_rp_id_field, "rp_id");
+    assert_eq!(layout.passkey_credential_id_field, "credential_id");
+    assert_eq!(layout.login_password_field, "password");
+    assert_eq!(layout.app_bindings_field, "app_bindings");
+    assert!(layout.validate().is_ok());
 }
 
 #[test]

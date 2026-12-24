@@ -1,6 +1,6 @@
-# Rust QA harness config. There is one build (ADR-0005, GATE-CONTRACT GC-A07): QA drives the installed app through the owner door
+# QA harness config. There is one build (ADR-0005, GATE-CONTRACT GC-A07): QA drives the installed app through the owner door
 # of its rightkit-control service, on the owner's real data under the [snapshot] below, with system audio muted and no network.
-# The Go journeys (journeys.toml) and the older Rust ones read this file from the app root.
+# The Go journeys (journeys.toml) read this file from the app root.
 app = "rightpass"
 app_root = "."
 scenarios = ["tests/scenarios"]

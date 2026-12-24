@@ -217,7 +217,7 @@ bump it and re-read each `API NAME TO CONFIRM`. minSdk 28 is the floor of the ri
   remove that; it keeps site and user names in a file readable without a prompt. Not decided here.
 * **`app_bindings` item field** (`android:<package>:<64 hex>` per line, other platforms' lines ignored) is the convention this
   code invented for "which apps may an item fill into". The item model (`docs/pack-v2/02_Architecture.md` section E) has no format for it. The desktop and Apple clients must read the same one.
-* **Vault convention.** The passkey item field names this provider reads are in `crates/android-ffi/src/layout.rs`. They must match
+* **Vault convention.** The passkey item field names this provider reads are in `rightkit_vault_provider::Layout::standard()`. They must match
   what `rightkit-vault-engine` (`src/passkey.rs`) writes.
 * **Concurrent writers.** One lock per process serialises the services and activities. If the main app's sync ever runs in a
   second Android process, two processes could write `vault.rkpv` at once; the vault crate has no cross-process lock.
