@@ -82,7 +82,8 @@
         {
           "name": "Install the pinned wasm tools",
           "shell": "bash",
-          "run": "rustup target add wasm32-unknown-unknown\ncargo install wasm-bindgen-cli --version 0.2.130 --locked"
+          "workingDirectory": "web",
+          "run": "pnpm exec rightkit-vault-wasm-build --install-tools"
         },
         {
           "name": "Build the wasm and the web app",

@@ -1,8 +1,7 @@
-import { useState } from "react";
 import { Button, ConfirmDialog, Field, Notice, Textarea } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { copySecret } from "../lib/clipboard";
-import { useVaultGuard, useRecoveryCodes, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, canTakeCode, codesLeft, useConfirm, useRecoveryCodes, type ItemSummary } from "@rightkit/vault-ui";
 import { explain, records } from "../lib/clients";
 
 const T = DETAIL.recovery;
@@ -17,13 +16,10 @@ const WORDS = { taken: T.taken, replaced: T.replaced, copied: DETAIL.copySecretN
 export default function RecoveryCodes({ item, onChanged }: { item: ItemSummary; onChanged: () => void }) {
   const guard = useVaultGuard();
   const [{ status, note, taken, editing, draft }, codes] = useRecoveryCodes({ records, guard, explain, copySecret, words: WORDS, onChanged }, item);
-  const [confirmTake, setConfirmTake] = useState(false);
-  const [confirmSave, setConfirmSave] = useState(false);
+  const [{ pending: confirmTake }, takeAsk] = useConfirm(() => codes.take(item));
+  const [{ pending: confirmSave }, saveAsk] = useConfirm(() => codes.save(item));
 
-  const take = () => { setConfirmTake(false); codes.take(item); };
-  const save = () => { setConfirmSave(false); codes.save(item); };
-
-  const left = typeof status === "object" ? status : undefined;
+  const left = codesLeft(status);
 
   return (
     <section className="rp-panel flex flex-col gap-2 p-4" aria-labelledby={`recovery-title-${item.id}`} data-testid="recovery-codes">
@@ -48,7 +44,7 @@ export default function RecoveryCodes({ item, onChanged }: { item: ItemSummary; 
         </div>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" size="sm" data-testid="recovery-take" disabled={!left || left.left === 0} onClick={() => setConfirmTake(true)}>{T.take}</Button>
+        <Button variant="secondary" size="sm" data-testid="recovery-take" disabled={!canTakeCode(status)} onClick={() => takeAsk.ask(true)}>{T.take}</Button>
         <Button variant="ghost" size="sm" data-testid="recovery-replace-open" onClick={codes.toggleEditing} aria-expanded={editing}>{T.replace}</Button>
       </div>
       {editing ? (
@@ -57,13 +53,13 @@ export default function RecoveryCodes({ item, onChanged }: { item: ItemSummary; 
             {(f) => (<Textarea {...f} data-testid="recovery-codes-input" rows={5} spellCheck={false} autoComplete="off" value={draft} onChange={(e) => codes.setDraft(e.target.value)} />)}
           </Field>
           <div className="flex items-center gap-2">
-            <Button variant="primary" size="sm" data-testid="recovery-codes-save" disabled={!codes.ready()} onClick={() => setConfirmSave(true)}>{T.save}</Button>
+            <Button variant="primary" size="sm" data-testid="recovery-codes-save" disabled={!codes.ready()} onClick={() => saveAsk.ask(true)}>{T.save}</Button>
             <Button variant="ghost" size="sm" data-testid="recovery-codes-cancel" onClick={codes.cancel}>{DETAIL.cancel}</Button>
           </div>
         </div>
       ) : null}
-      {confirmTake ? <ConfirmDialog title={T.takeTitle} description={T.takeBody} confirmLabel={T.take} cancelLabel={DETAIL.cancel} onConfirm={take} onCancel={() => setConfirmTake(false)} /> : null}
-      {confirmSave ? <ConfirmDialog danger title={T.replaceTitle} description={T.replaceBody} confirmLabel={T.save} cancelLabel={DETAIL.cancel} onConfirm={save} onCancel={() => setConfirmSave(false)} /> : null}
+      {confirmTake ? <ConfirmDialog title={T.takeTitle} description={T.takeBody} confirmLabel={T.take} cancelLabel={DETAIL.cancel} onConfirm={takeAsk.confirm} onCancel={takeAsk.cancel} /> : null}
+      {confirmSave ? <ConfirmDialog danger title={T.replaceTitle} description={T.replaceBody} confirmLabel={T.save} cancelLabel={DETAIL.cancel} onConfirm={saveAsk.confirm} onCancel={saveAsk.cancel} /> : null}
     </section>
   );
 }

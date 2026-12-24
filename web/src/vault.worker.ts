@@ -10,7 +10,7 @@ const syncOrigin = normalizeSyncOrigin(import.meta.env["VITE_SYNC_ORIGIN"] as st
 
 startVaultWorker({
   scope: self as unknown as VaultWorkerScope,
-  // The package's module type is the generated module's ABI 4 surface.
+  // The package's module type is the generated module's ABI 5 surface.
   wasm: bindVaultWasm(async () => {
     await init();
     return rp as unknown as WasmBindings;

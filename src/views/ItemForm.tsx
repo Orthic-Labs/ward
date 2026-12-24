@@ -1,5 +1,5 @@
 import { Button, Checkbox, ConfirmDialog, Field, FormStack, Input, Notice, Select, Textarea } from "@rightkit/react-shell/react";
-import { useVaultGuard, useItemForm, type Collection, type ItemEditError, type ItemSummary, type RecordTemplate, type TemplateFieldKind } from "@rightkit/vault-ui";
+import { useVaultGuard, fieldInputMode, fieldInputType, fieldLabel, recordTypeOptions, useItemForm, type Collection, type ItemEditError, type ItemSummary } from "@rightkit/vault-ui";
 import { defaults, checkItem, editItem, listTemplates, trashItem, vault } from "../lib/clients";
 import { FIELD_LABELS, FORM, TEMPLATE_LABELS } from "../copy/form";
 import GeneratorDialog from "./GeneratorDialog";
@@ -11,10 +11,7 @@ const EDIT_ERROR: Record<ItemEditError, string> = {
   reserved_name: FORM.engineFieldReserved,
 };
 
-const INPUT_TYPES: Partial<Record<TemplateFieldKind, string>> = { date: "date", month: "month", url: "url", email: "email", phone: "tel" };
-
-const labelFor = (name: string): string => FIELD_LABELS[name] ?? (name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()));
-const templateNameOf = (t: RecordTemplate): string => TEMPLATE_LABELS[t.id] ?? t.id.replace(/_/g, " ");
+const labelFor = (name: string): string => fieldLabel(name, FIELD_LABELS);
 const withRequired = (label: string, required: boolean): string => (required ? `${label} (${FORM.required})` : label);
 /**
  * Create or edit an item. The record type sets which details and secrets it has. Secrets are typed or generated here
@@ -26,7 +23,7 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
   const guard = useVaultGuard();
   // The typed values, the record types, the checked save and the move to trash are @rightkit/vault-ui's.
   const {
-    templates, template, templateId, ready, loadError, title, username, origins, favorite, tagsText, folder, drafts, newSecretName,
+    templates, templateId, ready, loadError, title, username, origins, favorite, tagsText, folder, drafts, newSecretName,
     removed, generatingFor, confirmDelete, error, collection, canSave,
     plainFields, plainNames, storedSecrets, secretNames: names, isRequiredSecret, isGeneratable, extraRows,
     setTitle, setUsername, setOrigins, setFavorite, setTagsText, setFolder, setCollection, chooseTemplate, fixedValue, setFixed,
@@ -43,11 +40,7 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
     words: { secretNameMissing: FORM.secretNameMissing, conflict: FORM.conflictError, edit: EDIT_ERROR },
   });
 
-  const templateOptions = [
-    ...(templateId === "" ? [{ value: "", label: FORM.noRecordType }] : []),
-    ...templates.map((t) => ({ value: t.id, label: templateNameOf(t) })),
-    ...(templateId && !template ? [{ value: templateId, label: templateId.replace(/_/g, " ") }] : []),
-  ];
+  const templateOptions = recordTypeOptions(templates, templateId, TEMPLATE_LABELS, FORM.noRecordType);
 
   return (
     <>
@@ -99,7 +92,7 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
               f.kind === "multiline" ? (
                 <Textarea {...p} data-testid={`field-input-${f.name}`} rows={3} value={fixedValue(f.name)} onChange={(e) => setFixed(f.name, e.target.value)} />
               ) : (
-                <Input {...p} data-testid={`field-input-${f.name}`} className="min-w-0" type={INPUT_TYPES[f.kind] ?? "text"} inputMode={f.kind === "number" ? "numeric" : undefined} autoComplete="off" value={fixedValue(f.name)} onChange={(e) => setFixed(f.name, e.target.value)} />
+                <Input {...p} data-testid={`field-input-${f.name}`} className="min-w-0" type={fieldInputType(f.kind)} inputMode={fieldInputMode(f.kind)} autoComplete="off" value={fixedValue(f.name)} onChange={(e) => setFixed(f.name, e.target.value)} />
               )
             )}</Field>
           ))}

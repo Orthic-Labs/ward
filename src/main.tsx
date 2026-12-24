@@ -1,7 +1,6 @@
-import React from "react";
-import ReactDOM from "react-dom/client";
 import { loadPlatform } from "@rightkit/platform-ui";
 import { applyStoredThemeSync } from "@rightkit/react-shell";
+import { bootstrapWindows } from "@rightkit/react-shell/react";
 import "@rightkit/react-shell/shell.css";
 import App from "./App";
 import { COPY } from "./copy";
@@ -13,21 +12,18 @@ import "./styles.css";
 // render, so resolve the native value first. The shell shows the window before this page runs, so a start that fails must
 // say so in it. The error is thrown on, for the console.
 async function start() {
-  const root = document.getElementById("root") as HTMLElement;
-  try {
-    applyStoredThemeSync({ storageKey: "rightpass.theme" });
-    await loadPlatform();
-    installLogs();
-    ReactDOM.createRoot(root).render(
-      <React.StrictMode>
-        <App />
-      </React.StrictMode>,
-    );
-  } catch (error) {
-    root.setAttribute("role", "alert");
-    root.textContent = COPY.startFailed;
-    throw error;
-  }
+  await bootstrapWindows({
+    failureMessage: COPY.startFailed,
+    before: () => applyStoredThemeSync({ storageKey: "rightpass.theme" }),
+    hub: {
+      strictMode: true,
+      render: async () => {
+        await loadPlatform();
+        installLogs();
+        return <App />;
+      },
+    },
+  });
   await shellReady();
 }
 

@@ -26,10 +26,7 @@ fn main() {
         rightpass_engine::run(args.collect());
     } else {
         // Held until the app ends: it is the tester's admission, for this launch only.
-        let _session = rightkit_control::admit_dev_entry().unwrap_or_else(|error| {
-            eprintln!("rightpass-dev: {error}; open it with `right-ctl qa open`");
-            std::process::exit(3)
-        });
+        let _session = rightkit_qa_host::isolated::admit_or_exit("rightpass-dev");
         rightpass::run(&DevEntry);
     }
 }

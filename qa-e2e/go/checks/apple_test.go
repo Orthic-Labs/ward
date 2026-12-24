@@ -3,6 +3,7 @@ package checks
 import (
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -24,11 +25,12 @@ func TestTheAppleIdentifiersAgree(t *testing.T) {
 	}
 
 	iosGroup, macGroup, keychain := "group."+app, team+"group."+app, app+".shared"
+	// RightKit writes each platform's form (`platformAppGroupID`); the configuration gives it the group id and the team.
 	configuration := read(t, repo(t, "apple/Sources/RightPassProviderCore/ProviderConfiguration.swift"))
 	for _, c := range []struct{ name, pattern, want string }{
 		{"the keychain group", `keychainAccessGroup: "([^"]+)"`, team + keychain},
-		{"the Mac App Group", `#if os\(macOS\)\s+return "([^"]+)"`, macGroup},
-		{"the iOS App Group", `#else\s+return "([^"]+)"`, iosGroup},
+		{"the App Group", `appGroupID: platformAppGroupID\("([^"]+)", teamID: "[^"]+"\)`, iosGroup},
+		{"the App Group's team", `appGroupID: platformAppGroupID\("[^"]+", teamID: "([^"]+)"\)`, strings.TrimSuffix(team, ".")},
 	} {
 		if found := regexp.MustCompile(c.pattern).FindStringSubmatch(configuration); found == nil || found[1] != c.want {
 			t.Errorf("%s in the Swift configuration is %q, not %s", c.name, found, c.want)

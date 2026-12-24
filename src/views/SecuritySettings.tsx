@@ -1,6 +1,6 @@
 import { Button, Field, FormStack, Input, Notice, Select, SectionTitle } from "@rightkit/react-shell/react";
 import { securityCopy } from "../copy/recovery";
-import { useVaultGuard, deviceUnlockAction, useAccountDefaults, useDeviceUnlock, usePasswordChange, useViewGuard, type VaultStatus } from "@rightkit/vault-ui";
+import { useVaultGuard, deviceUnlockAction, unlockEligibility, useAccountDefaults, useDeviceUnlock, usePasswordChange, useViewGuard, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
 import EventsPanel from "./EventsPanel";
 import TravelPanel from "./TravelPanel";
@@ -32,7 +32,7 @@ export default function SecuritySettings({
 
   const unlocked = status?.unlocked === true;
   const device = status?.device_unlock;
-  const mechanism = device?.mechanism?.trim() || "biometrics";
+  const mechanism = unlockEligibility(status, { password: "", busy: false, deviceBusy: false }).mechanism || "biometrics";
 
   if (!unlocked) {
     return (

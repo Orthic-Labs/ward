@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, Checkbox, Dialog, Field, Input, Notice, SegmentedControl, Slider } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
 import { copySecret, copyText } from "../lib/clipboard";
-import { useVaultGuard, type GeneratedKind, type GeneratorSettings, type UsernameStyle, useGenerator, MAX_SEPARATOR_CHARS } from "@rightkit/vault-ui";
+import { useVaultGuard, type GeneratedKind, type UsernameStyle, useGenerator, DEFAULT_GENERATOR_SETTINGS, MAX_SEPARATOR_CHARS, PASSPHRASE_WORD_LIMITS, PASSWORD_LENGTH_LIMITS } from "@rightkit/vault-ui";
 import { generators, kept, vault } from "../lib/clients";
 
 const T = COPY.generator;
@@ -18,13 +19,6 @@ const STYLE_OPTIONS: readonly { value: UsernameStyle; label: string }[] = [
   { value: "random", label: L.styleRandom },
 ];
 
-/** What the generator opens with. */
-const INITIAL: GeneratorSettings = {
-  mode: "password",
-  length: 24, lower: true, upper: true, digits: true, symbols: true,
-  words: 6, separator: "-", capitalize: false, addDigit: false,
-  style: "words",
-};
 const NOTES = { copied: COPY.vault.copied, copiedSecret: COPY.vault.copySecretNote, kept: L.kept, forgotten: L.forgotten, cleared: L.cleared };
 const ERRORS = { generate: L.generateFailed, keep: L.keepFailed, copy: L.actionFailed };
 const KEPT_ERRORS = { list: L.listFailed, show: L.showFailed, change: L.actionFailed };
@@ -42,11 +36,11 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
     settings, generated, noClass, keptValues, revealedId, error, keptError, note,
     secret: masked, usable, clearAsk, shownValue, shownKept, toggleValue, hideKept, generate, change, copy, keep, show, forget,
     askClear, cancelClear, clearKept,
-  } = useGenerator({ vault, generators, kept, guard, copyText, copySecret, initial: INITIAL });
+  } = useGenerator({ vault, generators, kept, guard, copyText, copySecret, initial: DEFAULT_GENERATOR_SETTINGS });
   const { mode, lower, upper, digits, symbols, separator, capitalize, addDigit, style } = settings;
   // The sliders move freely; the engine is asked once the gesture ends.
-  const [draftLength, setDraftLength] = useState(INITIAL.length);
-  const [draftWords, setDraftWords] = useState(INITIAL.words);
+  const [draftLength, setDraftLength] = useState(DEFAULT_GENERATOR_SETTINGS.length);
+  const [draftWords, setDraftWords] = useState(DEFAULT_GENERATOR_SETTINGS.words);
 
   return (
     <Dialog
@@ -66,7 +60,7 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
 
         {mode === "password" ? (
           <>
-            <Slider label={T.length} min={8} max={64} value={draftLength} onChange={setDraftLength} onChangeEnd={(length) => change({ length })} format={(n) => `${n} characters`} data-testid="generator-length" />
+            <Slider label={T.length} {...PASSWORD_LENGTH_LIMITS} value={draftLength} onChange={setDraftLength} onChangeEnd={(length) => change({ length })} format={(n) => `${n} characters`} data-testid="generator-length" />
             <div className="grid grid-cols-2 gap-2">
               <Checkbox label={T.lower} checked={lower} onChange={(lower) => change({ lower })} />
               <Checkbox label={T.upper} checked={upper} onChange={(upper) => change({ upper })} />
@@ -76,7 +70,7 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
           </>
         ) : mode === "passphrase" ? (
           <>
-            <Slider label={L.words} min={3} max={12} value={draftWords} onChange={setDraftWords} onChangeEnd={(words) => change({ words })} format={(n) => `${n} words`} data-testid="generator-words" />
+            <Slider label={L.words} {...PASSPHRASE_WORD_LIMITS} value={draftWords} onChange={setDraftWords} onChangeEnd={(words) => change({ words })} format={(n) => `${n} words`} data-testid="generator-words" />
             <Field label={L.separator} note={L.separatorNote}>
               {(props) => <Input {...props} data-testid="generator-separator" value={separator} maxLength={MAX_SEPARATOR_CHARS} autoComplete="off" spellCheck={false} onChange={(e) => change({ separator: e.target.value })} />}
             </Field>
@@ -138,7 +132,7 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
                   <li key={entry.id} className="flex flex-wrap items-center gap-2 border-b py-2" data-kept-id={entry.id} style={{ borderColor: "var(--rk-line)" }}>
                     <div className="min-w-0 flex-1">
                       <div className="text-sm">{name}</div>
-                      <div className="rp-muted text-xs">{L.keptLine(name, entry.length)} · {L.keptOn(new Date(entry.at * 1000).toLocaleString())}</div>
+                      <div className="rp-muted text-xs">{L.keptLine(name, entry.length)} · {L.keptOn(formatUnixDateTime(entry.at))}</div>
                       {open ? <div className="rp-mono break-all text-sm" data-testid="generator-kept-value">{shownKept}</div> : null}
                     </div>
                     <Button variant="ghost" size="sm" onClick={() => (open ? hideKept() : void show(entry.id))}>{open ? L.hide : L.show}</Button>

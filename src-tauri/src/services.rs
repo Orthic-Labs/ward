@@ -22,8 +22,7 @@ use rightkit_license::LicenseClient;
 pub use rightkit_tauri_shell::host::LicenseRegistration;
 use rightkit_tauri_shell::host::{
     registered_http_client, registered_license_client, DocumentReceiptStore, HostServices,
-    LegalManifest, LegalReceiptService, ServiceTrust, SettingsBridge, SettingsHostService,
-    StaticSchema,
+    LegalManifest, LegalReceiptService, ServiceTrust, SettingsHostService,
 };
 
 /// The only window the template has (`tauri.conf.json`); every host service trusts it and nothing else.
@@ -56,12 +55,13 @@ pub fn legal_manifest() -> Result<LegalManifest, String> {
 
 /// The settings bridge over `<data root>/settings.json`.
 pub fn settings_service(data_root: &Path) -> Result<SettingsHostService, String> {
-    let document = Document::open_path(data_root.join("settings.json"), SETTINGS_NAMESPACE)
-        .map_err(|e| e.to_string())?;
-    let schema = StaticSchema::new(SETTINGS_VERSION).keys(SETTINGS_KEYS);
-    Ok(SettingsHostService::new(SettingsBridge::new(
-        document, schema,
-    )))
+    SettingsHostService::open_keyed(
+        data_root.join("settings.json"),
+        SETTINGS_NAMESPACE,
+        SETTINGS_VERSION,
+        SETTINGS_KEYS,
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// The legal receipt over `<data root>/legal-receipt.json`.

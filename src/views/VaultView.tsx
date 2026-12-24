@@ -3,7 +3,7 @@ import { Button, Checkbox, EmptyState, Input, Notice, PromptDialog, Select } fro
 import { useWindowedList } from "@rightkit/platform-ui/headless";
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
-import { useVaultGuard, kindLabel, SORT_KEYS, useVaultList, type SortKey, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, itemSubtitle, SORT_KEYS, useVaultList, vaultNameReady, type SortKey, type Collection, type ItemSummary } from "@rightkit/vault-ui";
 import { KIND_NAMES, search, vault } from "../lib/clients";
 import GeneratorDialog from "./GeneratorDialog";
 import ItemDetail from "./ItemDetail";
@@ -15,8 +15,6 @@ const L = LIST.list;
 const ROW_H = 60;
 /** Rows drawn above and below the visible part, so a quick scroll does not show blank space. */
 const OVERSCAN = 8;
-/** Typing settles before the engine is asked, so a fast typist sends one search, not one per key. */
-const SETTLE_MS = 150;
 const SORT_OPTIONS = SORT_KEYS.map((key) => ({ value: key, label: L.sort[key] }));
 
 /**
@@ -38,7 +36,7 @@ export default function VaultView({ destination, items, collections, onChanged }
   const {
     query, sort, favoritesOnly, editing, newVault, addFailed, searchFailed, shown, current, searched, capped, empty, detail,
     setQuery, setSort, setFavoritesOnly, choose, newItem, edit, cancelEdit, saved, askVault, cancelVault, addVault,
-  } = useVaultList({ search, guard, destination, items, settleMs: SETTLE_MS, addCollection: vault.addCollection, onChanged });
+  } = useVaultList({ search, guard, destination, items, addCollection: vault.addCollection, onChanged });
   const [generator, setGenerator] = useState(false);
 
   const list = useWindowedList({
@@ -106,7 +104,7 @@ export default function VaultView({ destination, items, collections, onChanged }
                     <span className="rp-glyph" aria-hidden="true">{item.title.slice(0, 1)}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{item.title}</span>
-                      <span className="rp-muted block truncate text-sm">{item.username ?? kindLabel(item.kind, KIND_NAMES)}</span>
+                      <span className="rp-muted block truncate text-sm">{itemSubtitle(item, KIND_NAMES)}</span>
                     </span>
                   </button>
                 );
@@ -137,7 +135,7 @@ export default function VaultView({ destination, items, collections, onChanged }
         )}
       </section>
 
-      {newVault ? <PromptDialog title={T.newVault} label={T.vaultName} confirmLabel={T.create} cancelLabel={T.cancel} validate={(v) => (v.trim() === "" ? T.vaultName : null)} onSubmit={(name) => void addVault(name)} onCancel={cancelVault} /> : null}
+      {newVault ? <PromptDialog title={T.newVault} label={T.vaultName} confirmLabel={T.create} cancelLabel={T.cancel} validate={(v) => (vaultNameReady(v) ? null : T.vaultName)} onSubmit={(name) => void addVault(name)} onCancel={cancelVault} /> : null}
       {generator ? <GeneratorDialog onClose={() => setGenerator(false)} /> : null}
     </div>
   );

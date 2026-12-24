@@ -1,3 +1,4 @@
+import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { securityCopy } from "../copy/recovery";
 import { useVaultGuard, eventLabel, useOwnerEvents } from "@rightkit/vault-ui";
@@ -5,7 +6,6 @@ import { events } from "../lib/clients";
 
 const T = securityCopy.events;
 
-const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
 const kindText = (kind: string): string => eventLabel(kind, T.kinds, T.unknown);
 
 /**
@@ -31,7 +31,7 @@ export default function EventsPanel() {
           <ol className="m-0 max-h-96 list-none overflow-y-auto p-0" data-testid="events-list" aria-label={T.title}>
             {rows.map((row, i) => (
               <li key={`${row.at}-${row.kind}-${i}`} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b py-2 text-sm" data-testid="event-row" data-kind={row.kind}>
-                <span className="rp-mono rp-muted" data-testid="event-time">{stamp(row.at)}</span>
+                <span className="rp-mono rp-muted" data-testid="event-time">{formatUnixDateTime(row.at)}</span>
                 <span className="font-medium" data-testid="event-kind">{kindText(row.kind)}</span>
                 <span className={row.ok ? "rp-muted" : "font-medium"} data-testid="event-result">{row.ok ? T.worked : T.didNotWork}</span>
                 {row.count !== undefined ? <span className="rp-muted" data-testid="event-count">{T.count(row.count)}</span> : null}

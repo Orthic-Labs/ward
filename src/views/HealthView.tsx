@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
+import { formatUnixDate } from "@rightkit/platform-ui";
 import { Button, ConfirmDialog, EmptyState, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { healthCopy as T } from "../copy/health";
 import { pickFolder } from "../lib/files";
-import { useVaultGuard, MAX_DEV_FOLDERS, adviceParts, findingParts, healthRows, useHealthView, type Advice, type FindingKind, type HealthFilter, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, MAX_DEV_FOLDERS, adviceParts, findingParts, healthRows, useConfirm, useHealthView, type Advice, type FindingKind, type HealthFilter, type ItemSummary } from "@rightkit/vault-ui";
 import { health } from "../lib/clients";
 
 /** The words for the engine's advice. */
@@ -14,7 +15,7 @@ function adviceText(advice: Advice): { step: string; reason: string } {
 function findingText(finding: FindingKind): string {
   const { kind, expiredAt } = findingParts(finding);
   if (expiredAt === undefined) return T.devKinds[kind] ?? kind;
-  return `${T.devKinds.expired_token} · ${T.devExpired(new Date(expiredAt * 1000).toLocaleDateString())}`;
+  return `${T.devKinds.expired_token} · ${T.devExpired(formatUnixDate(expiredAt))}`;
 }
 
 /**
@@ -31,11 +32,8 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
     words: { failed: T.failed, scanFailed: T.devFailed, foldersFull: T.devFoldersNote(MAX_DEV_FOLDERS) },
   });
   const [filter, setFilter] = useState<HealthFilter>("all");
-  const [confirmBreach, setConfirmBreach] = useState(false);
-  const [confirmScan, setConfirmScan] = useState(false);
-
-  const runBreachCheck = () => { setConfirmBreach(false); void view.breachCheck(); };
-  const runScan = () => { setConfirmScan(false); void view.scan(); };
+  const [{ pending: confirmBreach }, breach] = useConfirm(() => void view.breachCheck());
+  const [{ pending: confirmScan }, devScan] = useConfirm(() => void view.scan());
 
   const rows = useMemo(() => healthRows(report, items, filter), [report, items, filter]);
 
@@ -53,7 +51,7 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
             <Button variant="secondary" size="sm" data-testid="health-refresh" disabled={busy || breaching} onClick={() => void view.load()}>
               {T.refresh}
             </Button>
-            <Button variant="primary" size="sm" data-testid="health-breach-check" disabled={busy || breaching} onClick={() => setConfirmBreach(true)}>
+            <Button variant="primary" size="sm" data-testid="health-breach-check" disabled={busy || breaching} onClick={() => breach.ask(true)}>
               {breaching ? T.breachRunning : T.breachButton}
             </Button>
           </div>
@@ -152,7 +150,7 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
               <Button variant="secondary" data-testid="dev-folder-add" disabled={scanning || folders.length >= MAX_DEV_FOLDERS} onClick={() => void view.addFolder()}>
                 {T.devAdd}
               </Button>
-              <Button variant="primary" data-testid="dev-scan" disabled={scanning || folders.length === 0} onClick={() => setConfirmScan(true)}>
+              <Button variant="primary" data-testid="dev-scan" disabled={scanning || folders.length === 0} onClick={() => devScan.ask(true)}>
                 {scanning ? T.devScanning : T.devScan}
               </Button>
             </div>
@@ -184,8 +182,8 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
           description={T.breachConfirmBody}
           confirmLabel={T.breachConfirmAction}
           cancelLabel={T.cancel}
-          onConfirm={runBreachCheck}
-          onCancel={() => setConfirmBreach(false)}
+          onConfirm={breach.confirm}
+          onCancel={breach.cancel}
         />
       ) : null}
       {confirmScan ? (
@@ -194,8 +192,8 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
           description={T.devConfirmBody}
           confirmLabel={T.devConfirmAction}
           cancelLabel={T.cancel}
-          onConfirm={runScan}
-          onCancel={() => setConfirmScan(false)}
+          onConfirm={devScan.confirm}
+          onCancel={devScan.cancel}
         />
       ) : null}
     </div>

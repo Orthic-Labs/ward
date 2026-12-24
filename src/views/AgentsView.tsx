@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
+import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, ConfirmDialog, DescriptionList, EmptyState, Notice, SectionTitle } from "@rightkit/react-shell/react";
-import { useVaultGuard, ONCE_APPROVAL_SECONDS, isOneTimeApproval, isTruncatedExact, receiptOutcome, useActivity, useApprovalCard, useApprovalQueue, useKillSwitch, usePrincipals, type AgentPrincipal, type AgentReceipt, type ApprovalRequest, type KillOutcome } from "@rightkit/vault-ui";
+import { useVaultGuard, APPROVAL_DURATION_SECONDS, APPROVAL_USES, approvalLifetime, canRevokeAgent, isOneTimeApproval, isTruncatedExact, receiptOutcome, spanText, timeLeftText, useActivity, useApprovalCard, useApprovalQueue, useConfirm, useKillSwitch, usePrincipals, type AgentPrincipal, type AgentReceipt, type ApprovalRequest, type KillOutcome } from "@rightkit/vault-ui";
 import { agents } from "../lib/clients";
 import { AGENT_COPY as T } from "../copy/agents";
 import PairAgent from "./PairAgent";
@@ -8,24 +9,12 @@ import WorkloadsPanel from "./WorkloadsPanel";
 
 export type AgentsSection = "approvals" | "principals" | "workloads" | "activity";
 
-const DURATIONS = [
-  { label: T.min15, seconds: 15 * 60 },
-  { label: T.hour1, seconds: 60 * 60 },
-  { label: T.hours8, seconds: 8 * 60 * 60 },
-] as const;
-/** The engine has no unlimited grant: an omitted budget means one use, so every choice here sends its count. */
-const USES = [
-  { id: "1", label: T.once, uses: 1 },
-  { id: "10", label: T.tenUses, uses: 10 },
-] as const;
+/** The words for each length and use count the owner may approve. Every choice sends its count. */
+const DURATION_LABELS: Readonly<Record<number, string>> = { 900: T.min15, 3600: T.hour1, 28800: T.hours8 };
+const USE_LABELS: Readonly<Record<number, string>> = { 1: T.once, 10: T.tenUses };
+const DURATIONS = APPROVAL_DURATION_SECONDS.map((seconds) => ({ seconds, label: DURATION_LABELS[seconds] }));
+const USES = APPROVAL_USES.map((uses) => ({ id: String(uses), uses, label: USE_LABELS[uses] }));
 
-const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
-const spanText = (seconds: number) => (seconds % 3600 === 0 ? T.spanHours(seconds / 3600) : T.spanMinutes(Math.max(1, Math.round(seconds / 60))));
-const leftText = (expiresAt: number, nowMs: number) => {
-  const s = Math.round(expiresAt - nowMs / 1000);
-  if (s <= 0) return T.expired;
-  return T.leftIn(s >= 90 ? T.spanMinutes(Math.round(s / 60)) : T.spanSeconds(s));
-};
 const operationText = (operation: string) => (operation === "ssh_sign" ? T.opSsh : T.opConnector);
 
 /**
@@ -101,6 +90,7 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
   const name = req.principal.display_name;
   // A one-time request (an exact query and body, or an SSH signature) takes one use; the owner picks no duration.
   const oneTime = isOneTimeApproval(req);
+  const lasts = approvalLifetime(req);
   // A truncated exact request must not be approved: the owner would approve text the window did not show in full.
   const exactIncomplete = isTruncatedExact(req);
 
@@ -114,7 +104,7 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
         <span className="rp-glyph" aria-hidden="true">{name.slice(0, 1)}</span>
         <div className="min-w-0 flex-1">
           <div className="font-medium">{name}</div>
-          <div className="rp-muted text-sm">{req.principal.harness} · {T.expires}: {leftText(req.expires_at, now)}</div>
+          <div className="rp-muted text-sm">{req.principal.harness} · {T.expires}: {timeLeftText(req.expires_at, now, T)}</div>
         </div>
       </header>
       <DescriptionList
@@ -130,11 +120,11 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
           { label: T.task, value: <span className="rp-mono">{req.task_id}</span> },
           // A one-time approval shows how long it lasts: a fixed window for an exact request, and until the request
           // expires for an SSH signature (the engine creates no grant for either).
-          ...(oneTime
-            ? [req.once !== undefined
-                ? { label: T.duration, value: T.spanMinutes(ONCE_APPROVAL_SECONDS / 60) }
-                : { label: T.expires, value: leftText(req.expires_at, now) }]
-            : [{ label: T.asked, value: req.duration_seconds ? spanText(req.duration_seconds) : <span className="rp-muted">{T.noTarget}</span> }]),
+          lasts.kind === "window"
+            ? { label: T.duration, value: T.spanMinutes(lasts.seconds / 60) }
+            : lasts.kind === "until_expiry"
+              ? { label: T.expires, value: timeLeftText(lasts.expiresAt, now, T) }
+              : { label: T.asked, value: lasts.seconds ? spanText(lasts.seconds, T) : <span className="rp-muted">{T.noTarget}</span> },
         ]}
       />
       <Notice tone="info">{T.promise}</Notice>
@@ -197,14 +187,12 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
 function Principals() {
   const guard = useVaultGuard();
   const [{ list, grants, loaded, notice }, principals] = usePrincipals({ agents, guard, words: T });
-  const [confirm, setConfirm] = useState<AgentPrincipal | undefined>();
   const [pairing, setPairing] = useState(false);
   const [paired, setPaired] = useState(false);
-
-  const revoke = (p: AgentPrincipal) => {
-    setConfirm(undefined); setPaired(false);
+  const [{ pending: confirm }, revoking] = useConfirm<AgentPrincipal>((p) => {
+    setPaired(false);
     void principals.revoke(p);
-  };
+  });
 
   return (
     <>
@@ -229,13 +217,13 @@ function Principals() {
               <span className="rp-glyph" aria-hidden="true">{p.display_name.slice(0, 1)}</span>
               <div className="min-w-0 flex-1">
                 <div className="font-medium">{p.display_name}</div>
-                <div className="rp-muted text-sm">{p.harness} · {T.pairedOn} {stamp(p.paired_at)}</div>
+                <div className="rp-muted text-sm">{p.harness} · {T.pairedOn} {formatUnixDateTime(p.paired_at)}</div>
                 <div className="rp-muted truncate text-sm">{T.program}: <span className="rp-mono">{p.peer.executable}</span> · {T.runsAs}: {p.peer.user ?? "-"}</div>
                 <div className="rp-muted text-sm">{p.connected ? T.connected : T.notConnected} · {T.sshKeys}: {p.ssh_key_count || T.noSshKeys}</div>
                 <div className="rp-muted text-sm">{T.services}: {p.services.length ? p.services.join(", ") : T.noServices}</div>
               </div>
               <span className="rp-tag" data-tone={p.status === "active" ? undefined : "idle"}>{p.status === "active" ? T.active : p.status === "revoked" ? T.revoked : p.status}</span>
-              {p.status === "revoked" ? null : <Button variant="danger" size="sm" data-testid="principal-revoke" aria-label={`${T.revoke} ${p.display_name}`} onClick={() => setConfirm(p)}>{T.revoke}</Button>}
+              {canRevokeAgent(p) ? <Button variant="danger" size="sm" data-testid="principal-revoke" aria-label={`${T.revoke} ${p.display_name}`} onClick={() => revoking.ask(p)}>{T.revoke}</Button> : null}
             </div>
           ))}
         </div>
@@ -250,7 +238,7 @@ function Principals() {
               <div className="min-w-0 flex-1">
                 <div className="font-medium">{g.service} <span className="rp-muted text-sm">· {g.display_name ?? g.principal_id ?? ""}</span></div>
                 <div className="rp-muted truncate text-sm"><span className="rp-mono">{g.methods.join(", ")} {g.host}</span> · <span className="rp-mono">{g.paths.join(", ")}</span></div>
-                <div className="rp-muted text-sm">{T.usesLeft}: {g.uses_left} · {T.endsAt}: {stamp(g.expires_at)} · {T.lastUsed}: {g.last_used_at ? stamp(g.last_used_at) : T.never}</div>
+                <div className="rp-muted text-sm">{T.usesLeft}: {g.uses_left} · {T.endsAt}: {formatUnixDateTime(g.expires_at)} · {T.lastUsed}: {g.last_used_at ? formatUnixDateTime(g.last_used_at) : T.never}</div>
               </div>
               <span className="rp-tag" data-tone={g.active ? undefined : "idle"}>{g.active ? T.active : T.grantEnded}</span>
             </div>
@@ -258,7 +246,7 @@ function Principals() {
         </div>
       ) : null}
 
-      {confirm ? <ConfirmDialog danger title={T.revokeTitle} description={`${confirm.display_name}. ${T.revokeBody}`} confirmLabel={T.revoke} cancelLabel={T.cancel} onConfirm={() => revoke(confirm)} onCancel={() => setConfirm(undefined)} /> : null}
+      {confirm ? <ConfirmDialog danger title={T.revokeTitle} description={`${confirm.display_name}. ${T.revokeBody}`} confirmLabel={T.revoke} cancelLabel={T.cancel} onConfirm={revoking.confirm} onCancel={revoking.cancel} /> : null}
     </>
   );
 }
@@ -285,7 +273,7 @@ function Activity() {
             const res = resultText(r);
             return (
               <div key={r.receipt_id} role="listitem" data-testid="receipt-row" className="rp-line flex items-center gap-3 border-b px-4 py-3 last:border-b-0">
-                <span className="rp-faint w-40 flex-none text-sm">{stamp(r.at)}</span>
+                <span className="rp-faint w-40 flex-none text-sm">{formatUnixDateTime(r.at)}</span>
                 <div className="min-w-0 flex-1">
                   <div><span className="rp-mono">{r.action}</span> <span className="rp-muted">· {r.service}</span></div>
                   <div className="rp-muted truncate text-sm">{activity.nameOf(r.principal_id)} · <span className="rp-mono">{r.method} {r.target}{r.path}</span>{r.http_status ? ` · ${r.http_status}` : ""}</div>

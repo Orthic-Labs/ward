@@ -34,6 +34,7 @@ const (
 	installerPath   = "__ABSOLUTE_PATH_TO_"
 	remoteCodeRule  = "sources: no remote code, no dynamic code, no HTML injection"
 	permissionsRule = "manifest: MV3, no incognito, exactly these permissions and no host permissions"
+	allowedLimits   = "requestTimeoutMs: 15000, pollMinutes: 0.5, maxMatches: 50, maxChoices: 50, maxItemIdChars: 128"
 )
 
 // Comments are removed up to the end of the line in every form a browser takes for one, so that a comment never hides code.
@@ -153,6 +154,7 @@ var (
 	moduleSyntax   = script(`(^|[\n\r\x{2028}\x{2029}])\s*(import|export)\b`)
 	pageRule       = regexp.MustCompile(`pageRules\.(\w+)`)
 	touchesPage    = regexp.MustCompile(`onMessage|sendMessage|addEventListener|querySelector|elementFromPoint|document\.forms|\.value\b`)
+	coreDefaults   = regexp.MustCompile(`export const BACKGROUND_DEFAULTS = \{([^}]*)\}`)
 )
 
 // extensionRules are what no browser test is needed to prove, and what a careless edit could break without a type error.
@@ -261,14 +263,23 @@ var extensionRules = []rule{
 		if err != nil {
 			return err
 		}
-		return want("the background", strings.Join(strings.Fields(codeOnly(text)), " "), strings.Join([]string{
+		core, err := e.text(coreFolder + "/dist/background.js")
+		if err != nil {
+			return err
+		}
+		// background.ts passes no limits, so the installed core's defaults are what this extension runs with.
+		limits := coreDefaults.FindStringSubmatch(codeOnly(core))
+		if limits == nil {
+			return fmt.Errorf("the core names no background defaults")
+		}
+		return first(want("the core's limits", strings.TrimSuffix(strings.Join(strings.Fields(limits[1]), " "), ","), allowedLimits), want("the background", strings.Join(strings.Fields(codeOnly(text)), " "), strings.Join([]string{
 			`import { startBackground } from "@rightkit/vault-extension-core";`,
 			`import { ADDRESS_LABELS, CARD_LABELS } from "./copy.ts";`,
 			`const api: ExtApi = globalThis.browser ?? globalThis.chrome;`,
-			`startBackground(api, { hostName: "com.rightpass.vault", popupPage: "popup.html", requestTimeoutMs: 15000,`,
-			`pollAlarm: "rp-lock-poll", pollMinutes: 0.5, maxMatches: 50, maxChoices: 50, maxItemIdChars: 128,`,
+			`startBackground(api, { hostName: "com.rightpass.vault", popupPage: "popup.html",`,
+			`pollAlarm: "rp-lock-poll",`,
 			`badge: { locked: "LOCK", unconfirmed: "!", pending: "1" }, cardLabels: CARD_LABELS, addressLabels: ADDRESS_LABELS, });`,
-		}, " "))
+		}, " ")))
 	}},
 	{"native host manifests: this extension's own ids, one family each, the path left to the installer", func(e extension) error {
 		m, err := e.object("manifest.json")

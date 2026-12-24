@@ -3,15 +3,11 @@ import { CommandPalette, useToast } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
 import { copySecret, copyText } from "../lib/clipboard";
-import { useVaultGuard, keepRanked, quickAccessCommands, useVaultSearch } from "@rightkit/vault-ui";
+import { useVaultGuard, keepRanked, quickAccessCommands, useQuickAccessSearch } from "@rightkit/vault-ui";
 import { KIND_NAMES, search, vault } from "../lib/clients";
 
 const T = COPY.quick;
 const L = LIST.quick;
-/** Hits asked of the engine for each query. The palette shows 12 rows of them. */
-const HITS = 50;
-/** Typing settles before the engine is asked, so a fast typist sends one search, not one per key. */
-const SETTLE_MS = 120;
 
 /**
  * Compact search-and-copy over the shell's own command palette. The query goes to `vault.search`, and rows are built
@@ -23,7 +19,7 @@ export default function QuickAccess({ onClose }: { onClose: () => void }) {
   const guard = useVaultGuard();
   const toast = useToast();
   const [query, setQuery] = useState("");
-  const { hits, status } = useVaultSearch({ search, guard, request: { text: query, sort: "relevance", favoritesOnly: false, limit: HITS }, delayMs: SETTLE_MS });
+  const { hits, status } = useQuickAccessSearch({ search, guard, query });
 
   const commands = useMemo(() => quickAccessCommands(
     hits ?? [],

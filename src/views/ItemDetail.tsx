@@ -1,6 +1,7 @@
+import { formatUnixDate } from "@rightkit/platform-ui";
 import { Button, DescriptionList } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
-import { useVaultGuard, shownSecrets, useCopyAction, useHotp, useItemAgents, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, collectionName, shownSecrets, useCopyAction, useHotp, useItemAgents, type Collection, type ItemSummary } from "@rightkit/vault-ui";
 import { agents, records, REFUSAL_WORDS } from "../lib/clients";
 import { copySecret, copyText } from "../lib/clipboard";
 import Attachments from "./Attachments";
@@ -17,7 +18,7 @@ const T = DETAIL;
  * one-time code seeds) are never listed as plain rows; each has its own block.
  */
 export default function ItemDetail({ item, collections, onEdit, onChanged }: { item: ItemSummary; collections: readonly Collection[]; onEdit: () => void; onChanged: () => void }) {
-  const nameOf = (id: string) => collections.find((c) => c.id === id)?.name ?? id;
+  const nameOf = (id: string) => collectionName(collections, id);
   const plainSecrets = shownSecrets(item.secret_fields, item.hidden_fields);
 
   return (
@@ -26,7 +27,7 @@ export default function ItemDetail({ item, collections, onEdit, onChanged }: { i
         <span className="rp-glyph" aria-hidden="true">{item.title.slice(0, 1)}</span>
         <div className="min-w-0 flex-1">
           <h1 className="m-0 truncate text-xl font-semibold" data-testid="item-title-text">{item.title}</h1>
-          <p className="rp-muted m-0 text-sm">{nameOf(item.collection)} · {T.updated} {new Date(item.updated_at * 1000).toLocaleDateString()}</p>
+          <p className="rp-muted m-0 text-sm">{nameOf(item.collection)} · {T.updated} {formatUnixDate(item.updated_at)}</p>
         </div>
         <Button variant="secondary" size="sm" data-testid="item-edit" onClick={onEdit}>{T.edit}</Button>
       </header>

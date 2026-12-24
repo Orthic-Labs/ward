@@ -24,61 +24,30 @@ const DEV: Identity = Identity {
     engine_args: &[ENGINE_ARG],
 };
 
-/// The folder of the run `name`, under the tester root. Only `run-` followed by lower-case letters, digits and inner
-/// hyphens is taken, so no value can name a folder outside that root.
-fn run_folder(name: &str) -> Result<String, String> {
-    let tail = name.strip_prefix("run-").unwrap_or_default();
-    let plain = !tail.is_empty()
-        && name.len() <= 64
-        && !tail.ends_with('-')
-        && tail
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
-    if plain {
-        Ok(format!("{TESTER_ROOT}/{name}"))
-    } else {
-        Err(format!("{RUN_ENV} is not the name of a tester run"))
-    }
-}
-
-fn tester(run: Option<&str>) -> Result<Identity, String> {
-    let Some(run) = run else {
-        return Ok(DEV);
-    };
-    // Leaked once per process: the identity holds its folder name for the life of the process.
-    let folder: &'static str = Box::leak(run_folder(run)?.into_boxed_str());
-    Ok(Identity {
+fn tester(folder: &'static str) -> Identity {
+    Identity {
         app: AppId::new("rightpass").with_dev_dir(folder).dev_variant(),
         ..DEV
-    })
+    }
 }
 
 /// Takes the tester identity, or ends the process: running on as the installed app would open the owner's vault.
 pub fn become_dev() {
-    let run = rightpass_env::value(RUN_ENV)
-        .map(|value| {
-            value
-                .into_string()
-                .map_err(|_| format!("{RUN_ENV} is not text"))
-        })
-        .transpose();
-    let identity = run.and_then(|run| tester(run.as_deref()));
-    if let Err(error) = identity.and_then(run_as) {
-        eprintln!("rightpass-dev: {error}");
-        std::process::exit(3);
-    }
+    let taken =
+        rightkit_qa_host::isolated::run_folder(TESTER_ROOT, RUN_ENV, rightpass_env::value(RUN_ENV))
+            .and_then(|folder| run_as(tester(folder)));
+    rightkit_qa_host::isolated::or_exit("rightpass-dev", taken);
 }
 
 #[cfg(test)]
 mod run_folder_tests {
     use super::*;
+    use rightkit_qa_host::isolated::run_folder;
 
     #[test]
     fn a_run_names_one_folder_under_the_tester_root_and_nothing_else() {
-        assert_eq!(
-            run_folder("run-18f-42").as_deref(),
-            Ok("rightpass-dev/run-18f-42")
-        );
+        let folder = |name: &str| run_folder(TESTER_ROOT, RUN_ENV, Some(name.into()));
+        assert_eq!(folder("run-18f-42"), Ok("rightpass-dev/run-18f-42"));
         for refused in [
             "",
             "run-",
@@ -91,7 +60,7 @@ mod run_folder_tests {
             "/run-a",
             "run-A",
         ] {
-            assert!(run_folder(refused).is_err(), "{refused}");
+            assert!(folder(refused).is_err(), "{refused}");
         }
     }
 }

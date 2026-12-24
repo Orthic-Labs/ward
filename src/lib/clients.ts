@@ -27,15 +27,13 @@ import {
   createVaultClient,
   createWorkloadClient,
   explainRefusal,
+  shellTransport,
   type EngineCommand,
 } from "@rightkit/vault-ui";
 import { shell } from "./shell";
 
 /** Internal to the typed clients. Nothing is logged here: inputs and results may hold secrets. */
-const engineCall = createEngineCall<EngineCommand>((cmd, input) => {
-  if (!shell) throw new Error("the engine needs the Tauri shell; install a development build with `right-release dev`");
-  return shell.engine.call(cmd, input);
-});
+const engineCall = createEngineCall<EngineCommand>(shellTransport(shell, "the engine needs the Tauri shell; install a development build with `right-release dev`"));
 
 /** Engine health check behind the status footer. */
 export const doctorClient = createDoctorClient(engineCall);
@@ -46,9 +44,6 @@ export const sync = createSyncClient(engineCall);
 export const workloads = createWorkloadClient(engineCall);
 export const { listTemplates, editItem, checkItem, trashItem } = createTemplateClient(engineCall);
 export const migration = createMigrationClient(engineCall);
-
-/** The engine's name for a RightPass sealed export. It is read with a passphrase, never with a key file. */
-export const SEALED_FORMAT = "rightpass_export";
 
 export const records = createRecordClient(engineCall);
 export const recovery = createRecoveryClient(engineCall);

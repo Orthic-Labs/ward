@@ -9,18 +9,10 @@ public extension ProviderConfiguration {
     /// owner sets the real bundle ids; change it here and in the entitlements together.
     static let placeholder = ProviderConfiguration(
         // macOS group ids are prefixed with the team id; iOS ones are `group.` ids (see the entitlement templates).
-        appGroupID: platformGroupID,
+        appGroupID: platformAppGroupID("group.com.example.rightpass", teamID: "6KLGD3LLKF"),
         keychainAccessGroup: "6KLGD3LLKF.com.example.rightpass.shared",
         rootKeyNamespace: "com.example.rightpass.autofill",
         rootKeyAccount: "vault-root-key",
         vaultFileName: "autofill-vault.rpv"
     )
-
-    private static var platformGroupID: String {
-        #if os(macOS)
-        return "6KLGD3LLKF.group.com.example.rightpass"
-        #else
-        return "group.com.example.rightpass"
-        #endif
-    }
 }

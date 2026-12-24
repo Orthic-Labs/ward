@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, DescriptionList, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { OWNER_COPY as T } from "../copy/agents";
-import { isKnownOwnerAction, secondsLeft, useOwnerQueue, type OwnerAction, type OwnerRequest } from "@rightkit/vault-ui";
+import { isKnownOwnerAction, ownerDisclosure, secondsLeft, useOwnerQueue, type OwnerAction, type OwnerRequest } from "@rightkit/vault-ui";
 import { owner } from "../lib/clients";
 
 /** A map, so an action such as "constructor" is never read from the prototype chain. */
@@ -56,15 +56,16 @@ function OwnerCard({ req, now, first, busy, onAnswer }: {
   const known = actionTitle !== undefined;
   const title = actionTitle ?? T.unknownTitle;
   const left = secondsLeft(req.expires_in, now, Date.now());
+  const { run, page } = ownerDisclosure(req);
   const items = [
-    ...(req.action === "run" ? [
-      { label: T.program, value: <span className="rp-mono">{req.program ?? ""}</span> },
-      { label: T.args, value: req.args.length ? (
-        <span className="flex flex-wrap gap-2">{req.args.map((arg, i) => <span key={i} className="rp-mono">{arg}</span>)}</span>
+    ...(run ? [
+      { label: T.program, value: <span className="rp-mono">{run.program}</span> },
+      { label: T.args, value: run.args.length ? (
+        <span className="flex flex-wrap gap-2">{run.args.map((arg, i) => <span key={i} className="rp-mono">{arg}</span>)}</span>
       ) : <span className="rp-muted">{T.noArgs}</span> },
     ] : []),
-    ...(req.action === "fill" ? [
-      { label: T.page, value: <span className="rp-mono">{req.origin ?? ""}</span> },
+    ...(page !== undefined ? [
+      { label: T.page, value: <span className="rp-mono">{page}</span> },
     ] : []),
   ];
 
@@ -72,8 +73,8 @@ function OwnerCard({ req, now, first, busy, onAnswer }: {
     <article className="rp-panel flex flex-col gap-4 p-5" data-testid="owner-request" data-action={req.action} data-request={req.request} aria-label={title}>
       <h3 className="m-0 text-base font-medium">{title}</h3>
       {items.length > 0 ? <DescriptionList dense items={items} /> : null}
-      {req.action === "run" ? <Notice tone="warn" data-testid="owner-claim">{T.claimNote}</Notice> : null}
-      {req.action === "fill" ? <p className="rp-muted m-0 text-sm">{T.pageNote}</p> : null}
+      {run ? <Notice tone="warn" data-testid="owner-claim">{T.claimNote}</Notice> : null}
+      {page !== undefined ? <p className="rp-muted m-0 text-sm">{T.pageNote}</p> : null}
       {known ? (
         <div className="flex flex-col gap-2" data-testid="owner-fields">
           <div className="rp-muted text-sm">{T.fields}</div>

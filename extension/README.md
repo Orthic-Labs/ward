@@ -12,7 +12,7 @@ Read `docs/BROWSER_ISOLATION.md` first for what the extension protects and, as i
 | `src/background.ts` | The service worker: host port, lockdown checks, fill, capture, save |
 | `src/content.ts` | The content script (classic script, isolated world, top frame): submit capture, fill, lock banner |
 | `src/popup.ts`, `popup.html`, `popup.css` | Draws and words the views of the core's `startPopup`. Summaries only |
-| `src/background.ts` | The worker: starts the background controller of `@rightkit/vault-extension-core` with this app's names, limits and words |
+| `src/background.ts` | The worker: starts the background controller of `@rightkit/vault-extension-core` with this app's names and words; the limits are the core's `BACKGROUND_DEFAULTS` |
 | `src/content.ts` | Classic script: starts the core's page agent and shows the lock banner |
 | `src/copy.ts` | Every word the extension shows, and the labels for card and address fields |
 | `../qa-e2e/extension/` | The static policy checks over the manifest and sources: `pnpm run test`. The frame, lockdown and pending checks run in `@rightkit/vault-extension-core` |

@@ -1,13 +1,11 @@
-import { useState } from "react";
+import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, Checkbox, ConfirmDialog, EmptyState, Field, FormStack, Input, Notice, SectionTitle, Select, Textarea } from "@rightkit/react-shell/react";
-import { errorText, useVaultGuard, useEnrollment, useWorkloadList, type AgentDraft, type PairingReason, type ServiceDraft, type Workload } from "@rightkit/vault-ui";
+import { useVaultGuard, canRemoveAgent, canRemoveService, canRevokeWorkload, pairingRefusal, serviceOffers, spacedCode, useConfirm, useEnrollment, useWorkloadList, workloadSeverity, type AgentDraft, type PairingReason, type ServiceDraft, type Workload } from "@rightkit/vault-ui";
 import { vault, workloads } from "../lib/clients";
 import { COPY } from "../copy";
 import { copyText } from "../lib/clipboard";
 
 const T = COPY.workloads;
-
-const stamp = (unix: number) => new Date(unix * 1000).toLocaleString();
 
 /** The words for a refusal that ends the enrollment. */
 const ENDED_TEXT: Partial<Record<PairingReason, string>> = { burned: T.burned, unknown: T.unknown };
@@ -31,12 +29,7 @@ export default function WorkloadsPanel() {
 function WorkloadList() {
   const guard = useVaultGuard();
   const [{ list, seq, loaded, document: listText, copied, notice }, control] = useWorkloadList({ workloads, guard, words: T, copyText });
-  const [confirm, setConfirm] = useState<Workload | undefined>();
-
-  const revoke = (w: Workload) => {
-    setConfirm(undefined);
-    void control.revoke(w);
-  };
+  const [{ pending: confirm }, revoking] = useConfirm<Workload>((w) => void control.revoke(w));
   const toggleList = () => void control.toggleDocument();
   const copy = () => void control.copy();
 
@@ -47,18 +40,21 @@ function WorkloadList() {
       {loaded && list.length === 0 ? <EmptyState title={T.none}>{T.noneBody}</EmptyState> : null}
       {list.length > 0 ? (
         <div className="rp-panel" role="list" aria-label={T.listTitle}>
-          {list.map((w) => (
-            <div key={w.id} role="listitem" data-testid="workload-row" data-status={w.status} className="rp-line flex items-center gap-3 border-b px-4 py-3 last:border-b-0">
-              <span className="rp-glyph" aria-hidden="true">{w.label.slice(0, 1)}</span>
-              <div className="min-w-0 flex-1">
-                <div className="font-medium">{w.label}</div>
-                <div className="rp-muted text-sm">{T.expires} {stamp(w.expires_at)}{w.revoked_at ? ` · ${T.revokedOn} ${stamp(w.revoked_at)}` : ""}</div>
-                <div className="rp-muted text-sm">{T.agents}: {w.agents.length ? w.agents.join(", ") : "-"} · {T.services}: {w.services}</div>
+          {list.map((w) => {
+            const severity = workloadSeverity(w.status);
+            return (
+              <div key={w.id} role="listitem" data-testid="workload-row" data-status={w.status} className="rp-line flex items-center gap-3 border-b px-4 py-3 last:border-b-0">
+                <span className="rp-glyph" aria-hidden="true">{w.label.slice(0, 1)}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">{w.label}</div>
+                  <div className="rp-muted text-sm">{T.expires} {formatUnixDateTime(w.expires_at)}{w.revoked_at ? ` · ${T.revokedOn} ${formatUnixDateTime(w.revoked_at)}` : ""}</div>
+                  <div className="rp-muted text-sm">{T.agents}: {w.agents.length ? w.agents.join(", ") : "-"} · {T.services}: {w.services}</div>
+                </div>
+                <span className="rp-tag" data-tone={severity === "ok" ? undefined : severity}>{T.status[w.status]}</span>
+                {canRevokeWorkload(w) ? <Button variant="danger" size="sm" data-testid="workload-revoke" aria-label={`${T.revoke} ${w.label}`} onClick={() => revoking.ask(w)}>{T.revoke}</Button> : null}
               </div>
-              <span className="rp-tag" data-tone={w.status === "active" ? undefined : w.status === "revoked" ? "bad" : "idle"}>{T.status[w.status]}</span>
-              {w.status === "revoked" ? null : <Button variant="danger" size="sm" data-testid="workload-revoke" aria-label={`${T.revoke} ${w.label}`} onClick={() => setConfirm(w)}>{T.revoke}</Button>}
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : null}
       <p className="rp-muted m-0 text-sm">{T.listNote}</p>
@@ -73,7 +69,7 @@ function WorkloadList() {
           <div><Button variant="secondary" data-testid="revocations-copy" onClick={copy}>{copied ? T.copied : T.copy}</Button></div>
         </section>
       ) : null}
-      {confirm ? <ConfirmDialog danger title={T.revokeTitle} description={`${confirm.label}. ${T.revokeBody}`} confirmLabel={T.revoke} cancelLabel={T.cancel} onConfirm={() => revoke(confirm)} onCancel={() => setConfirm(undefined)} /> : null}
+      {confirm ? <ConfirmDialog danger title={T.revokeTitle} description={`${confirm.label}. ${T.revokeBody}`} confirmLabel={T.revoke} cancelLabel={T.cancel} onConfirm={revoking.confirm} onCancel={revoking.cancel} /> : null}
     </>
   );
 }
@@ -84,7 +80,7 @@ function Enroll() {
     workloads,
     vault,
     guard,
-    words: { notJson: T.notJson, refusal: (reason, error) => ENDED_TEXT[reason] ?? (errorText(error) || T.failed) },
+    words: { notJson: T.notJson, refusal: pairingRefusal(ENDED_TEXT, T.failed) },
     copyText,
   });
   const { step, label, input, out, code, typed, days, grace, agents, connectors, items, busy, notice, copied } = state;
@@ -121,7 +117,7 @@ function Enroll() {
             <Field label={T.request}>{(f) => (<Textarea {...f} data-testid="enroll-request" className="rp-mono" rows={3} spellCheck={false} value={input} onChange={(e) => setInput(e.target.value)} />)}</Field>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" data-testid="enroll-cancel" onClick={reset}>{T.cancel}</Button>
-              <Button variant="primary" data-testid="enroll-begin" disabled={busy || input.trim() === ""} onClick={begin}>{T.begin}</Button>
+              <Button variant="primary" data-testid="enroll-begin" disabled={busy || !ready} onClick={begin}>{T.begin}</Button>
             </div>
           </>
         ) : null}
@@ -144,7 +140,7 @@ function Enroll() {
             <Field label={T.reveal}>{(f) => (<Textarea {...f} data-testid="enroll-reveal" className="rp-mono" rows={3} spellCheck={false} value={input} onChange={(e) => setInput(e.target.value)} />)}</Field>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" data-testid="enroll-cancel" onClick={reset}>{T.cancel}</Button>
-              <Button variant="primary" data-testid="enroll-show-code" disabled={busy || input.trim() === ""} onClick={reveal}>{T.showCode}</Button>
+              <Button variant="primary" data-testid="enroll-show-code" disabled={busy || !ready} onClick={reveal}>{T.showCode}</Button>
             </div>
           </>
         ) : null}
@@ -155,7 +151,7 @@ function Enroll() {
             <div className="rp-panel p-4">
               <div className="rp-muted text-xs">{T.machine}: {label}</div>
               <div className="rp-muted text-xs">{T.code}</div>
-              <div className="rp-mono text-2xl font-semibold" data-testid="enroll-code" aria-label={`${T.code}: ${code.split("").join(" ")}`}>{code}</div>
+              <div className="rp-mono text-2xl font-semibold" data-testid="enroll-code" aria-label={`${T.code}: ${spacedCode(code)}`}>{code}</div>
             </div>
             <Notice tone="info">{T.codeNote}</Notice>
             <FormStack>
@@ -174,30 +170,29 @@ function Enroll() {
                 </FormStack>
                 <div className="font-medium">{T.servicesTitle}</div>
                 {agent.services.map((service, s) => {
-                  const connector = connectors.find((c) => c.id === service.connector);
-                  const item = items.find((i) => i.id === service.itemId);
+                  const offers = serviceOffers(service, connectors, items);
                   return (
                     <div key={s} className="rp-panel flex flex-col gap-3 p-3" data-testid="enroll-service">
                       <FormStack>
                         <Field label={T.alias}>{(f) => (<Input {...f} data-testid="service-alias" className="rp-mono" spellCheck={false} value={service.alias} onChange={(e) => patchService(a, s, { alias: e.target.value })} />)}</Field>
                         <Field label={T.connector}>{(f) => (<Select {...f} data-testid="service-connector" label={T.connector} value={service.connector} onChange={(v: string) => patchService(a, s, { connector: v })} options={connectors.map((c) => ({ value: c.id, label: c.id }))} />)}</Field>
                         <Field label={T.item}>{(f) => (<Select {...f} data-testid="service-item" label={T.item} value={service.itemId} onChange={(v: string) => patchService(a, s, { itemId: v })} options={[{ value: "", label: T.pick }, ...items.map((i) => ({ value: i.id, label: i.title }))]} />)}</Field>
-                        <Field label={T.field}>{(f) => (<Select {...f} data-testid="service-field" label={T.field} value={service.field} onChange={(v: string) => patchService(a, s, { field: v })} options={[{ value: "", label: T.pick }, ...(item?.secret_fields ?? []).map((name) => ({ value: name, label: name }))]} />)}</Field>
+                        <Field label={T.field}>{(f) => (<Select {...f} data-testid="service-field" label={T.field} value={service.field} onChange={(v: string) => patchService(a, s, { field: v })} options={[{ value: "", label: T.pick }, ...offers.fields.map((name) => ({ value: name, label: name }))]} />)}</Field>
                         <Field label={T.uses}>{(f) => (<Input {...f} data-testid="service-uses" inputMode="numeric" value={service.uses} onChange={(e) => patchService(a, s, { uses: e.target.value })} />)}</Field>
                       </FormStack>
                       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
                         <legend className="rp-muted mb-1 p-0 text-sm">{T.actions}</legend>
-                        {(connector?.actions ?? []).map((action) => (
+                        {offers.actions.map((action) => (
                           <Checkbox key={action} label={action} checked={service.actions.includes(action)} onChange={(on: boolean) => edit({ type: "toggle_action", agent: a, service: s, action, on })} />
                         ))}
                       </fieldset>
-                      {agent.services.length > 1 ? <div><Button variant="secondary" size="sm" data-testid="service-remove" onClick={() => edit({ type: "remove_service", agent: a, service: s })}>{T.removeService}</Button></div> : null}
+                      {canRemoveService(agent) ? <div><Button variant="secondary" size="sm" data-testid="service-remove" onClick={() => edit({ type: "remove_service", agent: a, service: s })}>{T.removeService}</Button></div> : null}
                     </div>
                   );
                 })}
                 <div className="flex gap-2">
                   <Button variant="secondary" size="sm" data-testid="service-add" onClick={() => edit({ type: "add_service", agent: a })}>{T.addService}</Button>
-                  {agents.length > 1 ? <Button variant="secondary" size="sm" data-testid="agent-remove" onClick={() => edit({ type: "remove_agent", agent: a })}>{T.removeAgent}</Button> : null}
+                  {canRemoveAgent(agents) ? <Button variant="secondary" size="sm" data-testid="agent-remove" onClick={() => edit({ type: "remove_agent", agent: a })}>{T.removeAgent}</Button> : null}
                 </div>
               </div>
             ))}

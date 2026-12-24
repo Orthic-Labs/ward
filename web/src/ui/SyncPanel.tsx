@@ -14,7 +14,7 @@ export default function SyncPanel() {
   const { call, phase, lock } = useSession();
   const [sync] = useState(() =>
     createSyncPass({
-      pass: () => call("sync.pass", {}),
+      call,
       revocation,
       lock: (why) => lock(why === "revoked" ? T.revoked : T.signInRefused),
       describe: messageOf,

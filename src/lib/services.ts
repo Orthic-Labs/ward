@@ -3,16 +3,15 @@
 // over `rightkit_legal_receipt_*`) and the licence (M12, @rightkit/license over `rightkit_license_*`). Native code owns every
 // store, the receipt's time and every licence credential; the renderer gets views and fixed error codes.
 import { listen } from "@tauri-apps/api/event";
-import { createLicenseClient, isLicenseConfigured, licenseMessage } from "@rightkit/license";
+import { createLicenseClient, licenseMessage, licensingEnabled as licensingConfigured } from "@rightkit/license";
 import { createNativeLegalReceiptPort, licenseBackendFromView } from "@rightkit/onboarding";
 import { createShellBackends } from "@rightkit/settings-ui/shell-adapter";
 import { isTauri } from "@rightkit/platform-ui";
+import { lazyTauriTransport } from "@rightkit/tauri-shell";
 import { invoke } from "./host";
 
-const transport = {
-  invoke,
-  listen: <T,>(event: string, handler: (payload: T) => void) => listen<T>(event, (e) => handler(e.payload)),
-};
+// Nothing of the webview is read until a call, so this also loads in a plain browser preview.
+const transport = lazyTauriTransport({ invoke });
 
 /** Settings backend: `load`, `patch(expectedRevision)`, `describe`, `reset` and change events. */
 export const settings = createShellBackends(transport).settings;
@@ -27,7 +26,4 @@ export const license = createLicenseClient({ invoke, listen });
 export const licenseBackend = licenseBackendFromView(license, { messageText: licenseMessage });
 
 /** Licensing is configured natively (a registered appKey, host and key). Outside Tauri there is no licence. */
-export async function licensingEnabled(): Promise<boolean> {
-  if (!isTauri()) return false;
-  return isLicenseConfigured(await license.status());
-}
+export const licensingEnabled = (): Promise<boolean> => licensingConfigured(license, isTauri);

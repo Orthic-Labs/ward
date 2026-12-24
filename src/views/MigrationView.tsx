@@ -1,10 +1,8 @@
 import { Button, Checkbox, ConfirmDialog, DescriptionList, Field, FormStack, Input, Notice, SectionTitle, Select } from "@rightkit/react-shell/react";
 import { migrationCopy as T } from "../copy/migration";
-import { useVaultGuard, IMPORT_FORMATS, exportLeftOut, importNeeds, useImport, usePlainExport, useSealedExport, type Collection, type DuplicateMode, type FolderMode, type ImportFormat, type ImportPlan, type ImportReport, type PlaintextKind, type SourceRef } from "@rightkit/vault-ui";
-import { defaults, SEALED_FORMAT, migration } from "../lib/clients";
+import { useVaultGuard, DUPLICATE_MODES, FOLDER_MODES, IMPORT_FORMATS, PLAINTEXT_KINDS, SEALED_EXPORT_FORMAT, exportLeftOut, importNeeds, sourceLabel, useImport, usePlainExport, useSealedExport, type Collection, type DuplicateMode, type FolderMode, type ImportFormat, type ImportPlan, type ImportReport, type PlaintextKind } from "@rightkit/vault-ui";
+import { defaults, migration } from "../lib/clients";
 import { pickFile, pickSave } from "../lib/files";
-
-const refLabel = (ref: SourceRef): string => ref.title || ref.record;
 
 /**
  * Import from another manager, sealed export and import, and the plain-text export (RP-C42..RP-C46).
@@ -61,7 +59,7 @@ interface FlowProps {
  */
 function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
   const guard = useVaultGuard();
-  const sealedFormat = sealed ? SEALED_FORMAT : undefined;
+  const sealedFormat = sealed ? SEALED_EXPORT_FORMAT : undefined;
   const [state, flow] = useImport({ migration, defaults, guard, collections, sealedFormat, onImported });
   const { format, path, keyFile, password, collection, folders, duplicates, preview, done, busy, error } = state;
   const { password: usesPassword, keyFile: usesKeyFile, ready } = importNeeds(state, sealedFormat);
@@ -123,7 +121,7 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
             label={T.folderMode}
             value={folders}
             onChange={(v) => flow.change({ folders: v })}
-            options={(["tags", "folder", "collections", "ignore"] as const).map((m) => ({ value: m, label: T.folderModes[m] ?? m }))}
+            options={FOLDER_MODES.map((m) => ({ value: m, label: T.folderModes[m] ?? m }))}
           />
         )}</Field>
         <Field label={T.duplicateMode}>{(f) => (
@@ -133,7 +131,7 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
             label={T.duplicateMode}
             value={duplicates}
             onChange={(v) => flow.change({ duplicates: v })}
-            options={(["skip", "keep_both"] as const).map((m) => ({ value: m, label: T.duplicateModes[m] ?? m }))}
+            options={DUPLICATE_MODES.map((m) => ({ value: m, label: T.duplicateModes[m] ?? m }))}
           />
         )}</Field>
       </FormStack>
@@ -155,7 +153,7 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
               <Notice tone="warn">{T.failedCount(done.failed.length)}</Notice>
               <ul className="rp-muted m-0 list-disc pl-5 text-xs">
                 {done.failed.slice(0, 20).map((entry, idx) => (
-                  <li key={idx}>{refLabel(entry.source)}: {entry.reason}</li>
+                  <li key={idx}>{sourceLabel(entry.source)}: {entry.reason}</li>
                 ))}
               </ul>
             </div>
@@ -225,14 +223,14 @@ function ReportView({ report }: { report: ImportReport }) {
       {report.rejected.length > 0 ? (
         <ul className="rp-muted m-0 list-disc pl-5 text-xs">
           {report.rejected.slice(0, 10).map((entry, idx) => (
-            <li key={idx}>{refLabel(entry.item)}: {entry.reason}</li>
+            <li key={idx}>{sourceLabel(entry.item)}: {entry.reason}</li>
           ))}
         </ul>
       ) : null}
       {report.must_register_again.length > 0 ? (
         <ul className="rp-muted m-0 list-disc pl-5 text-xs">
           {report.must_register_again.slice(0, 10).map((entry, idx) => (
-            <li key={idx}>{refLabel(entry.item)}: {entry.reason}</li>
+            <li key={idx}>{sourceLabel(entry.item)}: {entry.reason}</li>
           ))}
         </ul>
       ) : null}
@@ -303,7 +301,7 @@ function PlainExport() {
             label={T.plainKind}
             value={kind}
             onChange={plain.setKind}
-            options={(["csv", "cxf"] as const).map((k) => ({ value: k, label: T.plainKinds[k] ?? k }))}
+            options={PLAINTEXT_KINDS.map((k) => ({ value: k, label: T.plainKinds[k] ?? k }))}
           />
         )}</Field>
         <Field label={T.plainPath}>{(f) => (

@@ -1,7 +1,8 @@
+import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { clipboard } from "../lib/clipboard";
-import { useVaultGuard, shownSecrets, type VersionInfo, useItemVersions, useSecretField, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, identifierWords, shownSecrets, type VersionInfo, useItemVersions, useSecretField, type ItemSummary } from "@rightkit/vault-ui";
 import { records, REFUSAL_WORDS } from "../lib/clients";
 
 const T = DETAIL.history;
@@ -42,7 +43,7 @@ export default function ItemHistory({ item, onChanged }: { item: ItemSummary; on
 }
 
 function VersionRow({ itemId, version, onRestore }: { itemId: string; version: VersionInfo; onRestore: () => void }) {
-  const when = new Date(version.replaced_at * 1000).toLocaleString();
+  const when = formatUnixDateTime(version.replaced_at);
   const secrets = shownSecrets(version.secret_fields, version.hidden_fields);
   const fields = Object.entries(version.fields);
   return (
@@ -58,7 +59,7 @@ function VersionRow({ itemId, version, onRestore }: { itemId: string; version: V
         <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-sm">
           {fields.map(([name, value]) => (
             <div key={name} className="contents">
-              <dt className="rp-muted">{name.replace(/_/g, " ")}</dt>
+              <dt className="rp-muted">{identifierWords(name)}</dt>
               <dd className="m-0 break-all">{value}</dd>
             </div>
           ))}
@@ -76,7 +77,7 @@ function VersionSecret({ itemId, revision, field }: { itemId: string; revision: 
   const guard = useVaultGuard();
   const { value, secondsLeft, revealed, toggle, copy, copied, problem } = useSecretField(() => records.versions.reveal(itemId, revision, field), clipboard, guard);
   const note = problem || (copied ? DETAIL.copySecretNote : "");
-  const label = field.replace(/_/g, " ");
+  const label = identifierWords(field);
 
   return (
     <div className="flex items-center gap-3" data-testid={`version-secret-${revision}-${field}`}>
