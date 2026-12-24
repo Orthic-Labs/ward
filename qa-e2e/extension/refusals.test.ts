@@ -49,6 +49,7 @@ test("the extension check on a copy: the real build passes; inline script, a rem
     ["dist/popup.html", (text: string) => text.replace("</body>", "<script>go()</script></body>"), /inline script in popup\.html/],
     ["dist/popup.html", (text: string) => text.replace("</body>", '<script src="https://cdn.example.test/a.js"></script></body>'), /remote URL in popup\.html/],
     ["dist/background.js", (text: string) => `${text}\nnew Function("return 1")();\n`, /dynamic code in the build: background\.js/],
+    ["dist/manifest.json", addStaticScript, /gesture manifest must not auto-inject/],
   ] as const) {
     const refused = withChange(file, change, check);
     assert.equal(refused.status, 1, `${reason}: ${refused.output}`);
@@ -57,11 +58,19 @@ test("the extension check on a copy: the real build passes; inline script, a rem
   assert.equal(run(...check).status, 0, "the restored copy passes again");
 });
 
-test("the extension policy on a copy: the real manifest passes; a banned permission is refused", () => {
+function addStaticScript(text: string): string {
+  const manifest = JSON.parse(text) as object;
+  return JSON.stringify({
+    ...manifest,
+    content_scripts: [{ matches: ["https://*/*"], js: ["content.js"], all_frames: false }],
+  });
+}
+
+test("the extension policy on a copy refuses broad permission or restored passive injection", () => {
   const policy = ["../qa-e2e/extension/policy.test.ts"];
   const allowed = run(...policy);
   assert.equal(allowed.status, 0, allowed.output);
-  for (const permission of ["tabs", "<all_urls>"]) {
+  for (const permission of ["tabs", "alarms", "<all_urls>"]) {
     const refused = withChange("manifest.json", (text) => {
       const manifest = JSON.parse(text) as { permissions: string[] };
       return JSON.stringify({ ...manifest, permissions: [...manifest.permissions, permission] });
@@ -69,4 +78,7 @@ test("the extension policy on a copy: the real manifest passes; a banned permiss
     assert.notEqual(refused.status, 0, `${permission} was allowed`);
     assert.match(refused.output, /(?:✖|not ok).*exactly these permissions/);
   }
+  const passive = withChange("manifest.json", addStaticScript, policy);
+  assert.notEqual(passive.status, 0, "passive content script was allowed");
+  assert.match(passive.output, /(?:✖|not ok).*gesture only/);
 });
