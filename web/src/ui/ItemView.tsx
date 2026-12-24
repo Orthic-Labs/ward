@@ -60,7 +60,7 @@ export default function ItemView({ id, revisionKey, onEdit, onDelete }: { id: st
   if (error) return <div className="rp-notice" data-tone="bad" role="alert">{error}</div>;
   if (!item) return null;
   // Seeds, the passkey record and attachment keys get no row: the package drops them and the core refuses to reveal them.
-  const secrets = shownSecrets(item.secretFields, []);
+  const secrets = shownSecrets(item.secretFields, []).filter((f) => !f.startsWith("attachment."));
   return (
     <article className="rp-stack" data-testid="item-view" aria-label={item.title}>
       <header className="rp-row-plain">
