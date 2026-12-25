@@ -1,4 +1,6 @@
-# RightPass
+# Ward
+
+Ward lives in [Orthic-Labs/ward](https://github.com/Orthic-Labs/ward).
 
 A password manager for Windows, macOS, iPhone, Android, browsers and the web, with credential access for coding agents. The MCP server never reads a credential. After the owner approves each request in the window, `rp read` and `rp totp` print a secret, `rp run` gives secrets to a program, and `rp inject` prints a filled template or writes it to a file. An agent running these commands can see what they print. Not released. Use only synthetic data until the cryptography review is done.
 
