@@ -29,7 +29,7 @@ setup = [
 ]
 # Retain the exact tester executable so a journey can verify it before executing it.
 build = [
-  { systems = ["macos"], cmd = "TAURI_CONFIG='{\"bundle\":{\"externalBin\":null,\"resources\":null}}' cargo build -p rightpass-dev --locked --release", outputs = ["release/rightpass-dev"] },
+  { systems = ["macos", "linux"], cmd = "TAURI_CONFIG='{\"bundle\":{\"externalBin\":null,\"resources\":null}}' cargo build -p rightpass-dev --locked --release", outputs = ["release/rightpass-dev"] },
   { systems = ["windows"], cmd = "set TAURI_CONFIG={\"bundle\":{\"externalBin\":null,\"resources\":null}}&& cargo build -p rightpass-dev --locked --release", outputs = ["release/rightpass-dev.exe"] },
 ]
 
@@ -38,12 +38,12 @@ build = [
 dir = "qa-e2e/go"
 kind = "go"
 toolchain = "go1.27.5"
-systems = ["macos", "windows"]
+systems = ["macos", "windows", "linux"]
 build = [
-  { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/journeys-go\" .", outputs = ["journeys-go"] },
+  { systems = ["macos", "linux"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/journeys-go\" .", outputs = ["journeys-go"] },
   { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\journeys-go.exe\" .", outputs = ["journeys-go.exe"] },
   # RightKit's runner of journeys.toml.
-  { systems = ["macos"], cmd = "go build -trimpath -buildvcs=false -o \"$GATE_TARGET_DIR/qa-journeys\" github.com/bogusyogi/rightkit/qa/go/cmd/qa-journeys", outputs = ["qa-journeys"] },
+  { systems = ["macos", "linux"], cmd = "go build -trimpath -buildvcs=false -o \"$GATE_TARGET_DIR/qa-journeys\" github.com/bogusyogi/rightkit/qa/go/cmd/qa-journeys", outputs = ["qa-journeys"] },
   { systems = ["windows"], cmd = "go build -trimpath -buildvcs=false -o \"%GATE_TARGET_DIR%\\qa-journeys.exe\" github.com/bogusyogi/rightkit/qa/go/cmd/qa-journeys", outputs = ["qa-journeys.exe"] },
 ]
 # The harness test starts no app; the journeys themselves are never run from gate.
@@ -54,7 +54,7 @@ tests = ["go vet ./...", "go test -count=1 -run ^TestACondition ."]
 dir = "qa-e2e/go"
 kind = "go"
 toolchain = "go1.27.5"
-systems = ["macos", "windows"]
+systems = ["macos", "windows", "linux"]
 extra_reads = ["apple", "src-tauri/tauri.conf.json"]
 build = ["go vet ./checks"]
 tests = ["go test -count=1 -skip ^TestWeb ./checks"]
@@ -64,7 +64,7 @@ tests = ["go test -count=1 -skip ^TestWeb ./checks"]
 dir = "qa-e2e/go"
 kind = "go"
 toolchain = "go1.27.5"
-systems = ["macos", "windows"]
+systems = ["macos", "windows", "linux"]
 extra_reads = ["web", "src/copy.ts"]
 build = ["pnpm --dir ../../web install --frozen-lockfile", "pnpm --dir ../../web run build:release", "go vet ./checks"]
 tests = ["go test -count=1 -run ^TestWeb ./checks"]
