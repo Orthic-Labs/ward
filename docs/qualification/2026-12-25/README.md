@@ -76,3 +76,21 @@ Mac and Debian. On Debian the repository packer validated all six declared manif
 loaded from the extracted tarball. Linux was an independent diagnostic (Node 24.24.0/pnpm 11.25.0), not the CI
 publication toolchain. Exact Linux diagnostic tarball SHA-256:
 `53dd926814724372821014349ec10092b88ab9aa935f4a759ede89312149fb11`.
+
+## Published packages and exact consumers
+
+| npm version | CI source and workflow | SHA-512 registry integrity |
+|---|---|---|
+| `@rightkit/vault-extension-core@0.3.2` | [Successful owner npm run](https://github.com/bogusyogi/rightkit/actions/runs/51690619685), main `ef700063b4c3796dd0bec294efe5b197f9e203fc` | `sha512-IGwg/82GdJVwjpXm2ck/XWphqGxpEw+w4DHeDa0WmoZ8U5ynFEVq6KWOrVOoSXN7dG4OyIDKNhcb4MIiFHcXjg==` |
+| `@rightkit/vault-ui@0.3.0` | [Successful owner npm run](https://github.com/bogusyogi/rightkit/actions/runs/51690829644), main `cd2375959c5d2e330f5cd79929d7359981a10f90` | `sha512-kgUDN97ROohZyzV7FkrcwxsBjoku+6YPBpKww+zbywlonUIzLsWCI8ITGTFYcjsMKfCZnh9+kD94/hXlms5LoA==` |
+
+Public npm returned both exact versions. The published provenance statements name the matching GitHub owner workflow
+and commits above. [Chromium app review commit `976800e`](https://github.com/bogusyogi/rightpass/commit/976800e78cfbcb9dd1f89b33887f40ad066b093f)
+now uses the public 0.3.2 archive in its real lock, not a local source mapping. Frozen install, build and all 14 static/package
+checks passed. No native-host, installed-browser or deployed app claims follow.
+
+The root app lock refresh on the native restore candidate stopped at `@rightkit/ci@0.5.5`: npm offers 0.5.4 but not the
+pinned 0.5.5. No partial root lock was committed. Native sync also depends on unpublished shared `rightkit-db 0.5.14`.
+[Native RightKit hosted CI](https://github.com/bogusyogi/rightkit/actions/runs/51690800910) stopped at publish-route,
+hygiene and ownership jobs before the native matrix; no signed/app or Linux-native qualification follows. No shared
+package, RightPass app, or browser-store distribution was published.
