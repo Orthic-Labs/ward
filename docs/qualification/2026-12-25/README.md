@@ -55,3 +55,24 @@ The app includes J-009, a native-storage companion to J-008. It uses the same sy
 The exact-version direct-pin inventory covers RightPass `d73a16c90fefd81c4c5ce2a651e4201df3d0e9dd` and RightKit source `10bf76469e8bc8cb10292cee3edd19eccb2e9699`. It records public index availability on 25 December 2026, not private registry availability, transitive closure, download integrity, or an approved publish list. Of 48 direct Cargo/npm pins, 3 were indexed: `rightkit-sidecar@0.3.4`, `rightkit-vault-provider@0.1.0` and `@rightkit/legal-ui@0.4.2`. The existing published provider is not the candidate provider (`0.1.1` in source). App Swift wants `0.13.2` while the lock is at `0.11.0`; neither version spelling of the required tag was found. Check exact source and sealed artifacts before deriving app locks. Do not announce the 45 missing direct pins as one publish wave or silently substitute older versions.
 
 Build and reconcile that closure against the integrated application source, then bring Adrian a single proposal with every registry, name, version, source commit and sealed artifact hash. Do not dispatch RightKit's hosted `publish.yml` as a harmless test: the exact workflow requires `main`, and the documented direct-promotion path may upload after green qualification. Use only the supported no-publish path for preparation, or stop at the exact command requiring authorization. Nothing was dispatched or published for this inventory.
+
+## First native integration candidate and Linux lane
+
+RightPass `11dbe227f39830de5e2e118ba0927ce17ca52b58` stages native mode only in a named, verified synthetic tester engine.
+J-009 selects that mode for its source, target and restart; J-008 clears the flag. Installed behavior stays unchanged.
+RightKit [b22822179](https://github.com/bogusyogi/rightkit/commit/b2282217994827f9c9fb9585bc9b64e903c51017) stages and
+validates native restore, publishes without overwriting an existing vault, and adds the opt-in Apple chooser ABI and Swift
+bridge. OS-managed live chooser key custody, paired index publication, and crash reconciliation across credentials and
+vault state are not complete. The app still requires the actual compatible RightKit registry versions; neither J-008 nor
+J-009 ran here.
+
+Debian 13 x86_64 checked out exact RightPass `11dbe22`; no native build started. The host could not bootstrap Gate or
+the pinned Rust/Go toolchains through available official endpoints and lacked WebKitGTK developer libraries and a
+desktop login session. This is a qualification blocker, not a native test failure or a pass. The default application
+CI matrix builds macOS and Windows; its Ubuntu preflight job is not a Linux app build.
+
+The independent Chromium core package tree `0cc013fc36d130959523192a3b231fe191a3cdaf` passed 257/257 tests on both
+Mac and Debian. On Debian the repository packer validated all six declared manifest files and the two public exports
+loaded from the extracted tarball. Linux was an independent diagnostic (Node 24.24.0/pnpm 11.25.0), not the CI
+publication toolchain. Exact Linux diagnostic tarball SHA-256:
+`53dd926814724372821014349ec10092b88ab9aa935f4a759ede89312149fb11`.
