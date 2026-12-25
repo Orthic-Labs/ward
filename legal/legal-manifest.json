@@ -5,7 +5,7 @@
   "productName": "RightPass",
   "licensor": "Adrian D'Souza and Rotten Hand LLC d/b/a Orthic Labs",
   "effectiveDate": "2026-12-25",
-  "acceptanceVersion": "rightpass-2026-12-25-v1",
+  "acceptanceVersion": "rightpass-2026-12-25-v2",
   "profile": "oss",
   "documents": [
     {
@@ -20,26 +20,15 @@
       "sha256": "c7558ad3186aabbdcf86b30e4fd76913c352322f771844b75fbc16652fdfd474"
     },
     {
-      "id": "product-schedule",
-      "role": "product_schedule",
-      "title": "RightPass Product Schedule",
-      "version": "2",
-      "path": "PRODUCT_SCHEDULE.md",
-      "publicUrl": "https://rightpass.example/legal/product-schedule/",
-      "treatment": "agree",
-      "material": true,
-      "sha256": "e463e17b9bad4a83285200ca287dceffd5382a4ffd9666c78989c462d01acbea"
-    },
-    {
       "id": "privacy",
       "role": "privacy_notice",
       "title": "RightPass Privacy Notice",
-      "version": "1",
+      "version": "2",
       "path": "PRIVACY_NOTICE.md",
       "publicUrl": "https://rightpass.example/legal/privacy/",
       "treatment": "acknowledge",
       "material": false,
-      "sha256": "dccf9f5579957e01016eb3f8596821a0617bb40b64f2370c89c48844813d1f88"
+      "sha256": "6f735964c82abff40d320327eab9779ddb757592c22fd480633a8f399805f10d"
     },
     {
       "id": "notices",

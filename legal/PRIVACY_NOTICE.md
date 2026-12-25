@@ -1,6 +1,6 @@
 # RightPass Privacy Notice
 
-**Damned Ventures LLC** publishes RightPass.
+**Rotten Hand LLC, doing business as Orthic Labs**, 169 Madison Ave STE 15182, New York, NY 10016, United States, publishes RightPass.
 
 ## What we receive
 
@@ -12,4 +12,4 @@ RightPass is not directed to anyone under 18.
 
 ## Contact
 
-Questions or rights requests: hello@orthiclabs.com. Company contact: legal@damnedventures.com.
+Questions or rights requests: hello@orthiclabs.com.
