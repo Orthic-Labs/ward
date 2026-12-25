@@ -1,6 +1,6 @@
 # Ward Privacy Notice
 
-**Rotten Hand LLC, doing business as Orthic Labs**, 169 Madison Ave STE 15182, New York, NY 10016, United States, publishes Ward, formerly RightPass.
+**Rotten Hand LLC, doing business as Orthic Labs**, 169 Madison Ave STE 15182, New York, NY 10016, United States, publishes Ward.
 
 ## What we receive
 
