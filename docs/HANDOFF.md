@@ -36,7 +36,7 @@ Updated 2026-12-23. Scope: `docs/plans/2026-12-11-competitive/REGISTER.md`.
 - **Cryptography:** an independent specialist's review. The pack is `docs/security-review`.
 - **Devices:** iPhone, Android phone, a security key, and Windows 11 passkeys with a signed MSIX.
 - **Accounts:** Chrome Web Store, Firefox Add-ons, Google Play.
-- **Adrian's decisions:** the licence (GPL-3.0 was chosen on 3 December; the shipped text is proprietary); the security contact; the approver for advisory RUSTSEC-2024-0429; Apple bundle ids and the
+- **Adrian's decisions:** the security contact; the approver for advisory RUSTSEC-2024-0429; Apple bundle ids and the
   minimum macOS version; Android defaults and trusted browsers; the Linux signing identity; whether releases go to GitHub
   or stay on R2 while the repository is public.
 - **Accessibility:** a pass with VoiceOver and Narrator by a person.

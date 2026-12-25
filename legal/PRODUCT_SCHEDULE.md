@@ -1,6 +1,6 @@
 # RightPass Product Schedule
 
-This Product Schedule forms part of the Right Suite End User License Agreement. Capitalized terms have the meanings in the EULA.
+This Product Schedule covers paid licence keys. It does not limit any right the Apache License 2.0 grants in the RightPass source code or builds.
 
 ## Refunds
 

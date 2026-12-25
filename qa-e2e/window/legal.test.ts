@@ -14,9 +14,10 @@ test("the generated legal contract is the bundled manifest's", () => {
   assert.equal(contract.materialSha256, materialAcceptanceDigest(manifest));
 });
 
-// RightPass sells licences, so its manifest names all the documents of a proprietary product.
-test("the bundled manifest is a proprietary product's", () => {
+// RightPass is Apache-2.0, so its manifest uses the open-source profile and carries no end-user agreement.
+test("the bundled manifest is an open-source product's", () => {
   const manifest: LegalManifest = read("../../legal/legal-manifest.json");
   assertLegalManifest(manifest);
-  assert.notEqual(manifest.profile, "oss");
+  assert.equal(manifest.profile, "oss");
+  assert.ok(manifest.documents.every((document) => document.role !== "eula" && document.role !== "acceptable_use"));
 });

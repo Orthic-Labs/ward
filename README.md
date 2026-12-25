@@ -21,3 +21,7 @@ This repository holds the app's names, wording, screens, configuration and journ
 | `docs/BROWSER_ISOLATION.md`, `docs/WORKLOAD_BROKER.md`, `docs/LINUX.md` | Agents in a browser, unattended machines, Linux |
 
 Rust builds and tests run only through `gate`; package commands run through `pnpm exec`.
+
+## Licence
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE); third-party software keeps its own licences ([legal/THIRD_PARTY_NOTICES.md](legal/THIRD_PARTY_NOTICES.md)). The Ward and RightPass names and logos are not licensed: section 6 of the licence grants no trademark rights.
