@@ -1,6 +1,7 @@
 [package]
 name = "rightpass-contracts"
 version = "0.1.0"
+license = "Apache-2.0"
 edition = "2021"
 publish = false
 description = "Drives RightPass's outer boundaries as their real callers do: the C ABI the Apple extension links, the words of an rp command line, and the names installed copies already use."

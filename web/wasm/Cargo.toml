@@ -9,6 +9,7 @@ members = ["."]
 [package]
 name = "rightpass-web-wasm-pin"
 version = "0.0.0"
+license = "Apache-2.0"
 edition = "2021"
 publish = false
 
