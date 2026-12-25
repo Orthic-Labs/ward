@@ -22,8 +22,14 @@ builds: `pkg-config`, `libglib2.0-dev`, `libgtk-3-dev`,
 `libjavascriptcoregtk-4.1-dev`, `libayatana-appindicator3-dev`,
 `librsvg2-dev`, and `libxdo-dev`; ensure any locked audio crates have
 their ALSA headers as well. Use the app's pinned Cargo, Go, Node and pnpm
-versions. Neither Xvfb nor a desktop D-Bus session substitutes for
-installed GUI evidence, and neither is needed by the two engine journeys.
+versions.
+
+Both engine journeys need a D-Bus session bus with an unlocked Secret
+Service `default` collection: the engine keeps the vault Secret Key
+there and fails closed without one. Install `dbus-daemon` and
+`gnome-keyring`, and start a throwaway session as below, only in the
+disposable account. Neither Xvfb nor that session is installed GUI
+evidence.
 
 From the review candidate checkout, run:
 
@@ -31,7 +37,7 @@ From the review candidate checkout, run:
 set -eu
 sha=$(git rev-parse HEAD)
 receipt=$(mktemp -d)
-gate build . --commit "$sha" --workspace rightpass-dev --workspace qa-go --workspace qa-checks --workspace qa-web
+gate build . --commit "$sha" --workspace rightpass-dev --workspace qa-go
 gate stored . --commit "$sha" --to build --workspace qa-go > "$receipt/go-build.json"
 gate stored . --commit "$sha" --to build --workspace rightpass-dev > "$receipt/dev-build.json"
 ```
@@ -42,7 +48,10 @@ runner after independently matching its stored digest. Run it as the
 same unprivileged user, with Gate on PATH:
 
 ```sh
-RIGHTPASS_QA_JOURNEYS=1 /path/to/verified/qa-journeys run \
+RIGHTPASS_QA_JOURNEYS=1 dbus-run-session -- sh -euc '
+  head -c 32 /dev/urandom | base64 |
+    gnome-keyring-daemon --unlock --components=secrets >/dev/null
+  exec "$@"' sh /path/to/verified/qa-journeys run \
   --commit "$sha" --stored "$receipt/go-build.json" \
   --out "$receipt/journeys" --id J-001 --id J-008
 ```
@@ -50,7 +59,8 @@ RIGHTPASS_QA_JOURNEYS=1 /path/to/verified/qa-journeys run \
 The Go runner selects Linux via the host OS. Each journey independently
 checks the matching Gate tester digest and proves its fresh data root
 before it starts the engine. A refusal before engine launch is not a
-restore pass. Keep sanitized copies of both Gate receipts, runner
+restore pass. The `qa-checks` and `qa-web` workspaces are separate
+checks that these two journeys do not use. Keep sanitized copies of both Gate receipts, runner
 result and Linux distribution/architecture with the candidate SHA.
 
 This does **not** add a GitHub Linux desktop job: the current generated
