@@ -1,4 +1,4 @@
-# RightPass web vault (W3-06, W3-08)
+# Ward web vault (W3-06, W3-08)
 
 Standalone browser client for the RightPass vault. It has never run in a browser; build and
 test status is in `docs/HANDOFF.md`. Design basis: `docs/pack-v2/03_Web_Vault.md`.

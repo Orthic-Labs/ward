@@ -1,8 +1,8 @@
 # Apache License 2.0
 
-Copyright 2026 Adrian D'Souza and Rotten Hand LLC d/b/a Orthic Labs
+Copyright 2026 Rotten Hand LLC d/b/a Orthic Labs
 
-RightPass is licensed under the Apache License, Version 2.0. You may use, change and share it under the terms of that licence, reproduced below and at https://www.apache.org/licenses/LICENSE-2.0.
+Ward is licensed under the Apache License, Version 2.0. You may use, change and share it under the terms of that licence, reproduced below and at https://www.apache.org/licenses/LICENSE-2.0.
 
 Third-party software stays under its own licences; see the third-party notices. The names and logos are not licensed: section 6 of the licence grants no trademark rights.
 
