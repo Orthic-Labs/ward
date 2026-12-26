@@ -1,4 +1,4 @@
-# RightPass browser extension
+# Ward browser extension
 
 MV3 extension for Chromium (Chrome, Edge) and Firefox. Work orders W2-06 (capture, save, update, fill) and W4-07 (lockdown while an agent drives the browser). It holds no key and no vault and runs no remote code. It talks only to the native messaging host `com.rightpass.vault` (crate `rightkit-vault-native-host`), which asks the engine. What a fill may do is decided by the engine and the host (the `rightkit-password-vault` origin rules); the extension only proposes an origin and refuses more, never less.
 
