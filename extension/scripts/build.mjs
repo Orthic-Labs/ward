@@ -14,7 +14,7 @@ function run(checkOnly) {
   if (!checkOnly) {
     buildExtension({
       root,
-      assets: ["manifest.json", "src/popup.html", "src/popup.css"],
+      assets: ["manifest.json", "src/popup.html", "src/popup.css", ...[16, 24, 32, 48, 128].map(size => `icon${size}.png`)],
       modules: ["background.js", "popup.js"],
       contentScript: "content.js",
       files: ["popup.js", "popup.css"],
