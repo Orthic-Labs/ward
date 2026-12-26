@@ -1,7 +1,10 @@
-# RightPass: where it stands
+# Ward: where it stands
 
 Updated 2026-12-23. Scope: `docs/plans/2026-12-11-competitive/REGISTER.md`.
 
+- **Name:** the app was RightPass until 25 December 2026. Its windows, program and file names still say so. The id `rightpass`
+  stays in the bundle identifier, the vault and key services and the installed names: saved vaults and stored keys hang on it
+  (`qa-e2e/crates/contracts/tests/installed_names.rs`).
 - **App:** 0.1.1 is signed and installed on the Mac and the Dell (commit 8d34bcc). `main` is 0.1.2, which so far changes only the
   tester and documents. Nothing is released: a release needs Adrian's approval.
 - **Logic:** the logic found in this repository on 22 and 23 December is now in the RightKit packages, on both `main`

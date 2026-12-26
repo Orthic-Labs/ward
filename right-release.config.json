@@ -355,7 +355,7 @@
     "tauriConfig": "src-tauri/tauri.conf.json",
     "npmNotices": {
       "output": "legal/THIRD_PARTY_NPM_LICENSES.html",
-      "productName": "RightPass",
+      "productName": "Ward",
       "exclude": [
         "@rightkit/"
       ]

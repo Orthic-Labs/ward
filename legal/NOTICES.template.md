@@ -1,15 +1,15 @@
-# RightPass Third-Party Notices
+# Ward Third-Party Notices
 
-Build provenance: RightPass {{version}}, effective {{effectiveDate}}.
+Build provenance: Ward {{version}}, effective {{effectiveDate}}.
 inputs: pnpm-lock.yaml sha256 {{lock}}; Cargo.lock sha256 {{cargoLock}}; legal/THIRD_PARTY_NPM_LICENSES.html sha256 {{npmAppendix}}.
 generated-by=@rightkit/legal legal-snapshot from legal/NOTICES.template.md
 
-RightPass includes third-party software that stays under its own licences. This notice does not reduce any permission those licences grant.
+Ward includes third-party software that stays under its own licences. This notice does not reduce any permission those licences grant.
 
 ## npm packages
 
-The production npm packages bundled into the RightPass interface, with their licence texts, are in the appendix THIRD_PARTY_NPM_LICENSES.html (sha256 above). RightKit packages (`@rightkit/*`, https://github.com/Orthic-Labs/rightkit) are licensed MIT OR Apache-2.0, are used here under Apache-2.0 and are not listed there.
+The production npm packages bundled into the Ward interface, with their licence texts, are in the appendix THIRD_PARTY_NPM_LICENSES.html (sha256 above). RightKit packages (`@rightkit/*`, https://github.com/Orthic-Labs/rightkit) are licensed MIT OR Apache-2.0, are used here under Apache-2.0 and are not listed there.
 
 ## Rust crates
 
-The Rust crates linked into the RightPass program are exactly those locked by Cargo.lock (sha256 above); each crate's licence is declared in its manifest on crates.io.
+The Rust crates linked into the Ward program are exactly those locked by Cargo.lock (sha256 above); each crate's licence is declared in its manifest on crates.io.

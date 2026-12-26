@@ -1,18 +1,18 @@
 {
   "appKey": "rightpass",
-  "productName": "RightPass",
-  "licensor": "Adrian D'Souza and Rotten Hand LLC d/b/a Orthic Labs",
+  "productName": "Ward",
+  "licensor": "Rotten Hand LLC d/b/a Orthic Labs",
   "profile": "oss",
-  "effectiveDate": "2026-12-25",
-  "acceptanceVersion": "rightpass-2026-12-25-v2",
-  "draftAcceptanceVersion": "rightpass-2026-12-25-draft-v2",
+  "effectiveDate": "2026-12-26",
+  "acceptanceVersion": "rightpass-2026-12-26-v3",
+  "draftAcceptanceVersion": "rightpass-2026-12-26-draft-v3",
   "documents": [
     { "id": "license", "role": "license", "title": "Apache License 2.0", "version": "2.0", "path": "LICENSE.md", "publicUrl": "https://rightpass.example/legal/license/", "treatment": "agree", "material": true },
-    { "id": "privacy", "role": "privacy_notice", "title": "RightPass Privacy Notice", "version": "2", "path": "PRIVACY_NOTICE.md", "publicUrl": "https://rightpass.example/legal/privacy/", "treatment": "acknowledge", "material": false },
-    { "id": "notices", "role": "third_party_notices", "title": "RightPass Third-Party Notices", "version": "1", "path": "THIRD_PARTY_NOTICES.md", "publicUrl": "https://rightpass.example/legal/notices/", "treatment": "notice", "material": false }
+    { "id": "privacy", "role": "privacy_notice", "title": "Ward Privacy Notice", "version": "2", "path": "PRIVACY_NOTICE.md", "publicUrl": "https://rightpass.example/legal/privacy/", "treatment": "acknowledge", "material": false },
+    { "id": "notices", "role": "third_party_notices", "title": "Ward Third-Party Notices", "version": "1", "path": "THIRD_PARTY_NOTICES.md", "publicUrl": "https://rightpass.example/legal/notices/", "treatment": "notice", "material": false }
   ],
   "appendices": [
-    { "id": "npm", "title": "RightPass npm third-party licenses", "path": "THIRD_PARTY_NPM_LICENSES.html" }
+    { "id": "npm", "title": "Ward npm third-party licenses", "path": "THIRD_PARTY_NPM_LICENSES.html" }
   ],
   "notices": {
     "template": "NOTICES.template.md",
