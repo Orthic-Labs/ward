@@ -5,7 +5,7 @@ import RightKitVaultProvider
 
 /// This app's wording for the verification prompts.
 public extension VaultCopyReasons {
-    static let rightPass = VaultCopyReasons(
+    static let ward = VaultCopyReasons(
         fillPassword: "Fill your password",
         chooseLogin: "Choose a login to fill",
         saveLogin: "Save this login",

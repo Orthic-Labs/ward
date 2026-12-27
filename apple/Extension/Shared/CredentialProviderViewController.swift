@@ -14,7 +14,7 @@ import WardProviderCore
 //          The engine path is dormant until `engineLocation` is filled in (see README, "Decisions").
 
 final class CredentialProviderViewController: WardProviderController {
-    private let configuration = ProviderConfiguration.rightPass
+    private let configuration = ProviderConfiguration.ward
 
     #if os(macOS)
     /// SEAM: where the engine's discovery record and executable are on a Mac. nil leaves the engine path off.
@@ -30,6 +30,6 @@ final class CredentialProviderViewController: WardProviderController {
         #else
         let engine: VaultProviderEngine? = nil
         #endif
-        return ProviderEnvironment.vaultCopy(configuration: configuration, library: VaultCopyFFI(), reasons: .rightPass, engine: engine)
+        return ProviderEnvironment.vaultCopy(configuration: configuration, library: VaultCopyFFI(), reasons: .ward, engine: engine)
     }
 }
