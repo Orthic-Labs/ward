@@ -1,0 +1,60 @@
+{
+  "schema": "rightkit.journeys.go/1",
+  "app": "ward",
+  "platform": "macos",
+  "commit": "4b354891ccd7bbccb43122cd8a23ae1ea63fd5b1",
+  "manifest_sha256": "bef32b81dd47a22829abe6f1007f006833813b058f5bff8781448ccd01d56684",
+  "started_at": "2026-12-27T10:58:39.318177Z",
+  "ended_at": "2026-12-27T10:58:41.938279Z",
+  "verdict": "passed",
+  "journeys": [
+    {
+      "id": "J-001",
+      "status": "passed",
+      "program": "qa-go/journeys-go",
+      "program_sha256": "e2dd6c91a078db934292627161ea98adbdc27dc8a23f6230e99f35e09e91809e",
+      "started_at": "2026-12-27T10:58:39.318177Z",
+      "duration_ms": 522,
+      "tests": [
+        {
+          "test": "TestTheSyntheticEngineAnswersAsASidecarAndAsACommandLine",
+          "status": "passed",
+          "log": "J-001.1.log",
+          "log_sha256": "6cbf8cfb91a418fcd351e556cb6c92c8dc9d3584e23cb78e2cc3d647a3ca0303"
+        }
+      ]
+    },
+    {
+      "id": "J-008",
+      "status": "passed",
+      "program": "qa-go/journeys-go",
+      "program_sha256": "e2dd6c91a078db934292627161ea98adbdc27dc8a23f6230e99f35e09e91809e",
+      "started_at": "2026-12-27T10:58:39.840214Z",
+      "duration_ms": 1064,
+      "tests": [
+        {
+          "test": "TestASyntheticBackupRestoresIntoAFreshProfileWithAttachments",
+          "status": "passed",
+          "log": "J-008.1.log",
+          "log_sha256": "634192368aa0e95bc508e6e5fde3e3f9fe9fe660f7124b3d1602c48fa2dd8df5"
+        }
+      ]
+    },
+    {
+      "id": "J-009",
+      "status": "passed",
+      "program": "qa-go/journeys-go",
+      "program_sha256": "e2dd6c91a078db934292627161ea98adbdc27dc8a23f6230e99f35e09e91809e",
+      "started_at": "2026-12-27T10:58:40.904935Z",
+      "duration_ms": 1033,
+      "tests": [
+        {
+          "test": "TestANativeRecordStoreBackupRestoresIntoANativeRecordStore",
+          "status": "passed",
+          "log": "J-009.1.log",
+          "log_sha256": "3f46fd278f14454bc694506e47087d13545d13f944fa173bc97c4289723d69a3"
+        }
+      ]
+    }
+  ]
+}
