@@ -26,7 +26,15 @@ Recorded in [gate-stored-4b354891.json](gate-stored-4b354891.json). Every one of
 
 Preflight included `release-root` (ownership, registry, legal notices/manifest, M10), `extension-policy` (14/14 static + packaged policy checks), `window-behaviour` (4/4), TypeScript checks (`types-root`, `types-extension`, `types-web`), formatting, and lockfile integrity.
 
-- `qa-web`: **blocked locally** because `wasm-bindgen-cli` is not installed on the local Mac PATH (`web-wasm` Rust build and `web` TypeScript typecheck pass).
+- `qa-web`: **blocked locally** because `wasm-bindgen-cli` is not installed on the local Mac PATH (`web-wasm` Rust build and `web` TypeScript typecheck pass); **passed on GitHub Actions** in `web.yml` run [52098555978](https://github.com/Orthic-Labs/ward/actions/runs/52098555978) (2m14s, pinned `wasm-bindgen-cli`, WASM + web build + build check).
+
+## GitHub Actions CI runs (PR #53)
+
+| Workflow | Run | Status | Details |
+| --- | --- | --- | --- |
+| `extension.yml` | [52098552215](https://github.com/Orthic-Labs/ward/actions/runs/52098552215) | **pass** | 17 s on `baa67542` |
+| `web.yml` | [52098555978](https://github.com/Orthic-Labs/ward/actions/runs/52098555978) | **pass** | 2 m 14 s on `baa67542` (WASM + web build + checks) |
+| `ci.yml` (`macos-15`, `windows-2025`) | [52099203378](https://github.com/Orthic-Labs/ward/actions/runs/52099203378) | **blocked** | 19/20 Ubuntu preflight checks passed on `652cb6ec`; 1 failed (`release-root`: `right-release before-compile --platform linux` refuses because Ward declares only `mac` and `win` release targets — pre-existing `@rightkit/ci 0.5.5` template bug, same as `origin/main` runs `48785...`/`48727...`/`48704...`). `macos-15` and `windows-2025` matrix jobs did not run. |
 
 ## Synthetic end-to-end journeys (J-001, J-008, J-009)
 
