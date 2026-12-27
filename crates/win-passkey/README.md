@@ -7,8 +7,9 @@ then activates the provider's COM server for passkey requests from browsers and 
 `GetAssertion` and `CancelOperation` with the CTAP2 request. This crate builds that COM server's program. The server
 itself is `rightkit_passkeys::plugin`; this crate supplies the class id, names, engine values, framing and wording.
 
-Nothing here has been built or run. It was written against the Windows SDK 10.0.26100.0 headers and Microsoft's
-PasskeyManager sample, and has never run on a device.
+Build status: compiles cleanly and passed 16/16 Gate workspaces on macOS and Windows (`7a40eab4`). It has not yet been
+packaged in a signed MSIX or run on a Windows 11 (`>= 10.0.26100.6725`) device; the API surface was written against
+Windows SDK 10.0.26100.0 headers and Microsoft's PasskeyManager sample.
 
 ## How it fits
 
@@ -105,8 +106,9 @@ None of this can be checked here. In the order a first device test should look a
   `rightkit_passkeys::plugin::response::authenticator_info`: the sample registers with an AAGUID and a logo. Whether the OS accepts these is unknown.
 * The hand-written struct layouts and vtable order against a real call (a wrong layout fails closed at the signature check).
 * `GetLockStatus` answers locked when the engine says so; what the OS does with "locked" is untested.
-* The provider and the engine finding each other: the engine admits only the signed, sibling provider, and the release
-  signing identities in `owner.rs` are not filled in.
+* The provider and the engine finding each other: the engine admits only the signed, sibling provider
+  (`crates/engine/src/owner.rs` enforces `rightkit_daemon::suite_peer_policy()`, currently macOS team `6KLGD3LLKF` and
+  Windows Authenticode signer `Damned Ventures LLC`), so live testing requires an Authenticode-signed build.
 * Packaging: the manifest template, the app execution alias, signing, and install.
 * `CoInitializeSecurity` with a restrictive access list is not called (U10).
 
