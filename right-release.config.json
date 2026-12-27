@@ -9,6 +9,7 @@
   },
   "distribution": {
     "provider": "r2-rightapps",
+    "updaterKeyId": "29395F9FF466261D",
     "updaterPublicKey": {
       "$fromJson": {
         "file": "src-tauri/tauri.conf.json",
@@ -47,6 +48,7 @@
       "src-tauri/capabilities/**",
       "src-tauri/icons/**",
       "src-tauri/tauri.conf.json",
+      "extension/native-host-manifests/**",
       "switches.json",
       "legal-snapshot.config.json",
       "legal/**"
@@ -199,7 +201,15 @@
           "productName": "Ward",
           "destination": "/Applications/Ward.app",
           "manifestPath": "src-tauri/Cargo.toml",
-          "targetTriple": "aarch64-apple-darwin"
+          "targetTriple": "aarch64-apple-darwin",
+          "assertTeamSignedNested": true,
+          "verifyBinaries": [
+            "Contents/MacOS/ward",
+            "Contents/MacOS/ward-engine",
+            "Contents/MacOS/ward-browser-host",
+            "Contents/MacOS/ward-cli",
+            "Contents/MacOS/ward-mcp"
+          ]
         }
       }
     }
@@ -252,7 +262,8 @@
         "artifacts": [
           {
             "file": "Ward_{{version}}_aarch64.dmg",
-            "key": "ward/installers/mac/current/Ward_aarch64.dmg"
+            "key": "ward/installers/mac/current/Ward_aarch64.dmg",
+            "versionedKey": "ward/installers/mac/versions/{{version}}/Ward_{{version}}_aarch64.dmg"
           }
         ]
       },
@@ -324,7 +335,8 @@
         "artifacts": [
           {
             "file": "target/x86_64-pc-windows-msvc/release/bundle/nsis/Ward_{{version}}_x64-setup.exe",
-            "key": "ward/installers/windows/current/Ward_x64-setup.exe"
+            "key": "ward/installers/windows/current/Ward_x64-setup.exe",
+            "versionedKey": "ward/installers/windows/versions/{{version}}/Ward_{{version}}_x64-setup.exe"
           }
         ]
       },

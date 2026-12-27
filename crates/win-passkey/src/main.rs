@@ -21,18 +21,17 @@ mod windows_main {
     use rightkit_passkeys::plugin::host::{PluginState, RegisterError};
     use rightkit_passkeys::plugin::win::{run_provider, Provider, ServerOptions};
     use ward_win_passkey::engine::{engine, METHODS};
-    use ward_win_passkey::{CLSID_U128, DISPLAY_NAME, FRAMING, IDLE_EXIT};
+    use ward_win_passkey::{CLSID_U128, DISPLAY_NAME, FRAMING, IDLE_EXIT, MIN_WINDOWS_BUILD_TEXT};
 
     const SETTINGS_PATH: &str = "Settings > Accounts > Passkeys > Advanced options";
 
     fn failure_text(error: RegisterError) -> String {
         match error {
-            RegisterError::Unsupported => {
-                "This version of Windows does not offer the passkey plugin API. It needs Windows 11 24H2 or 25H2 with a recent update."
-                    .to_string()
-            }
+            RegisterError::Unsupported => format!(
+                "This version of Windows does not offer the passkey plugin API. It needs Windows 11 24H2 or 25H2 (build {MIN_WINDOWS_BUILD_TEXT} or later)."
+            ),
             RegisterError::Refused(hr) => format!(
-                "Windows refused the request (0x{:08X}). The command must be started from the installed Ward package, not from a loose copy of the program.",
+                "Windows refused the request (0x{:08X}). Start this command from the installed Ward MSIX package, and unregister first if Ward is already registered.",
                 hr as u32
             ),
             RegisterError::BadResult => {

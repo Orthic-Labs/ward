@@ -17,8 +17,9 @@
 //!   verification, the run-time bound plugin API, registration) are `rightkit_passkeys::plugin`. This crate holds what
 //!   is Ward's own: the class id, names, engine values and wording. On other platforms the binary is a stub.
 //!
-//! Compile status: written without a toolchain. Nothing here has been built or run. The README lists every API shape
-//! and platform behaviour that must be confirmed on a Windows 11 device with a signed MSIX.
+//! Build status: compiles cleanly and passed 16/16 Gate workspaces on macOS and Windows (`7a40eab4`). It has not yet
+//! been packaged in a signed MSIX or run on a Windows 11 `>= 10.0.26100.6725` device; the README lists every API shape
+//! and platform behaviour to confirm on hardware.
 
 #![forbid(unsafe_code)]
 #![deny(clippy::indexing_slicing)]
@@ -45,3 +46,23 @@ pub const FRAMING: ResponseFraming = ResponseFraming::Bare;
 pub const CLSID_TEXT: &str = "7c3e9a52-5b1d-4f0e-9a64-3d2b8e1f6c07";
 /// The numeric form of [`CLSID_TEXT`], read from it so the two name one class.
 pub const CLSID_U128: u128 = clsid_from_text(CLSID_TEXT);
+
+/// Minimum Windows 11 build exposing the WebAuthn plugin authenticator API (`TargetDeviceFamily/@MinVersion` in
+/// `packaging/windows/AppxManifest.passkey-provider.fragment.xml`).
+pub const MIN_WINDOWS_BUILD_TEXT: &str = "10.0.26100.6725";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // rk-test: pure
+    #[test]
+    fn provider_identity_constants_are_pinned() {
+        assert_eq!(DISPLAY_NAME, "Ward");
+        assert_eq!(IDLE_EXIT, Duration::from_secs(60));
+        assert_eq!(FRAMING, ResponseFraming::Bare);
+        assert_eq!(CLSID_TEXT, "7c3e9a52-5b1d-4f0e-9a64-3d2b8e1f6c07");
+        assert_eq!(CLSID_U128, 0x7c3e_9a52_5b1d_4f0e_9a64_3d2b_8e1f_6c07);
+        assert_eq!(MIN_WINDOWS_BUILD_TEXT, "10.0.26100.6725");
+    }
+}

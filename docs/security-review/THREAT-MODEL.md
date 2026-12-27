@@ -1,89 +1,118 @@
-# RightPass threat model
+# Ward Threat Model
 
-Status: a draft written from source on 2026-12-22, by reading only. It has not been reviewed by anyone outside the project.
-No independent review has happened. Each mitigation below cites the code that is said to provide it. A reviewer must
-confirm each citation and each stated limit. Roots and line conventions are as in `CRYPTO-REVIEW-PACK.md` (including its
-bare-file-name rule). The RightKit tree was read with uncommitted changes; pin a commit before relying on a line.
+**Status (27 December 2026):** Updated to Ward (`Orthic-Labs/ward` at `3fa287c`, Apache-2.0) and aligned with `docs/WARD-FINAL-SHAPE.md` §3–§4 and published RightKit crates (`rightkit-password-vault 0.3.6`, `rightkit-vault-engine 0.4.0`, `rightkit-vault-sync 0.1.9`, `rightkit-vault-provider 0.1.2`, `rightkit-vault-provider-ffi 0.2.0`, `rightkit-vault-wasm 0.3.0`, `rightkit-vault-native-host 0.2.0`, `@rightkit/vault-extension-core 0.3.2`, `@rightkit/sync-worker 0.3.0`). No independent review has occurred yet; a reviewer should verify every citation and stated boundary against pinned source.
 
-## 1. What is protected
+---
 
-| Asset | Where it sits | Source |
+## 1. Protected Assets
+
+| Asset | Custody & Representation | Source Citation |
 |---|---|---|
-| Passwords, notes, cards, TOTP seeds, custom fields in item bodies | Vault file, sealed per revision | `RK/rightkit-password-vault/src/vault.rs:2097-2110` |
-| Secret Key (the device half of the unlock) | OS credential store; Emergency Kit on paper | `RK/rightkit-password-vault/src/engine.rs:117-140`; `keys.rs:115-117` |
-| Account root key and collection keys | Wrapped in the vault file; unwrapped only while unlocked | `vault.rs:497-541, 905-912` |
-| Attachments (up to 50 MiB each) | Sealed files in the attachment folder; key inside the item | `attachment.rs:32-42, 240-281` |
-| Device-unlock root key | Blob sealed by Secure Enclave or Windows Hello, in `<vault>.device` | `device.rs:34, 160-162, 287` |
-| Shares given to an unattended machine | Sealed to that machine's key, inside a signed credential | `RK/rightkit-vault-workload/src/seal.rs:1-10`; `credential.rs:35-48` |
-| Backups | `.rkbackup` files and sealed attachments in the owner's folder | `RK/rightkit-vault-sync/src/driver/backup.rs:12-13` |
-| Split-key secrets (own API keys) | Blob in the user's cloud app folder; data key wrapped under server key and client secret | `RK/rightkit-vault/src/blob.rs:9-16`; `lib.rs:1-12` (section 7 of the crypto pack) |
-| Passkey private keys | P-256 scalar inside a passkey record | `RK/rightkit-passkeys/src/credential.rs:58, 275` |
-| Sealed exports | `rightkit-vault-export/1` file, encrypted under a passphrase | `RK/rightkit-vault-import/src/export.rs:1-5, 211-284` (plaintext path at `export.rs:6-8`) |
+| **Vault secrets** (passwords, notes, cards, TOTP/HOTP seeds, passkey private keys, custom fields) | Sealed per-revision envelopes (`RevAad`) in native SQLite record store (`vault_revisions`) or portable `rightkit-password-vault/2` file | `rightkit-password-vault 0.3.6` `vault.rs:2135-2295`, `vault/record_store.rs:35-56` |
+| **Secret Key (`RK1-`)** | 256-bit device half of unlock; kept in OS credential store (`OsKeyStore`) and owner's Emergency Kit; **never** stored in the vault file or sync server | `keys.rs:115-199`, `engine.rs:107-140` |
+| **Account Root Key & Collection Keys** | Wrapped in vault header (`root_key`, `collections[]`); unwrapped in `Zeroizing` memory only while unlocked | `vault.rs:551-586, 1043` |
+| **Device-Local Encrypted Chooser Index** | Origin-to-item-ID projection encrypted with an independent 32-byte SQLCipher key stored in the local OS keystore; never synced and never a second authority | `vault/chooser_index.rs:1-36` |
+| **Attachments (up to 50 MiB each, max 20/item)** | Sealed STREAM BE32 blobs on local disk / R2; 32-byte key and 19-byte prefix live inside item secret field `attachment.<id>` (non-revealable) | `attachment.rs:32-58, 240-334`; `revealable.rs:10-19` |
+| **OS Device-Unlock Blob** | Account Root Key sealed by Secure Enclave (macOS/iOS) or Windows Hello key credential in `<vault>.device` / iOS App Group Keychain | `device.rs:34-52, 159-168`; `RightKitSwift 0.14.0` |
+| **Portable Backups & Sealed Exports** | `.rkbackup` + `-files/` (sealed with vault keys); `rightkit-vault-export/1` (Argon2id + XChaCha20-Poly1305, ≥12-char passphrase) | `rightkit-vault-sync 0.1.9` `driver/backup.rs:12-17`; `rightkit-vault-import 0.2.1` `export.rs:27-33` |
+| **Passkey Private Keys** | P-256 scalar (`Zeroizing`) in `passkey_record` (non-revealable); signed inside `rightkit-passkeys` only after origin/RP validation | `rightkit-passkeys 0.2.5` `credential.rs`; `revealable.rs:6, 15` |
+| **Unattended Workload Shares** *(parked for v1)* | Sealed to the workload machine's independent X25519 key inside an issuer-signed credential (max 90 days) | `rightkit-vault-workload 0.1.1` `seal.rs:1-28`, `credential.rs:32-48` |
 
-## 2. Adversaries and what stops them
+---
 
-| Adversary | Attack | What stops it (as the source says) | What does not stop it |
-|---|---|---|---|
-| Thief or finder of a stolen disk | Reads the vault file | The file holds only envelopes; the root key needs the password and the Secret Key (`keys.rs:371-400`; `vault.rs:905-912`). The Secret Key is not in the file (`keys.rs:115-116`). | A weak password with the Secret Key also stolen (the Emergency Kit). The file's KDF cost is read from the file (see the crypto pack, section 5). |
-| Someone at an unlocked device | Uses an open session | Not established in this pass: the lock and idle-timeout behaviour was not traced. | Anything the OS shows while unlocked. |
-| Device-unlock thief | Uses Touch ID or Windows Hello on the device | Blob is opened only by the OS-bound key; changing the biometric set invalidates it (`device.rs:5-11, 72-75, 280-290`). The password still unlocks. | A user who enrols a finger they do not control. |
-| Sync server operator | Reads or edits stored data | Item bodies and collection keys are sealed; wraps are signed by an active device and checked against the roster (`RK/rightkit-vault-sync/src/keydist.rs:4-8, 221-272`). Devices pin checkpoints and refuse rollback or fork (`checkpoint.rs:1-12`; `error.rs:66-69`). Requests go only to `https://host` (`http.rs:63, 183`). | Metadata the server sees: account id, device ids, roster, wrap timing and sizes, item counts (not verified in this pass). Withholding data. |
-| Network attacker | Man in the middle | HTTPS only (`http.rs:45-63`). Session tokens come from a device signature over a server challenge with the origin named, challenge single use (`session.rs:1-20`). | Compromise of the TLS trust store on the device. |
-| Recovery-code holder without a device | Signs in with the recovery code | The server keeps only a lookup id and a verifier (`recovery.rs:1-16`). The recovery device needs the code and the root key together (`recovery_device.rs:1-20`). | Anyone holding the code and the password and the Secret Key. A generated code carries 160 bits; the minimum allowed is 130 bits (`recovery.rs:7-8, 31`). |
-| Revoked device | Reads new writes | Rotation demands a new collection epoch, and writes wait for it (`keydist.rs:9-18`). | Keys and plaintext the device already copied. The doc says the credentials inside must be rotated at their services (`keydist.rs:9-18`, the last paragraph). |
-| Malicious or prompt-injected agent | Reads a shared credential | Agents have no read method; `vault.agent.call` runs the connector inside the broker (`RK/rightkit-vault-workload/src/broker/mod.rs:14, 691`). Agent calls are gated by grants (`docs/WORKLOAD_BROKER.md`). | An allowed action can still do what the connector does, within the grant's budget. |
-| Passkey or password request from a page or app | Gets a credential for another origin | A page is believed only through the exact origin and explicit aliases (`RK/rightkit-vault-provider/src/lib.rs:8-9`). A privileged origin is trusted only with a client data hash, and a hash only with a privileged origin (`caller.rs:15-18`). The passkey core checks origin and relying party again (`caller.rs:25`). | The platform's report of the caller's package and signing certificate (not reviewed). |
-| Other browser extension or local process | Asks the native host for a fill | The host admits only callers on the allowlist in the host manifests; an empty or malformed manifest admits nobody (`RK/rightkit-vault-native-host/src/identity.rs:8-11, 161-198`). The vault's gate is the engine (`lib.rs:10-13`). | The command line that names the extension is an assertion by whoever starts the process, not a credential (`lib.rs:10-13`). Another process that can start the host is not stopped by this check. |
-| Breach-check provider | Learns which passwords the user has | Only the first 5 hex characters of the SHA-1 reach a checker; the rest is compared locally (`RK/rightkit-vault-health/src/breach.rs:1, 14`). The check is opt-in; the engine can pass a disabled checker (`breach.rs:27`). | The 5-character prefix itself is sent when the check runs. |
-| Holder of a sealed export file | Opens the export | Encrypted under an Argon2id key from the passphrase, with a passphrase of at least 12 characters (`RK/rightkit-vault-import/src/export.rs:31, 189-200, 211-284`). | A weak passphrase. Plaintext CSV is a separate path that needs an explicit acknowledgement (`export.rs:6-8`). |
-| Compromised unattended machine | Uses its shares or tries to keep a revoked credential | It holds only its shares and its own keys. Credentials last at most 90 days (`credential.rs:35`). Revocation lists carry a rising sequence number (`docs/WORKLOAD_BROKER.md`, "Publish a list first"). The grace period defaults to one hour and at most 24 hours (`credential.rs:37-39`). | Whatever the shares unlock while the credential is valid. A machine clock set back (`credential.rs:41` allows 300 seconds of skew). |
-| A host that withholds a newer revocation list | Keeps an old list | Bounded by `offline_grace_secs` or by expiry (`docs/WORKLOAD_BROKER.md`). | Revocation cannot reach a broker that is offline for longer than the grace period. |
-| Same-user malware or an administrator | Reads memory or files | Out of scope (`docs/WORKLOAD_BROKER.md` threat table, citing `docs/pack-v2/04_Agent_Access.md` section 16). | Everything the user process can read. |
-| Someone with a copy of an old backup | Restores an older state | Restore goes only into an empty slot, after the backup opens in memory with its password and Secret Key (`RK/rightkit-vault-sync/src/driver/recovery.rs:849-900`). The restored device starts with sync off, so older items are not reported to other devices as deleted (`driver/recovery.rs` doc, `leave_sync`). | The restored vault is an older state. Items changed after the backup are not in it. |
+## 2. Core Security Requirements & Threat Boundaries (`WARD-FINAL-SHAPE.md` §3)
 
-## 2a. Current state of seed and attachment reveal (changed in the tree read)
+Ward's architecture is governed by four mandatory threat-boundary outcomes from `docs/WARD-FINAL-SHAPE.md` §3:
 
-In the uncommitted RightKit tree read on 2026-12-22, `vault.reveal` and `vault.version.reveal` refuse TOTP and HOTP seeds
-and `attachment.*` secrets with the code `not_revealable` (`RK/rightkit-password-vault/src/engine.rs:617-630`; the call at
-`engine.rs:1119-1128` and `engine/records.rs:212-215`). An earlier reading of this model, that the engine returns any field,
-is superseded for this tree. The check is in the engine, not only in the app's UI. The pinned commit must show the same.
+| Situation | Required Outcome & Implemented Controls | Honest Residual Risk / Limits |
+|---|---|---|
+| **1. Attacker obtains sync database (D1), encrypted attachments (R2), and routine service backups — without an unlocked endpoint or owner recovery material** | Zero passwords, passkey private keys, TOTP seeds, collection names, sensitive item metadata, or owner decryption keys are recoverable from those artifacts alone. Account/recovery reset paths hold only Ed25519 verifiers (`v2_recovery.verifier`) and cannot decrypt the vault (`recovery.rs`, `recovery_device.rs`). | Server/backup holder **does** observe protocol metadata enumerated in `CRYPTO-REVIEW-PACK.md` §3.5: account/device IDs, roster history, op counts/timestamps, ciphertext lengths (`size_bytes`, pending padding Decision 4), and R2 attachment sizes/counts. |
+| **2. Sync service tampers with data, skips changes, or serves an old view** | Clients validate Ed25519 signatures and roster membership on every wrap and roster entry (`keydist.rs`), check gap-free hash-chained log links (`v2_log`), and pin signed checkpoints (`checkpoint.rs`), refusing rollback or fork (`Rollback`/`Fork`). Writes fail closed if Ed25519 verification is unavailable (`routes.ts:46-53`). | An isolated fresh device joining without an out-of-band trusted checkpoint anchor cannot detect a coherent server-wide stale snapshot. A hostile service can always withhold availability (DoS). |
+| **3. Device locked, stolen, or compromised while unlocked; agent shares a shell** | Locked devices require OS-protected key release (Touch ID / Secure Enclave / Face ID / Windows Hello) or password + Secret Key; biometric-set changes invalidate `<vault>.device` (`device.rs:72-75`). Locking cancels privileged work and discards unlocked keys; WebView is destroyed on window close. Raw agent credential reads are refused (`ward-cli` exposes 4 non-disclosing verbs only; `revealable.rs` blocks seeds/passkeys/attachments). | **An already compromised unlocked endpoint is not contained merely by E2EE, CLI filtering, or a local socket label.** Same-user malware or an administrator on an unlocked host can read process memory or intercept UI input. Windows Hello is explicitly disclosed as `LESS_PROTECTED` (`device.rs:52`). |
+| **4. Update service, dependency, signing credential, web delivery, or store package compromised** | Signed desktop releases and updater manifests (macOS `6KLGD3LLKF`, Windows `"Damned Ventures LLC"`), reproducible-build verification, SBOM/lockfile provenance (`DEPENDENCY-LICENCES.md`), and the compromised-signing-key revocation runbook (`README.md` §5). | Release signing keys cannot decrypt existing vaults on their own, **but** an installed compromised native binary or a malicious hosted web bundle can capture secrets immediately after unlock. Signed native apps remain the highest-trust path (§6). |
 
-## 3. Known gaps stated by the project, with the status found on 2026-12-22
+---
 
-These come from an audit of 22 December 2026. This pass
-checked each against source as stated below. A row marked "not confirmed" is a claim this pass could not find in source; it
-is not a finding that the gap is closed.
+## 3. Four Principal Identities (`WARD-FINAL-SHAPE.md` §4)
 
-* The engine admits only programs signed by the macOS team or the Windows Authenticode signer in `crates/engine/src/owner.rs`. An unsigned build of the CLI, MCP server or browser host is refused. There is no signer identity for Linux.
-  **Conflicts with source:** `APP/crates/engine/src/owner.rs:23-27` builds a broker policy with two signers (the macOS team and the
-  Windows Authenticode signer). Whether a shipped build admits the CLI, MCP and browser host is not verified here.
-* Web recovery answers "not available in this build" (audit; `rightkit-vault-wasm/src/wasm.rs`).
-  **Not confirmed:** the string is not in `RK/rightkit-vault-wasm/src`. The app's web code has a similar message for passkey
-  unlock (`APP/web/src/enroll/copy.ts:62`).
-* The web vault can delete a revision that is still waiting to sync (audit; `rightkit-vault-wasm/src/session.rs`).
-  **Not confirmed:** `RK/rightkit-vault-wasm/src/session.rs:1120-1131` says a queued row is deleted only when its revision is no
-  longer a head, and that a caller writes the returned delta in one transaction. The claimed defect was not reproduced by reading.
-* A dry run of a sealed import enables the ordinary Import button for a file nobody previewed (audit; `src/views/MigrationView.tsx`).
-  **Not confirmed:** `APP/src/views/MigrationView.tsx:78-79` says the button is enabled only for a preview made from the current inputs.
-* Agents cannot be paired from the app (audit; `src/views/AgentsView.tsx`).
-  **Status changed:** `APP/src/views/PairAgent.tsx` and `OwnerRequests.tsx` now exist in the app. Whether `AgentsView` renders them
-  end to end was not traced.
+Ward enforces strict separation across four distinct principal classes:
 
-## 4. Out of scope for this model
+| Identity | Trust Boundary & Allowed Surface | Explicit Denials & Honest Limits |
+|---|---|---|
+| **1. Human Owner** | Signed native desktop app (`ward` over supervised stdio pipe to `ward-engine`), native mobile app (`Ward-iOS`), or explicitly unlocked web client. Full vault management, intentional UI reveal (excluding non-revealable seeds/passkeys/attachment keys), backup/restore, recovery, and device roster administration. | Desktop WebView assets are bundled locally with zero remote content; WebView is destroyed on window close. Release peer policy (`crates/engine/src/owner.rs`) admits only `6KLGD3LLKF` (macOS) and `"Damned Ventures LLC"` (Windows); unsigned local builds are refused by the broker. |
+| **2. Scoped Local Agent** | `ward-cli` (`crates/cli/src/main.rs`) exposes **only** four non-disclosing verbs: `status`, `lock`, `generate`, `completions`. `ward-mcp` (parked for v1) exposes only the nine typed `vault.agent.*` methods returning redacted receipts; pending requests expire in 600 s. | Zero vault search, zero plaintext/TOTP/cookie export, zero `rp run` shell/env/template injection, zero arbitrary HTTP. **Honest limit:** A CLI signature, PID ancestry, TTY, or prompt is defense in depth, *not* a complete OS boundary against malicious same-user code. |
+| **3. Scoped Remote Agent** *(parked for v1)* | Typed connector execution bound to principal, account, target, operation, scope/revision, expiry, and owner approval. Credentials are injected inside the broker through fixed connector schemas and never returned to the agent. | No arbitrary URLs, no general vault bearer tokens, no raw secret output in agent context, and no automatic retry assuming success after an unknown external effect (must reconcile before retrying). |
+| **4. Separately Enrolled Unattended Workload** *(parked for v1)* | `ward-workload-broker` (`rightkit-vault-workload 0.1.1`) generates its own machine-local Ed25519/X25519 keys (`broker/enroll.rs`), receives only explicitly shared credentials sealed to its key inside a signed credential (max 90 days), and checks monotonic revocation lists (1 h default / 24 h max offline grace, 300 s max clock skew). | Never a personal roster device; holds no owner Account Root Key. **Honest limit:** The workload machine's OS user holds the workload's own seed and can access shares valid until expiry/revocation. Offline revocation cannot reach a disconnected broker past its grace window. |
 
-* Hardware of the owner's devices, firmware, and the operating system's key store.
-* The correctness of third-party crates beyond their licences (see `DEPENDENCY-LICENCES.md`).
-* Denial of service by a hostile server beyond the size limits named in the code (`vault.rs:71-82`; `attachment.rs:32-34`;
-  `RK/rightkit-vault-native-host/src/frame.rs:7`).
-* Side channels, timing and power, beyond the constant-time comparison in `keys.rs:286-293`.
-* Legal process and the user's own disclosures.
+---
 
-## 5. Open questions for the owner
+## 4. User-Owned Cloudflare Sync Boundaries
 
-1. Who receives a vulnerability report? No disclosure contact or policy file exists in this repository (`APP` has no `SECURITY.md`).
-2. What is the notification path for a signing-key compromise? No runbook exists in this repository. Only the restore and rollback runbooks in `docs/runbooks/` are drafted.
-3. The threat model assumes the workload machine's user is trusted. Is that the intended boundary for shared credentials?
-4. Split-key blob: who operates the entitlement service that releases the server key, what it may log, and how a lapsed or deleted
-   account is handled (`rightkit-vault/src/lib.rs:4-6`; the crate's README, not read in this pass).
-5. Native host: the crate description says a "four-method surface", but `protocol.rs:372-405` handles six methods (`hello`,
-   `status`, `matches`, `lockdown`, `fill`, `capture`). The owner or the RightKit owner must reconcile the two.
+* **Zero Orthic-hosted user vaults:** Per Owner Decision 7 (27 December 2026), Orthic Labs hosts **no** user vaults, sync databases, or encrypted attachment buckets. Orthic hosts only signed desktop installers and update manifests (`r2-rightapps` / `api.orthiclabs.com`).
+* **User-owned deployment (`@rightkit/sync-worker 0.3.0`):** Each user who enables optional sync deploys the TypeScript/D1 + R2 Worker (v1 recorded exception; identical `rightkit-sync-v2/1` wire contract as the local Node/SQLite self-host server) into their own Cloudflare account.
+* **Origin & authentication isolation:**
+  * Separate origins for the sync API (`api.*`) and optional web vault (`vault.*`).
+  * Strict bearer-token authentication (no cookies), exact single-origin CORS allowlisting (never reflecting arbitrary `Origin`), and per-account / per-address rate-limiting and recovery lockout (`v2_throttle`).
+  * `REQUIRE_ED25519` fails closed (`503 ed25519_unavailable`) if signature verification is unavailable; non-loopback writes are blocked in dev-no-verify mode (`assertDevWriteHost`).
+  * First-owner enrollment claims a fresh deployment so an unauthenticated third party who discovers the Worker URL cannot claim it.
+* **Compromised Cloudflare account boundary:** An attacker who compromises the user's Cloudflare account gains the D1 database, R2 ciphertext blobs, and edge request logs (IPs, timing, sizes) and can deny service or serve stale views to unanchored fresh devices, **but cannot decrypt vault secrets, forge valid device roster entries, or issue valid collection key wraps** without an enrolled device's Ed25519 key or the owner's password + Secret Key.
+
+---
+
+## 5. Explicit-Fill-Only MV3 Browser Extension Boundary (Chrome & Edge v1)
+
+Ward's v1 browser integration (`extension/`, `@rightkit/vault-extension-core 0.3.2`, `rightkit-vault-native-host 0.2.0`) is strictly scoped to **explicit user-gesture fill only** in Chrome and Chromium Edge:
+
+* **Keyless & stateless:** The extension holds **zero** cryptographic keys, **zero** vault data, and **zero** cached passwords (`extension/manifest.json` description; `rightkit-vault-native-host 0.2.0` `lib.rs`).
+* **Least-privilege MV3 surface (`extension/manifest.json`):**
+  * `incognito: "not_allowed"` (private windows unsupported in v1).
+  * `permissions`: `nativeMessaging`, `activeTab`, `webNavigation`, `scripting`. No `<all_urls>` host permissions, no remote scripts, strict extension CSP (`default-src 'none'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`).
+  * `capture: false` for v1: zero page-load content-script injection, zero passive prompts, zero inline page-drawn credential picker, zero post-fill save UI, and zero auto-submit.
+* **Delivery & refusal guarantees:**
+  * Fill runs **only** when the user explicitly clicks a candidate in the trusted browser popup.
+  * Exact approved HTTPS origin and top-document/frame identity are checked before requesting fill and re-validated at delivery; redirects, cross-origin navigations, same-origin reloads after popup open, iframe mismatches, locked vault, revoked scope, missing native host, and active agent-session lockdown (`lockdown` fails closed) all refuse fill.
+* **Honest residual limits:**
+  * **Destination website trust:** Once the user clicks fill, the destination HTTPS site legitimately receives its own password; Ward prevents wrong-origin or silent page-load leakage, not a compromised destination website.
+  * **Native-host launch assertion:** The browser passes the calling extension's origin on the native-host command line; as `rightkit-vault-native-host 0.2.0` `lib.rs:10-13` states, argv is an assertion by whoever launched the host, not an OS credential. Another local process that can invoke `ward-browser-host` is gated by the engine's release-signer peer policy (`6KLGD3LLKF` / `"Damned Ventures LLC"`) and lock/approval state, not by argv alone.
+  * **Agent-session lockdown:** Fail-closed for observed brokered sessions, but cannot detect or govern every arbitrary browser-automation tool running as the same OS user.
+  * **Firefox:** Unsupported for v1.
+
+---
+
+## 6. Honest Web-Client Supply-Chain Disclosure
+
+Ward's optional web client (`web/`, `@rightkit/vault-web 0.4.0`, `rightkit-vault-wasm 0.3.0`) separates a **no-key account/device plane** (managing authorized sessions, revocation, and sealed backup retrieval without entering password or Secret Key) from an **opt-in local WASM vault plane** that decrypts only on explicit local unlock.
+
+* **Hardening implemented (`web/vite.config.ts`):**
+  * Build-time-only `VITE_SYNC_ORIGIN` baked into `strictStaticPolicy` CSP (`connect-src` restricted to that single HTTPS origin; empty means zero network access).
+  * Zero third-party scripts, zero inline assets (`assetsInlineLimit: 0`), SRI SHA-384 attributes on script/stylesheet tags, `_headers` security policy, and deterministic `build-manifest.json` with SHA-256 digests of every shipped file.
+  * Hosted on the user's own dedicated `vault.` origin (never sharing an origin with the sync API).
+* **Honest supply-chain limitation (must stay visible to users):**
+  * Every browser-delivered web application re-downloads executable code from its hosting origin/CDN on load. **If the web hosting origin, DNS, TLS certificate, or CDN is compromised and serves a modified HTML/JS/WASM bundle, that bundle runs inside the browser tab and can read secrets immediately after the user unlocks the vault.**
+  * Neither a same-origin JavaScript verifier nor a cosmetic UI badge can defend against a hostile host serving the verifier itself.
+  * Until an independent signed native app or installed extension verifies and enforces the web bundle's integrity *before* executing unlock-capable code, **Ward recommends signed native desktop and mobile clients as the highest-trust path** and discloses the web client's higher supply-chain exposure plainly.
+
+---
+
+## 7. Additional Adversary Matrix
+
+| Adversary / Scenario | Primary Controls (with Source) | What It Does NOT Stop |
+|---|---|---|
+| **Lost or stolen locked device / disk** | Vault contains only XChaCha20-Poly1305 envelopes; unlock requires password + Secret Key (`keys.rs:371-400`). Secret Key is absent from the vault file. Chooser index uses an independent OS-keystore SQLCipher key (`vault/chooser_index.rs:20-36`). | Weak password if the Emergency Kit (`RK1-`) was also stolen. Unauthenticated `kdf` header downgrade risk until addressed in review (`CRYPTO-REVIEW-PACK.md` §6.1). |
+| **Biometric tamper on device** | macOS/iOS Secure Enclave keys bind to the current biometric set; adding/changing biometrics invalidates `<vault>.device` (`device.rs:72-75`). Password + Secret Key remain the fallback. | Owner enrolling a biometric belonging to another person. |
+| **Revoked device** | Roster `Revoke` sets `RotationDemand` across all collections (`keydist.rs:9-18`); new writes are blocked until collection epochs rotate and re-wrap only to active devices. | Plaintext or old epoch keys the revoked device already copied prior to revocation — affected service passwords must still be rotated at their services. |
+| **Hostile / spoofed app or page requesting AutoFill or passkey** | `rightkit-vault-provider 0.1.2` (`caller.rs:15-25`) requires exact origin/aliases; accepts `client_data_hash` *only* with a platform-verified `privileged_origin` (and vice versa); verifies single-signer `assetlinks.json` for apps; `rightkit-passkeys` re-checks origin and RP ID before signing. `WardAutoFill-iOS` stays strictly read-only. | Compromise of the OS platform's own caller package/certificate attestation. |
+| **Reveal of non-displayable cryptographic secrets** | Unified `revealable::is_revealable` (`rightkit-password-vault 0.3.6` `revealable.rs:10-19`) enforced in both native engine (`engine.rs:697`) and WASM: `totp_seed`, `totp`, `hotp_seed`, `passkey_record`, and `attachment.*` always return `not_revealable`. | Full plaintext export explicitly initiated by the owner (`rightkit-vault-import` requires explicit acknowledgement for plaintext CSV). |
+| **Stale backup replay** | `vault.backup.restore` refuses any non-empty slot (`vault_exists`, `driver/recovery.rs:882-903`) and leaves sync disabled while renaming prior sync state so stale items cannot overwrite or delete newer synced records. | Data loss of edits made after the backup if the owner has no synced peer or newer backup. |
+| **Breach-check service operator** | Opt-in only (`DisabledBreachChecker` keeps network off by default); only the first 5 hex characters of password SHA-1 leave the device (`rightkit-vault-health 0.2.0` `breach.rs:1-27`). | Observer learns that a check ran and sees the 5-hex-char prefix bucket. |
+| **Out of scope** | Hardware/firmware/OS kernel/keychain compromise; same-user malware on an unlocked host; timing/power side channels beyond constant-time key comparison (`keys.rs:286-293`); legal compulsion; user self-disclosure; Linux desktop (unsupported for v1). | — |
+
+---
+
+## 8. Open Pre-Launch Tracking Items
+
+1. **Outside cryptography specialist review & format freeze:** Required before any public release (`CRYPTO-REVIEW-PACK.md` §5 four mandatory decisions + §4 KAT vectors).
+2. **Physical hardware & signed-peer qualification:** Signed macOS/Windows installers + updater rollback test, physical iPhone `Ward` + `WardAutoFill-iOS` memory/biometric/passkey proof, signed-dev Chrome & Edge explicit-fill refusal matrix, and real user-owned Cloudflare deployment witness.
+3. **Storage default activation:** Native SQLite per-revision record store + encrypted chooser index is currently opt-in behind `ward-dev` (`crates/engine/src/lib.rs:75-84`) until Lane F closes all §2A crash-recovery and incremental-chooser gates.
+4. **Windows 11 passkey provider (`crates/win-passkey`):** Compiles against `rightkit-passkeys 0.2.5`, awaiting Windows 11 24H2+ (`>= 10.0.26100.6725`) MSIX packaging decision and live registration/assertion proof.
+5. **Advisory exception renewal:** `.rightkit/advisory-exceptions.json` (`RUSTSEC-2024-0429` on Linux-only `glib 0.18.5`) requires owner review/renewal (past `2026-12-04`; see `DEPENDENCY-LICENCES.md` §5).
