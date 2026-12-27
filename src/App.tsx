@@ -87,7 +87,7 @@ export default function App() {
       onNavigate={setActive}
       onOpenSettings={() => setActive("settings")}
       settingsActive={active === "settings"}
-      sidebarResizable={{ storageKey: "rightpass.sidebar" }}
+      sidebarResizable={{ storageKey: "ward.sidebar" }}
       wordmark={<span><span style={{ color: "var(--rk-accent)" }}>Right</span>Pass</span>}
       titlebarEnd={
         <div className="flex items-center gap-2">

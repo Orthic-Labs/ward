@@ -14,8 +14,8 @@ startEnrollWorker({
     return rp as unknown as EnrollWasmBindings;
   }),
   openVaultBackend: () => openIndexedDb(indexedDB, { name: DB_NAME, blocked: DB_BLOCKED_MESSAGE }),
-  enrollDatabase: { factory: indexedDB, name: "rightpass-enroll" },
+  enrollDatabase: { factory: indexedDB, name: "ward-enroll" },
   syncOrigin: normalizeSyncOrigin(import.meta.env["VITE_SYNC_ORIGIN"] as string | undefined),
-  passkey: { rpName: "RightPass", userLabel: "RightPass" },
+  passkey: { rpName: "Ward", userLabel: "Ward" },
   copy: ENROLL_COPY,
 });

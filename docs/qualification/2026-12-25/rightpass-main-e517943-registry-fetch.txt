@@ -1,0 +1,15 @@
+fetch e517943d11 (commit: .gate.toml): fail
+  rightpass-contracts        cargo fail    1.58s
+  $ cargo fetch --locked
+      Updating crates.io index
+  error: failed to select a version for the requirement `rightkit-qa-host = "=0.1.2"`
+  candidate versions found which didn't match: 0.1.0
+  location searched: crates.io index
+  required by package `rightpass-contracts v0.1.0 (<canonical RightPass checkout>/qa-e2e/crates/contracts)`
+  rightpass-dev              cargo fail    2.26s
+  $ cargo fetch --locked
+      Updating crates.io index
+  error: failed to select a version for the requirement `rightkit-crash = "=0.4.7"`
+  candidate versions found which didn't match: 0.4.5, 0.4.4, 0.4.3, ...
+  location searched: crates.io index
+  required by package `rightpass v0.1.2 (<canonical RightPass checkout>/src-tauri)`

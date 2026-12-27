@@ -1,5 +1,5 @@
 [package]
-name = "rightpass-mcp"
+name = "ward-mcp"
 version = "0.1.2"
 license = "Apache-2.0"
 edition = "2021"
@@ -7,7 +7,7 @@ rust-version = "1.98.0"
 publish = false
 
 [[bin]]
-name = "rp-mcp"
+name = "ward-mcp"
 path = "src/main.rs"
 
 [features]
@@ -15,7 +15,7 @@ default = []
 
 [dependencies]
 # The engine's name and the suite the vault lives in (`app_suite`), the agent app label; shared with the engine.
-rightpass-protocol = { path = "../protocol" }
+ward-protocol = { path = "../protocol" }
 # The typed-tools-only MCP server over stdio and its link to the engine's agent endpoint. Not published yet: the pin
 # resolves once the integration owner releases it (as with rightkit-automation 0.7.9 in src-tauri/Cargo.toml).
 # `broker` is the workload broker's side, for `--broker`.

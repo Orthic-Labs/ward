@@ -49,7 +49,7 @@ export default function MigrationView({ collections, onImported }: { collections
 interface FlowProps {
   collections: readonly Collection[];
   onImported: () => void;
-  /** The RightPass sealed file: its format is fixed and its password is the export passphrase. */
+  /** The Ward sealed file: its format is fixed and its password is the export passphrase. */
   sealed?: boolean;
 }
 

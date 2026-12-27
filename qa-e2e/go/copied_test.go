@@ -17,7 +17,7 @@ const (
 	clearAfter = 30 * time.Second
 	clearSlack = 15 * time.Second
 	// personText is what the person copies after the secret. It holds no secret.
-	personText = "rightpass-qa the person's own text"
+	personText = "ward-qa the person's own text"
 )
 
 // copySecretInWindow presses the item's Copy and returns when it was pressed, once the clipboard holds secret.

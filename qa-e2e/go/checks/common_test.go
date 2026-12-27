@@ -1,4 +1,4 @@
-// Package checks holds the checks of RightPass's files and builds: the web vault's built site and the Apple
+// Package checks holds the checks of Ward's files and builds: the web vault's built site and the Apple
 // identifiers. They start no app and touch no vault. The repository is only read; every changed file is a copy.
 package checks
 
@@ -24,6 +24,16 @@ func must(t testing.TB, what string, err error) {
 // repo is a path in the repository, from its root.
 func repo(t testing.TB, path string) string {
 	t.Helper()
+	if wd, err := os.Getwd(); err == nil {
+		for dir := wd; ; dir = filepath.Dir(dir) {
+			if _, err := os.Stat(filepath.Join(dir, ".gate.toml")); err == nil {
+				return filepath.Join(dir, filepath.FromSlash(path))
+			}
+			if parent := filepath.Dir(dir); parent == dir {
+				break
+			}
+		}
+	}
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("the checks' source folder is unknown")

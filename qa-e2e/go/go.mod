@@ -1,4 +1,4 @@
-module github.com/bogusyogi/rightpass/qa-e2e/go
+module github.com/Orthic-Labs/ward/qa-e2e/go
 
 go 1.24
 

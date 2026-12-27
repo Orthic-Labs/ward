@@ -1,13 +1,13 @@
-//! `rp-broker`: the RightPass broker for an unattended workload machine (W4-08). It runs under a dedicated, unprivileged
+//! `ward-broker`: the Ward broker for an unattended workload machine (W4-08). It runs under a dedicated, unprivileged
 //! operating system user, holds only a key generated on this machine and the credentials the owner chose to share with it,
 //! and serves the same agent methods the desktop's local broker serves, to agents on this machine.
 //!
-//!   rp-broker enroll --state-dir <dir> --label <name> [--key-file <path>]
-//!   rp-broker run --state-dir <dir> [--key-file <path>] [--revocation-url <https url>]
-//!   rp-broker status --state-dir <dir>
-//!   rp-broker apply-revocations --state-dir <dir> [--file <path>]
+//!   ward-broker enroll --state-dir <dir> --label <name> [--key-file <path>]
+//!   ward-broker run --state-dir <dir> [--key-file <path>] [--revocation-url <https url>]
+//!   ward-broker status --state-dir <dir>
+//!   ward-broker apply-revocations --state-dir <dir> [--file <path>]
 //!
-//! The program is `rightkit_vault_workload::broker::cli::run`; these are RightPass's names and words. See
+//! The program is `rightkit_vault_workload::broker::cli::run`; these are Ward's names and words. See
 //! `docs/WORKLOAD_BROKER.md` for the threat model, the per-system setup and the offline behaviour.
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -15,20 +15,20 @@ use std::sync::Arc;
 use rightkit_vault_workload::broker::{cli, EnrollPrompts, Enrolled, Event, Standing};
 
 const PROMPTS: EnrollPrompts<'static> = EnrollPrompts {
-    request: "Paste this request into RightPass (Agents, Workloads, Enroll a machine):",
-    offer: "Paste the offer RightPass shows:",
-    reveal: "Paste this reveal into RightPass:",
+    request: "Paste this request into Ward (Agents, Workloads, Enroll a machine):",
+    offer: "Paste the offer Ward shows:",
+    reveal: "Paste this reveal into Ward:",
     code: "This machine shows these six digits: ",
-    compare: "RightPass shows six digits too. The owner types the ones above into RightPass.",
-    confirm: "Type the six digits RightPass shows:",
+    compare: "Ward shows six digits too. The owner types the ones above into Ward.",
+    confirm: "Type the six digits Ward shows:",
     mismatch: "Those digits do not match.",
     refused: "the digits did not match three times: nothing was enrolled, start again",
-    package: "Paste the enrollment package RightPass produced:",
+    package: "Paste the enrollment package Ward produced:",
 };
 
 fn enrolled(enrolled: &Enrolled) -> String {
     format!(
-        "Enrolled as \"{}\". Credential {} expires at unix time {}. Start the broker with `rp-broker run`.",
+        "Enrolled as \"{}\". Credential {} expires at unix time {}. Start the broker with `ward-broker run`.",
         enrolled.label, enrolled.credential, enrolled.expires_at
     )
 }
@@ -69,11 +69,11 @@ fn tell(event: Event) {
         }
         Event::SignedIn { name, subject } => println!("agent \"{name}\" signed in as {subject}"),
         Event::RenewalFailed { name, reason } => {
-            eprintln!("rp-broker: a grant of agent \"{name}\" could not be renewed: {reason}");
+            eprintln!("ward-broker: a grant of agent \"{name}\" could not be renewed: {reason}");
         }
         Event::FileLeft { path, reason } => {
             eprintln!(
-                "rp-broker: {} could not be removed: {reason}",
+                "ward-broker: {} could not be removed: {reason}",
                 path.display()
             );
         }
@@ -82,9 +82,9 @@ fn tell(event: Event) {
 
 fn main() -> ExitCode {
     let program = cli::Program {
-        name: "rp-broker",
-        service: rightpass_protocol::vault_service(),
-        agent_app: rightpass_protocol::VAULT_AGENT_APP.to_string(),
+        name: "ward-broker",
+        service: ward_protocol::vault_service(),
+        agent_app: ward_protocol::VAULT_AGENT_APP.to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         report: Arc::new(tell),
         prompts: PROMPTS,

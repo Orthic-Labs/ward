@@ -18,7 +18,7 @@ input = {}
   eq = "0.1.2"
   [[step.expect]]
   path = "json.app_data"
-  contains = "rightpass"
+  contains = "ward"
 
 [[step]]
 kind = "cli"

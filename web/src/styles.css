@@ -1,4 +1,4 @@
-/* RightPass web. Plain bundled CSS (no inline styles, so style-src 'self' holds). Tokens follow the desktop app's
+/* Ward web. Plain bundled CSS (no inline styles, so style-src 'self' holds). Tokens follow the desktop app's
    --rk-* names and brand colours; `pnpm run brand:sync` can generate src/brand.css from the brand file to replace the
    fallbacks below once it is imported ahead of this file. */
 :root {

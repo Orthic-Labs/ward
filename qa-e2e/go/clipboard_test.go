@@ -45,7 +45,7 @@ import (
 
 // clipboardProbe is a fixed text with no secret in it. The pasteboard holds it before the copy chord, so the read must
 // return it.
-const clipboardProbe = "rightpass-qa clipboard probe"
+const clipboardProbe = "ward-qa clipboard probe"
 
 // windowClean searches the window and says how many fields the read could not see.
 func windowClean(t testing.TB, s *rightctl.Session, what string, canaries []*canary.Canary) {
@@ -195,7 +195,7 @@ func TestAWritingJourneyRefusesTheInstalledAppAndAFolderTheTesterDoesNotServe(t 
 	must(t, "create the disposable folder", err)
 	// No program reads a folder from this key, so the engine reports its own.
 	proof := disposable.IdentityProof{
-		EnvKey:       "RIGHTPASS_QA_NOT_A_DATA_ROOT",
+		EnvKey:       "WARD_QA_NOT_A_DATA_ROOT",
 		Identity:     devIdentity,
 		DoctorArgs:   doctor,
 		RealDataRoot: realDataRoot(t),

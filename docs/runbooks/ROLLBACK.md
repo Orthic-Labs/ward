@@ -2,7 +2,7 @@
 
 Status: drafted from source on 2026-12-22. Sections 1 and 6 were run on the Mac on 2026-12-23 with synthetic data; the
 rest has not been run. Steps that need a person or a device are marked blocked until they are run.
-Use synthetic data until `rightpass-dev` is qualified and the owner approves otherwise. Citations were checked against
+Use synthetic data until `ward-dev` is qualified and the owner approves otherwise. Citations were checked against
 source in a second pass on 2026-12-22; `RK` is the RightKit tree (`crates/`, published from commit `707dee49b`), read with uncommitted changes.
 
 ## Principle

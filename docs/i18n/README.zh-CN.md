@@ -1,61 +1,59 @@
-[English](../../README.md) · 简体中文 · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
-
-> 本页是译文。如与[英文版 README](../../README.md) 不一致，以英文版为准。
+[English](../../README.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
 
 <img src="../../assets/brand/ward.svg" alt="Ward 标志" width="96">
 
 # Ward
 
-一款适用于桌面、手机和浏览器的密码管理器，还能让编程智能体在你批准后使用凭据。
+适用于桌面、手机与浏览器的密码管理器，并可在你批准后让编程代理安全地使用凭据。
 
-> **状态：未发布。** 目前还没有任何可下载的内容。针对密码学部分的独立评审仍未完成，因此只能配合虚构的测试数据使用 Ward，绝不要用于真实密码。
+> **状态：尚未发布。** 目前暂无可供下载的版本。独立的密码学审计仍在进行中，因此请仅使用虚构的测试数据，切勿存放真实密码。
 
 ## 功能
 
-- **密码库保存在你自己的设备上。** 创建、锁定和解锁密码库，在其中搜索，导入登录信息，创建备份并从备份恢复。
-- **在已配对的设备之间同步。** 可离线使用，能解决同步冲突，也可以移除设备。
-- **为编程智能体提供凭据。** 每个请求都由你在应用窗口中批准：
-  - `rp run` 把机密信息提供给一个程序。
-  - `rp read` 和 `rp totp` 输出一条机密信息，`rp inject` 填充模板。**运行这些命令的智能体能看到它们输出的内容。**
-  - MCP 服务器让智能体通过连接器使用凭据，但绝不会把机密信息交给它。
+- **保存在自己设备上的密码库。** 创建、锁定与解锁、搜索、导入登录项、制作备份并恢复。
+- **在已配对设备间同步。** 支持离线工作、解决冲突以及移除设备。
+- **面向编程代理的凭据访问（不暴露明文）。**
+  - MCP 服务器（`ward-mcp`）在你于 Ward 窗口批准后，允许编程代理通过白名单类型化连接器使用凭据，且绝不向代理返回明文密钥。
+  - 命令行工具（`ward-cli`）刻意设计为不泄露秘密：仅提供 `ward-cli status`、`ward-cli lock`、`ward-cli generate` 和 `ward-cli completions`。打印密码或列出条目的命令已按设计移除；查看或复制凭据请直接打开 Ward。
 
-## 各部分的状态
+## 各部分现状
 
 | 部分 | 状态 |
 |---|---|
-| Windows 和 macOS 应用 | 已签名的 0.1.1 构建版本在我们自己的电脑上用虚构数据测试过 |
-| 浏览器扩展（Chromium 和 Firefox） | 已编写；未在任何扩展商店上架 |
-| iPhone 和 Android 应用、Windows 通行密钥提供程序、网页版密码库、面向无人值守机器的代理服务（broker） | 已编写；从未在真实的设备、浏览器或机器上运行过 |
-| Linux | 尚不能运行（[还缺什么](../../docs/LINUX.md)） |
+| Windows 与 macOS 应用 | 已在自有电脑上使用虚构测试数据测试签名构建 |
+| 浏览器扩展（Chromium） | 仅手势触发的 MV3 扩展已完成构建并通过策略检查；尚未上架扩展商店 |
+| iPhone 与 Android 应用、Windows 通行密钥提供程序、网页密码库、无人值守机器代理 | 已编写；尚未在真实设备、浏览器或机器上运行 |
+| Linux | 已接入无头合成测试流程；休眠/锁屏自动锁定仍待实现（[缺失项](../../docs/LINUX.md)） |
 
-[docs/HANDOFF.md](../../docs/HANDOFF.md) 列出了每一项测试、在哪台电脑上通过，以及仍未完成的事项。
+[docs/HANDOFF.md](../../docs/HANDOFF.md) 列出了每项测试、通过该测试的电脑以及仍待完成的事项。
 
-Ward 在 2026 年 12 月 25 日之前名为 RightPass。应用自身的窗口、程序名和文件名，以及较早的文档仍在使用旧名。内部标识符（`rightpass`、`com.orthiclabs.rightpass`）保持不变，因为已保存的密码库和已存储的密钥依赖它们。
+Ward 在 2026 年 12 月 25 日前曾名为 RightPass。由于目前仅有合成测试密码库，所有应用名称、可执行程序（`ward`、`ward-engine`、`ward-cli`、`ward-mcp`、`ward-browser-host`）、包标识符（`com.orthiclabs.ward`）和原生消息宿主标识符（`com.orthiclabs.ward.vault`）均已永久更名为 Ward。
 
-## 安全
+## 安全性
 
-- [密码学评审资料](../../docs/security-review)
-- [智能体在浏览器中工作时，Ward 能保护什么、不能保护什么](../../docs/BROWSER_ISOLATION.md)
-- [架构](../../docs/pack-v2/02_Architecture.md)和[智能体访问](../../docs/pack-v2/04_Agent_Access.md)
-- [以非公开方式报告漏洞](../../SECURITY.md)
+- [最终发布形态与边界](../../docs/WARD-FINAL-SHAPE.md)
+- [密码学审计资料包](../../docs/security-review)
+- [代理使用浏览器时 Ward 保护什么、不保护什么](../../docs/BROWSER_ISOLATION.md)
+- [架构](../../docs/pack-v2/02_Architecture.md) 与 [代理访问](../../docs/pack-v2/04_Agent_Access.md)
+- [私密报告漏洞](../../SECURITY.md)
 
 ## 参与开发
 
-全新克隆的仓库目前还无法完整构建：它锁定的部分 [RightKit](https://github.com/bogusyogi/rightkit) 版本尚未发布。Rust 的构建和测试通过 `gate` 运行，这是来自 [RustRight](https://github.com/bogusyogi/rustright) 的构建工具；软件包命令通过 `pnpm exec` 运行。见 [CONTRIBUTING.md](../../CONTRIBUTING.md)。
+Rust 构建与测试统一通过 [RustRight](https://github.com/bogusyogi/rustright) 的 `gate` 运行；前端与包命令通过 `pnpm exec` 运行。详见 [CONTRIBUTING.md](../../CONTRIBUTING.md)。
 
-本仓库存放应用的名称、文案、界面、配置和测试。逻辑部分在 RightKit 中。
+本仓库包含应用的名称、文案、界面、配置与端到端测试；核心逻辑位于 [RightKit](https://github.com/bogusyogi/rightkit)。
 
-| 文件夹 | 内容 |
+| 目录 | 内容 |
 |---|---|
 | `src`、`src-tauri` | 桌面窗口及其宿主 |
-| `crates` | 引擎进程、`rp` 命令行工具、MCP 服务器、浏览器宿主程序、工作负载代理服务（broker）、Windows 通行密钥提供程序、手机桥接层和供测试人员使用的构建版本（`dev`） |
-| `extension`、`web` | 浏览器扩展和网页版密码库 |
-| `apple`、`android` | 手机和 Mac 上的提供程序及其宿主应用 |
-| `qa-e2e`、`journeys.toml`、`tests/scenarios` | 应用的用户旅程测试（驱动真实应用的端到端测试） |
-| `legal`、`packaging`、`assets` | 法律文本、安装程序组件和品牌文件 |
+| `crates` | 引擎进程、`ward-cli` 命令行、MCP 服务器、浏览器宿主、工作负载代理、Windows 通行密钥提供程序、移动端桥接与测试构建（`dev`） |
+| `extension`、`web` | 浏览器扩展与网页密码库 |
+| `apple`、`android` | 手机与 Mac 提供程序及其宿主应用 |
+| `qa-e2e`、`journeys.toml`、`tests/scenarios` | 应用的端到端测试旅程 |
+| `legal`、`packaging`、`assets` | 法律文本、安装包组件与品牌资源 |
 
 ## 许可证
 
-[Apache License 2.0](../../LICENSE)；见 [NOTICE](../../NOTICE)。第三方软件保留各自的许可证（[legal/THIRD_PARTY_NOTICES.md](../../legal/THIRD_PARTY_NOTICES.md)）。Ward 的名称和标志不在许可范围内：该许可证第 6 条不授予任何商标权。
+[Apache License 2.0](../../LICENSE)；详见 [NOTICE](../../NOTICE)。第三方软件保留其各自许可证（[legal/THIRD_PARTY_NOTICES.md](../../legal/THIRD_PARTY_NOTICES.md)）。Ward 名称与标志不在许可范围内：许可证第 6 条不授予商标权。
 
-由 [Orthic Labs](https://orthiclabs.com) 开发，该名称是 Rotten Hand LLC 对外经营使用的商号。
+由 Rotten Hand LLC 旗下品牌 [Orthic Labs](https://orthiclabs.com) 打造。

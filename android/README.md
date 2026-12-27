@@ -1,4 +1,4 @@
-# RightPass for Android: Credential Manager provider and Autofill service (W2-05)
+# Ward for Android: Credential Manager provider and Autofill service (W2-05)
 
 Status: **written without a toolchain.** Nothing here has been compiled, linted, packaged, installed or run: no `cargo`, no
 Gradle, no emulator, no device. Every Android API name below is from the author's knowledge of androidx and the framework,
@@ -14,9 +14,9 @@ physical-device and OEM tests."
  Chrome / Samsung Internet / any app
         |  Credential Manager (Android 14+)            |  Autofill framework (Android 8+)
         v                                              v
- RightPassCredentialProviderService               RightPassAutofillService
-   get    -> one "Unlock RightPass" action          fill -> one authenticated "RightPass" dataset
-   create -> one "Save to RightPass" entry         save -> confirm dialog (SaveLoginActivity)
+ WardCredentialProviderService               WardAutofillService
+   get    -> one "Unlock Ward" action          fill -> one authenticated "Ward" dataset
+   create -> one "Save to Ward" entry         save -> confirm dialog (SaveLoginActivity)
         |                                              |
         v                                              v
  UnlockActivity -> GetCredentialActivity           AutofillAuthActivity
@@ -35,7 +35,7 @@ physical-device and OEM tests."
 * **No resident state.** Each native call opens the vault file, unlocks it with the root key it was handed, works, persists
   what changed, and drops everything. There is no unlocked singleton, no key cache and no handle across the boundary.
 * **Auth per use.** The root key is wrapped by an AES-GCM key in the Android Keystore that needs a strong biometric for
-  every use (RightKit's `DeviceUnlockKey`, configured in `RightPassApplication.kt`). A get request therefore prompts twice (once to list, once to sign); see "Decisions".
+  every use (RightKit's `DeviceUnlockKey`, configured in `WardApplication.kt`). A get request therefore prompts twice (once to list, once to sign); see "Decisions".
 * **No accessibility service** is declared or used (gate A6). `verifyNoAccessibilityService` in `app/build.gradle.kts`
   fails the build if the manifest ever declares one.
 
@@ -49,16 +49,16 @@ physical-device and OEM tests."
 | `app/src/main/res/xml/provider.xml` | Provider capabilities: `androidx.credentials.TYPE_PUBLIC_KEY_CREDENTIAL`, `android.credentials.TYPE_PASSWORD_CREDENTIAL`. |
 | `app/src/main/res/xml/{backup_rules,data_extraction_rules}.xml` | Keeps everything of the app out of backup and device transfer. |
 | `app/src/main/assets/privileged_browsers.json` | **Placeholder** (`{"apps": []}`) for the privileged-browser allowlist. Fetch before a release (below). |
-| `app/src/main/kotlin/.../provider/` | `RightPassCredentialProviderService`, `UnlockActivity`, `GetCredentialActivity`, `CreateCredentialActivity`: this app's text and classes over RightKit's `credentials` base classes. |
-| `app/src/main/kotlin/.../autofill/` | `RightPassAutofillService`, `AutofillAuthActivity`, `SaveLoginActivity`. |
-| `app/src/main/kotlin/.../` | `RightPassApplication` (library name; key alias, blob location, associated data, allowlist asset and shared resources as RightKit's `VaultBinding`), `MainActivity` (the launcher screen: views and strings over RightKit's `VaultLauncherActivity`). |
-| `../crates/android-ffi` | The Rust half. Library `rightpass_android_ffi`, a `cdylib` plus `rlib`. |
+| `app/src/main/kotlin/.../provider/` | `WardCredentialProviderService`, `UnlockActivity`, `GetCredentialActivity`, `CreateCredentialActivity`: this app's text and classes over RightKit's `credentials` base classes. |
+| `app/src/main/kotlin/.../autofill/` | `WardAutofillService`, `AutofillAuthActivity`, `SaveLoginActivity`. |
+| `app/src/main/kotlin/.../` | `WardApplication` (library name; key alias, blob location, associated data, allowlist asset and shared resources as RightKit's `VaultBinding`), `MainActivity` (the launcher screen: views and strings over RightKit's `VaultLauncherActivity`). |
+| `../crates/android-ffi` | The Rust half. Library `ward_android_ffi`, a `cdylib` plus `rlib`. |
 
 ## Reuse of rightkit-android
 
 The JNI context capture, the app-private paths and the Keystore bridge for `rightkit-credentials` come from `rightkit-android`
-(capability `android-bridge`); this work order writes none of that. `RightPassApplication` calls
-`RightKit.init(this, libraryName = "rightpass_android_ffi")`; `crates/android-ffi` re-exports the bridge's
+(capability `android-bridge`); this work order writes none of that. `WardApplication` calls
+`RightKit.init(this, libraryName = "ward_android_ffi")`; `crates/android-ffi` re-exports the bridge's
 `Java_com_orthiclabs_rightkit_android_RightKitNative_nativeInit` so the one `.so` carries both (`export_vault_jni!` does it);
 the exports read the files directory from `rightkit_android::handle()`. The credentials Keystore key needs no user authentication (background callers never
 prompt), so the auth-per-use key is a separate class in the module's `unlock` package.
@@ -147,10 +147,10 @@ the `rightkit-android` crate list the pins; they are the same pins used in `app/
    build output: the root `[profile.release]`.
 
    ```sh
-   cargo ndk -t arm64-v8a -t x86_64 --platform 28 -o android/app/src/main/jniLibs build --release -p rightpass-android-ffi
+   cargo ndk -t arm64-v8a -t x86_64 --platform 28 -o android/app/src/main/jniLibs build --release -p ward-android-ffi
    ```
 
-   This writes `android/app/src/main/jniLibs/<abi>/librightpass_android_ffi.so` (git-ignored). Add `Cargo.lock` entries first:
+   This writes `android/app/src/main/jniLibs/<abi>/libward_android_ffi.so` (git-ignored). Add `Cargo.lock` entries first:
    the new crate and `rightkit-android` are not in the lockfile yet (integration owner).
 2. **The rightkit-android Gradle module.** Settings need the crate's `android/` directory. From the pinned source:
 
@@ -177,7 +177,7 @@ bump it and re-read each `API NAME TO CONFIRM`. minSdk 28 is the floor of the ri
 ## Signing
 
 * **Debug**: the default debug keystore. The debug certificate's SHA-256 is what a test relying party's assetlinks must list
-  for a debug build of a test app (`apksigner verify --print-certs app-debug.apk`). RightPass's own debug build is not a
+  for a debug build of a test app (`apksigner verify --print-certs app-debug.apk`). Ward's own debug build is not a
   caller of itself.
 * **Release**: signed by the release pipeline (W5-02), never in this repository (`*.jks`, `*.keystore` and
   `keystore.properties` are git-ignored). Use Play App Signing with an upload key, or the pipeline's own key; either way the
@@ -196,8 +196,8 @@ bump it and re-read each `API NAME TO CONFIRM`. minSdk 28 is the floor of the ri
   "cert_fingerprint_sha256":"AA:BB:..."}]}}]}` for Autofill and only believes `build = "release"` signatures. The same text is
   passed unchanged to `CallingAppInfo.getOrigin`. The format is from memory; if the published file differs, `assetlinks.rs`
   (`privileged_browsers`) is the one place to change, with a test.
-* **Digital Asset Links for RightPass's own relying parties** are a server matter (the Worker origin and the web vault), not
-  an app one: no RightPass site needs to list this app unless the web vault ever hands credentials to it by origin.
+* **Digital Asset Links for Ward's own relying parties** are a server matter (the Worker origin and the web vault), not
+  an app one: no Ward site needs to list this app unless the web vault ever hands credentials to it by origin.
 
 ## Decisions and seams this order leaves open
 
@@ -212,8 +212,8 @@ bump it and re-read each `API NAME TO CONFIRM`. minSdk 28 is the floor of the ri
   proves nothing about the choice made afterwards and UV must be per use. Accepting the first prompt as the proof for a
   signature within a short window would remove one prompt; that is a product tradeoff (D.7: "sensitive operations need fresh
   verification per use") left to the owner.
-* **Locked listing.** The service lists nothing without a prompt, so the chooser always shows "Unlock RightPass" first, even
-  for a site RightPass has nothing for. A non-secret identity index readable while locked (as iOS's identity store is) would
+* **Locked listing.** The service lists nothing without a prompt, so the chooser always shows "Unlock Ward" first, even
+  for a site Ward has nothing for. A non-secret identity index readable while locked (as iOS's identity store is) would
   remove that; it keeps site and user names in a file readable without a prompt. Not decided here.
 * **`app_bindings` item field** (`android:<package>:<64 hex>` per line, other platforms' lines ignored) is the convention this
   code invented for "which apps may an item fill into". The item model (`docs/pack-v2/02_Architecture.md` section E) has no format for it. The desktop and Apple clients must read the same one.
@@ -249,7 +249,7 @@ Needs a build: all of it. Specific risks, most likely first:
 ## Test matrix
 
 Run on **physical devices**. The three OEM rows are the minimum; add more as they are found to differ. Record device, OS build,
-RightPass build and result for each cell; a pass on an emulator counts for nothing here.
+Ward build and result for each cell; a pass on an emulator counts for nothing here.
 
 | Row | Device and OS | Why it is in the matrix |
 | --- | --- | --- |
@@ -289,7 +289,7 @@ relying party that serves an assetlinks file listing that app's certificate.
 
 ### App-binding negative tests (from the phishing corpus)
 
-Each must end with **no RightPass entry for the caller, or a refusal, and no biometric prompt that ends in a signature**. The
+Each must end with **no Ward entry for the caller, or a refusal, and no biometric prompt that ends in a signature**. The
 Rust unit tests prove the logic; these prove the OS facts are the ones Rust was given. The "corpus case" is the name in
 `rightkit_password_vault::APP_CORPUS` and `RP_CORPUS` (`corpus_check()` runs them on every Rust test run).
 
@@ -317,5 +317,5 @@ Rust unit tests prove the logic; these prove the OS facts are the ones Rust was 
 ### Reporting
 
 For each device row: the OS build, whether Credential Manager showed the provider, which browser, which cell failed, the
-`adb logcat` lines under tag `RightPass` (they carry codes and fixed details, never a value) and the screenshot of the account
+`adb logcat` lines under tag `Ward` (they carry codes and fixed details, never a value) and the screenshot of the account
 selector. Anything that differs between OEMs goes into a "known OEM differences" table here, with the workaround.

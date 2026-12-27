@@ -1,0 +1,12 @@
+{
+  "commit": "3b7add172cffc384543c4cdc8fdf5b49554ff683",
+  "tree": "db0b827ce9db9cdd5bce31261e14aade595fe87c",
+  "build_status": "pass",
+  "tests_status": "pass",
+  "preflight_digest": "bf68c4eedc11c0631ceda8ff099fb8a275e6ddc2479a04e20bef21f1adfde425",
+  "build_digest": "8401807e25cee91d5a5fbd403f1bf229705a51f791827071e23dc906de96da34",
+  "test_digest": "51ac53e46094f5267a4913d5f43a2c763569053daef06e051a07340f60748376",
+  "workspaces": [
+    "rightkit-vault-sync"
+  ]
+}

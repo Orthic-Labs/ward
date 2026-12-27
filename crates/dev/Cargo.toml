@@ -1,27 +1,27 @@
 [package]
-name = "rightpass-dev"
+name = "ward-dev"
 version = "0.0.0"
 license = "Apache-2.0"
-description = "RightPass's private tester entry points. Never signed for release, notarized, packaged or published."
+description = "Ward's private tester entry points. Never signed for release, notarized, packaged or published."
 edition = "2021"
 rust-version = "1.98.0"
 publish = false
 autobins = false
 
 [[bin]]
-name = "rightpass-dev"
+name = "ward-dev"
 path = "src/main.rs"
 
 [lib]
-name = "rightpass_dev"
+name = "ward_dev"
 path = "src/lib.rs"
 
 [dependencies]
 # With the pages packed in, as `tauri build` does for the shipped app; without it the window asks a dev server.
-rightpass = { path = "../../src-tauri", features = ["custom-protocol"] }
-rightpass-engine = { path = "../engine" }
-rightpass-env = { path = "../env" }
-rightpass-protocol = { path = "../protocol" }
+ward = { path = "../../src-tauri", features = ["custom-protocol"] }
+ward-engine = { path = "../engine" }
+ward-env = { path = "../env" }
+ward-protocol = { path = "../protocol" }
 rightkit-control = "=0.6.13"
 rightkit-qa-host = "=0.1.2"
 rightkit-roots = "=0.3.6"

@@ -4,9 +4,7 @@
 #[path = "../../../../crates/dev/src/lib.rs"]
 mod tester;
 
-use rightpass_protocol::{
-    app_data_root, credential_namespace_of, identity, vault_service, INSTALLED,
-};
+use ward_protocol::{app_data_root, credential_namespace_of, identity, vault_service, INSTALLED};
 
 #[test]
 fn the_tester_copy_shares_no_name_with_the_installed_app() {
@@ -14,13 +12,13 @@ fn the_tester_copy_shares_no_name_with_the_installed_app() {
     assert_ne!(identity().app.dir_name(), INSTALLED.app.dir_name());
     // The window's single-instance lock: sharing it would make the installed app hand over to an open tester and quit.
     assert_ne!(identity().name, INSTALLED.name);
-    assert_eq!(vault_service(), "rightpass-dev-vault");
+    assert_eq!(vault_service(), "ward-dev-vault");
     assert_eq!(
         credential_namespace_of("vault"),
-        "com.orthiclabs.rightpass-dev.vault"
+        "com.orthiclabs.ward-dev.vault"
     );
     let root = app_data_root().map(|dir| dir.display().to_string());
-    assert!(root.is_ok_and(|dir| dir.contains("rightpass-dev")));
+    assert!(root.is_ok_and(|dir| dir.contains("ward-dev")));
 }
 
 #[test]

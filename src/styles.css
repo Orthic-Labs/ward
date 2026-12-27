@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "./brand.css";
 
-/* RightPass brand on the RightKit shell: celadon actions, ink text. Unlayered so it wins over the shell defaults. */
+/* Ward brand on the RightKit shell: celadon actions, ink text. Unlayered so it wins over the shell defaults. */
 :root {
   color-scheme: light dark;
   scrollbar-color: var(--rk-scrollbar-thumb) transparent;

@@ -1,0 +1,19 @@
+{
+  "build_digest": "53f4b512cbc0866328dc9f814fee5761e9876aa8890d602a61698309370a83ef",
+  "build_status": "pass",
+  "class_a": "pass",
+  "commit": "2ec34829c7a12392e763aedbb5b2a944b313b35e",
+  "preflight_digest": "9be4698b3b55609928022b26ac9d79966b11ce8d9a909ac0ab1725fb00d5284f",
+  "status": "pass",
+  "test_digest": "6b5fc97883d57c6ef8e5602b7ffd34e360fcc75e65d8b70ff4814aa677b0be0b",
+  "tests_status": "pass",
+  "to": "build",
+  "tree": "9b2aa3eca3f5a1535dfb775d9524f9c5663dbc18",
+  "workspaces": {
+    "rightkit-password-vault": {
+      "build_status": "pass",
+      "not_stored": [],
+      "stored": []
+    }
+  }
+}

@@ -1,4 +1,4 @@
-// RightPass Android app (W2-05): the Credential Manager provider and the Autofill service.
+// Ward Android app (W2-05): the Credential Manager provider and the Autofill service.
 //
 // The Rust bridge comes from rightkit-android, which ships its Gradle library module inside the crate. Point
 // `rightkit.android.dir` at that module's `android/` directory, from the pinned crate's source:
@@ -29,7 +29,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "rightpass-android"
+rootProject.name = "ward-android"
 include(":app")
 
 val rightkitAndroidDir = providers.gradleProperty("rightkit.android.dir").orNull

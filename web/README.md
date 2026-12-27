@@ -1,6 +1,6 @@
 # Ward web vault (W3-06, W3-08)
 
-Standalone browser client for the RightPass vault. It has never run in a browser; build and
+Standalone browser client for the Ward vault. It has never run in a browser; build and
 test status is in `docs/HANDOFF.md`. Design basis: `docs/pack-v2/03_Web_Vault.md`.
 
 ## Architecture
@@ -152,7 +152,7 @@ authentication), answer CORS with an explicit allow-list of this one origin, and
 
 ## W3-07 enrollment and unlock (`src/enroll/`, source only, unrun)
 
-A second worker (`enroll/worker.ts`, `rightpass-enroll`) holds pairing and recovery sessions, the roster check and the
+A second worker (`enroll/worker.ts`, `ward-enroll`) holds pairing and recovery sessions, the roster check and the
 passkey record. It is terminated on lock, page hide and leaving a flow. The vault worker is untouched except the one
 `unlock_prf` command below. The UI thread never loads wasm (`messages.ts` is wasm-free).
 

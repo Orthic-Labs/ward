@@ -2,14 +2,14 @@
 
 An unattended machine that runs agents (a build server, a scheduled job host, a bot) cannot ask the owner to approve every
 call, and must not hold the owner's vault. The workload broker is the lane 3 of `docs/pack-v2/04_Agent_Access.md`: a small
-program, `rp-broker`, that runs on that machine under a dedicated unprivileged operating system user, holds only a key
+program, `ward-broker`, that runs on that machine under a dedicated unprivileged operating system user, holds only a key
 generated on that machine and the credentials the owner chose to share with it, and serves the same agent methods as the
 desktop's local broker. An agent there can use a credential through a typed action and can never read it: `vault.agent.call`
 runs the connector inside the broker, so the secret never leaves the process.
 
 It has never run on a real machine; `HANDOFF.md` has the build and test status. The broker and the shared library are in the RightKit crate
 `rightkit-vault-workload` (`broker/`, `credential.rs`, `revocation.rs`, `seal.rs`, `signed.rs`, `package.rs`, `oidc.rs`, and
-`owner.rs` for the owner's side). The app's `crates/workload-broker` is only the `rp-broker` command line over that crate
+`owner.rs` for the owner's side). The app's `crates/workload-broker` is only the `ward-broker` command line over that crate
 (`crates/workload-broker/src/main.rs`). The app's engine mounts the owner side as `rightkit_vault_workload::owner::WorkloadHost`
 (`crates/engine/src/lib.rs:222`). The interface is in `src/views/WorkloadsPanel.tsx`. A review of this document against source,
 made on 2026-12-22 without building anything, is in `docs/security-review/`; it is not an independent review.
@@ -19,11 +19,11 @@ made on 2026-12-22 without building anything, is in `docs/security-review/`; it 
 | Question | Decision | Why |
 | --- | --- | --- |
 | Is the machine a roster device? | No. A workload is a separate identity with its own credential. | Every roster device receives the account root key and the collection keys (`rightkit-vault-sync` key wraps, and the enrollment bundle seals the root key). `04_Agent_Access.md` section 11: "no personal key leaves the owner's devices". A workload that is revoked cannot give a key back, and a roster entry is permanent and visible to every device. The credential here is signed, expiring and revocable on its own terms. |
-| What is reused from device pairing? | The `rk-pair/1` short-code ceremony (`ApproverSession`, `NewDeviceSession`) and the Ed25519 plus X25519 key pair type (`DeviceKeys`). | The ceremony authenticates keys and nothing else: it adds no roster entry and shares no key. The pairing account name is `rightpass-workload` (`RK/rightkit-vault-workload/src/lib.rs:38`), which no roster account can have, so a request made for one purpose is refused by the other. |
-| Where does the workload's key come from? | `rp-broker enroll` generates it on the machine (two random 32-byte seeds). | It is never derived from the owner's vault, Secret Key or any roster key (`02_Architecture.md`: an agent vault's key never derives from the personal root). |
+| What is reused from device pairing? | The `rk-pair/1` short-code ceremony (`ApproverSession`, `NewDeviceSession`) and the Ed25519 plus X25519 key pair type (`DeviceKeys`). | The ceremony authenticates keys and nothing else: it adds no roster entry and shares no key. The pairing account name is `ward-workload` (`RK/rightkit-vault-workload/src/lib.rs:38`), which no roster account can have, so a request made for one purpose is refused by the other. |
+| Where does the workload's key come from? | `ward-broker enroll` generates it on the machine (two random 32-byte seeds). | It is never derived from the owner's vault, Secret Key or any roster key (`02_Architecture.md`: an agent vault's key never derives from the personal root). |
 | What does the machine receive? | A signed credential and individual shares: single secrets the owner named, each sealed to the machine's own X25519 key. | The least that makes an agent useful. No vault key, no item key, no collection key. |
 | How do the shares reach the machine? | In the enrollment package, carried by the owner, as the last of four pasted messages. Not through the sync worker and not as a new record type. | It adds no server surface, no network client, and no account token on the workload. Giving the machine the sync bearer token would let a compromised workload delete or roll back the owner's ciphertext. The worker's record store is not visible from this repository, so a client for it would be written blind. A later release can add a worker route; the package format does not change. |
-| How are revocations delivered? | A signed list with a rising sequence number. The owner's desktop returns it; the broker reads it from a file (`rp-broker apply-revocations`) or from one HTTPS address the operator names (`--revocation-url`). | Same reasons. The list is signed, so the host that serves it is not trusted: it can withhold a newer list but cannot forge or roll one back. |
+| How are revocations delivered? | A signed list with a rising sequence number. The owner's desktop returns it; the broker reads it from a file (`ward-broker apply-revocations`) or from one HTTPS address the operator names (`--revocation-url`). | Same reasons. The list is signed, so the host that serves it is not trusted: it can withhold a newer list but cannot forge or roll one back. |
 | What is the transport on the machine? | The `rightkit-daemon` local service: an owner-only socket or pipe, the peer's user checked on every accept, the peer's executable checked on every call. | It is the transport the desktop broker uses. See "The agent and the broker share a user" below for the consequence. |
 
 ### The agent and the broker share a user
@@ -60,11 +60,11 @@ change to a published crate and is not made here.
 
 ## The credential
 
-`rp-broker enroll` and the Workloads view exchange four messages (JSON, one line each) and the machine ends up with these
+`ward-broker enroll` and the Workloads view exchange four messages (JSON, one line each) and the machine ends up with these
 files under its state directory:
 
 ```text
-<state>/workload.key        rightpass-workload-key/1 \n <sign seed hex> \n <enc seed hex>      owner-only (or --key-file)
+<state>/workload.key        ward-workload-key/1 \n <sign seed hex> \n <enc seed hex>      owner-only (or --key-file)
 <state>/issuer.json         the owner issuer's public keys, pinned by the short code
 <state>/package.json        the enrollment package (its presence means enrolled)
 <state>/revocations.json    {"verified_at", "document"}: the last revocation list that verified
@@ -73,11 +73,11 @@ files under its state directory:
 ```
 
 **Signed envelope** (`signed.rs`): `{"format", "body", "issuer_sign_key", "signature"}`. `body` is the JSON text of the
-document, signed as written. The message is `Enc("rightpass-workload/signed/1", format, body)`, where `Enc` is 8-byte
+document, signed as written. The message is `Enc("ward-workload/signed/1", format, body)`, where `Enc` is 8-byte
 big-endian length prefixes, and the signature is Ed25519 verified strictly. The signer key in the envelope is a claim: the
 verifier compares it with the key it pinned.
 
-**Credential body** (`rightpass-workload-credential/1`, `credential.rs`):
+**Credential body** (`ward-workload-credential/1`, `credential.rs`):
 
 ```text
 id                    wl_ + 32 hex: the revocation id
@@ -94,23 +94,23 @@ principals[]          { name, harness, executable (absolute), user?,
 shares[]              { id, sealed_sha256 }                           at most 32
 ```
 
-**Package** (`rightpass-workload-package/1`): `{format, credential, issuer_sign_key, issuer_enc_key, shares: [{id,
+**Package** (`ward-workload-package/1`): `{format, credential, issuer_sign_key, issuer_enc_key, shares: [{id,
 sealed}]}`. Each share is `ephemeral X25519 public key (32) | nonce (24) | XChaCha20-Poly1305 ciphertext`, with the key
-`HKDF-SHA256(salt = SHA-256(aad), ikm = X25519(ephemeral, workload key))` and `aad = Enc("rightpass-workload/share/1",
+`HKDF-SHA256(salt = SHA-256(aad), ikm = X25519(ephemeral, workload key))` and `aad = Enc("ward-workload/share/1",
 credential id, share id, workload device id)`. The plaintext is `{"field", "value"}`.
 
-**Revocation list** (`rightpass-workload-revocations/1`): `{issuer, seq, issued_at, revoked: [{id, at, until}]}`, signed.
+**Revocation list** (`ward-workload-revocations/1`): `{issuer, seq, issued_at, revoked: [{id, at, until}]}`, signed.
 `seq` only rises; a broker refuses a list below the one it holds.
 
 **The owner's issuer key** is a random Ed25519 and X25519 pair in the operating system credential store of the desktop
-(`com.orthiclabs.rightpass.workload`, account `issuer-keys`; the namespace is `credential_namespace()` plus `.workload`,
+(`com.orthiclabs.ward.workload`, account `issuer-keys`; the namespace is `credential_namespace()` plus `.workload`,
 `crates/protocol/src/lib.rs:58-65`, and the account is `ISSUER_ACCOUNT` at `RK/rightkit-vault-workload/src/owner.rs:73`). It signs credentials and revocation lists and nothing else. If
 it is lost, existing credentials still verify on the machines that pinned it and run until they expire, and no further
 revocation can be signed for them.
 
 ## Enrolling a machine
 
-1. On the machine, as the broker user: `rp-broker enroll --state-dir /var/lib/rp-workload --label "Build machine 01"`. It
+1. On the machine, as the broker user: `ward-broker enroll --state-dir /var/lib/rp-workload --label "Build machine 01"`. It
    prints a request.
 2. On the desktop: Agents, Workloads, Enroll a machine. Paste the request. Copy the reply into the machine.
 3. The machine prints a reveal and six digits. Paste the reveal into the desktop. The desktop shows six digits. They must be
@@ -123,8 +123,8 @@ revocation can be signed for them.
    share's hash and every share's decryption, then written. The package last, so a half-finished enrollment leaves a machine
    that is not enrolled.
 6. If the broker will use `--revocation-url`, publish the owner's current revocation list there (Workloads, Show the list).
-   `rp-broker run --state-dir /var/lib/rp-workload` (the unit files below). It prints the principal id of each agent. Start the
-   agent's MCP server with it: `rp-mcp --principal <id> --broker /var/lib/rp-workload`.
+   `ward-broker run --state-dir /var/lib/rp-workload` (the unit files below). It prints the principal id of each agent. Start the
+   agent's MCP server with it: `ward-mcp --principal <id> --broker /var/lib/rp-workload`.
 
 Enrolling an enrolled machine again means removing its state directory first. That makes new keys, so a new credential: this is
 also how a credential is renewed.
@@ -173,7 +173,7 @@ grace runs out, put the owner's current list at the address (Workloads, Show the
 one hour by default, a day at most). Past that the broker fails closed. A broker started with no list uses the time the owner
 signed its credential as the time it last knew the list to be current.
 
-**No online source.** With no `--revocation-url` there is no staleness rule: the operator applies lists with `rp-broker
+**No online source.** With no `--revocation-url` there is no staleness rule: the operator applies lists with `ward-broker
 apply-revocations` and the credential's expiry is the only bound. This is a choice the operator makes, and it is why credentials are short.
 
 **The owner being offline** is not a state the broker has. It never talks to the owner's desktop:
@@ -195,7 +195,7 @@ either a standing grant or a refusal.
 
 The state directory must be owned by the broker user, mode 0700 (the broker creates it that way). Run `enroll` as that user so
 the key file belongs to it. A first-time operator can check what a machine is enrolled for, without reading any secret, with
-`rp-broker status --state-dir <dir>`.
+`ward-broker status --state-dir <dir>`.
 
 The unit files below are starting points. None has been run.
 
@@ -205,16 +205,16 @@ Create a system user with a home directory and no login (`systemd-sysusers`):
 
 ```text
 # /usr/lib/sysusers.d/rp-workload.conf
-u rp-workload - "RightPass workload broker" /var/lib/rp-workload /usr/sbin/nologin
+u rp-workload - "Ward workload broker" /var/lib/rp-workload /usr/sbin/nologin
 ```
 
 `DynamicUser=yes` is not used. It would give the broker a user no other unit can have, and agents must run as the broker's
 user to reach its socket (see "The agent and the broker share a user"). Use a static user and let the units share it.
 
 ```ini
-# /etc/systemd/system/rp-broker.service
+# /etc/systemd/system/ward-broker.service
 [Unit]
-Description=RightPass workload broker
+Description=Ward workload broker
 After=network-online.target
 Wants=network-online.target
 
@@ -228,7 +228,7 @@ UMask=0077
 #   systemd-creds encrypt --with-key=host+tpm2 /var/lib/rp-workload/workload.key /etc/rp-workload/workload.key.cred
 #   then shred the plaintext key file.
 # LoadCredentialEncrypted=workload.key:/etc/rp-workload/workload.key.cred
-ExecStart=/usr/local/bin/rp-broker run --state-dir /var/lib/rp-workload --revocation-url https://revocations.example.com/rp/build-01.json
+ExecStart=/usr/local/bin/ward-broker run --state-dir /var/lib/rp-workload --revocation-url https://revocations.example.com/rp/build-01.json
 # add: --key-file %d/workload.key   when LoadCredentialEncrypted is used
 Restart=on-failure
 RestartSec=5
@@ -274,7 +274,7 @@ An agent unit runs as the same user and is kept out of the broker's files:
 [Service]
 User=rp-workload
 Group=rp-workload
-ExecStart=/usr/local/bin/rp-mcp --principal ag_0123456789abcdef01234567 --broker /var/lib/rp-workload
+ExecStart=/usr/local/bin/ward-mcp --principal ag_0123456789abcdef01234567 --broker /var/lib/rp-workload
 InaccessiblePaths=/var/lib/rp-workload/workload.key /var/lib/rp-workload/package.json /var/lib/rp-workload/vault /var/lib/rp-workload/issuer.json /var/lib/rp-workload/revocations.json /run/credentials
 ProtectProc=invisible
 ProcSubset=pid
@@ -283,32 +283,32 @@ PrivateTmp=yes
 ```
 
 Check `sysctl kernel.yama.ptrace_scope` is 1 or higher. The program in the credential's `executable` is what the broker
-expects on the connection (`/usr/local/bin/rp-mcp` here).
+expects on the connection (`/usr/local/bin/ward-mcp` here).
 
 ### macOS (launchd)
 
 Create a standard, non-admin user for the broker (a role account with no password login, hidden from the login window), and a
-state directory it owns, mode 0700. Run `rp-broker enroll` as that user (`sudo -u rpworkload ...`). Then a daemon:
+state directory it owns, mode 0700. Run `ward-broker enroll` as that user (`sudo -u rpworkload ...`). Then a daemon:
 
 ```xml
-<!-- /Library/LaunchDaemons/com.example.rp-broker.plist -->
+<!-- /Library/LaunchDaemons/com.example.ward-broker.plist -->
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>com.example.rp-broker</string>
+  <key>Label</key><string>com.example.ward-broker</string>
   <key>UserName</key><string>rpworkload</string>
   <key>GroupName</key><string>rpworkload</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/usr/local/bin/rp-broker</string>
+    <string>/usr/local/bin/ward-broker</string>
     <string>run</string>
     <string>--state-dir</string><string>/var/lib/rp-workload</string>
   </array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>Umask</key><integer>63</integer>
-  <key>StandardErrorPath</key><string>/var/log/rp-broker.log</string>
+  <key>StandardErrorPath</key><string>/var/log/ward-broker.log</string>
 </dict>
 </plist>
 ```
@@ -321,15 +321,15 @@ a Keychain-held key is not built.
 
 Create a local account for the broker (`rp-workload`, not an administrator, no password expiry), deny it interactive and Remote
 Desktop logon and grant it "Log on as a service" in local security policy. Give it a state directory only it and SYSTEM can
-open. Run `rp-broker enroll` as that account (for example `runas /user:rp-workload`). `rp-broker` does not speak the service
+open. Run `ward-broker enroll` as that account (for example `runas /user:rp-workload`). `ward-broker` does not speak the service
 control protocol, so run it through a service wrapper (WinSW or NSSM) configured to start it as that account:
 
 ```xml
-<!-- rp-broker.xml for WinSW -->
+<!-- ward-broker.xml for WinSW -->
 <service>
-  <id>rp-broker</id>
-  <name>RightPass workload broker</name>
-  <executable>C:\Program Files\RightPass\rp-broker.exe</executable>
+  <id>ward-broker</id>
+  <name>Ward workload broker</name>
+  <executable>C:\Program Files\Ward\ward-broker.exe</executable>
   <arguments>run --state-dir C:\ProgramData\rp-workload</arguments>
   <serviceaccount><username>.\rp-workload</username><allowservicelogon>true</allowservicelogon></serviceaccount>
   <onfailure action="restart" delay="5 sec"/>

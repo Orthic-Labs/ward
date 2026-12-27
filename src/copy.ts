@@ -1,8 +1,8 @@
-// RightPass wording. Components take their text from here; nothing in a view hard-codes a product string.
+// Ward wording. Components take their text from here; nothing in a view hard-codes a product string.
 export const COPY = {
-  app: "RightPass",
+  app: "Ward",
   loading: "Loading…",
-  startFailed: "RightPass could not start. Quit it and open it again.",
+  startFailed: "Ward could not start. Quit it and open it again.",
   nav: {
     vaults: "Vaults", all: "All items", personal: "Personal", work: "Work", agentVault: "Agent vault", newVault: "New vault",
     types: "Types", login: "Logins", passkey: "Passkeys", api_credential: "API credentials", ssh_key: "SSH keys", card: "Cards", note: "Secure notes", identity: "Identities", password: "Passwords", record: "Records",
@@ -18,7 +18,7 @@ export const COPY = {
   },
   unlock: {
     createTitle: "Create your vault", createBody: "Choose a master password. It never leaves this device and cannot be recovered, so pick one you will remember.",
-    unlockTitle: "Unlock RightPass", unlockBody: "Enter your master password.",
+    unlockTitle: "Unlock Ward", unlockBody: "Enter your master password.",
     password: "Master password", confirm: "Repeat master password", secretKey: "Secret Key",
     secretKeyNote: "This device has no Secret Key yet. Enter the one from your Emergency Kit.",
     create: "Create vault", unlock: "Unlock", mismatch: "The two passwords do not match.",
@@ -170,12 +170,12 @@ export const COPY = {
     revokeBody: "Its broker stops answering agents as soon as it sees the new revocation list, and deletes the shared credentials it holds. A credential it already used was exposed to that machine: rotate it at the service.",
     cancel: "Cancel", failed: "That did not go through. Try again.",
     listTitle: "Enrolled machines", listNote: "Revoking is final for a credential. Enroll the machine again to give it a new one.",
-    revocationTitle: "Revocation list", revocationNote: "Signed by this device. Put it where the machine can fetch it (the revocation address the broker was started with), or run rp-broker apply-revocations on the machine. Until the machine sees it, a revoked credential keeps working until it expires.",
+    revocationTitle: "Revocation list", revocationNote: "Signed by this device. Put it where the machine can fetch it (the revocation address the broker was started with), or run ward-broker apply-revocations on the machine. Until the machine sees it, a revoked credential keeps working until it expires.",
     revocationSeq: "Sequence", revocationShow: "Show the list", revocationHide: "Hide the list", revocationDoc: "Signed revocation list",
     copy: "Copy", copied: "Copied.",
     enrollTitle: "Enroll a machine",
-    enrollIntro: "On the machine, as the dedicated broker user, run rp-broker enroll. You will carry four short messages between it and this window and compare a six-digit code.",
-    step1: "1. Paste the request that rp-broker enroll printed.", request: "Request from the machine", begin: "Continue",
+    enrollIntro: "On the machine, as the dedicated broker user, run ward-broker enroll. You will carry four short messages between it and this window and compare a six-digit code.",
+    step1: "1. Paste the request that ward-broker enroll printed.", request: "Request from the machine", begin: "Continue",
     step2: "2. Copy this reply into the machine.", offer: "Reply for the machine", next: "Next",
     step3: "3. Paste the reveal the machine printed.", reveal: "Reveal from the machine", showCode: "Show the code",
     step4: "4. Compare the codes, then choose what the machine may do.",
@@ -194,7 +194,7 @@ export const COPY = {
     issue: "Issue the credential",
     promise: "The machine gets the credentials you chose, sealed so only it can open them, and the right to run the actions you ticked. Anything else needs an approval, and no approval can be given on the machine.",
     step5: "5. Copy this package into the machine. It holds sealed credentials and the signed credential.", package: "Package for the machine",
-    done: "Done", doneNote: "The machine is enrolled once rp-broker enroll accepts the package.",
+    done: "Done", doneNote: "The machine is enrolled once ward-broker enroll accepts the package.",
     burned: "Too many wrong codes. Start again.", unknown: "That enrollment is no longer open. Start again.", expired: "The enrollment took too long. Start again.",
     notJson: "That is not a message from the machine. Paste it exactly as shown.",
   },

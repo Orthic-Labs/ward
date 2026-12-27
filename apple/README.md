@@ -1,23 +1,25 @@
-# RightPass for Apple: AutoFill credential provider (W2-04)
+# Ward for Apple: AutoFill credential provider (W2-04)
 
-macOS 14+ and iOS 17+. A cold app extension fills passwords and passkeys with native verification, and the host app keeps the
-system identity store in step with the vault.
+macOS 14+ and iOS 17+ are the intended provider targets. This source is not proof of a working installed provider.
 
-**Nothing here has been built or run.** It was written without Xcode, a Swift toolchain or a device. The Swift is in an
-Xcode-free SwiftPM package (`Package.swift`); the app and extension themselves are Xcode targets you create from the templates.
-Every Apple API name below is listed with how sure I am of it; where I was not sure, there is a marked seam instead of a guess.
+The native iOS host is an AutoFill status shell, not the vault UI. It reports the OS switch and does not create, unlock,
+enrol or replicate a vault. On macOS there is one product: the Tauri `Ward.app` (`com.orthiclabs.ward`).
+The Xcode project can build a macOS provider extension but no standalone macOS application. The current Tauri
+artifact does not contain that extension and must not advertise native macOS AutoFill. Xcode linking, signing and
+device behaviour remain unqualified.
 
 ## Layout
 
 | Path | What |
 | --- | --- |
-| `../crates/apple-ffi` | Rust static library the iOS path links (workspace member `rightpass-apple-ffi`): this app's vault layout over RightKit's `rightkit-vault-provider-ffi` |
-| `Sources/RightPassProviderCore` | This app's configuration values. The provider logic, status table and item models are in `RightKitVaultProvider` (RightKitSwift) |
-| `Sources/RightPassAppleGlue` | The app's vault-copy backend and SwiftUI views on the shared `VaultProviderController` (`RightPassProviderController`) |
+| `../crates/apple-ffi` | Rust static library the iOS path links (workspace member `ward-apple-ffi`): this app's vault layout over RightKit's `rightkit-vault-provider-ffi` |
+| `Sources/WardProviderCore` | This app's configuration values. The provider logic, status table and item models are in `RightKitVaultProvider` (RightKitSwift) |
+| `Sources/WardAppleGlue` | The app's vault-copy backend and SwiftUI views on the shared `VaultProviderController` (`WardProviderController`) |
 | `Extension/Shared` | The extension's principal class (one file, both platforms) |
 | `Extension/iOS`, `Extension/macOS` | `Info.plist` and entitlement templates for the extension targets |
-| `App/iOS`, `App/macOS` | Host app `Info.plist` (iOS declares iPhone and iPad) and entitlements |
-| `project.yml` | XcodeGen definition of the four Xcode targets (two apps, two extensions) |
+| `App/iOS` | The iPhone/iPad host app's `Info.plist` and entitlements |
+| `project.yml` | XcodeGen definition: iOS app + embedded iOS extension; separate macOS extension build target only |
+| `../src-tauri` and `../right-release.config.json` | The only macOS app and its existing updater/installer identity |
 ## Design
 
 ### Why two paths, and why the vault copy exists at all
@@ -32,16 +34,16 @@ tens of megabytes. So:
   passes it to the Rust static library, which opens the file and answers. Every call opens the vault, does one thing and closes
   it. **No password KDF runs in the extension**: Argon2id would exceed the memory limit, which is why the key is the unwrapped
   *root* key and not the password plus Secret Key; the app does the Argon2id once, at unlock.
-* **macOS: the engine first.** The engine already holds the unlocked vault and the keys; asking it means no second copy of
+* **macOS engine-first design (not wired).** The engine holds the unlocked vault and the keys; asking it means no second copy of
   the key is needed for that request, and a new passkey is written by the vault's one writer. The extension verifies the person
-  (Touch ID or the account password), then calls the same `rightpass-passkey` service the Windows provider uses
+  (Touch ID or the account password), then calls the same `ward-passkey` service the Windows provider uses
   (`vault.passkey.status`, `.get`, `.create`), and checks every answer itself before releasing it. When the engine is not
   running or is locked, the request falls to the vault copy, so the extension still works cold on a Mac. A refusal is never
   retried on the other path (`FallbackBackend`).
 * **One writer.** The vault copy is read-only for the extension and the C ABI never writes the file; the app writes it
   atomically. So a passkey is *created* only where the writer is: on a Mac through the engine; on iOS the extension answers
-  "open RightPass" (`registrationOnThisPath`). A second writer would lose updates to a stale copy. For the same reason a
-  device-bound passkey (signature counter must be stored) is refused by the vault copy; RightPass creates synced passkeys
+  "open Ward" (`registrationOnThisPath`). A second writer would lose updates to a stale copy. For the same reason a
+  device-bound passkey (signature counter must be stored) is refused by the vault copy; Ward creates synced passkeys
   (backup eligible, counter always 0), which is what the vault copy can sign.
 
 ### What happens on a fill
@@ -49,7 +51,7 @@ tens of megabytes. So:
 1. The system calls `prepareInterfaceToProvideCredential(for:)`. (`provideCredentialWithoutUserInteraction(for:)` always answers
    `userInteractionRequired`: a fill needs a fresh biometric, which needs UI.)
 2. The backend verifies the person: iOS vault copy, the biometric read of the root key; macOS engine, `LocalAuthenticationVerifier`.
-   Nothing is prompted when there is nothing to open (no vault copy, no key: "open RightPass").
+   Nothing is prompted when there is nothing to open (no vault copy, no key: "open Ward").
 3. **Native verification in Rust** (RightKit's `rightkit-vault-provider`):
    * password: the item is a login, not in the reserved agent collection, its saved origins contain the requested service
      **exactly** (`rightkit-password-vault` `fills_on`: https only, no subdomain, suffix or registrable-domain match), and its
@@ -84,29 +86,56 @@ key, then **replaces** the whole `ASCredentialIdentityStore` content with the cu
 * a refresh that started before a lock, a sign-out or an invalidated key sets no session key and
   writes no identities after it, also when the lock keeps the identities. A clear lands after a replace that was already being written.
 
-## Build steps (not run)
+## Build and qualification
 
-1. Rust static library. From the repository root:
-   * `rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin x86_64-apple-darwin`
-   * build `-p rightpass-apple-ffi --release` for each target (`--target aarch64-apple-ios` for devices,
-     `aarch64-apple-ios-sim` for the simulator, `*-apple-darwin` for the Mac extension). Output:
-     `target/<triple>/release/librightpass_apple_ffi.a`.
-   * Combine into an XCFramework: `xcodebuild -create-xcframework -library <ios .a> -library <sim .a> -output
-     RightPassFFI.xcframework`, or add each `.a` per configuration with *Library Search Paths* and `-lrightpass_apple_ffi`
-     in *Other Linker Flags*. No `-headers`: the C header comes with RightKitSwift's `RightKitVaultProviderFFI` product.
-   * The workspace's `Cargo.lock` must be refreshed first: `rightkit-passkeys 0.2.0` and `psl` are new to the lock for this crate.
-2. Swift package: edit the `RightKitSwift` dependency in `Package.swift` (placeholder path), then `swift build` / `swift test`
-   on a Mac. The provider logic and its tests live in RightKitSwift (`RightKitVaultProvider`, `RightKitVaultProviderTests`),
-   which need no framework beyond Foundation, CryptoKit and the RightKit targets they depend on.
-3. Xcode project: `project.yml` (XcodeGen) defines four targets: `RightPass-iOS` and `RightPass-macOS` (the host apps, with
-   `App/iOS/Info.plist` declaring iPhone and iPad, and `App/macOS/Info.plist`), and `RightPassAutoFill-iOS` and
-   `RightPassAutoFill-macOS` (the extensions, principal class `Extension/Shared/CredentialProviderViewController.swift`).
-   Run `xcodegen generate` in `apple/` on a Mac to write `RightPass.xcodeproj`. The generated project is not checked in.
-   * Not in `project.yml` yet: the host app's Swift sources (`App/iOS`, `App/macOS` hold no Swift), the static library
-     `librightpass_apple_ffi.a` and its link flags, the marketing and build versions, and the real bundle ids. The bundle ids
-     are placeholders (`com.example.rightpass`) that must match `ProviderConfiguration.placeholder`.
-   * The team id is the published one, `6KLGD3LLKF`. Nothing else about signing is set in the repository.
-   * Deployment targets iOS 17.0, macOS 14.0.
+1. **Use one RightKit candidate for both languages.** Pin the Swift manifest and resolution plus the Rust provider
+   and provider-FFI versions and Cargo lock together. The current published Swift 0.13.2 and Rust 0.1.0 pins are
+   not evidence of ABI 4. Do not claim the bounded path using old pins, and do not mix an ABI 4 Swift overlay with
+   an ABI 3 archive.
+2. Gate-build ward-apple-ffi release archives for iOS device arm64, iOS simulator arm64 (include x86_64 if
+   supported), and macOS arm64 and x86_64. Combine architectures of each platform separately when needed, never
+   device and simulator in one archive. Check each archive exports `_rkvp_password_fill_at` with `xcrun nm -gU`.
+   Package the three platform archives via `xcodebuild -create-xcframework -library <ios> -library <simulator>
+   -library <macos> -output Artifacts/WardFFI.xcframework` from this directory. The header comes from the
+   resolved RightKitSwift package; the XCFramework is static and linked, not embedded. Keep generated artifacts
+   out of source control.
+3. Run `xcodegen generate` in `apple/`. XcodeGen references the checked-in Info.plists and entitlements without
+   rewriting them. Build `Ward-iOS` for a supported destination; it embeds only `WardAutoFill-iOS`. The Mac
+   target `WardAutoFill-macOS` is an extension, not an installable app. Set host/extension versions to the same
+   release candidate values before packaging.
+4. Provision host and extension for team `6KLGD3LLKF` with the scopes below. Inspect the signed bundles and their
+   actual entitlements, including prefix, App Group, shared Keychain group and the embedded extension, before
+   touching a real phone. Deny qualification if any profile/identifier is missing or mismatched. Use a disposable
+   test vault and production-style signed packages for the matrix below; no simulator or syntax result substitutes
+   for a real-device AutoFill and biometric test.
+
+## macOS integration acceptance (not in the current build)
+
+- Keep the existing Tauri bundle identifier and updater lineage. Do not ship, install or register a second
+  `Ward.app` with that identity. The future signed provider belongs under the existing bundle's
+  `Contents/PlugIns`, not `Contents/Resources` or a download the user must install separately.
+- Implement the macOS provider data source in the one supported host before embedding it. A signed bundle
+  containing an empty provider is not a usable integration. The current extension's engine location is
+  disabled, the running engine is not qualified to admit this nested executable, and the Tauri host does not
+  write an enrolled App Group provider copy. Do not loosen admission to any same-team binary to make it work.
+- In the shared RightKit release pipeline, require the exact nested extension and matching provider ABI,
+  architectures, release versions and provisioned groups, then sign nested code before the outer app.
+  Produce the updater archive and DMG from that final app, not before insertion. Verify the signed outer and
+  nested artifacts, notarization and update with the stable app ID. Until that passes there is no Mac packaging
+  hook in this repository to stage the extension or inject its host entitlements.
+- Qualify on an isolated synthetic profile: stock Safari provider discovery, sign-in via the OS sheet and
+  owner verification, declined verification, wrong origin/item refusal, locked/restarted app, update and
+  uninstall. Separate proof for mobile, desktop Chrome and the macOS native provider.
+
+## Tauri close and reopen
+
+Desktop close still quits. The shared shell has destroy/recreate modes, but enabling one would deliberately
+change whether the owner process, sidecar and authorization state live after closing the last window. Do not
+claim a memory improvement by changing this flag alone. Qualify an installed test candidate on Mac and Dell:
+open the real UI and reveal a synthetic item, close, confirm no stale renderer or pending raw reveal survives,
+reopen from Dock/tray or second launch and prove the current vault/lock state and normal search. Verify explicit
+Quit terminates the shell and engine. Compare renderer/engine process trees and memory before close, while
+closed and after reopen across repeated cycles, with distinct reporting for the renderer and the retained engine.
 
 ## Signing and entitlements
 
@@ -117,12 +146,12 @@ key, then **replaces** the whole `ASCredentialIdentityStore` content with the cu
 | Keychain access group | app and extension | `$(AppIdentifierPrefix)<shared name>`; resolved form in `ProviderConfiguration.keychainAccessGroup` (`<TEAMID>.<shared name>`). |
 | App Sandbox | macOS extension (required for extensions) | The macOS app may be sandboxed or Developer ID; an unsandboxed app still needs the group and keychain entitlements from a provisioning profile. |
 | `NSFaceIDUsageDescription` | iOS extension and app Info.plist | Without it Face ID evaluation fails. |
-| Signed with one team | app, extension, engine, helper | The engine admits a caller only if it is signed by the RightPass owner identity (`crates/engine/src/owner.rs`, still unset). |
+| Signed with one team | app, extension, engine, helper | The engine admits a caller only if it is signed by the Ward owner identity (`crates/engine/src/owner.rs`, still unset). |
 
 ## C ABI
 
 The calls, status codes and buffer and thread rules are in `rightkit_vault_provider_ffi.h`, the header of RightKit's
-`rightkit-vault-provider-ffi` crate (ABI version 3, `rkvp_*` names). The Swift side is `VaultCopyFFI` in RightKitSwift's
+`rightkit-vault-provider-ffi` crate (ABI version 4 for the bounded password path, `rkvp_*` names). The Swift side is `VaultCopyFFI` in RightKitSwift's
 `RightKitVaultProviderFFI` product. `crates/apple-ffi` states this app's `Layout` with `export_layout_abi!`, which defines
 `rkvp_vault_open`, `rkvp_save_login` and `rkvp_passkey_create` in this app's static library.
 
@@ -154,7 +183,7 @@ High: written from memory of the documented signature, and (marked R) also used 
 | Entitlement `com.apple.developer.authentication-services.autofill-credential-provider` | High that it exists; target placement unsure |
 | `LAContext` (`canEvaluatePolicy`, `evaluatePolicy`, `.deviceOwnerAuthenticationWithBiometrics`, `LAError.userCancel`), `kSecUseAuthenticationContext` use through `SecretsStore.get(_:context:)` | High |
 | `SecretsStore`, `OwnerKey.makeContext`, `UserVerification.verify`, `AppGroupConfiguration`: RightKitSwift 0.9.8 | Read from source |
-| `AttachedEngine(...)` as a client of the `rightpass-passkey` service | **Seam**, unverified |
+| `AttachedEngine(...)` as a client of the `ward-passkey` service | **Seam**, unverified |
 | `prepareCredentialList(for:requestParameters:)` (passkey list, iOS 17) | **Not used**: unsure of the exact signature. Passkeys are offered from the identity store |
 | `ASSettingsHelper`, `prepareInterfaceForExtensionConfiguration`, exclude list on `ASPasskeyCredentialRequest`, iOS 18 one-time-code requests | **Not used** |
 
@@ -169,7 +198,7 @@ High: written from memory of the documented signature, and (marked R) also used 
    `.biometryCurrentSet` requirement (then change one line in `RightKitRootKeyStore.swift`, RightKitSwift), or pass `minimumProtection:
    .userPresenceWithBiometricGate` deliberately.
 2. **macOS engine path needs engine changes I may not make here.** (a) `admit()` in `rightkit-vault-engine` (`src/passkey.rs`) accepts only
-   the owner-signed `rightpass-passkey-provider` executable beside the engine; the AutoFill extension is another executable, so
+   the owner-signed `ward-passkey-provider` executable beside the engine; the AutoFill extension is another executable, so
    today the engine refuses it. Either a bundled helper with that name relays for the extension (XPC), or `admit` learns an
    Apple team-id rule. (b) The service has no password method, and `vault.passkey.list` withholds the user handle, so a Mac
    cannot list identities or fill passwords through it. Until methods exist, the Mac uses the vault copy for those, and
@@ -179,8 +208,7 @@ High: written from memory of the documented signature, and (marked R) also used 
 4. **The host writes the vault copy.** `ProviderSyncHost` needs `Vault::to_bytes` and `Vault::export_root_key` from the app's own
    core, and on a Mac with a Tauri host, a small native helper to run it; neither is written. The C ABI is read-only on purpose.
 5. **Lint table.** `crates/apple-ffi` has a table of its own (see above); the scanner may require an exception.
-6. `Package.swift` points at RightKitSwift by a placeholder path, and builds in Swift 5 language mode because strict
-   concurrency could not be checked without a compiler.
+6. The pinned Swift and Rust releases must be updated together for ABI 4. The Swift package currently uses Swift 5 language mode.
 
 ## What must be verified on real devices
 
@@ -192,22 +220,22 @@ In the order a first test should look at it.
    after `ProviderSyncHost.vaultUnlocked`. Whether the system matches a `.domain` identity to a page on a subdomain, and a
    `.URL` identity with a port, the way the exact-origin rule expects.
 3. A fill end to end: Face ID prompt shows over the extension UI, the password is filled, a wrong origin or user is refused.
-4. A passkey sign-in on a test site (webauthn.io): the identity sheet lists the RightPass passkey, the assertion verifies at
+4. A passkey sign-in on a test site (webauthn.io): the identity sheet lists the Ward passkey, the assertion verifies at
    the relying party (authenticator data, flags UP/UV/BE, DER signature, user handle).
 5. **Biometric behaviour:** the root-key read prompts every time (`reuseDuration 0`), a cancelled prompt cancels the request, a
-   changed enrolled biometry or a removed passcode ends in "open RightPass", and a device with no biometrics gets a clear message.
+   changed enrolled biometry or a removed passcode ends in "open Ward", and a device with no biometrics gets a clear message.
 6. The shared Keychain item is readable by the extension and not by anything else; the App Group container holds only the
    sealed file; backup exclusion works.
 7. Identity-store behaviour: replace is atomic, `isEnabled` is false until the person turns the extension on, clear on
    sign-out empties the system list, a stale identity is removed after a failed fill.
 8. macOS: the passkey path through the engine (once 2 and 3 above are decided), the fallback to the vault copy when the engine is
    down, passkey creation through the engine, and Touch ID / password prompts inside the extension popover.
-9. The embedded SwiftUI interface (status, candidate list, "open RightPass") lays out in the iOS sheet and the macOS popover.
+9. The embedded SwiftUI interface (status, candidate list, "open Ward") lays out in the iOS sheet and the macOS popover.
 10. Release builds: hardened runtime, notarisation, and that the extension is launched from the installed app bundle.
 
 ## Known gaps
 
-* Passkey creation on iOS is not supported (answers "open RightPass"); on macOS it needs the engine path.
+* Passkey creation on iOS is not supported (answers "open Ward"); on macOS it needs the engine path.
 * No passkey picker for requests the identity store did not narrow; no excluded-credential list; no one-time codes.
 * Device-bound passkeys cannot be used on the vault copy.
 * Internationalised domains are matched in punycode form only: an `xn--` host that passes the vault's label checks is

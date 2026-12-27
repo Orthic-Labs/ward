@@ -1,0 +1,49 @@
+# RightPass qualification evidence, 25 December 2026
+
+Evidence only. The product and shipping requirements are in the repository's canonical Final Shape document.
+
+| Run | Source | What happened |
+|---|---|---|
+| Original Mac Go QA and refusal | [Original commit dc77cb8, retained on origin](https://github.com/bogusyogi/rightpass/commit/dc77cb807e819d8874bb8ca81250de144e0ed994) | Built the Go harness and runner and ran the actual Go harness safety test. J-001 and J-008 both refused before a native tester was launched. See the stored result, uncached excerpt and structured refusal. |
+| Later app Go workload | [b9a79a7](https://github.com/bogusyogi/rightpass/commit/b9a79a7d18237558acee47e7f3612bed3ec1bc4c) | Cached repeat only. No app Cargo or Rust contract run, no create/restore journey. |
+| Prior RightKit client | [95f8b707](https://github.com/bogusyogi/rightkit/commit/95f8b707a74ef1e143cd44f55aba0bb051dc3042) | Gate package checks compiled and ran on Mac; no installed signed device evidence. |
+| Prior RightKit native sync | [3b7add1](https://github.com/bogusyogi/rightkit/commit/3b7add172cffc384543c4cdc8fdf5b49554ff683) | The library suite ran 45 tests. No live service, account admission or hosted adapter proof. |
+
+## Retest of the app correction
+
+App correction [da93852](https://github.com/bogusyogi/rightpass/commit/da9385296daff7e8f0130672095f697dbceedd61) adds a locked frontend build to the tester and updates the Rust CLI contract.
+
+Canonical Mac Gate confirmed the requested workspaces and stopped before compile: `rightkit-crash =0.4.7` and `rightkit-qa-host =0.1.2` could not be fetched. Offline preflight also refused `rightkit-vault-wasm =0.3.0`. The isolated frozen frontend install independently refused the stale npm lock/config. This is not a frontend or native binary pass. No clean native tester, no first real J-008, and no signed install were obtained. A clean, exact dependency chain is needed, not an old `dist/` or registry pin substitution.
+
+## Separate Chromium source diagnostic
+
+Tested the [shared core at 2b3f3bf1](https://github.com/bogusyogi/rightkit/commit/2b3f3bf1d49774a6a83e851506fc52d79f29a81a)
+and [app adoption at 97368a5](https://github.com/bogusyogi/rightpass/commit/97368a576ea534eeb9f8d6fd0d8df277a2ff4ed2)
+in isolation on macOS with TypeScript 7.0.2 and Node 26.15.0. Core compiler targets and 257/257 tests passed; app typecheck,
+packaged build and 14/14 static/package policy cases passed, including refusal of declarative injection and alarms.
+The diagnostic compiled the exact reviewed core locally; it did not use a published 0.3.2 package or the release installer.
+No Gate/browser/profile execution, runtime document-race proof, or frozen adoption lock was obtained. The previous tracked
+extension lock and available registry version resolve 0.2.0; the adoption branch requires qualified 0.3.2 before lock refresh.
+
+## Revision storage and chooser proof
+
+Canonical Mac Gate ran `rightkit-password-vault` and `rightkit-vault-provider` at [2ec34829](https://github.com/bogusyogi/rightkit/commit/2ec34829c7a12392e763aedbb5b2a944b313b35e).
+Vault: 167 + 7 tests. Provider: 73 tests. Named witnesses: an ordinary edit did not touch the other item's rows;
+a selected read did not load an unrelated row; a stale writer lost; nominated candidates refused out-of-scope results;
+the encrypted origin chooser found the exact login, refused an incorrect index key, and refused after the vault generation changed.
+This is a native-library test, not macOS AutoFill, signed-device key custody, or app-side index adoption.
+
+The app and consumers are not switched to the candidate by these receipts. Initial owner open, index construction,
+and bulk operations still traverse the vault. A portable restore may still be required to move synthetic pre-v2
+databases; the old experimental local schema does not gain a production compatibility commitment.
+
+The combined [RightKit candidate 10bf76469](https://github.com/bogusyogi/rightkit/commit/10bf76469e8bc8cb10292cee3edd19eccb2e9699)
+also passed canonical Mac Gate in all four named workspaces, including the 50 native sync tests and 257 extension tests.
+See `rightkit-integrated-mac-gate.txt` for exact source, executed outcomes and named witnesses. Sync checks cover local
+sealed-blob storage and recovery, not hosted sync admission or R2 parity.
+
+## Follow-up to the handoff review
+
+- The exact `rightpass-dev` and Rust CLI contract fixes are not executed or qualified. A clean canonical fetch at original main `e517943` reproduced missing `rightkit-crash =0.4.7` and `rightkit-qa-host =0.1.2`; those blockers predate the patches. `rightkit-vault-wasm =0.3.0` also blocked the candidate at offline preflight; the isolated frontend install rejected the frozen lock. The baseline fetch did not build the base or separately check its WASM pin.
+- The Apple identity test was updated at `d595350` (one iOS host and two extension targets, with Tauri retaining the desktop ID). Run its `qa-checks` workspace as part of full app Gate after pin repair. Xcode project generation is not the Go test.
+- See `rightpass-chromium-policy-97368a5.txt` for the actual 14-case static and packaged output. For 257 shared extension tests in canonical Gate, use `rightkit-integrated-mac-gate.txt`; the integrated commit carries the same gesture core tree. Neither receipt is a browser install or release lock pass.

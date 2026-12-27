@@ -1,6 +1,6 @@
 # Managed by right-git — do not hand-edit. Run `right-git sync` to update.
 # Template: workflows.custom | Template version: 1.8.0
-name: rightpass-rightpass-web
+name: ward-ward-web
 run-name: ${{ github.workflow }} of ${{ inputs.expected_sha }} (request ${{ inputs.request_id }})
 on:
   workflow_dispatch:
@@ -87,9 +87,9 @@ jobs:
           pnpm install --frozen-lockfile --ignore-scripts
       - name: 'Install the pinned wasm tools'
         shell: bash
+        working-directory: web
         run: |
-          rustup target add wasm32-unknown-unknown
-          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          pnpm exec rightkit-vault-wasm-build --install-tools
       - name: 'Build the wasm and the web app'
         shell: bash
         working-directory: web
@@ -104,7 +104,7 @@ jobs:
         if: ${{ success() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: rightpass-web-${{ inputs.expected_sha }}
+          name: ward-web-${{ inputs.expected_sha }}
           path: 'web/dist/**'
           retention-days: 14
           if-no-files-found: error

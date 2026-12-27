@@ -1,6 +1,6 @@
-# rightpass-win-passkey
+# ward-win-passkey
 
-The RightPass Windows 11 passkey provider (W2-03). Binary `rightpass-passkey-provider`, library `rightpass_win_passkey`.
+The Ward Windows 11 passkey provider (W2-03). Binary `ward-passkey-provider`, library `ward_win_passkey`.
 
 Windows 11 lets a password manager register as a passkey provider through the WebAuthn plugin authenticator API. The OS
 then activates the provider's COM server for passkey requests from browsers and apps and calls `MakeCredential`,
@@ -16,14 +16,14 @@ PasskeyManager sample, and has never run on a device.
 browser or app -> Windows -> IPluginAuthenticator (this program, COM server)
                                    |  OS signature check, CBOR decode, Windows Hello (OS prompt)
                                    v
-                       rightpass-passkey service of the engine  (rightkit-passkeys runs here)
+                       ward-passkey service of the engine  (rightkit-passkeys runs here)
                                    |
                                    v
                           the vault (the one holder of keys)
 ```
 
 * The provider holds no key and no passkey. The engine does, and runs `rightkit-passkeys` (origin, relying-party and
-  public-suffix checks, exact authenticator data and flags). AAGUID is all zero until RightPass registers one; synced
+  public-suffix checks, exact authenticator data and flags). AAGUID is all zero until Ward registers one; synced
   credentials report sign counter 0.
 * Every operation, in order: transaction id is new, the OS signature over the request verifies, the request decodes and
   asks for nothing unsupported, the engine is unlocked and has exactly one matching passkey, Windows verifies the person
@@ -36,11 +36,11 @@ browser or app -> Windows -> IPluginAuthenticator (this program, COM server)
 
 ### The engine endpoint
 
-The engine hosts a second local service, `rightpass-passkey` (`rightkit-vault-engine`, `src/passkey.rs`), next to the vault
+The engine hosts a second local service, `ward-passkey` (`rightkit-vault-engine`, `src/passkey.rs`), next to the vault
 broker. It is not a label on the broker: the broker's method lists belong to the published vault crate, and the window
-list includes `reveal`. The endpoint serves four methods for the app label `rp-passkey` only, and admits a caller only if
-it is signed by the RightPass owner identity (`crates/engine/src/owner.rs`: the macOS team and the Windows signer) and
-is the `rightpass-passkey-provider` executable installed beside the engine.
+list includes `reveal`. The endpoint serves four methods for the app label `ward-passkey` only, and admits a caller only if
+it is signed by the Ward owner identity (`crates/engine/src/owner.rs`: the macOS team and the Windows signer) and
+is the `ward-passkey-provider` executable installed beside the engine.
 
 | Method | Needs | Answer |
 | --- | --- | --- |
@@ -52,20 +52,20 @@ is the `rightpass-passkey-provider` executable installed beside the engine.
 ## Register the provider in Windows Settings
 
 Needs Windows 11 24H2 or 25H2 at build 26100.6725 or 26200.6725 or later (the Microsoft sample's requirement), and the
-signed MSIX of RightPass built from `packaging/windows/AppxManifest.passkey-provider.fragment.xml`. A loose copy of the
+signed MSIX of Ward built from `packaging/windows/AppxManifest.passkey-provider.fragment.xml`. A loose copy of the
 program cannot register: the registration call needs the package identity.
 
-1. Install the MSIX. It puts `rightpass-engine.exe` and `rightpass-passkey-provider.exe` in the same folder.
-2. Open a terminal and run `rightpass-passkey-provider` (the package's app execution alias; `--register` is the same).
-   A message box says RightPass is registered and whether it is switched on. Running it twice fails the second time:
-   run `rightpass-passkey-provider --unregister` first.
-3. Open **Settings > Accounts > Passkeys > Advanced options**, switch **RightPass** on, and pass the Windows Hello check.
+1. Install the MSIX. It puts `ward-engine.exe` and `ward-passkey-provider.exe` in the same folder.
+2. Open a terminal and run `ward-passkey-provider` (the package's app execution alias; `--register` is the same).
+   A message box says Ward is registered and whether it is switched on. Running it twice fails the second time:
+   run `ward-passkey-provider --unregister` first.
+3. Open **Settings > Accounts > Passkeys > Advanced options**, switch **Ward** on, and pass the Windows Hello check.
    No program can do this step for the person.
-4. Start RightPass and unlock the vault. A locked vault makes the provider decline every request.
-5. Try it on a test site such as webauthn.io: create a passkey, choose RightPass, pass Windows Hello; then sign in.
-   `rightpass-passkey-provider --status` says whether the provider is switched on.
+4. Start Ward and unlock the vault. A locked vault makes the provider decline every request.
+5. Try it on a test site such as webauthn.io: create a passkey, choose Ward, pass Windows Hello; then sign in.
+   `ward-passkey-provider --status` says whether the provider is switched on.
 
-To remove it: `rightpass-passkey-provider --unregister`, then uninstall the package.
+To remove it: `ward-passkey-provider --unregister`, then uninstall the package.
 
 ## The Windows API surface, and how each name was confirmed
 
@@ -114,7 +114,7 @@ None of this can be checked here. In the order a first device test should look a
 
 * **R1** a cancel that arrives after the engine stored a new passkey leaves an unused passkey in the vault.
 * No credential metadata is pushed to Windows (`WebAuthNPluginAuthenticatorAddCredentials`), so browser passkey autofill
-  does not list RightPass passkeys. Sign-in through the account chooser works.
+  does not list Ward passkeys. Sign-in through the account chooser works.
 * A request with more than one matching passkey is declined (`NTE_NOT_FOUND`), because the provider has no chooser yet.
 * Extensions (PRF, hmac-secret, credProtect) are not supported and not claimed. Attestation is `none`.
 * A new passkey reaches sync on the next pass, not at once; calls do not reset the vault's idle lock clock (both in

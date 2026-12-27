@@ -14,7 +14,7 @@ import "./styles.css";
 async function start() {
   await bootstrapWindows({
     failureMessage: COPY.startFailed,
-    before: () => applyStoredThemeSync({ storageKey: "rightpass.theme" }),
+    before: () => applyStoredThemeSync({ storageKey: "ward.theme" }),
     hub: {
       strictMode: true,
       render: async () => {

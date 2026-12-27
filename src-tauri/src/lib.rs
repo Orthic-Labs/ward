@@ -1,9 +1,9 @@
-//! RightPass desktop shell. `rightkit-tauri-shell` hosts the window (hardened webview, window state, single
+//! Ward desktop shell. `rightkit-tauri-shell` hosts the window (hardened webview, window state, single
 //! instance, tray and menu hooks, the renderer log commands) and, with its `engine` feature, supervises the
-//! `rightpass-engine` sidecar: restart budget, per-call deadline, no replay of a timed-out call, and only the
+//! `ward-engine` sidecar: restart budget, per-call deadline, no replay of a timed-out call, and only the
 //! vault engine's window methods (`rk_shell_engine_call`). The product's
 //! work lives in `crates/engine` behind the rightkit-job-queue contract. The data root comes from
-//! `rightpass_protocol::app_data_root`, which goes through `rightkit_daemon::mode` (nothing in the environment
+//! `ward_protocol::app_data_root`, which goes through `rightkit_daemon::mode` (nothing in the environment
 //! can move it in a release build). `services` registers the settings, legal-receipt, licence and HTTP owners under
 //! the shell's host caller policy.
 
@@ -21,8 +21,8 @@ use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
 use rightkit_tauri_shell::relaunch::{self, Protocol};
 use rightkit_tauri_shell::Shell;
 use rightkit_vault_engine::assembly::window_methods;
-use rightpass_protocol::{app_data_root, identity};
 use tauri::Manager;
+use ward_protocol::{app_data_root, identity};
 
 /// Engine launch and policy for the shell. The engine resolves its own data root, so the shell passes nothing
 /// app-specific in the environment. A call that outlives its deadline kills the engine and fails; it is
@@ -36,7 +36,7 @@ fn engine(program: PathBuf) -> Result<(EngineSpec, EnginePolicy), String> {
         Duration::from_secs(2),
     )
     .map_err(|e| e.to_string())?;
-    let mut spec = EngineSpec::stdio(program, rightpass_protocol::identity().engine_args);
+    let mut spec = EngineSpec::stdio(program, ward_protocol::identity().engine_args);
     spec.shutdown_grace = Duration::from_secs(2);
     spec.call_timeout = Some(Duration::from_secs(30));
     // No drain: on exit the engine, which holds the keys, stops at once rather than after calls in flight.
@@ -52,7 +52,7 @@ fn engine(program: PathBuf) -> Result<(EngineSpec, EnginePolicy), String> {
 /// The app's credential store (namespace = bundle identifier): the device identity and the licence record.
 fn credential_store() -> Result<Store, String> {
     let namespace =
-        Namespace::new(rightpass_protocol::credential_namespace()).map_err(|e| e.to_string())?;
+        Namespace::new(ward_protocol::credential_namespace()).map_err(|e| e.to_string())?;
     Ok(Store::open(Config::new(namespace)))
 }
 
@@ -61,13 +61,13 @@ pub use rightkit_tauri_shell::startup_extension::{Builder, NoExtension, StartupE
 
 /// The private restart after an update: the helper is this program again, started with this flag.
 pub fn relaunch_protocol() -> Protocol {
-    Protocol::new("--rightpass-update-relaunch-helper")
+    Protocol::new("--ward-update-relaunch-helper")
 }
 
 /// Starts the app and runs it until the last window closes. A start that fails is reported on stderr, with exit code 1.
 pub fn run(extension: &dyn StartupExtension) {
     if let Err(error) = start(extension) {
-        eprintln!("RightPass could not start: {error}");
+        eprintln!("Ward could not start: {error}");
         std::process::exit(1);
     }
 }
@@ -77,11 +77,7 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
     let data_root = app_data_root()?;
     install_process_hook(
         ProcessKind::Window,
-        CrashConfig::new(
-            "RightPass",
-            env!("CARGO_PKG_VERSION"),
-            data_root.join("crashes"),
-        ),
+        CrashConfig::new("Ward", env!("CARGO_PKG_VERSION"), data_root.join("crashes")),
     );
     let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
     // The bundled engine, beside this executable or in the resource folder. There is one build, so QA launches the
@@ -90,7 +86,7 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
     let (engine_spec, engine_policy) = engine(engine_program)?;
     // The shell plugin goes first of all that work at setup, so single-instance arbitration runs before any other.
     let shell = Shell::builder(identity().name)
-        .app_name("RightPass")
+        .app_name("Ward")
         .frameless(true)
         .state_dir(data_root.join("shell"))
         .engine_with_policy(engine_spec, engine_policy)
@@ -117,7 +113,7 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
                 app.manage(http);
             }
             let mut logs = LogsConfig::new(
-                "RightPass",
+                "Ward",
                 env!("CARGO_PKG_VERSION"),
                 data_root
                     .join("logs")

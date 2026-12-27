@@ -1,7 +1,7 @@
-# extension/ is its own pnpm workspace root, like web/ and the desktop app: pnpm never walks up to the enclosing RightPass
+# extension/ is its own pnpm workspace root, like web/ and the desktop app: pnpm never walks up to the enclosing Ward
 # workspace, so extension/pnpm-lock.yaml is independent of the other lockfiles. The lockfile is generated once by an
 # allowed install (the integrator runs it); it is not committed with this change.
 packages:
   - "."
 minimumReleaseAgeExclude:
-  - "@rightkit/vault-extension-core@0.1.0 || 0.2.0 || 0.3.0 || 0.3.1"
+  - "@rightkit/vault-extension-core@0.1.0 || 0.2.0 || 0.3.0 || 0.3.1 || 0.3.2"

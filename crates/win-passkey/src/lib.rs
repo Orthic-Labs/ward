@@ -1,4 +1,4 @@
-//! RightPass Windows 11 passkey provider (W2-03): a third-party passkey plugin authenticator.
+//! Ward Windows 11 passkey provider (W2-03): a third-party passkey plugin authenticator.
 //!
 //! Windows 11 lets a password manager register as a passkey provider. The OS then activates the provider's
 //! out-of-process COM server and calls `IPluginAuthenticator::MakeCredential`, `GetAssertion` and
@@ -7,7 +7,7 @@
 //! What this crate is, and is not:
 //!
 //! * It holds **no vault key, no passkey private key and no stored credential**. Listing, creation and signing happen
-//!   in the engine, over the engine's passkey endpoint (service `rightpass-passkey`, app label `rp-passkey`, see
+//!   in the engine, over the engine's passkey endpoint (service `ward-passkey`, app label `ward-passkey`, see
 //!   `engine.rs` for the wire contract), where `rightkit-passkeys` runs the origin, relying-party and flag rules.
 //! * It decides, in order: is this request really the OS's (signature), is it well formed and supported, does the
 //!   engine have exactly one matching credential, did Windows verify the person for this very request. Only then
@@ -15,7 +15,7 @@
 //!   returning it.
 //! * The ceremonies, the rules of the host process, the engine connection and the Windows glue (COM, CNG signature
 //!   verification, the run-time bound plugin API, registration) are `rightkit_passkeys::plugin`. This crate holds what
-//!   is RightPass's own: the class id, names, engine values and wording. On other platforms the binary is a stub.
+//!   is Ward's own: the class id, names, engine values and wording. On other platforms the binary is a stub.
 //!
 //! Compile status: written without a toolchain. Nothing here has been built or run. The README lists every API shape
 //! and platform behaviour that must be confirmed on a Windows 11 device with a signed MSIX.
@@ -31,7 +31,7 @@ use rightkit_passkeys::plugin::response::ResponseFraming;
 pub mod engine;
 
 /// The name shown in Settings and in the passkey chooser.
-pub const DISPLAY_NAME: &str = "RightPass";
+pub const DISPLAY_NAME: &str = "Ward";
 
 /// How long the server waits with nothing to do before it exits.
 pub const IDLE_EXIT: Duration = Duration::from_secs(60);

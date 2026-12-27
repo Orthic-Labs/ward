@@ -1,20 +1,18 @@
-//! rightpass-engine: the engine sidecar AND the headless CLI, one command table served by rightkit-job-queue.
+//! ward-engine: the engine sidecar AND the headless CLI, one command table served by rightkit-job-queue.
 //!
-//!   rightpass-engine [--stdio]                    serve rightkit-job-queue frames over stdio (the shell supervises it)
-//!   rightpass-engine <words> [--input <json>]     one-shot CLI (rightkit-job-queue `run_cli`); JSON on stdout
-//!   rightpass-engine contract [--json]            the app's CLI contract (M22): every tool with its effect and approval
+//!   ward-engine [--stdio]                    serve rightkit-job-queue frames over stdio (the shell supervises it)
+//!   ward-engine <words> [--input <json>]     one-shot CLI (rightkit-job-queue `run_cli`); JSON on stdout
+//!   ward-engine contract [--json]            the app's CLI contract (M22): every tool with its effect and approval
 //!
 //! Failure: `{"error":{"code","message"}}` on stdout. Exit codes: 0 ok, 1 state not reached, 2 refused or bad
 //! usage (an unknown command included), 3 no result known.
 //!
-//! The engine is `rightkit_vault_engine::assembly`; this crate gives it RightPass's names, files and signers.
+//! The engine is `rightkit_vault_engine::assembly`; this crate gives it Ward's names, files and signers.
 //! The executables are thin: `main.rs` calls [`run`].
 use rightkit_vault_engine::assembly::{
     self, BrokerNames, EngineConfig, SiblingNames, VaultConfig, VaultCredentials, VaultFiles,
 };
-use rightpass_protocol::{
-    app_data_root, app_suite, credential_namespace_of, identity, ENGINE_NAME,
-};
+use ward_protocol::{app_data_root, app_suite, credential_namespace_of, identity, ENGINE_NAME};
 
 mod browsers;
 mod contract;
@@ -24,7 +22,7 @@ pub mod owner;
 const ENGINE: EngineConfig = EngineConfig {
     name: ENGINE_NAME,
     version: env!("CARGO_PKG_VERSION"),
-    usage: "usage: rightpass-engine [--stdio] | contract [--json] | doctor | --version",
+    usage: "usage: ward-engine [--stdio] | contract [--json] | doctor | --version",
     contract: contract::declaration,
     data_root: app_data_root,
     identity: || identity().name,
@@ -46,26 +44,26 @@ fn vault() -> Result<VaultConfig, String> {
             workload: credential_namespace_of("workload"),
         },
         broker: BrokerNames {
-            service: rightpass_protocol::vault_service(),
+            service: ward_protocol::vault_service(),
             window_app: owner::WINDOW_APP,
             cli_app: owner::CLI_APP,
             agent_app: owner::AGENT_APP,
             extension_app: owner::EXTENSION_APP,
         },
         browser: SiblingNames {
-            service: rightpass_protocol::browser_service(),
-            app: rightpass_protocol::BROWSER_APP,
-            program: rightpass_protocol::BROWSER_HOST_NAME,
+            service: ward_protocol::browser_service(),
+            app: ward_protocol::BROWSER_APP,
+            program: ward_protocol::BROWSER_HOST_NAME,
         },
         passkeys: SiblingNames {
-            service: rightpass_protocol::passkey_service(),
-            app: rightpass_protocol::PASSKEY_APP,
-            program: rightpass_protocol::PASSKEY_PROVIDER_NAME,
+            service: ward_protocol::passkey_service(),
+            app: ward_protocol::PASSKEY_APP,
+            program: ward_protocol::PASSKEY_PROVIDER_NAME,
         },
         signers: owner::policy(),
-        ssh_pipe_prefix: "rightpass",
-        exporter: "RightPass",
-        format_prefix: "rightpass",
+        ssh_pipe_prefix: "ward",
+        exporter: "Ward",
+        format_prefix: "ward",
     })
 }
 

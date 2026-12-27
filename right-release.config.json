@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "app": "rightpass",
+  "app": "ward",
   "version": {
     "$fromJson": {
       "file": "src-tauri/tauri.conf.json",
@@ -82,25 +82,25 @@
     "sidecars": [
       {
         "kind": "cargo-bin",
-        "package": "rightpass-engine",
+        "package": "ward-engine",
         "manifestPath": "crates/engine/Cargo.toml"
       },
       {
         "kind": "cargo-bin",
-        "package": "rightpass-browser-host",
-        "bin": "rightkit-vault-native-host",
+        "package": "ward-browser-host",
+        "bin": "ward-browser-host",
         "manifestPath": "crates/browser-host/Cargo.toml"
       },
       {
         "kind": "cargo-bin",
-        "package": "rightpass-cli",
-        "bin": "rp",
+        "package": "ward-cli",
+        "bin": "ward-cli",
         "manifestPath": "crates/cli/Cargo.toml"
       },
       {
         "kind": "cargo-bin",
-        "package": "rightpass-mcp",
-        "bin": "rp-mcp",
+        "package": "ward-mcp",
+        "bin": "ward-mcp",
         "manifestPath": "crates/mcp/Cargo.toml"
       }
     ]
@@ -143,15 +143,15 @@
         ],
         "install": {
           "kind": "tauri-authenticode",
-          "productName": "RightPass",
+          "productName": "Ward",
           "manifestPath": "src-tauri/Cargo.toml",
           "targetTriple": "x86_64-pc-windows-msvc",
-          "expectedInstalledPath": "{{localAppData}}/RightPass/rightpass.exe",
+          "expectedInstalledPath": "{{localAppData}}/Ward/ward.exe",
           "sidecars": [
-            "rightpass-engine.exe",
-            "rightkit-vault-native-host.exe",
-            "rp.exe",
-            "rp-mcp.exe"
+            "ward-engine.exe",
+            "ward-browser-host.exe",
+            "ward-cli.exe",
+            "ward-mcp.exe"
           ]
         }
       },
@@ -196,8 +196,8 @@
         ],
         "install": {
           "kind": "tauri-devid",
-          "productName": "RightPass",
-          "destination": "/Applications/RightPass.app",
+          "productName": "Ward",
+          "destination": "/Applications/Ward.app",
           "manifestPath": "src-tauri/Cargo.toml",
           "targetTriple": "aarch64-apple-darwin"
         }
@@ -210,8 +210,8 @@
       "signingContract": "macos-developer-id-notarized-portable-v1",
       "macPackage": {
         "devEntry": {
-          "package": "rightpass-dev",
-          "bin": "rightpass-dev"
+          "package": "ward-dev",
+          "bin": "ward-dev"
         },
         "triple": "aarch64-apple-darwin",
         "cargoTargetRoot": "Cargo.toml",
@@ -228,15 +228,15 @@
         ]
       },
       "notarize": {
-        "app": "target/aarch64-apple-darwin/release/bundle/macos/RightPass.app",
-        "file": "RightPass_{{version}}_aarch64.dmg",
+        "app": "target/aarch64-apple-darwin/release/bundle/macos/Ward.app",
+        "file": "Ward_{{version}}_aarch64.dmg",
         "profile": "apple-dev-notary"
       },
       "artifacts": [
-        "RightPass_{{version}}_aarch64.dmg"
+        "Ward_{{version}}_aarch64.dmg"
       ],
       "hardening": [
-        "RightPass_{{version}}_aarch64.dmg"
+        "Ward_{{version}}_aarch64.dmg"
       ],
       "publish": {
         "cmd": "right-release",
@@ -251,27 +251,27 @@
       "installer": {
         "artifacts": [
           {
-            "file": "RightPass_{{version}}_aarch64.dmg",
-            "key": "rightpass/installers/mac/current/RightPass_aarch64.dmg"
+            "file": "Ward_{{version}}_aarch64.dmg",
+            "key": "ward/installers/mac/current/Ward_aarch64.dmg"
           }
         ]
       },
       "updater": {
         "artifacts": [
           {
-            "file": "RightPass.app.tar.gz",
-            "signature": "RightPass.app.tar.gz.sig",
+            "file": "Ward.app.tar.gz",
+            "signature": "Ward.app.tar.gz.sig",
             "platform": "darwin-aarch64",
-            "key": "rightpass/updates/mac/current/RightPass.app.tar.gz"
+            "key": "ward/updates/mac/current/Ward.app.tar.gz"
           }
         ]
       },
       "externalBin": {
         "names": [
-          "rightpass-engine",
-          "rightkit-vault-native-host",
+          "ward-engine",
+          "ward-browser-host",
           "rp",
-          "rp-mcp"
+          "ward-mcp"
         ],
         "arch": "aarch64"
       }
@@ -280,11 +280,11 @@
       "signed": true,
       "winPackage": {
         "devEntry": {
-          "package": "rightpass-dev",
-          "bin": "rightpass-dev"
+          "package": "ward-dev",
+          "bin": "ward-dev"
         },
         "installer": "nsis",
-        "productName": "RightPass",
+        "productName": "Ward",
         "updater": true,
         "cargoTargetRoot": "Cargo.toml",
         "prepare": [
@@ -301,10 +301,10 @@
       },
       "sign": {
         "prePackageFiles": [
-          "target/x86_64-pc-windows-msvc/release/rightpass.exe"
+          "target/x86_64-pc-windows-msvc/release/ward.exe"
         ],
         "files": [
-          "target/x86_64-pc-windows-msvc/release/bundle/nsis/RightPass_{{version}}_x64-setup.exe"
+          "target/x86_64-pc-windows-msvc/release/bundle/nsis/Ward_{{version}}_x64-setup.exe"
         ]
       },
       "hardening": [
@@ -323,28 +323,28 @@
       "installer": {
         "artifacts": [
           {
-            "file": "target/x86_64-pc-windows-msvc/release/bundle/nsis/RightPass_{{version}}_x64-setup.exe",
-            "key": "rightpass/installers/windows/current/RightPass_x64-setup.exe"
+            "file": "target/x86_64-pc-windows-msvc/release/bundle/nsis/Ward_{{version}}_x64-setup.exe",
+            "key": "ward/installers/windows/current/Ward_x64-setup.exe"
           }
         ]
       },
       "updater": {
         "artifacts": [
           {
-            "file": "target/x86_64-pc-windows-msvc/release/bundle/nsis/RightPass_{{version}}_x64-setup.exe",
-            "signature": "target/x86_64-pc-windows-msvc/release/bundle/nsis/RightPass_{{version}}_x64-setup.exe.sig",
+            "file": "target/x86_64-pc-windows-msvc/release/bundle/nsis/Ward_{{version}}_x64-setup.exe",
+            "signature": "target/x86_64-pc-windows-msvc/release/bundle/nsis/Ward_{{version}}_x64-setup.exe.sig",
             "platform": "windows-x86_64",
-            "key": "rightpass/updates/windows/current/RightPass_x64-setup.exe"
+            "key": "ward/updates/windows/current/Ward_x64-setup.exe"
           }
         ]
       },
       "signingContract": "windows-raw-exe-authenticode-before-nsis-v1",
       "externalBin": {
         "names": [
-          "rightpass-engine",
-          "rightkit-vault-native-host",
+          "ward-engine",
+          "ward-browser-host",
           "rp",
-          "rp-mcp"
+          "ward-mcp"
         ],
         "arch": "x86_64"
       }

@@ -1,4 +1,4 @@
-# Build pin for the web vault's wasm core (W3-09). This is not a RightPass crate and not a member of the root workspace:
+# Build pin for the web vault's wasm core (W3-09). This is not a Ward crate and not a member of the root workspace:
 # it is its own workspace root, so the desktop workspace, its lockfile and its dependency audit never see it. It exists so
 # that this file plus Cargo.lock fix the exact rightkit-vault-wasm release and every transitive crate.
 # rightkit-vault-wasm-build (@rightkit/vault-web) builds that package for wasm32-unknown-unknown and runs wasm-bindgen over the result.
@@ -7,7 +7,7 @@ resolver = "2"
 members = ["."]
 
 [package]
-name = "rightpass-web-wasm-pin"
+name = "ward-web-wasm-pin"
 version = "0.0.0"
 license = "Apache-2.0"
 edition = "2021"

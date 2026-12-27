@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => {
       react(),
       cspPlugin(policies),
       staticSitePlugin({
-        app: "rightpass-web",
+        app: "ward-web",
         version: pkg.version,
         commit: env["VITE_BUILD_COMMIT"] ?? "unknown",
         inputs: { syncOrigin: syncOrigin === "" ? null : syncOrigin },

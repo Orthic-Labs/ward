@@ -1,21 +1,21 @@
 // swift-tools-version: 6.1
 import PackageDescription
 
-// RightPass Apple credential provider (W2-04): Xcode-free Swift sources. Nothing here has been built.
+// Ward Apple credential provider (W2-04): Xcode-free Swift sources. Nothing here has been built.
 //
 // The provider's logic (verification of what a backend answers, identity-store sync, the engine backend, enrolment, the
 // origin rules and the extension controller) lives in RightKitVaultProvider, in RightKitSwift. This package keeps only what
-// is the app's: its identity values (RightPassProviderCore), and its words, choices and views (RightPassAppleGlue). The
+// is the app's: its identity values (WardProviderCore), and its words, choices and views (WardAppleGlue). The
 // Rust library is reached through RightKitVaultProviderFFI.
 //
-// The app and the extension targets are Xcode targets (apple/README.md); they link RightPassAppleGlue and the static
+// The app and the extension targets are Xcode targets (apple/README.md); they link WardAppleGlue and the static
 // library built from crates/apple-ffi.
 let package = Package(
-    name: "RightPassApple",
+    name: "WardApple",
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
-        .library(name: "RightPassProviderCore", targets: ["RightPassProviderCore"]),
-        .library(name: "RightPassAppleGlue", targets: ["RightPassAppleGlue"]),
+        .library(name: "WardProviderCore", targets: ["WardProviderCore"]),
+        .library(name: "WardAppleGlue", targets: ["WardAppleGlue"]),
     ],
     dependencies: [
         // RightKitSwift by exact tag, as RightKit's version feed records it (packages/release/rightkit-versions.json `swift`):
@@ -25,15 +25,15 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "RightPassProviderCore",
+            name: "WardProviderCore",
             dependencies: [
                 .product(name: "RightKitVaultProvider", package: "rightkit"),
             ]
         ),
         .target(
-            name: "RightPassAppleGlue",
+            name: "WardAppleGlue",
             dependencies: [
-                "RightPassProviderCore",
+                "WardProviderCore",
                 .product(name: "RightKitVaultProvider", package: "rightkit"),
                 .product(name: "RightKitVaultProviderFFI", package: "rightkit"),
                 .product(name: "RightKitCredentials", package: "rightkit"),

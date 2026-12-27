@@ -1,4 +1,4 @@
-//! RightPass Android provider core (W2-05), and the phone calls of the Android app.
+//! Ward Android provider core (W2-05), and the phone calls of the Android app.
 //!
 //! The Android app has two system entry points that must work on a cold start, without the main app: a Credential
 //! Manager provider service (passkeys and passwords) and an Autofill service (passwords, older systems and apps that have

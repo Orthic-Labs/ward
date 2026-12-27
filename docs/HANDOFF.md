@@ -2,7 +2,7 @@
 
 Updated 2026-12-23. Scope: `docs/plans/2026-12-11-competitive/REGISTER.md`.
 
-- **Name:** the app was RightPass until 25 December 2026. Its windows, program and file names still say so. The id `rightpass`
+- **Name:** the app was Ward until 25 December 2026. Its windows, program and file names still say so. The id `ward`
   stays in the bundle identifier, the vault and key services and the installed names: saved vaults and stored keys hang on it
   (`qa-e2e/crates/contracts/tests/installed_names.rs`).
 - **App:** 0.1.1 is signed and installed on the Mac and the Dell (commit 8d34bcc). `main` is 0.1.2, which so far changes only the
@@ -13,7 +13,7 @@ Updated 2026-12-23. Scope: `docs/plans/2026-12-11-competitive/REGISTER.md`.
 - **Other parts:** on 22 December the Mac built and tested 13 of the 15 workspaces, before the logic moved. The phone apps, the
   Windows passkey provider, the web vault and the workload broker have never run on a real device, browser or machine.
 - **Vault data:** use only synthetic/test entries until the crypto review is done.
-  Adrian, 22 December 2026: "for rightpass, we can allow synthetic data since my live passwords shouldn't be exposted. as a very strict exception". It covers RightPass only; every other app tests with real data.
+  Adrian, 22 December 2026: "for ward, we can allow synthetic data since my live passwords shouldn't be exposted. as a very strict exception". It covers Ward only; every other app tests with real data.
 
 ## Tested in the window, synthetic data
 

@@ -185,9 +185,15 @@ importers:
 
   .:
     dependencies:
+      '@rightkit/platform-ui':
+        specifier: 0.4.8
+        version: 0.4.8(react@19.3.1)
+      '@rightkit/vault-ui':
+        specifier: 0.3.0
+        version: 0.3.0(react@19.3.1)
       '@rightkit/vault-web':
-        specifier: 0.2.0
-        version: 0.2.0
+        specifier: 0.4.0
+        version: 0.4.0
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -195,9 +201,12 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@rightkit/release':
+        specifier: 0.6.120-rc.54
+        version: 0.6.120-rc.54
       '@rightkit/theme':
-        specifier: 0.3.5
-        version: 0.3.5
+        specifier: 0.3.7
+        version: 0.3.7
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.4
@@ -222,12 +231,40 @@ packages:
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
 
-  '@rightkit/theme@0.3.5':
-    resolution: {integrity: sha512-etE3HV3LDT8tcZOCRHMxeWlN+wnGKclwbdle1hUDwzx6XrziOvOcL0DsUk3Lufba2P/uxXThUuOc78oKh6eq5g==}
+  '@rightkit/ci@0.5.5':
+    resolution: {integrity: sha512-+lYxJm523M4eoB9nAxiB9c2U1hkAvfbkcr1TlVvkndPdBpzkZbiPjTmPnYB4nAe67BsyRh1o1j2AC877sJAizw==}
     hasBin: true
 
-  '@rightkit/vault-web@0.2.0':
-    resolution: {integrity: sha512-Zap0hLJNwPrpUce6AIcCA5msikPM0We/t5MxPtFY23/50igPOJYIExdmVy7XVC2JAHYZQDP4aLJrgzgxuS8FSw==}
+  '@rightkit/outdated@0.3.2':
+    resolution: {integrity: sha512-IbQEVxFCopGBHA8G5ARskpS2c6sxHROYR11ljZbAxS71sXDSMNBIQODTeqRI5sioYiTiDZ5XW1oy4lbmpTHSvA==}
+    engines: {node: '>=26.15.0'}
+    hasBin: true
+
+  '@rightkit/platform-ui@0.4.8':
+    resolution: {integrity: sha512-ObgblrYZ+oPjHZMRVA9oO9Et36LC25BQa7eFJuJnTTgI7U/UWtJNneSyBqnpLzn8pzTKXz0R3GRLhKpGbN+NZw==}
+    peerDependencies:
+      '@tauri-apps/plugin-os': '>=2 <3'
+      react: '>=18 <21'
+    peerDependenciesMeta:
+      '@tauri-apps/plugin-os':
+        optional: true
+
+  '@rightkit/release@0.6.120-rc.54':
+    resolution: {integrity: sha512-DMgzp3yunUe5uWRwKq+hAEFSNLjqVtCINaDNoPyqUeFiWTpI1ffmFuc/QVzncg0FoRjO59IdD/oEClED+Bd7cQ==}
+    hasBin: true
+
+  '@rightkit/theme@0.3.7':
+    resolution: {integrity: sha512-HyGiVRhQ4EbG4Ovly3Px4C+4NdTykwOTbKenvIusKltF5OmR5dOlROkB9nNA/vqrz2HG8ywj7OA24TUE4C//vQ==}
+    hasBin: true
+
+  '@rightkit/vault-ui@0.3.0':
+    resolution: {integrity: sha512-kgUDN97ROohZyzV7FkrcwxsBjoku+6YPBpKww+zbywlonUIzLsWCI8ITGTFYcjsMKfCZnh9+kD94/hXlms5LoA==}
+    peerDependencies:
+      react: '>=18 <21'
+
+  '@rightkit/vault-web@0.4.0':
+    resolution: {integrity: sha512-9joo6UlJW0l4CrM+Vn9l8TtxNifQ73Q/yBHjLJqOplqpRVjBmOWgFFwjyOWBBkShrtPB29AyPEiSUWGtzAER1w==}
+    hasBin: true
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     resolution: {integrity: sha512-xCW8CkL/ualx/SbYqeG9iK87lJCZGDQ0soE+kaORJ0Bd+pHALyE4qK7BStmEAyYWLEzZ3/biSIpA6/7GDFvzIg==}
@@ -614,6 +651,10 @@ packages:
   scheduler@0.28.0:
     resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
 
+  smol-toml@1.9.1:
+    resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
+    engines: {node: '>= 18'}
+
   source-map-js@1.3.0:
     resolution: {integrity: sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q==}
     engines: {node: '>=6.0.0'}
@@ -677,9 +718,29 @@ snapshots:
 
   '@oxc-project/types@0.160.0': {}
 
-  '@rightkit/theme@0.3.5': {}
+  '@rightkit/ci@0.5.5': {}
 
-  '@rightkit/vault-web@0.2.0': {}
+  '@rightkit/outdated@0.3.2':
+    dependencies:
+      '@rightkit/ci': 0.5.5
+      smol-toml: 1.9.1
+
+  '@rightkit/platform-ui@0.4.8(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
+
+  '@rightkit/release@0.6.120-rc.54':
+    dependencies:
+      '@rightkit/outdated': 0.3.2
+      smol-toml: 1.9.1
+
+  '@rightkit/theme@0.3.7': {}
+
+  '@rightkit/vault-ui@0.3.0(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
+
+  '@rightkit/vault-web@0.4.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     optional: true
@@ -915,6 +976,8 @@ snapshots:
       '@rolldown/binding-win32-x64-msvc': 1.3.4
 
   scheduler@0.28.0: {}
+
+  smol-toml@1.9.1: {}
 
   source-map-js@1.3.0: {}
 
