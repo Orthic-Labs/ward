@@ -4,12 +4,11 @@ Updated 2026-12-27 (23:30 IST). Written solely by Lane H (coordinator). Pre-disp
 
 ---
 
-## Lane A — Cloudflare sync service (user-owned, TS/D1 v1 exception)
-- **Works now:** Single-owner profile (`SHARD_COUNT=1`, free-plan `MAX_SAVE_RECORDS=35`), strict single-origin CORS, one-time `POST /v2/owner/claim` (migration `0005`), `scripts/cf-deploy.mjs` (`deploy`/`upgrade`/`rollback`/`backup`/`restore`), and `rightkit-sync-backup/1` hash-chain restore pass `tsc` and **105/105** Node tests on macOS (`bogusyogi/rightkit#3530`, `9c2e7dc7a`); `cf-deploy.mjs --dry-run` verified against `deploy/cloudflare/ward-cloudflare.json` (`lane/h-wave1`).
-- **Blocked:** Live Cloudflare deploy, edge CPU measurement, live witness/upgrade/restore — needs Adrian's Cloudflare API token + test account/domain and `wrangler`.
-- **Next:** Run live one-command deploy, witness suite, upgrade/rollback, and backup/restore once Cloudflare credentials arrive.
-- **RightKit changes waiting for publish:** `@rightkit/sync-worker` (`bogusyogi/rightkit#3530`, queued with `rightkit (Claude B)`).
-- **App-side files added:** `deploy/cloudflare/ward-cloudflare.json` (Ward naming/config constants only), `deploy/cloudflare/README.md` (plain-language deploy guide referencing RightKit CLI).
+## Lane A — Cloudflare sync service (Rust pivot — 27 Dec 2026)
+- **Direction change (27 Dec 2026):** Adrian superseded the TS Worker v1 exception: build **one Rust sync server** (`rlib` core over async storage trait + two hosts: Cloudflare `worker` 0.10.0 D1/R2 + native single-binary self-host) starting from `crates/rightkit-vault-sync` (`native_authority`), keeping exact `rightkit-sync-v2/1` routes (`GET /v2/sync/health`, `POST /v2/sync/log/push`, `GET /v2/sync/log`, etc.). TS `packages/sync-worker` is frozen as the conformance oracle and retired in the same series once Rust achieves parity.
+- **Live Cloudflare Free Plan baseline (TS oracle, 28 Dec 2026):** Deployed `ward-sync-test` (`https://ward-sync-test.adrdsouza.workers.dev`), D1 `ward-sync-test-db` (176 KB), R2 `ward-sync-test-blobs` (4 KB) on Free Plan (`\$0/mo`): claim, 2-device Ed25519 sync, R2 blob, revoke, upgrade, rollback, and backup/restore verified byte-exact with 0 CPU-limit errors; 4 live Wrangler/D1 findings (including D1 `code 7500` on 11-way `UNION ALL`) will carry directly into the Rust deploy path.
+- **Next:** Step 1 draft PR on `bogusyogi/rightkit` (`lane/a-rust-sync-server`): split `native_authority` storage behind an async `SyncStore` trait + minimal `worker 0.10.0` D1/R2 slice (`health`, `log/push`, `log` pull), build `wasm32` + native via RightKit Gate, and prove live push + pull + Free Plan gzip size (<3 MiB) and CPU (<10 ms) on real Cloudflare D1 before porting remaining routes.
+- **App-side files added:** `deploy/cloudflare/ward-cloudflare.json` (Ward naming/config constants only), `deploy/cloudflare/README.md`.
 
 ## Lane B — Mac hub
 - **Works now:** 0 Rule-2.1 violations across `src/` and `src-tauri/src/`; Mac Gate passed 6/6 touched workspaces (`qa-checks`, `qa-go`, `ward`, `ward-browser-host`, `ward-dev`, `ward-win-passkey`) + 21/21 preflight on `lane/h-wave1`. Live headless Mac runs on Gate-stored `ward-dev`: **`J-001` pass**, **`J-006` pass** (uninstalled-host fix verified), **`J-013` pass** (5-manager removable batch import, 0 plaintext temp files); `J-012` passed all CRUD/generator/TOTP/history/attachments/trash/restore calls up to `vault.lock` (`key_store`).

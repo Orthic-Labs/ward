@@ -23,13 +23,13 @@ The December 2026 discrepancy between earlier drafts (GPL-3.0 vs. proprietary `l
 
 | Lockfile Provenance | Scope |
 |---|---|
-| `Cargo.lock sha256=1d2d36aebf2dbe8d29cb888fd2d0402b6c59dbf35e14e939fb355ca4afa67f8f` | Root Rust workspace (matches `legal/THIRD_PARTY_NOTICES.md`) |
-| `web/wasm/Cargo.lock sha256=0a68a959882af305aecc314680d071a8efa26268c2f921e426d3759c1f2b7427` | WebAssembly vault core (`ward-web-wasm-pin`) |
-| `pnpm-lock.yaml sha256=6a7aa3b907e8d64f9bc56385d94e07db450e6df45109fcf9470def7be51c1a7d` | Desktop frontend workspace (matches `legal/THIRD_PARTY_NOTICES.md`) |
-| `web/pnpm-lock.yaml sha256=d87bd6b9e7c6a02234730e910423718ad1096865d131229477e8ed8360220320` | Web vault frontend workspace |
+| `Cargo.lock sha256=70c9e739d221b92c4216d520c28fba9c6944ee244334e88a592b121036719e0f` | Root Rust workspace (matches `legal/THIRD_PARTY_NOTICES.md`) |
+| `web/wasm/Cargo.lock sha256=3fd908c2f993fb16dc9f4585207cc209bb97f90c694f6eb3619597c55c666dd3` | WebAssembly vault core (`ward-web-wasm-pin`) |
+| `pnpm-lock.yaml sha256=5137bbad33d8024df4eedb75b4730c4943d69fd00951786d700860b231d8e434` | Desktop frontend workspace (matches `legal/THIRD_PARTY_NOTICES.md`) |
+| `web/pnpm-lock.yaml sha256=ec8ab6662071a4de97faccc88f6af3f7ab761aeab1d8805251b867fec358bf38` | Web vault frontend workspace |
 | `extension/pnpm-lock.yaml sha256=5ce1cc68c47958d5227ec15bc20f6597ae167fdbea694fd691fa3abef4dff4d7` | Chromium MV3 browser extension workspace |
 | `apple/Package.resolved sha256=de9852ccf6a1e51afae522dbf8311a1bd9b19be5cc0609f3f39d29966126bbde` | Apple SwiftPM dependencies (format v3) |
-| `legal/THIRD_PARTY_NPM_LICENSES.html sha256=b5d71b7af1907f2cd6ec2487e4dd4393c7c7901e000242e5c94952e28a566c1d` | Bundled production npm third-party licence appendix |
+| `legal/THIRD_PARTY_NPM_LICENSES.html sha256=0fe3d78c0b5f25fa536b603d337c97fc72101a9adc714857df7c7564fe613917` | Bundled production npm third-party licence appendix |
 
 ---
 

@@ -27,7 +27,8 @@ fn the_tester_engine_argument_is_not_the_restore_one() {
 }
 
 #[test]
-fn native_record_store_stays_opt_in_by_default() {
-    assert_eq!(tester::NATIVE_RECORD_ENV, "WARD_DEV_NATIVE_RECORD_STORE");
-    assert!(!tester::native_record_store_requested());
+fn tester_run_env_and_engine_arg_are_pinned() {
+    // Native SQLite is now the sole default in rightkit-vault-engine >= 0.5.0 (no opt-in env toggle).
+    assert_eq!(tester::RUN_ENV, "WARD_DEV_RUN");
+    assert_eq!(tester::ENGINE_ARG, "--engine");
 }

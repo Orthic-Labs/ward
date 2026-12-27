@@ -20,11 +20,7 @@ fn main() {
     }
     let mut args = std::env::args().skip(1).peekable();
     if args.next_if(|arg| arg == ward_dev::ENGINE_ARG).is_some() {
-        if ward_dev::native_record_store_requested() {
-            ward_engine::run_dev_record_store(args.collect());
-        } else {
-            ward_engine::run(args.collect());
-        }
+        ward_engine::run(args.collect());
     } else {
         // Held until the app ends: it is the tester's admission, for this launch only.
         let _session = rightkit_qa_host::isolated::admit_or_exit("ward-dev");

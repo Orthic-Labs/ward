@@ -18,15 +18,15 @@
     "brand:sync": "rightkit-theme generate ../assets/brand/brand.json --out src/brand.css --format suite"
   },
   "dependencies": {
-    "@rightkit/platform-ui": "0.4.8",
+    "@rightkit/platform-ui": "0.4.9",
     "@rightkit/vault-ui": "0.3.0",
-    "@rightkit/vault-web": "0.4.0",
+    "@rightkit/vault-web": "0.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@rightkit/release": "0.6.120-rc.58",
-    "@rightkit/theme": "0.3.7",
+    "@rightkit/theme": "0.4.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

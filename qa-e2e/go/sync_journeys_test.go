@@ -106,7 +106,6 @@ func startSyntheticSidecarForRun(t testing.TB, exe, run, root string) syntheticS
 	command := proc.NewCommand(exe).
 		Args("--engine", "--stdio").
 		Env(runEnv, run).
-		EnvRemove("WARD_DEV_NATIVE_RECORD_STORE").
 		Stdin(proc.StdioPiped).
 		Stdout(proc.StdioPiped).
 		Stderr(proc.StdioNull)

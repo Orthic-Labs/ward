@@ -71,14 +71,3 @@ fn vault() -> Result<VaultConfig, String> {
 pub fn run(args: Vec<String>) {
     assembly::run(args, &ENGINE)
 }
-
-// The released engine entry never calls this; require the tester identity independently.
-pub fn run_dev_record_store(args: Vec<String>) {
-    if identity().name != "ward-dev" {
-        eprintln!(
-            "{ENGINE_NAME}: native record qualification requires the isolated tester identity"
-        );
-        std::process::exit(2);
-    }
-    assembly::run_dev_record_store(args, &ENGINE)
-}
