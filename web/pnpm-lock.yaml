@@ -202,8 +202,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@rightkit/release':
-        specifier: 0.6.120-rc.54
-        version: 0.6.120-rc.54
+        specifier: 0.6.120-rc.57
+        version: 0.6.120-rc.57
       '@rightkit/theme':
         specifier: 0.3.7
         version: 0.3.7
@@ -249,8 +249,8 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/release@0.6.120-rc.54':
-    resolution: {integrity: sha512-DMgzp3yunUe5uWRwKq+hAEFSNLjqVtCINaDNoPyqUeFiWTpI1ffmFuc/QVzncg0FoRjO59IdD/oEClED+Bd7cQ==}
+  '@rightkit/release@0.6.120-rc.57':
+    resolution: {integrity: sha512-oD7CEojVMVSSRt2gnY3aU8eV2VPiPRoXPYxwYrBqUWxs4SH17HwC47sHZ45xCX3xFYlgrVyySk6fjAcFOanRGQ==}
     hasBin: true
 
   '@rightkit/theme@0.3.7':
@@ -729,7 +729,7 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@rightkit/release@0.6.120-rc.54':
+  '@rightkit/release@0.6.120-rc.57':
     dependencies:
       '@rightkit/outdated': 0.3.2
       smol-toml: 1.9.1

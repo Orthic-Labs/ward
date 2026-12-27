@@ -39,7 +39,7 @@
       "publicUrl": "https://ward.orthiclabs.com/legal/notices/",
       "treatment": "notice",
       "material": false,
-      "sha256": "ddcab7b8aaa63588dc335c17494e09419b9959de7c886dcebaca29a596956597"
+      "sha256": "0c06fa1182d43669e69173f3424a2a928fb840589e8be95f14b10ccd71531a3b"
     }
   ],
   "appendices": [
@@ -47,7 +47,7 @@
       "id": "npm",
       "title": "Ward npm third-party licenses",
       "path": "THIRD_PARTY_NPM_LICENSES.html",
-      "sha256": "71e03c56813bfc6e56d26f86f574a55071aac33cdfd7a5dfa567780a88a148f0"
+      "sha256": "1181f787a3eb9ab28032890a67e83a284ef80caba04132bd2249ce4e675106c4"
     }
   ]
 }

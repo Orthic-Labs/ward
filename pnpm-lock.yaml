@@ -251,8 +251,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@rightkit/ci':
-        specifier: 0.5.5
-        version: 0.5.5
+        specifier: 0.5.6
+        version: 0.5.6
       '@rightkit/lint':
         specifier: 0.2.4
         version: 0.2.4
@@ -263,8 +263,8 @@ importers:
         specifier: 0.2.0
         version: 0.2.0
       '@rightkit/release':
-        specifier: 0.6.120-rc.54
-        version: 0.6.120-rc.54
+        specifier: 0.6.120-rc.57
+        version: 0.6.120-rc.57
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.5(jiti@2.7.0))
@@ -321,6 +321,10 @@ packages:
 
   '@rightkit/ci@0.5.5':
     resolution: {integrity: sha512-+lYxJm523M4eoB9nAxiB9c2U1hkAvfbkcr1TlVvkndPdBpzkZbiPjTmPnYB4nAe67BsyRh1o1j2AC877sJAizw==}
+    hasBin: true
+
+  '@rightkit/ci@0.5.6':
+    resolution: {integrity: sha512-oS5dMfslOlFlZrfBTbnQnDqsCO0MNy5O6qf+Ex0vWmnMyEFTLvRwp9vZ4scnhu2irLjTK2OFUfYrcS7YvIzEPw==}
     hasBin: true
 
   '@rightkit/legal-ui@0.4.3':
@@ -390,8 +394,8 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/release@0.6.120-rc.54':
-    resolution: {integrity: sha512-DMgzp3yunUe5uWRwKq+hAEFSNLjqVtCINaDNoPyqUeFiWTpI1ffmFuc/QVzncg0FoRjO59IdD/oEClED+Bd7cQ==}
+  '@rightkit/release@0.6.120-rc.57':
+    resolution: {integrity: sha512-oD7CEojVMVSSRt2gnY3aU8eV2VPiPRoXPYxwYrBqUWxs4SH17HwC47sHZ45xCX3xFYlgrVyySk6fjAcFOanRGQ==}
     hasBin: true
 
   '@rightkit/settings-ui@0.9.1':
@@ -1177,6 +1181,8 @@ snapshots:
 
   '@rightkit/ci@0.5.5': {}
 
+  '@rightkit/ci@0.5.6': {}
+
   '@rightkit/legal-ui@0.4.3(react@19.3.1)':
     dependencies:
       react: 19.3.1
@@ -1227,7 +1233,7 @@ snapshots:
     optionalDependencies:
       '@tauri-apps/plugin-os': 2.4.0
 
-  '@rightkit/release@0.6.120-rc.54':
+  '@rightkit/release@0.6.120-rc.57':
     dependencies:
       '@rightkit/outdated': 0.3.2
       smol-toml: 1.9.1

@@ -3,6 +3,7 @@
 # temp folder, which must refuse each unsafe change.
 [[check]]
 id = "extension-policy"
+workspace = "ward-browser-host"
 kind = "node"
 cmd = "node qa-e2e/extension/run.ts"
 reads = ["extension", "qa-e2e/extension"]
@@ -11,6 +12,7 @@ reads = ["extension", "qa-e2e/extension"]
 # save checks are in the packages. Also that the generated legal contract fits the bundled manifest. A stand-in shell; no window opens.
 [[check]]
 id = "window-behaviour"
+workspace = "ward"
 kind = "node"
 cmd = "pnpm exec node qa-e2e/window/run.ts"
 reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "src/generated", "legal", "qa-e2e/window", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]

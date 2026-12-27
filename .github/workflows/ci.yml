@@ -104,7 +104,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: bogusyogi/rustright
-          ref: 2b27ad5eaf4f4f121ef7e0da36b5e36b7b9d01e9
+          ref: b4b51e87d0a541132c51ec1d7b1ce42fa8a1273a
           persist-credentials: false
           path: .rustright-gate
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
@@ -117,8 +117,8 @@ jobs:
           set -euo pipefail
           exe=""; if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
           # A gate restored from the cache is reused only when it is the pinned commit's.
-          if [[ "$("$RUNNER_TEMP/gate-bin/gate$exe" version 2>/dev/null || true)" != *"2b27ad5eaf4f4f121ef7e0da36b5e36b7b9d01e9"* ]]; then
-            (cd .rustright-gate/qualification-gate/src && go build -trimpath -buildvcs=false -ldflags "-X main.commit=2b27ad5eaf4f4f121ef7e0da36b5e36b7b9d01e9" -o "$RUNNER_TEMP/gate-bin/gate$exe" .)
+          if [[ "$("$RUNNER_TEMP/gate-bin/gate$exe" version 2>/dev/null || true)" != *"b4b51e87d0a541132c51ec1d7b1ce42fa8a1273a"* ]]; then
+            (cd .rustright-gate/qualification-gate/src && go build -trimpath -buildvcs=false -ldflags "-X main.commit=b4b51e87d0a541132c51ec1d7b1ce42fa8a1273a" -o "$RUNNER_TEMP/gate-bin/gate$exe" .)
           fi
           rm -rf .rustright-gate
           # The gate fetches every Cargo.lock it discovers, once each, so its offline lock check finds the packages. Only a job
@@ -271,7 +271,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: bogusyogi/rustright
-          ref: 2b27ad5eaf4f4f121ef7e0da36b5e36b7b9d01e9
+          ref: b4b51e87d0a541132c51ec1d7b1ce42fa8a1273a
           persist-credentials: false
           path: .rustright-gate
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
@@ -284,8 +284,8 @@ jobs:
           set -euo pipefail
           exe=""; if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
           # A gate restored from the cache is reused only when it is the pinned commit's.
-          if [[ "$("$RUNNER_TEMP/gate-bin/gate$exe" version 2>/dev/null || true)" != *"2b27ad5eaf4f4f121ef7e0da36b5e36b7b9d01e9"* ]]; then
-            (cd .rustright-gate/qualification-gate/src && go build -trimpath -buildvcs=false -ldflags "-X main.commit=2b27ad5eaf4f4f121ef7e0da36b5e36b7b9d01e9" -o "$RUNNER_TEMP/gate-bin/gate$exe" .)
+          if [[ "$("$RUNNER_TEMP/gate-bin/gate$exe" version 2>/dev/null || true)" != *"b4b51e87d0a541132c51ec1d7b1ce42fa8a1273a"* ]]; then
+            (cd .rustright-gate/qualification-gate/src && go build -trimpath -buildvcs=false -ldflags "-X main.commit=b4b51e87d0a541132c51ec1d7b1ce42fa8a1273a" -o "$RUNNER_TEMP/gate-bin/gate$exe" .)
           fi
           rm -rf .rustright-gate
           # The gate fetches every Cargo.lock it discovers, once each, so its offline lock check finds the packages. Only a job
@@ -365,14 +365,14 @@ jobs:
             ~/.cargo/registry/index/
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
-          key: ward-gate-${{ runner.os }}-2b27ad5eaf4f4f121ef7e0da36b5e36b7b9d01e9-${{ steps.rust-toolchain-id.outputs.id }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ward-gate-${{ runner.os }}-b4b51e87d0a541132c51ec1d7b1ce42fa8a1273a-${{ steps.rust-toolchain-id.outputs.id }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            ward-gate-${{ runner.os }}-2b27ad5eaf4f4f121ef7e0da36b5e36b7b9d01e9-${{ steps.rust-toolchain-id.outputs.id }}-
+            ward-gate-${{ runner.os }}-b4b51e87d0a541132c51ec1d7b1ce42fa8a1273a-${{ steps.rust-toolchain-id.outputs.id }}-
       - name: Say whether the gate's home was restored
         shell: bash
         env:
           MATCHED: ${{ steps.gate-home.outputs.cache-matched-key }}
-          PREFIX: ward-gate-${{ runner.os }}-2b27ad5eaf4f4f121ef7e0da36b5e36b7b9d01e9-${{ steps.rust-toolchain-id.outputs.id }}-
+          PREFIX: ward-gate-${{ runner.os }}-b4b51e87d0a541132c51ec1d7b1ce42fa8a1273a-${{ steps.rust-toolchain-id.outputs.id }}-
         run: |
           set -euo pipefail
           touch "$RUNNER_TEMP/gate-home-restored"
@@ -472,7 +472,7 @@ jobs:
             ~/.cargo/registry/index/
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
-          key: ward-gate-${{ runner.os }}-2b27ad5eaf4f4f121ef7e0da36b5e36b7b9d01e9-${{ steps.rust-toolchain-id.outputs.id }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ward-gate-${{ runner.os }}-b4b51e87d0a541132c51ec1d7b1ce42fa8a1273a-${{ steps.rust-toolchain-id.outputs.id }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Record last green commit marker
         shell: bash
         env:
