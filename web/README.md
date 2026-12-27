@@ -77,14 +77,15 @@ targets, and the Argon2id benchmark must pass on supported browsers at the recor
 header policy is the meta policy plus `frame-ancestors 'none'`, which a meta tag cannot carry.
 
 ```text
-default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' <VITE_SYNC_ORIGIN>; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; frame-ancestors 'none'
+default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src <VITE_SYNC_ORIGIN>; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; require-trusted-types-for 'script'; trusted-types rightkit-worker; frame-ancestors 'none'
 ```
 
 - No inline script or style (so no hashes are needed), no eval, no third-party origin. `form-action 'none'`: every form is
   handled in script with `preventDefault`.
-- Trusted Types: `require-trusted-types-for 'script'` with `trusted-types 'none'` means no DOM script sink accepts a string
-  and no policy can be created. The app uses no `innerHTML`. It is defence in depth only, unverified in a browser: if staging
-  shows a break (for example a Worker constructor sink in some browser), fix the sink, do not drop the rest of the policy.
+- Trusted Types: `require-trusted-types-for 'script'` with `trusted-types rightkit-worker` allows only `@rightkit/vault-web`'s
+  cached same-origin `createTrustedWorker` policy (`WORKER_TRUSTED_TYPE_POLICY = "rightkit-worker"`) for dedicated Worker
+  construction (`web/src/lib/vault-web.ts` and `web/src/enroll/client.ts`). No other policy may be created, `*` and
+  `'allow-duplicates'` are forbidden, and the app uses no `innerHTML`.
 - `connect-src` has the sync worker origin only from the build environment variable `VITE_SYNC_ORIGIN` (a bare https origin;
   empty means no network). Nothing at runtime, from storage, URL or user input, can change it.
 - In dev the same policy adds only the Vite HMR websocket and omits Trusted Types. For a CSP-faithful run use `pnpm run build:release`

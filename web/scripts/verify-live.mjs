@@ -67,6 +67,37 @@ function parseRootHeaders(headersText) {
 
 const sha256Hex = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
+const TRUSTED_TYPE_POLICY_NAME = /^[a-z][a-z0-9-]*$/;
+
+function assertTrustedTypesPolicy(csp) {
+  const directives = new Map();
+  for (const part of csp.split(";")) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const space = trimmed.indexOf(" ");
+    const name = (space === -1 ? trimmed : trimmed.slice(0, space)).toLowerCase();
+    const value = space === -1 ? "" : trimmed.slice(space + 1).trim();
+    directives.set(name, value);
+  }
+  if (directives.get("require-trusted-types-for") !== "'script'") {
+    throw new Error("Live Content-Security-Policy is missing require-trusted-types-for 'script'");
+  }
+  const tt = directives.get("trusted-types");
+  if (!tt) {
+    throw new Error("Live Content-Security-Policy is missing trusted-types directive");
+  }
+  if (tt === "'none'") return;
+  const tokens = tt.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) {
+    throw new Error("Live Content-Security-Policy has an empty trusted-types directive");
+  }
+  for (const token of tokens) {
+    if (token === "*" || token === "'allow-duplicates'" || !TRUSTED_TYPE_POLICY_NAME.test(token)) {
+      throw new Error(`Live Content-Security-Policy has unsafe trusted-types token ${JSON.stringify(token)}`);
+    }
+  }
+}
+
 async function fetchStrict(url) {
   const res = await fetch(url, { redirect: "error", cache: "no-store" });
   if (res.status !== 200) throw new Error(`${url} returned HTTP ${res.status} (expected 200)`);
@@ -93,9 +124,7 @@ async function main() {
     }
   }
   const rootCsp = root.headers.get("content-security-policy") ?? "";
-  if (!rootCsp.includes("require-trusted-types-for 'script'") || !rootCsp.includes("trusted-types 'none'")) {
-    throw new Error("Live Content-Security-Policy is missing Trusted Types directives");
-  }
+  assertTrustedTypesPolicy(rootCsp);
   if (!rootCsp.includes("frame-ancestors 'none'")) {
     throw new Error("Live Content-Security-Policy is missing frame-ancestors 'none'");
   }
