@@ -2,7 +2,7 @@
 // unsafe change to it is refused. The extension in the repository is only read. The copies stay in the system's temp folder.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -12,10 +12,32 @@ const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const CORE = "extension/node_modules/@rightkit/vault-extension-core";
 
 const copy = realpathSync(mkdtempSync(join(tmpdir(), "ward-extension-")));
-for (const path of ["extension/manifest.json", "extension/package.json", "extension/native-host-manifests", "extension/scripts", "extension/src", "qa-e2e/extension", ...[16, 24, 32, 48, 128].map(size => `extension/icon${size}.png`)]) {
+for (const path of [
+  "extension/manifest.json",
+  "extension/package.json",
+  "extension/pnpm-lock.yaml",
+  "extension/pnpm-workspace.yaml",
+  "extension/tsconfig.json",
+  "extension/tsconfig.build.json",
+  "extension/native-host-manifests",
+  "extension/scripts",
+  "extension/src",
+  "qa-e2e/extension",
+  ...[16, 24, 32, 48, 128].map(size => `extension/icon${size}.png`),
+]) {
   cpSync(join(REPO, path), join(copy, path), { recursive: true });
 }
-cpSync(realpathSync(join(REPO, CORE)), join(copy, CORE), { recursive: true });
+let tscBin = join(REPO, "extension/node_modules/typescript/bin/tsc");
+if (existsSync(join(REPO, CORE)) && existsSync(tscBin)) {
+  cpSync(realpathSync(join(REPO, CORE)), join(copy, CORE), { recursive: true });
+} else {
+  const installed = spawnSync("pnpm", ["--dir", join(copy, "extension"), "install", "--frozen-lockfile", "--ignore-scripts"], {
+    encoding: "utf8",
+    shell: process.platform === "win32",
+  });
+  assert.equal(installed.status, 0, installed.stdout + installed.stderr);
+  tscBin = join(copy, "extension/node_modules/typescript/bin/tsc");
+}
 
 function run(...args: string[]): { status: number | null; output: string } {
   // Without this variable a node test run inside a test run reports to the outer one and exits 0.
@@ -39,7 +61,7 @@ function withChange(file: string, change: (text: string) => string, command: str
 }
 
 test("the extension check on a copy: the real build passes; inline script, a remote URL and code from a string are refused", () => {
-  const compiled = run(join(REPO, "extension/node_modules/typescript/bin/tsc"), "-p", join(REPO, "extension/tsconfig.build.json"), "--outDir", join(copy, "extension/dist"));
+  const compiled = run(tscBin, "-p", join(copy, "extension/tsconfig.build.json"), "--outDir", join(copy, "extension/dist"));
   assert.equal(compiled.status, 0, compiled.output);
   const built = run("scripts/build.mjs");
   assert.equal(built.status, 0, built.output);
