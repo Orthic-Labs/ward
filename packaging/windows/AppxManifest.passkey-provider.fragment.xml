@@ -2,13 +2,12 @@
 <!--
   Ward Windows passkey provider (W2-03): the MSIX manifest, with the plugin registration in it.
 
-  Status: template pending Windows 11 passkey MSIX packaging topology decision (Locked Decision 8: Sparse MSIX with
-  externalLocation bundled alongside the NSIS installer via `@rightkit/release` `windows.identity`, vs. full MSIX).
-  Ward ships a signed NSIS installer today (`src-tauri/tauri.conf.json`, `bundle.targets`); no MSIX project is wired
-  yet. The provider only works when it runs with the package identity of a signed MSIX that declares its COM server,
-  so this file records what that package's AppxManifest.xml must contain. When Sparse MSIX is selected, add the
-  `uap10` namespace and `<uap10:AllowExternalContent>true</uap10:AllowExternalContent>` under `<Properties>`, and
-  merge the parts marked FRAGMENT into the manifest.
+  Status: manifest fragment for `@rightkit/release`'s `windows.identity` sparse MSIX pipeline bundled alongside
+  Ward's signed NSIS installer (`src-tauri/tauri.conf.json`, `bundle.targets`). The provider only works when it runs
+  with the package identity of a signed sparse MSIX that declares its COM server, so this file records what that
+  package's AppxManifest.xml must contain. When wired into `right-release.config.json` (`windows.identity`),
+  `@rightkit/release` handles packaging, signing, and verification using `uap10:AllowExternalContent` and the
+  `FRAGMENT` sections below.
 
   Tokens (@LIKE_THIS@) are substituted at package build time:
     @MSIX_IDENTITY_NAME@             Identity/Name, for example OrthicLabs.Ward. Letters, digits, dot and dash.

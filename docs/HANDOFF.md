@@ -12,17 +12,17 @@ Updated 2026-12-27 (23:30 IST). Written solely by Lane H (coordinator). Pre-disp
 - **App-side files added:** `deploy/cloudflare/ward-cloudflare.json` (Ward naming/config constants only), `deploy/cloudflare/README.md` (plain-language deploy guide referencing RightKit CLI).
 
 ## Lane B — Mac hub
-- **Works now:** 0 Rule-2.1 violations across `src/` and `src-tauri/src/`; `J-006` fixed for uninstalled hosts; `J-010`..`J-015` Go journeys (two-device sync/conflict, offline/revocation/recovery, daily CRUD/TOTP/attachments, 5-manager batch import, GUI backup/restore, accessibility) compile and pass `go vet` on macOS & Windows (`lane/h-wave1`).
-- **Blocked:** GUI journeys (`J-002`..`J-005`, `J-007`, `J-014`, `J-015`, `P46`) need an interactive Mac GUI session with Accessibility/Screen Recording and `WARD_QA_RIGHT_CTL`; Touch ID needs locally `6KLGD3LLKF`-signed `ward-dev`.
-- **Next:** Run headless `J-001`, `J-006`, `J-008`, `J-009`, `J-012`, `J-013` on Mac Gate-stored `ward-dev` right after Wave-1 build passes; then run GUI journeys once GUI session is granted.
+- **Works now:** 0 Rule-2.1 violations across `src/` and `src-tauri/src/`; Mac Gate passed 6/6 touched workspaces (`qa-checks`, `qa-go`, `ward`, `ward-browser-host`, `ward-dev`, `ward-win-passkey`) + 21/21 preflight on `lane/h-wave1`. Live headless Mac runs on Gate-stored `ward-dev`: **`J-001` pass**, **`J-006` pass** (uninstalled-host fix verified), **`J-013` pass** (5-manager removable batch import, 0 plaintext temp files); `J-012` passed all CRUD/generator/TOTP/history/attachments/trash/restore calls up to `vault.lock` (`key_store`).
+- **Blocked (merge blocker on `lane/h-wave1`):** `J-008`, `J-009`, and `J-012` fail at `vault.status`/`vault.lock` with `key_store` (Keychain ACL on unsigned ad-hoc rebuild is plausible but **unproven** — do not merge `lane/h-wave1` to `main` until `J-008`, `J-009`, and `J-012` pass again on a signed dev build); GUI journeys (`J-002`..`J-005`, `J-007`, `J-014`, `J-015`, `P46`) need an interactive Mac GUI session with Accessibility/Screen Recording, `WARD_QA_RIGHT_CTL`, and locally `6KLGD3LLKF`-signed `ward-dev`.
+- **Next:** Prove `J-008`, `J-009`, `J-012` and GUI journeys on a locally `6KLGD3LLKF`-signed dev build in a Mac GUI session.
 - **RightKit changes waiting for publish:** None from Lane B (native SQLite default comes via Lane F `bogusyogi/rightkit#3529`).
 - **App-side files added:** `qa-e2e/go/sync_journeys_test.go`, `qa-e2e/go/daily_journeys_test.go` (Go QA journey drivers only; zero app logic).
 
 ## Lane C — Windows hub
-- **Works now:** `crates/win-passkey/src/` audited (0 Rule-2.1 hits), stale toolchain docs fixed, `MIN_WINDOWS_BUILD_TEXT = "10.0.26100.6725"` wired; `W-001`..`W-004` added in `qa-e2e/go/windows_journeys_test.go` (`go vet` macOS/Windows/Linux + `GOOS=windows` compile pass on `lane/h-wave1`). RightKit `crates/rightkit-passkeys` 4-item hardening PR in progress (`lane/c-passkeys`).
+- **Works now:** `crates/win-passkey/src/` audited (0 Rule-2.1 hits), stale toolchain docs fixed, `MIN_WINDOWS_BUILD_TEXT = "10.0.26100.6725"` wired; `ward-win-passkey` and `W-001`..`W-004` (`qa-e2e/go/windows_journeys_test.go`) passed Mac Gate on `lane/h-wave1` (`50475a1`). RightKit `crates/rightkit-passkeys` 4-item hardening PR opened (`bogusyogi/rightkit#3536`, updated to `2ec47298de` with `-PluginActivated -Embedding` COM activation fix per `rightkit (Claude B)` review).
 - **Blocked:** Dell Gate build & headless/GUI Windows journeys held while Dell build queue clears (2 builds ahead on Dell per `rightkit (Claude B)`), plus Dell GUI session and Windows signing cert (Lane G) for MSIX passkey registration.
-- **Next:** Open `rightkit-passkeys` PR for `rightkit (Claude B)`, then run Dell Gate + headless `J-001`, `J-006`, `J-008`, `J-009`, `W-001`, `W-004` when Dell clears.
-- **RightKit changes waiting for publish:** `rightkit-passkeys` (in progress on `lane/c-passkeys`).
+- **Next:** Wait for `rightkit (Claude B)` to Gate-build/merge `#3536`, then run Dell Gate + headless `J-001`, `J-006`, `J-008`, `J-009`, `W-001`, `W-004` when Dell clears.
+- **RightKit changes waiting for publish:** `rightkit-passkeys` (`bogusyogi/rightkit#3536`, `2ec47298de`, queued with `rightkit (Claude B)`).
 - **App-side files added:** `qa-e2e/go/windows_journeys_test.go` (Go QA journey driver only).
 
 ## Lane D — Web vault
@@ -46,18 +46,18 @@ Updated 2026-12-27 (23:30 IST). Written solely by Lane H (coordinator). Pre-disp
 - **RightKit changes waiting for publish:** `rightkit-password-vault`, `rightkit-vault-engine`, `rightkit-vault-sync`, `rightkit-vault-provider`, `rightkit-vault-provider-ffi` (`bogusyogi/rightkit#3529`, queued with `rightkit (Claude B)`).
 - **App-side files added:** None.
 
-## Lane G — Signing, packaging and updates
-- **Works now:** `right-release.config.json` updated (`updaterKeyId = 29395F9FF466261D`, `extension/native-host-manifests/**` added to `buildInputs`, nested `6KLGD3LLKF` dev sidecar verification, versioned R2 rollback routes), `packaging/{RELEASE-VERIFICATION.md,REPRODUCIBLE-BUILD.md}` added; `@rightkit/release` config validation, `xmllint`, and extension key ID derivation (`becijghjkckiomdffkbplnnojembaceh`) pass (`lane/h-wave1`).
-- **Blocked:** Owner decisions on Decision 8 recommendations (Rec #1: Sparse MSIX + NSIS; Rec #2: freeze Android `applicationId = com.orthiclabs.ward` / `namespace = com.orthiclabs.ward.android`) and owner signing sessions (macOS Aqua `6KLGD3LLKF`, Windows Authenticode `Damned Ventures LLC`, minisign key, App Store Connect).
-- **Next:** Produce locally signed Mac/Windows dev builds once Adrian's signing sessions are open to unblock Lanes B, C, and J.
+## Lane G — Signing, packaging and updates (configuration only over `@rightkit/release`)
+- **Works now:** `right-release.config.json` updated (`updaterKeyId = 29395F9FF466261D`, `extension/native-host-manifests/**` added to `buildInputs`, nested `6KLGD3LLKF` dev sidecar verification, versioned R2 rollback routes) and `packaging/windows/AppxManifest.passkey-provider.fragment.xml` aligned; duplicate Ward release/reproducible-build docs removed (RightKit `@rightkit/release` + `rightkit/docs/` own all suite release, signing, update, and Windows identity procedures). `@rightkit/release` config validation, `xmllint`, and extension key ID derivation (`becijghjkckiomdffkbplnnojembaceh`) pass. Android ID confirmed: `applicationId = "com.orthiclabs.ward"` / `namespace = "com.orthiclabs.ward.android"`.
+- **Blocked:** Owner signing sessions (macOS Aqua `6KLGD3LLKF`, Windows Authenticode `Damned Ventures LLC`, minisign key, App Store Connect). Any missing Windows passkey identity feature goes into RightKit `@rightkit/release`, never Ward.
+- **Next:** Produce locally signed Mac/Windows dev builds via `@rightkit/release` once Adrian's signing sessions are open to unblock Lanes B, C, and J.
 - **RightKit changes waiting for publish:** None.
-- **App-side files added:** `packaging/RELEASE-VERIFICATION.md`, `packaging/REPRODUCIBLE-BUILD.md` (packaging/verification docs only).
+- **App-side files added:** None (configuration edits only in `right-release.config.json` and `packaging/windows/AppxManifest.passkey-provider.fragment.xml`).
 
 ## Lane H — Integration (Coordinator)
-- **Works now:** Hour-1 hygiene done; `docs/WARD-FINAL-SHAPE.md` §7 + `.rightkit-local-build.json` updated; 4 RightKit PRs (`#3529`–`#3532`) opened and queued with `rightkit (Claude B)`; Wave-1 Ward lanes (`H-hour1`, `A`, `B`, `C`, `G`, `I`, `J` + `journeys.toml` `J-010`..`J-017`, `W-001`..`W-004`) integrated onto `lane/h-wave1` with 0 new Rule-2.1 grep hits.
-- **Blocked:** Ward PR #53 (`3fa287c`) open on GitHub pending merge; Wave-2 Ward pin adoption (`lane/d-web-vault`, `lane/e-ios`, Lane F toggle removal) awaits `#3529`–`#3532` publishes.
-- **Next:** Complete Mac Gate build on `lane/h-wave1` and run headless journeys (`J-001`, `J-006`, `J-008`, `J-009`, `J-012`, `J-013`).
-- **RightKit changes waiting for publish:** Batch 1 (`#3529`, `#3530`, `#3531`, `#3532`) + `rightkit-passkeys` PR incoming.
+- **Works now:** Hour-1 hygiene done; `docs/WARD-FINAL-SHAPE.md` §7 + `.rightkit-local-build.json` updated; **5 RightKit PRs** (`#3529`, `#3530`, `#3531`, `#3532`, `#3536`) opened and handed to `rightkit (Claude B)` on Pulse; Wave-1 Ward lanes (`H-hour1`, `A`, `B`, `C`, `G`, `I`, `J` + `journeys.toml` `J-010`..`J-017`, `W-001`..`W-004`) integrated onto `lane/h-wave1` (`50475a1`), passing 21/21 Mac Gate preflight and 6/6 touched workspaces (`qa-checks`, `qa-go`, `ward`, `ward-browser-host`, `ward-dev`, `ward-win-passkey`) with 0 new Rule-2.1 grep hits.
+- **Blocked:** Ward PR #53 (`3fa287c`) open on GitHub pending merge; Wave-2 Ward pin adoption (`lane/d-web-vault`, `lane/e-ios`, Lane F toggle removal) awaits `#3529`–`#3532` publishes from `rightkit (Claude B)`.
+- **Next:** Adopt RightKit Batch-1 published pins into Ward Wave-2, merge Ward `lane/d-web-vault` + `lane/e-ios`, build `WardFFI.xcframework`, and clear remaining hardware/GUI journeys once handovers arrive.
+- **RightKit changes waiting for publish:** Batch 1 (`#3529`, `#3530`, `#3531`, `#3532`) + `#3536` (`rightkit-passkeys` at `2ec47298de`).
 - **App-side files added:** Updated `journeys.toml` and `docs/HANDOFF.md` only.
 
 ## Lane I — Outside review packet (blocks public release & format freeze only)
