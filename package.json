@@ -42,7 +42,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@rightkit/ci": "0.5.6",
+    "@rightkit/ci": "0.5.7",
     "@rightkit/lint": "0.2.4",
     "@rightkit/qa": "0.7.1",
     "@rightkit/qa-chrome": "0.2.0",
