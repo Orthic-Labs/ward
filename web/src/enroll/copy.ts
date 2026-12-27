@@ -44,4 +44,7 @@ export const E = {
   prfStep3: "Use the passkey once more to prove it works. Nothing is turned on until that succeeds.",
   prfUnsupported: "This browser or passkey does not support passkey unlock. Nothing was changed. If a passkey was created, you can delete it in your browser or password manager settings.",
   prfNotWired: "Passkey unlock is not available in this build.",
+  prfUnlock: "Unlock with passkey",
+  prfUnlocking: "Waiting for passkey…",
+  prfFallbackNote: "Or unlock with your master password and Secret Key below.",
 } as const;

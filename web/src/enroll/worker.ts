@@ -4,7 +4,9 @@
 import { bindEnrollWasm, normalizeSyncOrigin, openIndexedDb, startEnrollWorker, type EnrollWasmBindings, type EnrollWorkerScope } from "@rightkit/vault-web";
 import init, * as rp from "rp-wasm";
 import { ENROLL_COPY } from "./messages";
-import { DB_BLOCKED_MESSAGE, DB_NAME } from "../lib/product";
+import { DB_BLOCKED_MESSAGE, DB_NAME, ENROLL_DB_NAME } from "../lib/product";
+
+const storage = indexedDB;
 
 startEnrollWorker({
   scope: self as unknown as EnrollWorkerScope,
@@ -13,8 +15,8 @@ startEnrollWorker({
     await init();
     return rp as unknown as EnrollWasmBindings;
   }),
-  openVaultBackend: () => openIndexedDb(indexedDB, { name: DB_NAME, blocked: DB_BLOCKED_MESSAGE }),
-  enrollDatabase: { factory: indexedDB, name: "ward-enroll" },
+  openVaultBackend: () => openIndexedDb(storage, { name: DB_NAME, blocked: DB_BLOCKED_MESSAGE }),
+  enrollDatabase: { factory: storage, name: ENROLL_DB_NAME },
   syncOrigin: normalizeSyncOrigin(import.meta.env["VITE_SYNC_ORIGIN"] as string | undefined),
   passkey: { rpName: "Ward", userLabel: "Ward" },
   copy: ENROLL_COPY,

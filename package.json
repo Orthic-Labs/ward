@@ -46,7 +46,7 @@
     "@rightkit/lint": "0.2.4",
     "@rightkit/qa": "0.8.0",
     "@rightkit/qa-chrome": "0.2.0",
-    "@rightkit/release": "0.6.120-rc.58",
+    "@rightkit/release": "0.6.120-rc.61",
     "@tailwindcss/vite": "^4.3.3",
     "@tauri-apps/cli": "^2.12.4",
     "@types/react": "^19.3.0",

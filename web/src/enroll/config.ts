@@ -1,5 +1,6 @@
 /**
- * Flip to true only when the main crypto worker has the `unlock_prf` handler. While false the UI neither offers to turn
- * passkey unlock on nor offers it at unlock, so a person is never given a remembered-browser factor that nothing can use.
+ * True now that `web/src/vault.worker.ts` passes `enrollDatabase` to `@rightkit/vault-web` `startVaultWorker` (which
+ * serves `unlock_prf`) and `UnlockScreen.tsx` binds `createPrfUnlock`. Requires the `@rightkit/vault-web` release with
+ * `unlock_prf`, `VaultWorkerDeps.enrollDatabase`, `VaultSession.unlockPrf`, `createPrfUnlock`, and `DEFAULT_AUTO_LOCK_MS`.
  */
-export const PRF_UNLOCK_WIRED = false;
+export const PRF_UNLOCK_WIRED = true;

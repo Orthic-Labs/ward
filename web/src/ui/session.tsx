@@ -1,14 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { createVaultSession, describeVaultError, type SessionState, type VaultSession } from "@rightkit/vault-web";
+import { createVaultSession, DEFAULT_AUTO_LOCK_MS, describeVaultError, type SessionState, type VaultSession } from "@rightkit/vault-web";
 import { enrollClient } from "../enroll/client";
+import { ENROLL_MESSAGES } from "../enroll/messages";
 import { LOCK_CHANNEL, newVaultClient } from "../lib/vault-web";
 import { COPY } from "./copy";
 import { clearIfOurs } from "./clipboard";
 
-/** Auto-lock after this long without input (03_Web_Vault.md section 5.6). */
-export const AUTO_LOCK_MS = 5 * 60_000;
-
-type Session = SessionState & Pick<VaultSession, "call" | "opened" | "hold" | "lock" | "unlock" | "resumed">;
+type Session = SessionState & Pick<VaultSession, "call" | "opened" | "hold" | "lock" | "unlock" | "unlockPrf" | "resumed">;
 
 const Ctx = createContext<Session | undefined>(undefined);
 
@@ -22,6 +20,7 @@ export const useSession = (): Session => {
 export const messageOf = describeVaultError({
   generic: COPY.web.errorGeneric,
   wrong: COPY.unlock.wrong,
+  stalePrf: ENROLL_MESSAGES.stale_prf,
   kdfUnsupported: COPY.web.kdfUnsupported,
   memory: COPY.web.memory,
   storageBlocked: COPY.web.storageBlocked,
@@ -29,11 +28,11 @@ export const messageOf = describeVaultError({
 });
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  // The state machine is the package's. This names the worker, the idle time, the tab channel and the wording.
+  // The state machine and idle timeout policy are the package's. This names the worker, the tab channel and the wording.
   const [session] = useState(() =>
     createVaultSession({
       client: newVaultClient(),
-      idleMs: AUTO_LOCK_MS,
+      idleMs: DEFAULT_AUTO_LOCK_MS,
       channel: LOCK_CHANNEL,
       idleReason: COPY.web.lockedIdle,
       beforeLock: clearIfOurs,
@@ -45,8 +44,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => session.start(), [session]);
 
   const value = useMemo<Session>(() => {
-    const { call, opened, hold, lock, unlock, resumed } = session;
-    return { ...state, call, opened, hold, lock, unlock, resumed };
+    const { call, opened, hold, lock, unlock, unlockPrf, resumed } = session;
+    return { ...state, call, opened, hold, lock, unlock, unlockPrf, resumed };
   }, [session, state]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
