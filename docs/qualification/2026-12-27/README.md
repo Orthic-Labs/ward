@@ -6,18 +6,23 @@ Supersedes the blocked 25 December 2026 dependency-fetch state recorded in [2026
 
 ## Verified code commit
 
-- **Ward commit:** `9934e2a489a230e647ef140f9396eb35de7194b7` (branch `ward/land-vault-engineering`, PR #53; synthetic journeys executed on code commit `4b354891ccd7bbccb43122cd8a23ae1ea63fd5b1` with no app/engine code changes since)
+- **Ward commit:** `7a40eab4a9becf99ea35596627f9ca756ee84819` (branch `ward/land-vault-engineering`, PR #53; synthetic journeys executed on code commit `4b354891ccd7bbccb43122cd8a23ae1ea63fd5b1` with no app/engine code changes since)
 - **RightKit upstream releases adopted:**
-  - `@rightkit/ci 0.5.6` and `@rightkit/release 0.6.120-rc.58` (registers `Orthic-Labs/ward`, pins hosted Gate `b4b51e87` / `0.6.38`, prints failing check names/logs, auto-names hosted workspaces)
+  - `@rightkit/ci 0.5.7` and `@rightkit/release 0.6.120-rc.58` (registers `Orthic-Labs/ward`, pins hosted Gate `b4b51e87` / `0.6.38`, reads cache folders from `gate doctor`, prints failing check names/logs, auto-names hosted workspaces)
   - `@rightkit/vault-extension-core 0.3.2` (gesture-only MV3 extension)
   - `rightkit-vault-native-host 0.2.0`, `rightkit-vault-mcp 0.3.0` (PR #3497, app-supplied `com.orthiclabs.ward.vault` and `ward-vault-mcp`)
   - `rightkit-password-vault 0.3.6`, `rightkit-vault-sync 0.1.9`, `rightkit-vault-provider 0.1.2`, `rightkit-vault-provider-ffi 0.2.0` (ABI 5), `rightkit-vault-engine 0.4.0` (PR #3498, opt-in SQLite record store + native sync authority + bounded chooser + `VaultCommands` invalidation recovery)
   - `RightKitSwift 0.14.0` (`4bfc55b02a4b8ca77424de3d45c099a4249bf556`, ABI 5, pinned in `apple/Package.swift` and `apple/Package.resolved`)
   - `rightkit-logs 0.4.9`
 
-## Mac Gate (16/16 buildable workspaces pass)
+## Local Mac & Windows (Dell) Gate (16/16 workspaces pass on both OSes)
 
-Recorded in [gate-stored-4b354891.json](gate-stored-4b354891.json). Every one of the 16 macOS-buildable workspaces passed preflight, compile, and tests (`status: "pass"`, `build_status: "pass"`, `tests_status: "pass"`):
+Every one of the 16 macOS/Windows workspaces passed preflight, compile, and tests (`status: "pass"`, `build_status: "pass"`, `tests_status: "pass"`) on **both** macOS and Windows under `simple-gate 0.6.39 429e900d`:
+
+- **Mac Gate (`7a40eab4a9`):** **pass** (`run_id 01798375173248857000-76f659`; stored snapshot from `4b354891` in [gate-stored-4b354891.json](gate-stored-4b354891.json))
+- **Windows Gate on Dell (`7a40eab4a9`):** **pass** (`run_id 01798377275232882300-815330`; full cold pass `01798375128945490400-f5ac5d` on `6a4f686a09`)
+
+Workspaces verified on both macOS and Windows:
 
 - `qa-checks`, `qa-go`
 - `ward`, `ward-dev`, `ward-cli`, `ward-engine`, `ward-mcp`, `ward-browser-host`
@@ -30,11 +35,13 @@ Preflight included `release-root` (ownership, registry, legal notices/manifest, 
 
 ## GitHub Actions CI runs (PR #53)
 
+Per RightKit policy, apps qualify via local Gate on Mac and Dell; hosted `ci.yml` runs only on explicit user request.
+
 | Workflow | Run | Status | Details |
 | --- | --- | --- | --- |
 | `extension.yml` | [52105641253](https://github.com/Orthic-Labs/ward/actions/runs/52105641253) | **pass** | 19 s on `9934e2a4` |
 | `web.yml` | [52105644634](https://github.com/Orthic-Labs/ward/actions/runs/52105644634) | **pass** | 2 m 44 s on `9934e2a4` (WASM + web build + dist check + Go `1.27.5` `TestWeb`) |
-| `ci.yml` (`preflight` + `macos-15` + `windows-2025`) | [52105637611](https://github.com/Orthic-Labs/ward/actions/runs/52105637611) | **fail** | On `9934e2a4`, Ubuntu `preflight` **passed** (1 m 23 s). `ci (windows-2025, 24)` failed in `@rightkit/ci 0.5.6` step `Read reusable cache paths from the pinned gate` (`ci.yml:333`): `gate paths --json` exited 2 (`gate: unknown command "paths"`) on pinned Gate `b4b51e87` (`0.6.38`). `ci (macos-15, 24)` was cancelled after 15 m 01 s with 0 steps run. Reported to RightKit (`18de57d6-f9e8-40a4-aa78-70548733d554`). |
+| `ci.yml` | [52105637611](https://github.com/Orthic-Labs/ward/actions/runs/52105637611) | **not re-run** on `7a40eab4` | Prior run on `9934e2a4` (`@rightkit/ci 0.5.6`) passed Ubuntu `preflight` (1 m 23 s) and hit upstream `@rightkit/ci 0.5.6` `gate paths --json` removal (`rustright 8cf7632b`); fixed in `@rightkit/ci 0.5.7` (`7a40eab4`). Local Mac and Dell Windows Gates both passed 16/16 on `7a40eab4`. |
 
 ## Synthetic end-to-end journeys (J-001, J-008, J-009)
 
