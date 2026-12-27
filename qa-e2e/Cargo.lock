@@ -4065,9 +4065,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-engine"
-version = "0.2.2"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "311c5c5f40d10cba92c14b3a9e1da8b333ffa0a162bce7f6b8e1869560bbae16"
+checksum = "b953de01b370bcb097bca11cca1b1eb77016e5e08c61739b04a4b082b49a7be5"
 dependencies = [
  "base64ct",
  "psl",
@@ -4133,9 +4133,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-native-host"
-version = "0.1.6"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7752dabf3090c751f69496f38d524d416c99b93993c71a6e97a2acd93981ffc8"
+checksum = "4d5aa952dddbc85a8d6a6e7e6bbd11cc4549ad10d43bf0109e39f446c73d630a"
 dependencies = [
  "rightkit-daemon",
  "rightkit-password-vault",

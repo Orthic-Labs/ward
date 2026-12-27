@@ -15,7 +15,7 @@
 use std::process::ExitCode;
 
 use rightkit_vault_mcp::{run_program, Program};
-use ward_protocol::{app_suite, vault_service, ENGINE_NAME, VAULT_AGENT_APP};
+use ward_protocol::{app_suite, vault_service, ENGINE_NAME, MCP_SERVER_NAME, VAULT_AGENT_APP};
 
 /// The workload broker's executable, installed beside this program on a workload machine.
 const BROKER_NAME: &str = "ward-broker";
@@ -23,6 +23,7 @@ const BROKER_NAME: &str = "ward-broker";
 fn main() -> ExitCode {
     let program = Program {
         name: "ward-mcp",
+        server_name: MCP_SERVER_NAME,
         service: &vault_service(),
         app: VAULT_AGENT_APP,
         engine: ENGINE_NAME,

@@ -15,7 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 ward-protocol = { path = "../protocol" }
-rightkit-vault-native-host = "=0.1.6"
+rightkit-vault-native-host = "=0.2.0"
 
 [lints]
 workspace = true

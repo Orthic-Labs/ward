@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use rightkit_vault_native_host::commands::BrowserCommands;
-use ward_protocol::{identity, BROWSER_HOST_NAME, INSTALLED};
+use ward_protocol::{identity, BROWSER_HOST_ID, BROWSER_HOST_NAME, INSTALLED};
 
 /// Where the manifests go on Windows, under the app data root. The registry names them there.
 const WINDOWS_MANIFESTS: &str = "browser-hosts";
@@ -12,6 +12,7 @@ const WINDOWS_MANIFESTS: &str = "browser-hosts";
 /// `window`: the window asked, so a change is allowed. The one-shot command line only reports.
 pub fn commands(data: &Path, window: bool) -> BrowserCommands {
     BrowserCommands::for_copy(
+        BROWSER_HOST_ID,
         BROWSER_HOST_NAME,
         data.join(WINDOWS_MANIFESTS),
         identity(),

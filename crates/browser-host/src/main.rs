@@ -7,7 +7,7 @@ use std::process::ExitCode;
 
 use rightkit_vault_native_host::register::command_line::{self, LockdownNames, Registration};
 use rightkit_vault_native_host::{run_host, HostProfile, ManifestFolder, LOCKDOWN};
-use ward_protocol::{BROWSER_APP, ENGINE_NAME, VAULT_EXTENSION_APP};
+use ward_protocol::{BROWSER_APP, BROWSER_HOST_ID, ENGINE_NAME, VAULT_EXTENSION_APP};
 
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
@@ -15,7 +15,7 @@ fn main() -> ExitCode {
         // The same names as `extension/native-host-manifests/`.
         return command_line::run(
             &Registration {
-                host_name: "com.orthiclabs.ward.vault",
+                host_name: BROWSER_HOST_ID,
                 description: "Ward native messaging host",
                 lockdown: Some(LockdownNames {
                     service: &ward_protocol::browser_service(),
@@ -29,6 +29,7 @@ fn main() -> ExitCode {
     // A packaged macOS app keeps the host manifests in its bundle's Resources, which its signature seals.
     let service = ward_protocol::vault_service();
     run_host(&HostProfile {
+        host_name: BROWSER_HOST_ID,
         service: &service,
         app: VAULT_EXTENSION_APP,
         engine_name: ENGINE_NAME,
