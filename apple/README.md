@@ -151,9 +151,9 @@ closed and after reopen across repeated cycles, with distinct reporting for the 
 ## C ABI
 
 The calls, status codes and buffer and thread rules are in `rightkit_vault_provider_ffi.h`, the header of RightKit's
-`rightkit-vault-provider-ffi` crate (ABI version 4 for the bounded password path, `rkvp_*` names). The Swift side is `VaultCopyFFI` in RightKitSwift's
-`RightKitVaultProviderFFI` product. `crates/apple-ffi` states this app's `Layout` with `export_layout_abi!`, which defines
-`rkvp_vault_open`, `rkvp_save_login` and `rkvp_passkey_create` in this app's static library.
+`rightkit-vault-provider-ffi` crate (ABI version 5 for the bounded password and indexed-chooser path, `rkvp_*` names). The Swift side is `VaultCopyFFI` in RightKitSwift's
+`RightKitVaultProviderFFI` product (`RightKitSwift 0.14.0`). `crates/apple-ffi` states this app's `Layout` with `export_layout_abi!`, which defines
+`rkvp_vault_open`, `rkvp_save_login`, `rkvp_passkey_create`, `rkvp_password_fill_at` and `rkvp_password_candidates_at` in this app's static library. Note: `VaultCopyFFI.indexedPasswordCandidates` is not yet tested in Ward — prove it in the iOS/macOS provider inside the verified session before relying on it.
 
 Swift writes (host app only): RightKitVaultProvider's `VaultWriter` over `VaultCopyFFI`. A save or a create takes the root key after a
 fresh verification and holds no vault handle, so the thread is never one that the ABI would refuse. A save origin and a
