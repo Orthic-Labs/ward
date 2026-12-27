@@ -6,9 +6,9 @@ Supersedes the blocked 25 December 2026 dependency-fetch state recorded in [2026
 
 ## Verified code commit
 
-- **Ward commit:** `4b354891ccd7bbccb43122cd8a23ae1ea63fd5b1` (branch `ward/land-vault-engineering`, PR #53)
+- **Ward commit:** `9934e2a489a230e647ef140f9396eb35de7194b7` (branch `ward/land-vault-engineering`, PR #53; synthetic journeys executed on code commit `4b354891ccd7bbccb43122cd8a23ae1ea63fd5b1` with no app/engine code changes since)
 - **RightKit upstream releases adopted:**
-  - `@rightkit/release 0.6.120-rc.54` (PR #3495, registers `Orthic-Labs/ward`)
+  - `@rightkit/ci 0.5.6` and `@rightkit/release 0.6.120-rc.58` (registers `Orthic-Labs/ward`, pins hosted Gate `b4b51e87` / `0.6.38`, prints failing check names/logs, auto-names hosted workspaces)
   - `@rightkit/vault-extension-core 0.3.2` (gesture-only MV3 extension)
   - `rightkit-vault-native-host 0.2.0`, `rightkit-vault-mcp 0.3.0` (PR #3497, app-supplied `com.orthiclabs.ward.vault` and `ward-vault-mcp`)
   - `rightkit-password-vault 0.3.6`, `rightkit-vault-sync 0.1.9`, `rightkit-vault-provider 0.1.2`, `rightkit-vault-provider-ffi 0.2.0` (ABI 5), `rightkit-vault-engine 0.4.0` (PR #3498, opt-in SQLite record store + native sync authority + bounded chooser + `VaultCommands` invalidation recovery)
@@ -26,15 +26,15 @@ Recorded in [gate-stored-4b354891.json](gate-stored-4b354891.json). Every one of
 
 Preflight included `release-root` (ownership, registry, legal notices/manifest, M10), `extension-policy` (14/14 static + packaged policy checks), `window-behaviour` (4/4), TypeScript checks (`types-root`, `types-extension`, `types-web`), formatting, and lockfile integrity.
 
-- `qa-web`: **blocked locally** because `wasm-bindgen-cli` is not installed on the local Mac PATH (`web-wasm` Rust build and `web` TypeScript typecheck pass); **passed on GitHub Actions** in `web.yml` run [52098555978](https://github.com/Orthic-Labs/ward/actions/runs/52098555978) (2m14s, pinned `wasm-bindgen-cli`, WASM + web build + build check).
+- `qa-web`: scoped to `systems = ["linux"]` in `.gate.toml` (OS-independent browser bundle requiring `wasm-bindgen-cli`); **passed on GitHub Actions** in `web.yml` run [52105644634](https://github.com/Orthic-Labs/ward/actions/runs/52105644634) (2m44s on `9934e2a4`, pinned `wasm-bindgen-cli`, WASM + web build + build check + checksum-verified Go `1.27.5` `go vet ./checks` and `go test -count=1 -run ^TestWeb ./checks`).
 
 ## GitHub Actions CI runs (PR #53)
 
 | Workflow | Run | Status | Details |
 | --- | --- | --- | --- |
-| `extension.yml` | [52098552215](https://github.com/Orthic-Labs/ward/actions/runs/52098552215) | **pass** | 17 s on `baa67542` |
-| `web.yml` | [52098555978](https://github.com/Orthic-Labs/ward/actions/runs/52098555978) | **pass** | 2 m 14 s on `baa67542` (WASM + web build + checks) |
-| `ci.yml` (`macos-15`, `windows-2025`) | [52099203378](https://github.com/Orthic-Labs/ward/actions/runs/52099203378) | **fail** | On `652cb6ec`, Ubuntu `preflight` printed `Preflight: 20 checks: 19 pass, 1 failed` under `@rightkit/ci 0.5.5`'s pinned Gate `2b27ad5e` (0.6.6), without printing the failing check name. `macos-15` and `windows-2025` matrix jobs did not run. RightKit is updating `@rightkit/ci` to Gate `0.6.39`. |
+| `extension.yml` | [52105641253](https://github.com/Orthic-Labs/ward/actions/runs/52105641253) | **pass** | 19 s on `9934e2a4` |
+| `web.yml` | [52105644634](https://github.com/Orthic-Labs/ward/actions/runs/52105644634) | **pass** | 2 m 44 s on `9934e2a4` (WASM + web build + dist check + Go `1.27.5` `TestWeb`) |
+| `ci.yml` (`preflight` + `macos-15` + `windows-2025`) | [52105637611](https://github.com/Orthic-Labs/ward/actions/runs/52105637611) | **fail** | On `9934e2a4`, Ubuntu `preflight` **passed** (1 m 23 s). `ci (windows-2025, 24)` failed in `@rightkit/ci 0.5.6` step `Read reusable cache paths from the pinned gate` (`ci.yml:333`): `gate paths --json` exited 2 (`gate: unknown command "paths"`) on pinned Gate `b4b51e87` (`0.6.38`). `ci (macos-15, 24)` was cancelled after 15 m 01 s with 0 steps run. Reported to RightKit (`18de57d6-f9e8-40a4-aa78-70548733d554`). |
 
 ## Synthetic end-to-end journeys (J-001, J-008, J-009)
 
