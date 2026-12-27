@@ -60,11 +60,12 @@ build = ["go vet ./checks"]
 tests = ["go test -count=1 -skip ^TestWeb ./checks"]
 
 # The checks of the web vault's built site, on a site built in the same run.
+# Browser output is OS-independent and requires wasm-bindgen-cli; Linux (web.yml) is its canonical CI runner.
 [workspace.qa-web]
 dir = "qa-e2e/go"
 kind = "go"
 toolchain = "go1.27.5"
-systems = ["macos", "windows", "linux"]
+systems = ["linux"]
 extra_reads = ["web", "src/copy.ts"]
 build = ["pnpm --dir ../../web install --frozen-lockfile", "pnpm --dir ../../web run build:release", "go vet ./checks"]
 tests = ["go test -count=1 -run ^TestWeb ./checks"]

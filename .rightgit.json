@@ -96,6 +96,18 @@
           "shell": "bash",
           "workingDirectory": "web",
           "run": "bash scripts/check-dist.sh"
+        },
+        {
+          "name": "Install pinned Go 1.27.5",
+          "shell": "bash",
+          "workingDirectory": ".",
+          "run": "set -euo pipefail\narchive=\"$RUNNER_TEMP/go1.27.5.linux-amd64.tar.gz\"\ncurl --fail --silent --show-error --location --output \"$archive\" \"https://go.dev/dl/go1.27.5.linux-amd64.tar.gz\"\necho \"174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  $archive\" | sha256sum -c -\nmkdir -p \"$RUNNER_TEMP/go-1.27.5\"\ntar -xzf \"$archive\" -C \"$RUNNER_TEMP/go-1.27.5\"\necho \"$RUNNER_TEMP/go-1.27.5/go/bin\" >> \"$GITHUB_PATH\""
+        },
+        {
+          "name": "Run qa-web TestWeb checks",
+          "shell": "bash",
+          "workingDirectory": "qa-e2e/go",
+          "run": "set -euo pipefail\nGOTOOLCHAIN=local go version\nGOTOOLCHAIN=local go vet ./checks\nGOTOOLCHAIN=local go test -count=1 -run ^TestWeb ./checks"
         }
       ],
       "artifact": {
