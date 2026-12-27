@@ -34,7 +34,7 @@ Preflight included `release-root` (ownership, registry, legal notices/manifest, 
 | --- | --- | --- | --- |
 | `extension.yml` | [52098552215](https://github.com/Orthic-Labs/ward/actions/runs/52098552215) | **pass** | 17 s on `baa67542` |
 | `web.yml` | [52098555978](https://github.com/Orthic-Labs/ward/actions/runs/52098555978) | **pass** | 2 m 14 s on `baa67542` (WASM + web build + checks) |
-| `ci.yml` (`macos-15`, `windows-2025`) | [52099203378](https://github.com/Orthic-Labs/ward/actions/runs/52099203378) | **blocked** | 19/20 Ubuntu preflight checks passed on `652cb6ec`; 1 failed (`release-root`: `right-release before-compile --platform linux` refuses because Ward declares only `mac` and `win` release targets — pre-existing `@rightkit/ci 0.5.5` template bug, same as `origin/main` runs `48785...`/`48727...`/`48704...`). `macos-15` and `windows-2025` matrix jobs did not run. |
+| `ci.yml` (`macos-15`, `windows-2025`) | [52099203378](https://github.com/Orthic-Labs/ward/actions/runs/52099203378) | **fail** | On `652cb6ec`, Ubuntu `preflight` printed `Preflight: 20 checks: 19 pass, 1 failed` under `@rightkit/ci 0.5.5`'s pinned Gate `2b27ad5e` (0.6.6), without printing the failing check name. `macos-15` and `windows-2025` matrix jobs did not run. RightKit is updating `@rightkit/ci` to Gate `0.6.39`. |
 
 ## Synthetic end-to-end journeys (J-001, J-008, J-009)
 
