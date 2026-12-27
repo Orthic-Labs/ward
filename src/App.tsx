@@ -88,7 +88,7 @@ export default function App() {
       onOpenSettings={() => setActive("settings")}
       settingsActive={active === "settings"}
       sidebarResizable={{ storageKey: "ward.sidebar" }}
-      wordmark={<span><span style={{ color: "var(--rk-accent)" }}>Right</span>Pass</span>}
+      wordmark={<span>{COPY.app}</span>}
       titlebarEnd={
         <div className="flex items-center gap-2">
           <span className="rp-tag" data-tone={unlocked ? "ok" : "idle"} data-testid="vault-state">{unlocked ? COPY.titlebar.unlocked : COPY.titlebar.locked}</span>

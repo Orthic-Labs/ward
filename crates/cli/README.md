@@ -1,12 +1,12 @@
-# rp
+# ward-cli
 
 The Ward command line. `ward-cli` is a thin client of the vault broker that `ward-engine` hosts. It holds no keys and reads no vault file.
 
 ```text
-rp status
-rp lock
-rp generate [--length N] [--no-symbols]
-rp completions <bash|zsh|fish|powershell>
+ward-cli status
+ward-cli lock
+ward-cli generate [--length N] [--no-symbols]
+ward-cli completions <bash|zsh|fish|powershell>
 ```
 
 ## Output

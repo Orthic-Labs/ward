@@ -270,7 +270,7 @@
         "names": [
           "ward-engine",
           "ward-browser-host",
-          "rp",
+          "ward-cli",
           "ward-mcp"
         ],
         "arch": "aarch64"
@@ -343,7 +343,7 @@
         "names": [
           "ward-engine",
           "ward-browser-host",
-          "rp",
+          "ward-cli",
           "ward-mcp"
         ],
         "arch": "x86_64"
