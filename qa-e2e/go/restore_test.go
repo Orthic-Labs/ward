@@ -2,6 +2,7 @@ package journeys
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -37,19 +38,31 @@ func fixtureObject(t testing.TB, value any, label string) map[string]any {
 	return got
 }
 
-// J-008 goes through two actual tester engines. The credentials are generated for this test and stay off command lines,
-// logs, and reports. No other engine or real data is touched.
 func TestASyntheticBackupRestoresIntoAFreshProfileWithAttachments(t *testing.T) {
+	syntheticBackupRestore(t, "J-008", false)
+}
+
+func TestANativeRecordStoreBackupRestoresIntoANativeRecordStore(t *testing.T) {
+	syntheticBackupRestore(t, "J-009", true)
+}
+
+// The older journey proves the portable backup behavior; the native journey additionally proves both
+// fresh-profile writes used the intended backend, rather than accidentally testing a portable local file.
+func syntheticBackupRestore(t *testing.T, journey string, requireNative bool) {
+	t.Helper()
 	needsJourneys(t)
-	testrun.HoldLock(t, runLock, appID+":J-008")
+	testrun.HoldLock(t, runLock, appID+":"+journey)
 	engine := devEngine(t)
 	source := testrun.ProveFolder(t, engine, testerProof(t, testrun.NewRun(t, runEnv)))
-	producer := startSyntheticSidecar(t, engine, source)
+	producer := startSyntheticSidecarWithStore(t, engine, source, requireNative)
 	if state := producer.ok(t, "vault.status", nil); state["exists"] != false || state["unlocked"] != false {
 		t.Fatal("the backup fixture is not a fresh tester vault")
 	}
 	password := canary.New(canaryPrefix, "backup").Text()
 	kit := fixtureText(t, producer.ok(t, "vault.create", map[string]any{"password": password}), "secret_key")
+	if requireNative {
+		requireNativeRecordFile(t, source)
+	}
 	collections, _ := producer.ok(t, "vault.collections", nil)["collections"].([]any)
 	if len(collections) == 0 {
 		t.Fatal("the synthetic vault has no collection")
@@ -104,7 +117,7 @@ func TestASyntheticBackupRestoresIntoAFreshProfileWithAttachments(t *testing.T) 
 	if target == source {
 		t.Fatal("restore target reused the source")
 	}
-	consumer := startSyntheticSidecar(t, engine, target)
+	consumer := startSyntheticSidecarWithStore(t, engine, target, requireNative)
 	wantEmpty := func() {
 		t.Helper()
 		if state := consumer.ok(t, "vault.status", nil); state["exists"] != false || state["unlocked"] != false {
@@ -152,8 +165,11 @@ func TestASyntheticBackupRestoresIntoAFreshProfileWithAttachments(t *testing.T) 
 		t.Fatalf("restoring over the recovered vault: expected vault_exists, got %q", code)
 	}
 	consumer.end(t)
+	if requireNative {
+		requireNativeRecordFile(t, target)
+	}
 
-	again := startSyntheticSidecar(t, engine, target)
+	again := startSyntheticSidecarWithStore(t, engine, target, requireNative)
 	again.ok(t, "vault.unlock", map[string]any{"password": password, "secret_key": kit})
 	witness := again.ok(t, "vault.get", map[string]any{"id": itemID})
 	if witness["title"] != title || again.ok(t, "vault.reveal", map[string]any{"id": itemID, "field": "password"})["value"] != login {
@@ -167,6 +183,21 @@ func TestASyntheticBackupRestoresIntoAFreshProfileWithAttachments(t *testing.T) 
 		t.Fatal("the restored attachment differs from the synthetic source")
 	}
 	again.end(t)
+}
+
+// Only the fixed path inside the Gate-verified tester root is inspected. No fixture bytes are logged.
+func requireNativeRecordFile(t testing.TB, root string) {
+	t.Helper()
+	const sqliteHeader = "SQLite format 3\x00"
+	f, err := os.Open(filepath.Join(root, "vault", "vault.rkpv"))
+	must(t, "open the synthetic local vault header", err)
+	defer func() { _ = f.Close() }()
+	header := make([]byte, len(sqliteHeader))
+	_, err = io.ReadFull(f, header)
+	must(t, "read the synthetic local vault header", err)
+	if string(header) != sqliteHeader {
+		t.Fatal("expected the synthetic profile's native record store, not a portable local vault")
+	}
 }
 
 func checkBackupCounts(t testing.TB, report map[string]any) {

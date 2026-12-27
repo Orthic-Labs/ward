@@ -3929,9 +3929,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-password-vault"
-version = "0.3.5"
+version = "0.3.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2278b841c19b25b1c9037ef58f51aa93bfea35a15df0229ab555c871b33d48d8"
+checksum = "192590cc8f44d1ab39c746d9d47c0d933a0a74ec5390654703dcd030caeba5d9"
 dependencies = [
  "aead-stream",
  "argon2",
@@ -3940,6 +3940,7 @@ dependencies = [
  "hkdf",
  "rightkit-credentials",
  "rightkit-daemon",
+ "rightkit-db",
  "rightkit-fs",
  "rightkit-job-queue",
  "serde",
@@ -4065,9 +4066,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-engine"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b953de01b370bcb097bca11cca1b1eb77016e5e08c61739b04a4b082b49a7be5"
+checksum = "1a10927c2e1638ad643afe443ce8c704237c47189a10de38f2632402528240bd"
 dependencies = [
  "base64ct",
  "psl",
@@ -4147,9 +4148,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-provider"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d8909a603ea417b60a541ced1b5fbbf7bd321a5d22838f8c4a6fb4a4ae777247"
+checksum = "7631323415b63d40f6582cf9f3fd8cdd09b4585099cad33411bf12e734dee00d"
 dependencies = [
  "base64ct",
  "psl",
@@ -4176,9 +4177,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-sync"
-version = "0.1.7"
+version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0fb315b53ca9f3362541f1885eb9f03441c7bdb1a64795d9066c81d438e291b"
+checksum = "8b4a1c51e7f14bde179dda7e998a61e79ba72ba08194e29e45e4212c3103af18"
 dependencies = [
  "chacha20poly1305",
  "ed25519-dalek",

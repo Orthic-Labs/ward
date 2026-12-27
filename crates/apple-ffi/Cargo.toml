@@ -17,9 +17,9 @@ crate-type = ["staticlib", "rlib"]
 [dependencies]
 # The C ABI. It opens the vault with `root-key` only: no engine, broker or OS key store is linked into the extension
 # (an iOS extension has a small memory limit and no engine).
-rightkit-vault-provider-ffi = "=0.1.0"
+rightkit-vault-provider-ffi = "=0.2.0"
 # The decisions both phone providers share: opening, fills, saves and passkeys.
-rightkit-vault-provider = "=0.1.1"
+rightkit-vault-provider = "=0.1.2"
 
 # This crate cannot take `[lints] workspace = true`: the workspace table sets `unsafe_code = "forbid"`, and a C ABI needs
 # unsafe code (raw pointers in, a buffer handed out). So the table is the workspace's own, without that one line (the

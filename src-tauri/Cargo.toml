@@ -39,7 +39,7 @@ tauri-plugin-updater = "=2.14.1"
 # Its default `wv2-0_39` matches Tauri 2.12.
 rightkit-tauri-shell = { version = "=0.9.4", features = ["logs", "license", "dialog", "engine", "quick-fill"] }
 # The methods the window may call on the engine.
-rightkit-vault-engine = { version = "=0.3.0", features = ["assembly"] }
+rightkit-vault-engine = { version = "=0.4.0", features = ["assembly"] }
 # M1 device identity (rightkit-device `credentials` keeps it in the OS credential store, M11).
 rightkit-device = { version = "=0.5.4", features = ["credentials", "license-client"] }
 rightkit-credentials = "=0.5.18"
@@ -49,7 +49,7 @@ rightkit-fs = { version = "=0.5.6", features = ["fs"] }
 # M16 crash reporting: the window host installs the process hook first thing.
 rightkit-crash = { version = "=0.4.7", default-features = false }
 # M15 logging (the shell's `logs` feature brings it in; declared so the owner is visible here).
-rightkit-logs = { version = "=0.4.8", default-features = false }
+rightkit-logs = { version = "=0.4.9", default-features = false }
 # M10 settings: the settings document and the legal receipt's document (src/services.rs).
 rightkit-app-settings = { version = "=0.4.8", default-features = false }
 # M12/M13 licence: the native licence client (`client`), disabled until the app registers its appKey, host and key.

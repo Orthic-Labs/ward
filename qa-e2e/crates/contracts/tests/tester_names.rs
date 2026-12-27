@@ -25,3 +25,9 @@ fn the_tester_copy_shares_no_name_with_the_installed_app() {
 fn the_tester_engine_argument_is_not_the_restore_one() {
     assert_ne!(tester::ENGINE_ARG, "--qa-restore");
 }
+
+#[test]
+fn native_record_store_stays_opt_in_by_default() {
+    assert_eq!(tester::NATIVE_RECORD_ENV, "WARD_DEV_NATIVE_RECORD_STORE");
+    assert!(!tester::native_record_store_requested());
+}
