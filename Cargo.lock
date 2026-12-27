@@ -4562,12 +4562,16 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-provider-ffi"
-version = "0.2.1"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23c143bec7207eb62b38900e1deac06a2405ecc172ed614938fea43a08197359"
+checksum = "a133d3334d92cfc8f97e0b8d33a2bae8dd88f4d400c1c3532e02a96fb86fd746"
 dependencies = [
+ "getrandom 0.4.3",
  "rightkit-vault-provider",
+ "rightkit-vault-sync",
+ "serde",
  "serde_json",
+ "sha2 0.11.1",
  "zeroize",
 ]
 

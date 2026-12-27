@@ -1,11 +1,13 @@
-import WardAppleGlue
 import SwiftUI
+import WardAppleGlue
 
 @main
 struct WardApp: App {
+    @State private var assembly = WardVaultAssembly()
+
     var body: some Scene {
         WindowGroup {
-            WardAutoFillStatusView()
+            WardRootView(assembly: assembly)
         }
     }
 }
