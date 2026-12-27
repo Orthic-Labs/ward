@@ -92,7 +92,7 @@ function assertTrustedTypesPolicy(csp) {
     throw new Error("Live Content-Security-Policy has an empty trusted-types directive");
   }
   for (const token of tokens) {
-    if (token === "*" || token === "'allow-duplicates'" || !TRUSTED_TYPE_POLICY_NAME.test(token)) {
+    if (token === "*" || token === "'allow-duplicates'" || token === "default" || !TRUSTED_TYPE_POLICY_NAME.test(token)) {
       throw new Error(`Live Content-Security-Policy has unsafe trusted-types token ${JSON.stringify(token)}`);
     }
   }
