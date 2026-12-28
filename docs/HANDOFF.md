@@ -28,9 +28,11 @@ Updated 2026-12-28 (19:20 IST). Written solely by Lane H (coordinator). Pre-disp
 - **App-side files:** `qa-e2e/go/windows_journeys_test.go`.
 
 ## Lane D — Web vault
-- **Works now:** `@rightkit/vault-web 0.5.1` and `rightkit-vault-wasm 0.3.2` published and adopted on `lane/h-wave2` (with Trusted Types `rightkit-worker` policy, PRF unlock, cross-tab `RevokedGate`, and `web/scripts/{local-https,verify-live}.mjs`).
-- **Blocked:** Live browser verification (`TestWeb` + Chrome/Safari/Edge over `https://vault.ward.localhost:8443`) **not run**; hosting awaits Adrian's Cloudflare approval.
-- **App-side files:** `web/scripts/local-https.mjs`, `web/scripts/verify-live.mjs`.
+- **Works now:** `@rightkit/vault-web 0.5.1` and `rightkit-vault-wasm 0.3.2` published and adopted on `main` (Trusted Types `rightkit-worker` policy, PRF unlock, cross-tab `RevokedGate`, `web/scripts/{local-https,verify-live}.mjs`).
+- **Live browser verification PASS (28 Dec 2026, `web.yml` run `52311868357`):**
+  - First real browser run caught a P0 CSP bug (`connect-src 'none'` blocked `vault.worker.ts` from fetching its own same-origin `rp_wasm_bg-*.wasm`). Fixed `web/vite.config.ts` (`connect: ["'self'", syncOrigin]`) and `qa-e2e/go/checks/web_test.go` (also copied `web/scripts` for `TestWeb`), passed cloud `web.yml` + `TestWeb`, and verified live in Chromium under full `_headers` CSP + Trusted Types + COOP/COEP: real WASM vault creation (`Save your Emergency Kit` + `RK1-...` Secret Key), unlocked vault UI, `Lock`, and re-unlock all passed with **0** console, CSP, or Trusted Types errors.
+- **Blocked:** Public Pages hosting awaits deployment decision (not blocking local verification).
+- **App-side files:** `web/vite.config.ts`, `qa-e2e/go/checks/web_test.go`, `web/scripts/local-https.mjs`, `web/scripts/verify-live.mjs`.
 
 ## Lane E — iOS app and AutoFill (read-only extension)
 - **Works now:** `RightKitSwift 0.16.0` (with sign-out fix) and `rightkit-vault-provider-ffi 0.3.1` (ABI 6) published and adopted on `lane/h-wave2`; thin Ward SwiftUI views (`WardVaultAssembly.swift`, `WardRootView.swift`) and `apple/scripts/build-xcframework.sh` integrated.
@@ -54,8 +56,8 @@ Updated 2026-12-28 (19:20 IST). Written solely by Lane H (coordinator). Pre-disp
 - **Blocked:** PR `#53` (`ward/land-vault-engineering`) and `lane/h-wave2` await Adrian's merge decision; live Cloudflare scratch deploy awaits Adrian's explicit go-ahead; Dell Windows runs (`W-001`..`W-004`) await Dell build slot.
 
 ## Lane I — Outside review packet (blocks public release & format freeze only)
-- **Works now:** All 4 `docs/security-review/` files updated for Ward (Apache-2.0, current lockfile SHA-256 digests refreshed on `lane/h-wave2`).
-- **Blocked:** Update `docs/security-review/` carrier sections from retired TS `@rightkit/sync-worker` to merged Rust `rightkit-vault-sync-server`/`rightkit-vault-sync-worker`; specialist reviewer selection and `RUSTSEC-2024-0429` renewal before public release.
+- **Works now:** All 4 `docs/security-review/` files (`README.md`, `THREAT-MODEL.md`, `CRYPTO-REVIEW-PACK.md`, `DEPENDENCY-LICENCES.md`) updated on 28 Dec 2026 to Ward `main` + RightKit `main @ 24877c619a` pins, native SQLite default, and merged Rust `rightkit-vault-sync-server` / `rightkit-vault-sync-worker` (zero stale `@rightkit/sync-worker` or TypeScript/D1 references).
+- **Blocked:** Specialist reviewer selection and `RUSTSEC-2024-0429` renewal before public release.
 
 ## Lane J — Browser fill in Chrome & Edge (explicit-fill only, follows Lane G)
 - **Works now:** `extension/` (`becijghjkckiomdffkbplnnojembaceh`, `capture: false`) and `crates/browser-host/` pass static policy checks; `J-016`/`J-017` compile cleanly.
