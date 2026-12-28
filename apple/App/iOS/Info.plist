@@ -33,6 +33,19 @@
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Ward uses Face ID to confirm it is you before it fills a password or signs in with a passkey.</string>
+	<string>Ward uses Face ID to confirm it is you before it unlocks your vault, fills a password, or signs in with a passkey.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Ward uses the camera to scan pairing QR codes from your Ward hub.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.orthiclabs.ward</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>ward</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

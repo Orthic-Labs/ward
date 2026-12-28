@@ -31,6 +31,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -176,21 +177,126 @@ func refused(what, reason string, err error) error {
 	return nil
 }
 
-// J-006: the start of a writing journey refuses what is not the tester's: the installed app named as the tester build,
-// a scratch folder the tester engine does not serve, and every answer ProveTester, the check the journeys rely on, must
-// not take. Only doctor and version run, which open no user data; no app is launched and no vault is opened, whatever the
-// answers are.
+// refusedInstalled is nil only when err is an installed-location refusal from owner.RefuseInstalled.
+func refusedInstalled(what, reason string, err error) error {
+	if err == nil {
+		return errors.New(what + ": accepted")
+	}
+	if said := err.Error(); !strings.Contains(said, "QA refuses") || !strings.Contains(said, reason) {
+		return fmt.Errorf("%s: refused for another reason: %s", what, said)
+	}
+	return nil
+}
+
+// isAbsentInstall reports whether InstalledBinary failed solely because the release package is not installed on this
+// machine (or, on Windows, rightkit-qa.toml omits a platform binary entry for an uninstalled dev host).
+func isAbsentInstall(err error) bool {
+	if err == nil {
+		return false
+	}
+	said := err.Error()
+	if strings.Contains(said, "no installed copy of ") {
+		return true
+	}
+	return runtime.GOOS == "windows" && strings.Contains(said, "names no [ui] binaries entry for this platform")
+}
+
+// verifyInstalledBinaryRefusal proves that a writing journey refuses an installed release binary without touching or
+// installing over a daily profile. When the release app is absent on a dev machine, it verifies the same refusal
+// invariants against synthetic staged targets in an isolated temp root.
+func verifyInstalledBinaryRefusal(t *testing.T, config owner.QaConfig, engine string) {
+	t.Helper()
+	productDirs := config.InstalledProductDirs()
+	installed, err := owner.InstalledBinary(config)
+	if err == nil {
+		_, err = owner.TesterBinary(config, "the tester build", installed)
+		must(t, "refuse the installed app",
+			refused("the installed app as the tester build", "the named binary is the installed app", err))
+		t.Run("installed-location-refusal", func(t *testing.T) {
+			t.Setenv(owner.StageEnv, "")
+			must(t, "refuse the installed app location",
+				refusedInstalled("the installed app path", "inside the installed-apps location",
+					owner.RefuseInstalled(installed, "the tester build", productDirs)))
+			must(t, "accept the Gate-verified tester binary",
+				owner.RefuseInstalled(engine, "the tester build", productDirs))
+		})
+		return
+	}
+	if !isAbsentInstall(err) {
+		must(t, "resolve the installed app", err)
+	}
+
+	t.Logf("installed release app is absent (%v); verifying refusal against synthetic staged targets", err)
+	_, err = owner.TesterBinary(config, "the tester build", "")
+	must(t, "refuse an empty tester binary", refused("an empty tester binary", "set the tester build", err))
+	if _, err := owner.TesterBinary(config, "the tester build", engine); err == nil {
+		t.Fatal("TesterBinary must fail closed when the installed app cannot be resolved")
+	}
+
+	productDir := "Ward"
+	if len(productDirs) > 0 && strings.TrimSpace(productDirs[0]) != "" {
+		productDir = strings.TrimSpace(productDirs[0])
+	}
+	// Run inside a subtest so t.Setenv restores HOME, LOCALAPPDATA and RIGHT_RELEASE_QA_STAGE before realDataRoot runs.
+	t.Run("staged-installed-refusal", func(t *testing.T) {
+		t.Setenv(owner.StageEnv, "")
+		switch runtime.GOOS {
+		case "darwin":
+			canonical := filepath.Join("/Applications", productDir+".app", "Contents", "MacOS", "ward")
+			must(t, "refuse canonical /Applications target",
+				refusedInstalled("canonical /Applications target", "inside the installed-apps location",
+					owner.RefuseInstalled(canonical, "the tester build", productDirs)))
+
+			stagedHome := t.TempDir()
+			stagedExe := filepath.Join(stagedHome, "Applications", productDir+".app", "Contents", "MacOS", "ward")
+			must(t, "create synthetic ~/Applications bundle dir", os.MkdirAll(filepath.Dir(stagedExe), 0o700))
+			must(t, "write synthetic staged binary", os.WriteFile(stagedExe, []byte("#!/bin/sh\n"), 0o600))
+			t.Setenv("HOME", stagedHome)
+			must(t, "refuse staged ~/Applications binary",
+				refusedInstalled("staged ~/Applications binary", "inside the installed-apps location",
+					owner.RefuseInstalled(stagedExe, "the tester build", productDirs)))
+		case "windows":
+			stagedLocal := t.TempDir()
+			stagedExe := filepath.Join(stagedLocal, productDir, "ward.exe")
+			must(t, "create synthetic LOCALAPPDATA product dir", os.MkdirAll(filepath.Dir(stagedExe), 0o700))
+			must(t, "write synthetic staged binary", os.WriteFile(stagedExe, []byte("synthetic"), 0o600))
+			t.Setenv("LOCALAPPDATA", stagedLocal)
+
+			stagedCfg := config
+			stagedCfg.UIBinaries = make(map[string]string, len(config.UIBinaries)+1)
+			for k, v := range config.UIBinaries {
+				stagedCfg.UIBinaries[k] = v
+			}
+			if stagedCfg.UIBinaries["windows"] == "" {
+				stagedCfg.UIBinaries["windows"] = "ward.exe"
+			}
+			found, err := owner.InstalledBinary(stagedCfg)
+			must(t, "resolve synthetic staged Windows binary", err)
+			_, err = owner.TesterBinary(stagedCfg, "the tester build", found)
+			must(t, "refuse synthetic staged Windows installed binary",
+				refused("the staged installed app as the tester build", "the named binary is the installed app", err))
+			must(t, "refuse staged LOCALAPPDATA binary location",
+				refusedInstalled("staged LOCALAPPDATA binary", "inside the installed-apps location",
+					owner.RefuseInstalled(found, "the tester build", productDirs)))
+		default:
+			t.Fatalf("BLOCKED: J-006 installed-binary refusal applies on darwin and windows, not %s", runtime.GOOS)
+		}
+		must(t, "accept the Gate-verified tester binary",
+			owner.RefuseInstalled(engine, "the tester build", productDirs))
+	})
+}
+
+// J-006: the start of a writing journey refuses what is not the tester's: the installed app named as the tester build
+// (or a synthetic staged target when the release app is absent on a dev machine), a scratch folder the tester engine
+// does not serve, and every answer ProveTester, the check the journeys rely on, must not take. Only doctor and version
+// run, which open no user data; no app is launched and no vault is opened, whatever the answers are.
+// rk-test: contract
 func TestAWritingJourneyRefusesTheInstalledAppAndAFolderTheTesterDoesNotServe(t *testing.T) {
 	needsJourneys(t)
 	testrun.HoldLock(t, runLock, appID+":J-006")
 	config := qaConfig(t)
-	installed, err := owner.InstalledBinary(config)
-	must(t, "resolve the installed app", err)
-	_, err = owner.TesterBinary(config, "the tester build", installed)
-	must(t, "refuse the installed app",
-		refused("the installed app as the tester build", "the named binary is the installed app", err))
-
 	engine := devEngine(t)
+	verifyInstalledBinaryRefusal(t, config, engine)
 	unserved, err := disposable.Create(t.TempDir(), "unserved")
 	must(t, "create the disposable folder", err)
 	// No program reads a folder from this key, so the engine reports its own.

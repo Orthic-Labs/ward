@@ -10,20 +10,28 @@ import SwiftUI
 
 @available(iOS 17.0, macOS 14.0, *)
 open class WardProviderController: VaultProviderController {
+    private let providerModel = ReadOnlyAutoFillProviderModel(hostAppScheme: WardConstants.urlScheme)
+
     open override func showPhase(_ phase: VaultProviderPhase) {
         switch phase {
-        case .verifying: host(MessageView(message: "Verifying…", close: nil))
-        case .creatingPasskey: host(MessageView(message: "Creating passkey…", close: nil))
+        case .verifying:
+            providerModel.beginVerifying()
+            host(MessageView(message: "Verifying…", close: nil))
+        case .creatingPasskey:
+            providerModel.showNeedsApp(.registrationOnThisPath)
+            host(MessageView(message: "Creating passkey…", close: nil))
         }
     }
 
     open override func presentCandidates(_ candidates: [PasswordIdentityRecord],
                                          onSelect: @escaping (PasswordIdentityRecord) -> Void,
                                          onCancel: @escaping () -> Void) {
-        host(CandidateListView(candidates: candidates, onSelect: onSelect, onCancel: onCancel))
+        providerModel.showCandidates(candidates)
+        host(CandidateListView(model: providerModel, onSelect: onSelect, onCancel: onCancel))
     }
 
     open override func presentNeedsApp(_ reason: NeedsAppReason) {
+        providerModel.showNeedsApp(reason)
         host(MessageView(
             message: Self.message(for: reason),
             close: { [weak self] in self?.cancel(.userCanceled) }
@@ -57,15 +65,18 @@ struct MessageView: View {
     }
 }
 
+@available(iOS 17.0, macOS 14.0, *)
 struct CandidateListView: View {
-    let candidates: [PasswordIdentityRecord]
+    @Bindable var model: ReadOnlyAutoFillProviderModel
     let onSelect: (PasswordIdentityRecord) -> Void
     let onCancel: () -> Void
 
     var body: some View {
         VStack(spacing: 12) {
             Text("Choose a login").font(.headline)
-            List(candidates, id: \.recordID) { candidate in
+            TextField("Filter logins", text: $model.searchQuery)
+                .textFieldStyle(.roundedBorder)
+            List(model.filteredCandidates, id: \.recordID) { candidate in
                 Button { onSelect(candidate) } label: {
                     VStack(alignment: .leading) {
                         Text(candidate.title)

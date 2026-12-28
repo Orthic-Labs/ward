@@ -2,8 +2,7 @@
 
 macOS 14+ and iOS 17+ are the intended provider targets. This source is not proof of a working installed provider.
 
-The native iOS host is an AutoFill status shell, not the vault UI. It reports the OS switch and does not create, unlock,
-enrol or replicate a vault. On macOS there is one product: the Tauri `Ward.app` (`com.orthiclabs.ward`).
+The native iOS host (`Ward-iOS`) is a thin SwiftUI assembly over `RightKitVaultProvider` (`WardVaultAssembly`, `WardRootView`, unlock, vault list/detail/create, generator, and AutoFill status; hub pairing, clean-device recovery, and sync await the `rightkit-vault-sync` FFI bridge). All vault view models, TOTP, biometric Keychain access (`.biometryCurrentSet`), and `ASCredentialIdentityStore` replacement live in `RightKitSwift`. `WardAutoFill-iOS` stays strictly read-only over the App Group store and hands off passkey registration (`RegistrationOnThisPath`) to the `Ward` host app. On macOS there is one product: the Tauri `Ward.app` (`com.orthiclabs.ward`).
 The Xcode project can build a macOS provider extension but no standalone macOS application. The current Tauri
 artifact does not contain that extension and must not advertise native macOS AutoFill. Xcode linking, signing and
 device behaviour remain unqualified.
@@ -14,8 +13,9 @@ device behaviour remain unqualified.
 | --- | --- |
 | `../crates/apple-ffi` | Rust static library the iOS path links (workspace member `ward-apple-ffi`): this app's vault layout over RightKit's `rightkit-vault-provider-ffi` |
 | `Sources/WardProviderCore` | This app's configuration values. The provider logic, status table and item models are in `RightKitVaultProvider` (RightKitSwift) |
-| `Sources/WardAppleGlue` | The app's vault-copy backend and SwiftUI views on the shared `VaultProviderController` (`WardProviderController`) |
-| `Extension/Shared` | The extension's principal class (one file, both platforms) |
+| `Sources/WardAppleGlue` | Thin SwiftUI assembly (`WardVaultAssembly`, `WardRootView`, `WardAutoFillStatusView`) and wording on `VaultProviderController` (`WardProviderController`) |
+| `scripts/build-xcframework.sh` | Cross-compiles `ward-apple-ffi` (`aarch64-apple-ios`, `aarch64-apple-ios-sim`, `aarch64-apple-darwin`), checks ABI 5 `rkvp_*` symbols via `xcrun nm -gU`, builds `Artifacts/WardFFI.xcframework`, and runs `xcodegen generate` |
+| `Extension/Shared` | The extension's principal class (one file, both platforms, strictly read-only on iOS) |
 | `Extension/iOS`, `Extension/macOS` | `Info.plist` and entitlement templates for the extension targets |
 | `App/iOS` | The iPhone/iPad host app's `Info.plist` and entitlements |
 | `project.yml` | XcodeGen definition: iOS app + embedded iOS extension; separate macOS extension build target only |
@@ -189,14 +189,7 @@ High: written from memory of the documented signature, and (marked R) also used 
 
 ## Decisions for the integration owner
 
-1. **`.biometryCurrentSet` is not achievable through RightKitCredentials today.** Its presence-gated Keychain item
-   (`SecretsStore.set(_:_:requiringPresence:)`) attaches `.userPresence` (biometry *or* passcode); the ownership scanner flags
-   `SecItem*` calls written in an app (`os-credential-store`), so I did not write the `SecAccessControl` item here.
-   `RightKitRootKeyStore` evaluates a biometrics-only `LAContext` first and hands that authenticated context to the read
-   (protection level `userPresenceWithBiometricGate`). `VaultCopyEnrollment` **refuses to enrol** unless the store reports
-   `.biometryCurrentSet`, so nothing ships weaker by accident: either ask the RightKitCredentials owner for a
-   `.biometryCurrentSet` requirement (then change one line in `RightKitRootKeyStore.swift`, RightKitSwift), or pass `minimumProtection:
-   .userPresenceWithBiometricGate` deliberately.
+1. **`.biometryCurrentSet` is now supported through `RightKitCredentials`** (`SecretsPresencePolicy.biometryCurrentSet` via `SecretsStore.set(_:_:policy:accessibility:)`), and `RightKitRootKeyStore` defaults to `.biometryCurrentSet`, matching `VaultCopyEnrollment`'s default `minimumProtection: .biometryCurrentSet`. Callers targeting a passcode-fallback policy may still explicitly opt in to `desiredProtection: .userPresenceWithBiometricGate`.
 2. **macOS engine path needs engine changes I may not make here.** (a) `admit()` in `rightkit-vault-engine` (`src/passkey.rs`) accepts only
    the owner-signed `ward-passkey-provider` executable beside the engine; the AutoFill extension is another executable, so
    today the engine refuses it. Either a bundled helper with that name relays for the extension (XPC), or `admit` learns an

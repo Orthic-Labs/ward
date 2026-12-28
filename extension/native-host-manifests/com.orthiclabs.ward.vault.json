@@ -1,7 +1,7 @@
 {
   "name": "com.orthiclabs.ward.vault",
   "description": "Ward native messaging host",
-  "path": "__ABSOLUTE_PATH_TO_rightkit-vault-native-host__",
+  "path": "__ABSOLUTE_PATH_TO_ward-browser-host__",
   "type": "stdio",
   "allowed_origins": [
     "chrome-extension://becijghjkckiomdffkbplnnojembaceh/"

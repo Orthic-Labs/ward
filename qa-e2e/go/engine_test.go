@@ -58,15 +58,10 @@ func startSyntheticSidecar(t testing.TB, exe, root string) syntheticSidecar {
 	return startSyntheticSidecarWithStore(t, exe, root, false)
 }
 
-func startSyntheticSidecarWithStore(t testing.TB, exe, root string, requireNative bool) syntheticSidecar {
+func startSyntheticSidecarWithStore(t testing.TB, exe, root string, _ bool) syntheticSidecar {
 	t.Helper()
+	// Native SQLite is the sole default for fresh vaults in rightkit-vault-engine >= 0.5.0.
 	command := proc.NewCommand(exe).Args("--engine", "--stdio").Stdin(proc.StdioPiped).Stdout(proc.StdioPiped).Stderr(proc.StdioNull)
-	const nativeStore = "WARD_DEV_NATIVE_RECORD_STORE"
-	if requireNative {
-		command.Env(nativeStore, "1")
-	} else {
-		command.EnvRemove(nativeStore)
-	}
 	child, err := proc.Owned(command).KillOnParentExit(true).Spawn(t)
 	must(t, "start the synthetic engine", err)
 	in := child.TakeStdin()

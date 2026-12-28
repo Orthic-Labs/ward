@@ -2,17 +2,21 @@
 <!--
   Ward Windows passkey provider (W2-03): the MSIX manifest, with the plugin registration in it.
 
-  Status: a template. Ward ships an NSIS installer today (src-tauri/tauri.conf.json, bundle.targets); there is no MSIX
-  project yet. The provider only works when it runs with the package identity of an MSIX that declares its COM server, so
-  this file is what that package's AppxManifest.xml must contain. When the MSIX packaging exists, merge the parts marked
-  FRAGMENT into its manifest (namespaces, Dependencies, the two extensions, the capability) and keep the rest.
+  Status: manifest fragment for `@rightkit/release`'s `windows.identity` sparse MSIX pipeline bundled alongside
+  Ward's signed NSIS installer (`src-tauri/tauri.conf.json`, `bundle.targets`). The provider only works when it runs
+  with the package identity of a signed sparse MSIX that declares its COM server, so this file records what that
+  package's AppxManifest.xml must contain. When wired into `right-release.config.json` (`windows.identity`),
+  `@rightkit/release` handles packaging, signing, and verification using `uap10:AllowExternalContent` and the
+  `FRAGMENT` sections below.
 
-  Tokens (@LIKE_THIS@) are values this repository cannot know. Replace each one when the package is built:
-    @MSIX_IDENTITY_NAME@             Identity/Name, for example Publisher.Ward. Letters, digits, dot and dash.
-    @MSIX_PUBLISHER@                 Identity/Publisher. Must equal the subject of the certificate that signs the package,
-                                     character for character, for example CN=Example Publisher, O=Example, C=US.
-    @MSIX_VERSION@                   Four-part version, for example 0.1.0.0. The last part must be 0 for the Store.
-    @MSIX_PUBLISHER_DISPLAY_NAME@    The publisher name Windows shows.
+  Tokens (@LIKE_THIS@) are substituted at package build time:
+    @MSIX_IDENTITY_NAME@             Identity/Name, for example OrthicLabs.Ward. Letters, digits, dot and dash.
+    @MSIX_PUBLISHER@                 Identity/Publisher. Must match the exact Subject DN of the Authenticode
+                                     certificate that signs the package (CN=Damned Ventures LLC, ...), character for
+                                     character.
+    @MSIX_VERSION@                   Four-part version derived from src-tauri/tauri.conf.json, e.g. 0.1.2.0. The
+                                     fourth segment stays 0 for Microsoft Store compatibility.
+    @MSIX_PUBLISHER_DISPLAY_NAME@    Display name Windows shows (Rotten Hand LLC d/b/a Orthic Labs).
     @MSIX_ASSET_*@                   Image files inside the package (logos and tiles). Product assets, not code.
 
   The COM class id below is NOT a token. It is the one in code (ward_win_passkey::CLSID_TEXT, the registration call

@@ -1,7 +1,7 @@
 //! The native-messaging host executable. The browser starts it; it speaks frames on stdin and stdout and nothing else.
 //! The program itself is [`rightkit_vault_native_host::run_host`]; this file only names the Ward layout.
 //!
-//! `rightkit-vault-native-host register …` is the one other use: a package or an install script connects the browsers
+//! `ward-browser-host register …` is the one other use: a package or an install script connects the browsers
 //! with explicit extension ids. A browser's first argument is an extension origin or a manifest path, never that word.
 use std::process::ExitCode;
 

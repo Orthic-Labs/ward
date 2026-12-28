@@ -22,7 +22,7 @@ export default function PrfPanel() {
     <div className="rp-panel rp-stack" data-testid="prf-panel">
       <strong>{E.prfTitle}</strong>
       <p className="rp-muted">{E.prfBody}</p>
-      {!available ? <p className="rp-faint rp-small">{E.prfNotWired}</p> : status?.prf.present ? (
+      {!available ? <p className="rp-faint rp-small">{PRF_UNLOCK_WIRED ? E.prfUnsupported : E.prfNotWired}</p> : status?.prf.present ? (
         <>
           <p role="status">{E.prfOn}</p>
           <div><button className="rp-btn" disabled={busy} onClick={() => void panel.remove()}>{E.prfRemove}</button></div>

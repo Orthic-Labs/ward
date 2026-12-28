@@ -98,3 +98,104 @@ platforms = ["macos", "windows", "linux"]
 surface = "dev"
 tier = "fast"
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestANativeRecordStoreBackupRestoresIntoANativeRecordStore" }
+
+[[journey]]
+id = "J-010"
+title = "Two synthetic tester instances enrol, pair via relay, edit concurrently, resolve a conflict, and converge through the sync server"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestSyncEnrolPairTwoSyntheticInstancesEditAndResolveConflict" }
+
+[[journey]]
+id = "J-011"
+title = "Offline edits queue and reconcile on reconnect, device revocation rotates collection keys, and Recovery Kit recovers into a fresh profile"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestSyncOfflineQueueDeviceRevocationAndRecoveryKit" }
+
+[[journey]]
+id = "J-012"
+title = "Daily use covers collections, generators, logins, TOTP, notes, cards, identities, search, edits, history, attachments, trash restore, and lock"
+platforms = ["macos", "windows", "linux"]
+surface = "dev"
+tier = "fast"
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestDailyUseItemsGeneratorTotpHistoryTrashAndAttachments" }
+
+[[journey]]
+id = "J-013"
+title = "Attributable removable batch imports from 1Password, Bitwarden, NordPass, KeePass, and Chrome reconcile counts and leave zero plaintext temp files"
+platforms = ["macos", "windows", "linux"]
+surface = "dev"
+tier = "fast"
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestRemovableBatchImportAcrossManagerFormatsWithZeroPlaintextTempFiles" }
+
+[[journey]]
+id = "J-014"
+title = "A sealed backup is configured, created, and drilled in the GUI, then restored through RestoreForm into a fresh synthetic profile"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+tokens = ["gui-session"]
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestGuiSealedBackupAndRestoreIntoFreshProfile" }
+
+[[journey]]
+id = "J-015"
+title = "Every active desktop screen stays keyboard reachable with accessible names on every control"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+tokens = ["gui-session"]
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestDesktopScreensStayKeyboardReachableWithNamedControls" }
+
+[[journey]]
+id = "J-016"
+title = "The signed browser native host enforces explicit origin-matched login fill, allowlist and refusal boundaries, and zero secret logs"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestBrowserNativeHostExplicitFillAndRefusalContract" }
+
+[[journey]]
+id = "J-017"
+title = "The unpacked MV3 extension in a disposable Chrome or Edge profile performs explicit user-gesture login fill, enforces all nine refusals, and leaves zero secrets in extension storage or logs"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+tokens = ["gui-session"]
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestBrowserExtensionDisposableProfileGestureFillAndAllNineRefusals" }
+
+[[journey]]
+id = "W-001"
+title = "Windows tester paths stay isolated from the installed data root, report Windows Hello status truthfully, and fall back to master password and Secret Key"
+platforms = ["windows"]
+surface = "dev"
+tier = "fast"
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestWindowsPathsAndHelloStatusFallback" }
+
+[[journey]]
+id = "W-002"
+title = "Windows tester forwards a second launch via single-instance arbitration, keeps shell paths isolated, and never alters HKCU Run autostart entries"
+platforms = ["windows"]
+surface = "dev"
+tier = "fast"
+tokens = ["gui-session"]
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestWindowsSingleInstanceTrayAutostartAndShellPaths" }
+
+[[journey]]
+id = "W-003"
+title = "Windows concealed clipboard clears a copied password after 30 seconds and on app exit while preserving user-owned text"
+platforms = ["windows"]
+surface = "dev"
+tier = "fast"
+tokens = ["gui-session"]
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestWindowsConcealedClipboardClearingAndUserTextPreservation" }
+
+[[journey]]
+id = "W-004"
+title = "Windows 11 passkey provider CLSID and 10.0.26100.6725 manifest contract agree and host registration readiness is verified non-interactively"
+platforms = ["windows"]
+surface = "dev"
+tier = "fast"
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestWindows11PasskeyProviderContractAndRegistrationCheck" }

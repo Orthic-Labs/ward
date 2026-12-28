@@ -22,7 +22,7 @@ UI thread (React)                     vault worker (web/src/vault.worker.ts)
   traps on a heap above `WASM_HEAP_CEILING_BYTES` (256 MiB) or more than `MAX_REVISIONS` records.
 - `src/crypto/pkg.d.ts` is the exact surface the wasm package must export. Strings cross as JSON, bytes as `Uint8Array`,
   and no function returns key material.
-- `src/vault.worker.ts` starts the package's worker, which owns the session. Commands (the package's `protocol.ts`): `status`, `enroll`, `unlock`, `lock`,
+- `src/vault.worker.ts` starts the package's worker, which owns the session. Commands (the package's `protocol.ts`): `status`, `enroll`, `unlock`, `unlock_prf`, `lock`,
   `query_metadata`, `get_item`, `collections`, `save_item`, `delete_item`, `prepare_reveal`, `totp`, `generate`,
   `acknowledge_revision`, `sync.pass`, `recovery.prepare`, `recovery.finish`, `recovery.saved`. A write is persisted before the UI hears success; if storage fails the session is dropped.
 - Lock = `VaultClient.lock()` terminates the worker (keys, index and wasm heap go with the thread) after the clipboard
@@ -40,8 +40,10 @@ UI thread (React)                     vault worker (web/src/vault.worker.ts)
   used (react-shell has Tauri peer dependencies); the UI is plain HTML and bundled CSS using the desktop `--rk-*` names.
   `@rightkit/theme` is a dev dependency only for `pnpm run brand:sync`.
 
-A temporary session never stores the Secret Key, so every unlock asks for it as well as the password
-(03_Web_Vault.md section 5.5). The remembered-browser path (PRF) is not built.
+A temporary session never stores the Secret Key, so every password unlock asks for it as well as the password
+(03_Web_Vault.md section 5.5). Passkey (WebAuthn PRF) remembered-browser unlock (`unlock_prf`, `PRF_UNLOCK_WIRED = true`)
+is wired in source over `@rightkit/vault-web` with password + Secret Key always remaining available as fallback when PRF is
+unsupported, cancelled, or stale.
 
 ## Producing the wasm package (`web/pkg`)
 
@@ -75,18 +77,70 @@ targets, and the Argon2id benchmark must pass on supported browsers at the recor
 header policy is the meta policy plus `frame-ancestors 'none'`, which a meta tag cannot carry.
 
 ```text
-default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' <VITE_SYNC_ORIGIN>; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; frame-ancestors 'none'
+default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src <VITE_SYNC_ORIGIN>; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; require-trusted-types-for 'script'; trusted-types rightkit-worker; frame-ancestors 'none'
 ```
 
 - No inline script or style (so no hashes are needed), no eval, no third-party origin. `form-action 'none'`: every form is
   handled in script with `preventDefault`.
-- Trusted Types: `require-trusted-types-for 'script'` with `trusted-types 'none'` means no DOM script sink accepts a string
-  and no policy can be created. The app uses no `innerHTML`. It is defence in depth only, unverified in a browser: if staging
-  shows a break (for example a Worker constructor sink in some browser), fix the sink, do not drop the rest of the policy.
+- Trusted Types: `require-trusted-types-for 'script'` with `trusted-types rightkit-worker` allows only `@rightkit/vault-web`'s
+  cached same-origin `createTrustedWorker` policy (`WORKER_TRUSTED_TYPE_POLICY = "rightkit-worker"`) for dedicated Worker
+  construction (`web/src/lib/vault-web.ts` and `web/src/enroll/client.ts`). No other policy may be created, `*` and
+  `'allow-duplicates'` are forbidden, and the app uses no `innerHTML`.
 - `connect-src` has the sync worker origin only from the build environment variable `VITE_SYNC_ORIGIN` (a bare https origin;
   empty means no network). Nothing at runtime, from storage, URL or user input, can change it.
-- In dev the same policy adds only the Vite HMR websocket and omits Trusted Types. For a CSP-faithful run use `pnpm run build`
-  then `pnpm run preview`. The real response headers must be probed in staging and production.
+- In dev the same policy adds only the Vite HMR websocket and omits Trusted Types. For a CSP-faithful run use `pnpm run build:release`
+  and serve `dist/` over locally trusted `.localhost` HTTPS with `scripts/local-https.mjs` (never plain `http://` or `127.0.0.1`).
+  The real response headers must be probed in local HTTPS, staging, and production with `scripts/verify-live.mjs`.
+
+## Local `.localhost` HTTPS development (with `mkcert` + Rust `rightkit-vault-sync-server` selfhost)
+
+Do **not** test sync, WebAuthn PRF, or Safari Workers over `http://127.0.0.1`. Front both the built static web vault and
+the local Rust `rightkit-vault-sync-server` self-host binary with locally trusted `.localhost` TLS certificates so build-time
+`VITE_SYNC_ORIGIN` CSP, Trusted Types, Safari module workers, CORS allow-lists, and WebAuthn RP IDs match production:
+
+1. **Install local CA and issue `.localhost` certs** (stored inside gitignored `web/.cache/local-tls/`):
+   ```bash
+   mkcert -install
+   mkdir -p web/.cache/local-tls
+   mkcert \
+     -cert-file web/.cache/local-tls/ward.localhost.pem \
+     -key-file  web/.cache/local-tls/ward.localhost-key.pem \
+     vault.ward.localhost api.ward.localhost
+   ```
+2. **Start the local Rust `rightkit-vault-sync-server` binary** on loopback HTTP (`127.0.0.1:8787`), advertising the exact HTTPS API origin and allow-listing only the vault origin:
+   ```bash
+   SELFHOST_DATA_DIR=/tmp/ward-selfhost-dev \
+   SELFHOST_HOST=127.0.0.1 \
+   SELFHOST_PORT=8787 \
+   SELFHOST_PUBLIC_ORIGIN=https://api.ward.localhost:8444 \
+   WEB_ORIGINS=https://vault.ward.localhost:8443 \
+   ALLOWED_APPS=ward \
+   RECOVERY_APP=ward \
+   SYNC_JWT_SECRET="$(openssl rand -hex 32)" \
+   rightkit-vault-sync-server
+   ```
+3. **Build the web vault pinned to the HTTPS API origin and verify `dist/`**:
+   ```bash
+   cd web
+   VITE_SYNC_ORIGIN=https://api.ward.localhost:8444 \
+   VITE_BUILD_COMMIT="$(git rev-parse --short HEAD)" \
+   pnpm run build:release
+   bash scripts/check-dist.sh
+   ```
+4. **Serve `web/dist/` and terminate TLS for `api.ward.localhost`** (applies `web/dist/_headers` verbatim and serves `.wasm` as `application/wasm`):
+   ```bash
+   node scripts/local-https.mjs
+   ```
+   Open `https://vault.ward.localhost:8443` in Chrome, Safari, and Edge.
+5. **Verify live delivery integrity and security headers against `dist/build-manifest.json` and `dist/_headers`**:
+   ```bash
+   NODE_EXTRA_CA_CERTS="$(mkcert -CAROOT)/rootCA.pem" \
+     node scripts/verify-live.mjs --origin https://vault.ward.localhost:8443 --dist dist
+   ```
+   Against a production Cloudflare deployment, run the same command without `NODE_EXTRA_CA_CERTS`:
+   ```bash
+   node scripts/verify-live.mjs --origin https://vault.<owned-domain> --dist dist
+   ```
 
 ## Deployment (W3-09)
 
@@ -173,31 +227,32 @@ WebAuthn assertion (UV required, origin, challenge and flags checked locally too
 and generation floor. A NEW recovery code is shown first; only after "saved" is the old one consumed (`recover_commit`: server
 enrollment first, local write second).
 
-**Passkey (PRF)**: offered only while unlocked and after a fresh password + Secret Key entry that opens a core inside the
+**Passkey (PRF)**: offered on `DevicesPage` only while unlocked and after a fresh password + Secret Key entry that opens a core inside the
 enroll worker (the only core that may `sealForPrf`). Create credential (`prf: {}`, UV required), real assertion, seal root key
 + device keys and a canary under HKDF(PRF output, salt, account/device/credential/purpose/version), then a SECOND ceremony must
 open the canary and the real envelope against the stored vault. Nothing is stored before both pass. Only credential id, two
-salts and the envelope are stored; the PRF output is zeroed on every path. `PRF_UNLOCK_WIRED` in `enroll/config.ts` is false
-until the vault worker has `unlock_prf`; the UI offers neither enabling nor using it before then.
+salts and the envelope are stored; the PRF output is zeroed on every path. `PRF_UNLOCK_WIRED` in `enroll/config.ts` is `true`:
+`vault.worker.ts` passes `enrollDatabase` to `@rightkit/vault-web` `startVaultWorker` (which serves `unlock_prf`), and
+`UnlockScreen.tsx` binds `createPrfUnlock` while keeping the password + Secret Key form visible whenever PRF is unsupported,
+cancelled, or stale (`stale_prf`).
 
 **Lock and revoke**: `enroll/revocation.ts` (`reconcileRoster`, `serverSaysRevoked`) is for the sync layer. A revocation is
 believed only from the signed roster replayed against the pin. Order: marker, then device material, then vault ciphertext;
-`RevokedGate` refuses to render unlock while the marker exists and finishes an interrupted wipe. A roster missing this device
+`RevokedGate` refuses to render unlock while the marker exists, finishes an interrupted wipe, and re-checks status when another
+tab broadcasts a lock. A roster missing this device
 or older than the pin is refused with no wipe. SyncPanel locks on the core's `self_revoked` refusal and calls
 `serverSaysRevoked` on an `auth` status only when the server answered 401 or 403; no answer locks nothing. Each `ok` or
 `self_revoked` pass carries the verified `roster`, which SyncPanel gives to `reconcilePass`. The server answers a revoked
 device with a refusal and no roster, as the architecture says (a revoked device cannot sync), so that browser is locked. It is
 wiped only when the revocation lands during a pass; rotate the credentials a lost browser held.
 
-### W3-07 wiring still needed in files outside the enroll scope
+### W3-07 status
 
-1. `src/vault.worker.ts` + the package's `protocol.ts`: command `unlock_prf` `{ output: Uint8Array }` -> `WorkerStatus`: read vault, read
-   `EnrollStore.readPrf()`, `vault_open_with_prf(...)` with `prfContextOf(account, deviceId, credentialId, "vault")`, zero
-   `output`, `rebuildIndex`, set `core`/`account`. The package's `wasm.ts`: export a `openVaultWithPrf` that wraps the raw core with
-   `wrap()` and add `stale_prf` to `CoreErrorCode`. Then set `PRF_UNLOCK_WIRED = true`.
-2. Worker routes `/v2/pair/*` and `/v2/recovery/*` are in `@rightkit/sync-worker`; the web client has not run against them.
-3. wasm additions: see `EnrollWasmBindings` in `@rightkit/vault-web` (`PairingNew`, `RecoveryProof`, `RecoveryNew`, `roster_verify`,
-   `VaultCore.sealForPrf/accountId`, `prf_canary_seal/open`, `vault_open_with_prf`).
+1. `unlock_prf` is wired end-to-end across `crates/rightkit-vault-wasm` (ABI 5 `vault_open_with_prf`), `@rightkit/vault-web`
+   (`openVaultWithPrf`, `unlock_prf`, `VaultSession.unlockPrf`, `createPrfUnlock`), `web/src/vault.worker.ts`, and
+   `web/src/ui/UnlockScreen.tsx` (`PRF_UNLOCK_WIRED = true`).
+2. Worker routes `/v2/pair/*` and `/v2/recovery/*` are in `@rightkit/sync-worker`; end-to-end live browser verification over
+   local `.localhost` HTTPS and Cloudflare deployment remains to be executed once Lane H publishes `@rightkit/vault-web`.
 
 ## Wired and pending
 

@@ -1,20 +1,60 @@
-# Ward: where it stands
+# Ward: parallel lanes handoff
 
-Updated 2026-12-27. Scope: `docs/WARD-FINAL-SHAPE.md` and `docs/plans/2026-12-11-competitive/REGISTER.md`.
+Updated 2026-12-28 (16:15 IST). Written solely by Lane H (coordinator). Pre-dispatch 27 Dec baseline preserved in [docs/qualification/2026-12-27/README.md](qualification/2026-12-27/README.md). Linux desktop is **unsupported for v1** (`.rightgit.json` and `.github/workflows/ci.yml` untouched).
 
-- **Name & Licence:** Permanently renamed from RightPass to **Ward** across bundle IDs (`com.orthiclabs.ward`, `com.orthiclabs.ward-dev`, `com.orthiclabs.ward.vault`), crates, binaries (`ward`, `ward-cli`, `ward-engine`, `ward-mcp`, `ward-browser-host`, `ward-broker`, `ward-passkey-provider`, `ward-dev`), namespaces, manifests, and public docs. Licenced under **Apache-2.0** (Rotten Hand LLC d/b/a Orthic Labs).
-- **App:** `main` is 0.1.2 (unreleased; test/synthetic vaults only). Nothing is released without Adrian's explicit approval.
-- **Vault engineering & RightKit pins:**
-  - Merged restricted non-disclosing CLI (`ward-cli status`/`lock`/`generate`/`completions` only), Gate frontend QA binding, Tauri-only macOS app, gesture-only MV3 extension (`@rightkit/vault-extension-core 0.3.2`), final-shape spec (`docs/WARD-FINAL-SHAPE.md`), crisp 16 px Brow icon, updated README + 8 translations, and J-008/J-009 backup/restore journeys.
-  - Adopted published RightKit crates & Swift tag: `@rightkit/release 0.6.120-rc.54` (`Orthic-Labs/ward` registered), `rightkit-vault-native-host 0.2.0`, `rightkit-vault-mcp 0.3.0`, `rightkit-password-vault 0.3.6` (via engine), `rightkit-vault-sync 0.1.9` (via engine), `rightkit-vault-provider 0.1.2`, `rightkit-vault-provider-ffi 0.2.0` (ABI 5), `rightkit-vault-engine 0.4.0` (with `record-store` opt-in), and `RightKitSwift 0.14.0` in `apple/Package.swift`.
-- **Vault data:** Use only synthetic/test entries until the independent cryptography review is done.
-  Adrian, 22 December 2026: "for ward, we can allow synthetic data since my live passwords shouldn't be exposted. as a very strict exception". It covers Ward only; every other app tests with real data.
+---
 
-## Needs a person, device, or follow-up
+## Lane A — Cloudflare sync service (Rust — merged in RightKit `main @ 24877c619a`)
+- **Works now:** Single portable Rust sync server (`rightkit-vault-sync-server`, 94 Rust tests across `MemorySyncStore`, `SqliteSyncStore`, and native `selfhost` HTTP binary) + Cloudflare Workers `worker 0.10.0` host (`rightkit-vault-sync-worker`, D1 `DB_0` + R2 `BLOBS` + WebCrypto Ed25519/WebAuthn) merged across Slices 1–4c + 4b (`bogusyogi/rightkit#3562`, `#3563`, `#3565`, `#3567`, `#3568`, `#3571`, `#3573`; Mac 9/9 PASS, Dell PASS). Legacy TypeScript `packages/sync-worker` deleted; D1 migrations (`0001..0005.sql`), `wrangler.single-owner.toml`, and Cloudflare deploy/backup/restore scripts (`cf-deploy.mjs` + `backup.mjs`, 14/14 Node tests) moved into `crates/rightkit-vault-sync-worker/`.
+- **Measured bundle size (28 Dec 2026):** Packaged Gate-built `rightkit_vault_sync_worker.wasm` (`eed0f828...`, `wasm-bindgen 0.2.131`) via `package-worker.mjs`: **`1,863,886 B` raw (`1.78 MiB`) / `538,076 B` gzip (`0.51 MiB`)** — **17.1%** of Cloudflare Free Plan's `3,145,728 B` (`3 MiB`) compressed cap (`fitsCfFreePlan: true`).
+- **Local `workerd`/Miniflare D1+R2+WebCrypto end-to-end proof (28 Dec 2026, `wrangler 4.177.0`, zero CF deploy):** Applied all 5 D1 migrations (`0001..0005.sql`) and verified live against the packaged Rust WASM Worker: `GET /v2/sync/health` (`7.7 ms`, `signature_verify: true`), `GET /v1/sync/health` (`6.0 ms`), `POST /v2/owner/claim` + intruder `409` block (`20.8 ms`), `POST /v2/device/challenge` + `POST /v2/device/session` WebCrypto Ed25519 verify + JWT (`19.9 ms`), `POST /v2/sync/log/push` (`13.3 ms`, `8.9 ms`) + `GET /v2/sync/log` (`10.9 ms`), `POST /v2/files/{id}` 512 KiB streaming R2 upload + SHA-256 (`26.0 ms`) + `GET /v2/files/{id}` (`5.3 ms`), and `v1` zone prepare + 96 KiB R2-spilled record save + changes (`26.4 ms`).
+- **Cloudflare live state:** Early synthetic TS oracle deployment (`ward-sync-test*` + `ward-vault-test`) was **deleted on 28 Dec 2026** per Adrian's instruction; zero Ward Cloudflare resources exist.
+- **Open gap / blocked:** Live Free-Plan Cloudflare CPU + two-device v2/v1 sync run on the merged Rust Worker is **not run** pending Adrian's explicit approval to deploy a temporary scratch Worker/D1/R2 and tear it down.
+- **App-side files:** `deploy/cloudflare/ward-cloudflare.json` (naming/config constants only), `deploy/cloudflare/README.md` (updated for `crates/rightkit-vault-sync-worker`).
 
-- **Apple XCFramework & device proof:** Build `Artifacts/WardFFI.xcframework` against `rightkit-vault-provider-ffi 0.2.0` + `RightKitSwift 0.14.0`, and prove `VaultCopyFFI.indexedPasswordCandidates` inside a verified session on real Apple devices before relying on it.
-- **Web WASM QA (`qa-web`):** Requires `wasm-bindgen-cli` installed locally (or run on CI) to build and verify the web vault bundle.
-- **Cryptography:** An independent specialist's review (`docs/security-review`).
-- **Devices & Stores:** iPhone, Android phone, a security key, Windows 11 passkeys with a signed MSIX; Chrome Web Store, Firefox Add-ons, Google Play.
-- **Adrian's decisions:** Security contact; approver for advisory RUSTSEC-2024-0429; Apple/Android/Linux signing identities; release channel (GitHub vs R2).
-- **Accessibility:** A pass with VoiceOver and Narrator by a person.
+## Lane B — Mac hub
+- **Works now:** 0 Rule-2.1 violations across `src/` and `src-tauri/src/`. Adopted published `rightkit-vault-engine 0.5.1` + `rightkit-vault-sync 0.2.0` on `lane/h-wave2`; Mac Gate passed `ward`, `ward-apple-ffi` (all 3 Apple targets), `ward-engine`, `ward-workload-broker`, `ward-dev`, and `qa-go`.
+- **All 6 headless Mac journeys PASS (28 Dec 2026, `lane/h-wave2 @ 05a3bc3`):**
+  - **`J-001` PASS** (`0.96 s`), **`J-006` PASS** (`0.94 s`), **`J-008` PASS** (`2.04 s` — sealed backup drill, wrong-cred refusal, attachment restore), **`J-009` PASS** (`1.63 s` — native SQLite backup & restore), **`J-012` PASS** (`1.02 s` — full daily use + `vault.lock`), **`J-013` PASS** (`0.70 s` — 5-manager removable batch import).
+  - **Root cause of prior `J-008`/`J-009`/`J-012` failure proven:** Not a Ward engine or SQLite bug. Both unsigned and `6KLGD3LLKF`-signed `ward-dev` failed against a stale synthetic QA Keychain entry (`com.orthiclabs.ward-dev.vault` / `secret-key`, created `2026-12-27T10:58:40Z`) whose macOS Keychain ACL was pinned to an earlier `ward-dev` binary cdhash. Deleting that single stale synthetic QA item resolved all 3 journeys immediately.
+- **Blocked:** GUI journeys (`J-002`..`J-005`, `J-007`, `J-014`, `J-015`, `P46`) await an interactive Mac GUI session.
+- **App-side files:** `qa-e2e/go/sync_journeys_test.go`, `qa-e2e/go/daily_journeys_test.go`.
+
+## Lane C — Windows hub
+- **Works now:** `rightkit-passkeys 0.2.6` published and adopted in `crates/win-passkey/Cargo.toml` alongside `rightkit-vault-engine 0.5.1`; `W-001`..`W-004` (`qa-e2e/go/windows_journeys_test.go`) compile on Mac Gate.
+- **Blocked:** Dell Gate build + headless/GUI Windows runs (`W-001`..`W-004`, `J-001`, `J-006`, `J-008`, `J-009`) **not run**; coordinate Dell build slot with `theo` and Windows signing cert (Lane G) for MSIX passkey registration.
+- **App-side files:** `qa-e2e/go/windows_journeys_test.go`.
+
+## Lane D — Web vault
+- **Works now:** `@rightkit/vault-web 0.5.1` and `rightkit-vault-wasm 0.3.2` published and adopted on `lane/h-wave2` (with Trusted Types `rightkit-worker` policy, PRF unlock, cross-tab `RevokedGate`, and `web/scripts/{local-https,verify-live}.mjs`).
+- **Blocked:** Live browser verification (`TestWeb` + Chrome/Safari/Edge over `https://vault.ward.localhost:8443`) **not run**; hosting awaits Adrian's Cloudflare approval.
+- **App-side files:** `web/scripts/local-https.mjs`, `web/scripts/verify-live.mjs`.
+
+## Lane E — iOS app and AutoFill (read-only extension)
+- **Works now:** `RightKitSwift 0.16.0` (with sign-out fix) and `rightkit-vault-provider-ffi 0.3.1` (ABI 6) published and adopted on `lane/h-wave2`; thin Ward SwiftUI views (`WardVaultAssembly.swift`, `WardRootView.swift`) and `apple/scripts/build-xcframework.sh` integrated.
+- **Xcode 27.3 Simulator build PASS (28 Dec 2026):**
+  - `.gate.toml` `[workspace.ward-apple-ffi]` builds and stores `libward_apple_ffi.a` via Gate for `aarch64-apple-ios` (`19.5 s`), `aarch64-apple-ios-sim` (`19.7 s`), and `aarch64-apple-darwin` (`16.3 s`).
+  - `apple/scripts/build-xcframework.sh` (fixed to accept prebuilt Gate archives and pass `--no-llvm-bc` to `xcrun nm` for Rust 1.100.1 / LLVM 23 bitcode compatibility) verified all 16 required `rkvp_*` symbols in all 3 slices, assembled `apple/Artifacts/WardFFI.xcframework`, and generated `apple/Ward.xcodeproj` via `xcodegen`.
+  - `xcodebuild -project apple/Ward.xcodeproj -scheme Ward-iOS -configuration Debug -destination 'platform=iOS Simulator,id=5F232F3F-1FB7-4FDF-B6D3-FB52E6B39C09' CODE_SIGNING_ALLOWED=NO build` -> **`BUILD SUCCEEDED`** (`Ward-iOS.app` + embedded & validated `WardAutoFill-iOS.appex` linked against `WardFFI.xcframework` + `RightKitSwift @ 0.16.0`).
+- **Blocked:** Physical iPhone qualification awaits `6KLGD3LLKF` provisioning and connected iPhone.
+- **App-side files:** `apple/Sources/WardAppleGlue/{WardVaultAssembly.swift,WardRootView.swift}`, `apple/scripts/build-xcframework.sh`, `.gate.toml`.
+
+## Lane F — Vault core and storage (RightKit)
+- **Works now:** Merged and published (`rightkit-password-vault 0.3.7`, `rightkit-vault-engine 0.5.1`, `rightkit-vault-sync 0.2.0`, `rightkit-vault-provider 0.1.3`, `rightkit-vault-provider-ffi 0.3.1`, `rightkit-vault-workload 0.1.2`). Native SQLite is the sole default in Ward `lane/h-wave2`, `WARD_DEV_NATIVE_RECORD_STORE` opt-in removed, and verified end-to-end on Mac across all 6 headless journeys (`J-001`, `J-006`, `J-008`, `J-009`, `J-012`, `J-013`).
+- **Blocked:** Dell Windows journey verification (Lane C).
+
+## Lane G — Signing, packaging and updates (configuration only over `@rightkit/release`)
+- **Works now:** Configuration-only over `@rightkit/release` (`right-release.config.json`, `packaging/windows/AppxManifest.passkey-provider.fragment.xml`); duplicate Ward packaging docs removed; Android ID confirmed (`com.orthiclabs.ward`). `Developer ID Application: Adrian D'souza (6KLGD3LLKF)` is unlocked in macOS Keychain and verified (`codesign --options runtime` succeeds without prompt).
+- **Blocked:** Publishing/releases are frozen globally per Adrian's directive (28 Dec) until the Go release tool replaces and deletes the Node release package; local unsigned/signed dev builds and tests continue (coordinated with `theo`).
+
+## Lane H — Integration (Coordinator)
+- **Works now:** All RightKit Batch 1 + Rust sync server slices (`#3529`–`#3573`) merged; published crate pins adopted on Ward `lane/h-wave2`; Mac Gate PASS (`ward`, `ward-apple-ffi`, `ward-engine`, `ward-workload-broker`, `ward-dev`, `qa-go`); 6/6 Mac headless journeys PASS (`J-001`, `J-006`, `J-008`, `J-009`, `J-012`, `J-013`); `Ward-iOS` + `WardAutoFill-iOS` Simulator build PASS; Rust Worker packaged (`538,076 B` gzip) + local `workerd` D1+R2+WebCrypto PASS.
+- **Blocked:** PR `#53` (`ward/land-vault-engineering`) and `lane/h-wave2` await Adrian's merge decision; live Cloudflare scratch deploy awaits Adrian's explicit go-ahead; Dell Windows runs (`W-001`..`W-004`) await Dell build slot.
+
+## Lane I — Outside review packet (blocks public release & format freeze only)
+- **Works now:** All 4 `docs/security-review/` files updated for Ward (Apache-2.0, current lockfile SHA-256 digests refreshed on `lane/h-wave2`).
+- **Blocked:** Update `docs/security-review/` carrier sections from retired TS `@rightkit/sync-worker` to merged Rust `rightkit-vault-sync-server`/`rightkit-vault-sync-worker`; specialist reviewer selection and `RUSTSEC-2024-0429` renewal before public release.
+
+## Lane J — Browser fill in Chrome & Edge (explicit-fill only, follows Lane G)
+- **Works now:** `extension/` (`becijghjkckiomdffkbplnnojembaceh`, `capture: false`) and `crates/browser-host/` pass static policy checks; `J-016`/`J-017` compile cleanly.
+- **Blocked:** Live Chrome/Edge execution awaits interactive Mac/Windows browser sessions.

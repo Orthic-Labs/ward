@@ -42,6 +42,7 @@ mod tests {
     use super::*;
 
     /// The names sent are the names the engine serves, in the same order.
+    // rk-test: contract
     #[test]
     fn the_provider_sends_only_the_names_the_engine_serves() {
         assert_eq!(&METHODS.all()[..], SERVED);

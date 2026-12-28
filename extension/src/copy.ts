@@ -86,6 +86,10 @@ const REFUSALS: Record<string, string> = {
   denied: "You refused this in Ward. Nothing is filled.",
   no_vault: "No vault yet. Create one in the Ward app.",
   engine_unavailable: "Ward could not reach the vault. Try again.",
+  engine_refused: "Ward refused this browser request. Check browser access in Ward.",
+  engine_identity: "Ward could not verify the local vault engine. Open Ward and try again.",
+  origin_refused: "Ward will not fill on this page address.",
+  ip_literal: "Ward does not fill on IP addresses.",
 };
 
 export function refusalText(code: string): string {

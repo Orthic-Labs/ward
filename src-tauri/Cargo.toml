@@ -39,13 +39,13 @@ tauri-plugin-updater = "=2.14.1"
 # Its default `wv2-0_39` matches Tauri 2.12.
 rightkit-tauri-shell = { version = "=0.9.4", features = ["logs", "license", "dialog", "engine", "quick-fill"] }
 # The methods the window may call on the engine.
-rightkit-vault-engine = { version = "=0.4.0", features = ["assembly"] }
+rightkit-vault-engine = { version = "=0.5.1", features = ["assembly"] }
 # M1 device identity (rightkit-device `credentials` keeps it in the OS credential store, M11).
 rightkit-device = { version = "=0.5.4", features = ["credentials", "license-client"] }
 rightkit-credentials = "=0.5.18"
 # M6 the release-or-test decision (rightkit_daemon::mode) is reached through ward-protocol; M8 safe file writes likewise.
-rightkit-daemon = "=0.9.12"
-rightkit-fs = { version = "=0.5.6", features = ["fs"] }
+rightkit-daemon = "=0.9.13"
+rightkit-fs = { version = "=0.5.7", features = ["fs"] }
 # M16 crash reporting: the window host installs the process hook first thing.
 rightkit-crash = { version = "=0.4.7", default-features = false }
 # M15 logging (the shell's `logs` feature brings it in; declared so the owner is visible here).
@@ -59,7 +59,7 @@ rightkit-http = { version = "=0.4.5", default-features = false }
 
 # Quick Access fill (Windows), the shell's `quick-fill` feature, takes the focus checks and typing from this owner.
 [target.'cfg(windows)'.dependencies]
-rightkit-automation = { version = "=0.7.15", default-features = false, features = ["desktop-context"] }
+rightkit-automation = { version = "=0.7.16", default-features = false, features = ["desktop-context"] }
 
 [features]
 default = []

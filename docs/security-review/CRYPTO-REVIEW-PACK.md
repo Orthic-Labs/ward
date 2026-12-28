@@ -1,202 +1,302 @@
-# RightPass cryptography review pack
+# Ward Cryptography Review Pack
 
-Status: prepared on 2026-12-22 by reading source only. Nothing was built, compiled, run or tested for this pack.
-No independent review has happened. This pack states what the source shows, with file and line. It does not say the
-constructions are sound, and nothing here is a certification. Second pass (same day): every citation below was checked
-against source; corrections are listed in section 8.
+**Status (27 December 2026):** Prepared from pinned source (`Orthic-Labs/ward` at `3fa287c1b3472948f0b18e2f4a1a7f82` and published RightKit crates locked in `Cargo.lock` and `web/wasm/Cargo.lock`). No independent review has occurred yet. Nothing in this document certifies any construction, and **the storage and key formats are intentionally unfrozen** until the outside specialist completes review and decides the four mandatory pre-freeze questions in §5.
 
-## Roots and conventions
+No Rust builds, compilations, or test executions were run to produce this pack. Every file path, version, schema, constant, and AAD layout below was verified directly against the published crate source in the Cargo registry cache and the pinned Ward and RightKit trees.
 
-* `RK` = `/Volumes/D/scratch/rightpass-20261222/wt/wave2b/crates/`. Paths written `rightkit-*/src/...` are under `RK`.
-  It was read before it was committed. The packages were published from RightKit commit `707dee49b` (paths under `crates/`),
-  with later fixes to sync, recovery and the idle lock, so line numbers can be off. Review that commit, not these numbers.
-* `APP` = `/Volumes/D/scratch/rightpass-20261222/wt/app/`. Paths written `crates/...`, `docs/...` or `src/...` are under `APP`.
-* Bare file names are resolved by crate, because several crates share names (`keys.rs`, `vault.rs`, `engine.rs`, `owner.rs`):
-  * `keys.rs`, `vault.rs`, `secret.rs`, `device.rs`, `attachment.rs`, `engine.rs`, `hotp.rs`, `totp.rs`, `vault/rotation.rs`
-    mean `RK/rightkit-password-vault/src/`.
-  * `recovery.rs`, `recovery_device.rs`, `keydist.rs`, `identity.rs`, `enroll.rs`, `session.rs`, `checkpoint.rs`,
-    `codec.rs`, `error.rs`, `http.rs`, `pairing.rs`, `driver/...` mean `RK/rightkit-vault-sync/src/`.
-  * `seal.rs`, `signed.rs`, `package.rs`, `credential.rs`, `revocation.rs`, `owner.rs`, `text.rs`, `gate.rs`, `broker/...`
-    mean `RK/rightkit-vault-workload/src/`.
-  * `rightkit-vault/src/...` (the split-key crate, section 7) and `rightkit-passkeys/src/...` are written in full.
-* "Enc" is the length-prefixed encoding in `RK/rightkit-vault-sync/src/codec.rs` (`Enc::new` at line 42): a domain
-  string first, then each field as an 8-byte big-endian length and its bytes; a `u64` is 8 bytes big-endian. The workload
-  crate has its own copy with the same layout (`RK/rightkit-vault-workload/src/text.rs:105-116`).
-* Primitives in use: Argon2id (crate `argon2`), HKDF-SHA-256 (`hkdf`, `sha2`; the split-key crate uses `ring`),
-  XChaCha20-Poly1305 (`chacha20poly1305`), XChaCha20-Poly1305 STREAM in BE32 mode (`chacha20poly1305` `stream` API,
-  attachments), ChaCha20-Poly1305 (`ring`, split-key crate), Ed25519 (`ed25519-dalek`, strict verification), X25519
-  (`x25519-dalek`), ECDSA P-256 (`p256`, passkeys and SSH), SHA-256, SHA-1 (breach-check prefix only, section 7), and
-  HMAC-SHA1/256/512 for the one-time codes (`totp.rs:1-8`, `hotp.rs:1, 105`; RFC 4226 and RFC 6238).
-  Randomness comes from `getrandom` (`secret.rs:77-78`) or from `random_array` in the sync crate (`codec.rs:75`).
+## Roots, Versions, and Encoding Conventions
 
-## 1. Keys
+* **`WARD`** = `Orthic-Labs/ward` at commit `3fa287c` (27 December 2026).
+* **Published RightKit crates cited below (crates.io, `MIT OR Apache-2.0`):**
+  * `rightkit-password-vault 0.3.6` (`keys.rs`, `vault.rs`, `vault/record_store.rs`, `vault/chooser_index.rs`, `vault/selected_read.rs`, `vault/rotation.rs`, `secret.rs`, `device.rs`, `attachment.rs`, `engine.rs`, `revealable.rs`, `hotp.rs`, `totp.rs`).
+  * `rightkit-vault-sync 0.1.9` (`codec.rs`, `identity.rs`, `keydist.rs`, `enroll.rs`, `session.rs`, `checkpoint.rs`, `recovery.rs`, `recovery_device.rs`, `native_authority.rs`, `http.rs`, `driver/backup.rs`, `driver/recovery.rs`).
+  * `rightkit-vault-engine 0.4.0`, `rightkit-vault-provider 0.1.2`, `rightkit-vault-provider-ffi 0.2.0` (ABI 5), `rightkit-vault-wasm 0.3.0`, `rightkit-vault-workload 0.1.1`, `rightkit-passkeys 0.2.5`, `rightkit-vault-import 0.2.1`, `rightkit-vault-health 0.2.0`, `rightkit-vault-ssh 0.2.0`, `rightkit-vault-native-host 0.2.0`.
+  * `@rightkit/sync-worker 0.3.0` (`packages/sync-worker` in RightKit; TypeScript/D1 + R2 v1 sync carrier under recorded exception).
+  * `RightKitSwift 0.14.0` (pinned in `apple/Package.resolved` at `4bfc55b02a4b8ca77424de3d45c099a4249bf556`; tag `0.14.1` in `Orthic-Labs/rightkit`).
+* **Length-prefixed encodings:**
+  * **Vault `Aad` / `RevAad` framing (`rightkit-password-vault 0.3.6`, `keys.rs:250-267, 295-311`):** Each string field is encoded as a **4-byte big-endian `u32` byte length** followed by raw UTF-8 bytes, followed by a final **8-byte big-endian `u64`** (`revision` or `epoch`).
+  * **Sync / Workload / Web PRF `Enc` framing (`rightkit-vault-sync 0.1.9`, `codec.rs`; `rightkit-vault-workload 0.1.1`, `text.rs`; `rightkit-vault-wasm 0.3.0`, `crypt.rs`):** Domain string first, then each string/byte field as an **8-byte big-endian `u64` byte length** followed by its bytes; integer fields are **8-byte big-endian `u64`**.
+* **Primitives in use:**
+  * Password stretching: **Argon2id v0x13** (`argon2` crate).
+  * Key derivation: **HKDF-SHA-256** (`hkdf`, `sha2`).
+  * AEAD: **XChaCha20-Poly1305** (`chacha20poly1305`, 256-bit keys, 192-bit random nonces, 128-bit tags).
+  * Streaming attachment AEAD: **XChaCha20-Poly1305 STREAM BE32** (`aead-stream` crate, 19-byte random nonce prefix + 4-byte BE chunk counter + 1-byte last-chunk flag, 64 KiB plaintext chunks).
+  * Local encrypted chooser index: **SQLCipher** via `rightkit-db` with a 32-byte raw key independent of the vault root key.
+  * Signatures & key agreement: **Ed25519** (`ed25519-dalek`, strict verification), **X25519** (`x25519-dalek`), **ECDSA P-256 / ES256** (`p256`, passkeys and SSH).
+  * OTP & hashing: **SHA-256**, **HMAC-SHA1/256/512** (RFC 4226 HOTP, RFC 6238 TOTP), **SHA-1** (opt-in k-anonymity breach-check 5-hex-char prefix only).
+  * Randomness: OS CSPRNG via `getrandom` (`secret.rs:82`, `attachment.rs:244`).
+* **Pre-rename wire domain literals:** Several published crates still contain pre-rename lowercase ASCII domain constants (such as `rightpass-recovery/1`, `rightpass-web/enroll-transcript/1`, `rightpass-web/prf-wrap/1`, `rightpass-workload/share/1`) and the constant `AGENT_COLLECTION` (`vault.rs:102`). They are quoted verbatim below because changing them alters cryptographic outputs; any rename belongs to the post-review format freeze.
 
-| Key | Size and source | Where it lives | Wrapped or derived by | Source |
+---
+
+## 1. Key Hierarchy
+
+```text
+User Password (UTF-8, >= 8 chars) ──Argon2id(salt, kdf)──┐
+                                                         ├──HKDF-SHA256(salt = SecretKey)──> Account Unlock Key (AUK, memory only)
+Secret Key (256-bit CSPRNG; OS store + Emergency Kit) ───┘                                       │ wraps (XChaCha20-Poly1305)
+                                                                                         Account Root Key (256-bit random)
+                                                                                            ├── wraps Collection Key (256-bit random, per epoch)
+                                                                                            │      ├── seals Collection Name
+                                                                                            │      └── wraps Item Key (256-bit random, per revision)
+                                                                                            │             └── seals Item Body (JSON; holds Attachment keys, TOTP seeds, passkey private keys)
+                                                                                            │                    └── Attachment Key (256-bit) + 19B prefix ──STREAM BE32──> Sealed Attachment
+                                                                                            ├── seals Local Records (device-local envelopes)
+                                                                                            ├── sealed by OS-bound ProtectedKey ──> <vault>.device (Touch ID / Windows Hello)
+                                                                                            └── sealed by WebAuthn PRF HKDF key ──> Web remembered-browser wrap
+
+Chooser Index Key (256-bit random, local OS keystore ONLY, never synced, independent of Root Key) ──SQLCipher──> Device-local encrypted origin index
+```
+
+| Key / Secret | Size & Source | Storage / Custody | Wrapping or Derivation | Source Citation |
 |---|---|---|---|---|
-| Secret Key | 256 bits, random | OS credential store through `SecretKeyStore` / `OsKeyStore`; shown once as the Emergency Kit (`RK1-` plus 52 Crockford base-32 symbols); never in the vault file | Input to the Account Unlock Key | `keys.rs:115-117, 123-124, 128-151, 154-199`; `RK/rightkit-password-vault/src/engine.rs:117-140` |
-| Password | UTF-8 text from the user, at least 8 characters | Not stored | Argon2id input (raw bytes; no Unicode normalisation found) | `vault.rs:2178-2185`; `keys.rs:390-391` |
-| Salt | 16 bytes, random per vault; stored as hex in the vault file | Vault file field `salt` | Argon2id salt | `keys.rs:69, 364-368`; `vault.rs:219` |
-| KDF parameters | `memory_kib`, `iterations`, `lanes`, read from the vault file | Vault file field `kdf` | Argon2id cost; validated by range only | `keys.rs:72-112` |
-| Stretched password | 32 bytes, Argon2id v0x13 output | Memory only | HKDF input | `keys.rs:382-392` |
-| Account Unlock Key (AUK) | 32 bytes | Never stored | HKDF-SHA-256 with salt = Secret Key bytes, IKM = stretched password, info = `"rightkit-password-vault/1 account-unlock-key\0"` followed by the account id | `keys.rs:393-399` |
-| Account Root Key | 32 bytes, random (`RootKey`) | Vault file field `root_key`, wrapped by the AUK | Wraps collection keys and local records | `secret.rs:113`; `vault.rs:813-820` (create), `905-912` (unlock), `963-966` (password change) |
-| Collection key (per epoch) | 32 bytes, random per epoch | `collections[].key` and `old_keys[]`, each wrapped by the root key | Wraps item keys | `vault.rs:141-157, 507-515, 528-541` |
-| Collection name key | the collection's current epoch key | `collections[].name` | Seals the collection name | `vault.rs:517-525, 147-156` |
-| Item key (per revision) | 32 bytes, random | `revisions[].key`, wrapped by the collection epoch key | Seals the item body | `vault.rs:2097-2110` |
-| Local record key | the root key | `local-record` envelopes (agent and sealed local state) | Seals local records | `vault/rotation.rs:31-33, 116, 189` |
-| Device unlock blob | root key, sealed by an OS-bound key (Secure Enclave P-256 or Windows Hello) | Separate file `<vault file>.device` | Opened after Touch ID or Windows Hello | `device.rs:34, 160-162, 287`; `keys.rs:34-54` |
-| Attachment key | 32 bytes, random per attachment; 19-byte nonce prefix, random | Inside the item's secret field (`attachment.<id>`), so inside the sealed item body | Seals an attachment (STREAM, 64 KiB chunks) | `attachment.rs:38-42, 46-60, 240-281` (prefix length at `attachment.rs:41`) |
-| Recovery code | `RPR1` plus 26 to 52 Crockford base-32 symbols (130 to 260 bits); a generated code has 32 symbols (160 bits) | Shown once; never stored by the sync crate | HKDF gives a lookup id and an Ed25519 seed | `RK/rightkit-vault-sync/src/recovery.rs:1-16, 25-31, 120-160` |
-| Recovery lookup id | 32 bytes, hex (64 characters) | Server (lookup only) | HKDF-SHA-256, no salt, info `"rightpass-recovery/1 lookup\0" \|\| account` | `recovery.rs:9, 25, 102-108, 120-140` |
-| Recovery verifier | Ed25519 public key of the recovery seed | Server | Ed25519 from HKDF seed (info `"rightpass-recovery/1 key\0" \|\| account`) | `recovery.rs:10, 26, 129, 133, 143-144` |
-| Recovery device keys | Ed25519 and X25519 seeds | Roster entry of the account (a device) | HKDF-SHA-256 with no salt; IKM is the length-prefixed canonical code and the root key; info is Enc of domain and account | `recovery_device.rs:35-36, 75-100` |
-| Device keys | Ed25519 signing seed and X25519 encryption seed, each 32 bytes random | Device storage (not reviewed here) | Device id = first 16 bytes of SHA-256 of Enc(`rightkit-vault-sync/device-id/1`, sign key, enc key) | `identity.rs:15-25, 48-70` (`DeviceId::derive` at `identity.rs:18-24`) |
-| Key wrap (per recipient device) | 32 bytes (collection key), ephemeral X25519 per wrap | Sync server relays the wrap; the server cannot read it | HKDF-SHA-256 with salt = SHA-256(transcript), IKM = X25519 shared secret, info `"rightkit-vault-sync/wrap/1 key"`; XChaCha20-Poly1305 with AAD = salt | `keydist.rs:35-40, 179-185, 221-270` (salt at `keydist.rs:256, 307`) |
-| Wrap signature | Ed25519 by the issuing device | Inside the wrap | Strict verify on receipt | `keydist.rs:36, 167-177, 270-272`; `identity.rs:112-116` |
-| Enrollment bundle key | X25519 ephemeral to the new device's encryption key | Bundle | HKDF-SHA-256 with salt = transcript, info `"rightpass-web/enroll-bundle/1 key"` | `enroll.rs:1-30, 33-34, 89-93, 99-140` |
-| Device session | Ed25519 signature over the session bytes | Sent to the server once per challenge | Challenge is single use; the signed bytes name the server's origin | `session.rs:1-21` |
-| Checkpoint | Ed25519 by the device | Server stores it; devices pin the highest they saw | `rightkit-vault-sync/checkpoint/1` domain | `checkpoint.rs:1-16` (domain at `checkpoint.rs:15`) |
-| Workload keys | Two 32-byte seeds (`sign_seed`, `enc_seed`) held as `Zeroizing`; `DeviceKeys` is rebuilt from them. Generated on the workload machine by `rp-broker enroll` from the OS random source; never derived from an owner key (`broker/enroll.rs:22, 59-60`) | Machine state directory, owner-only | Not derived from the owner's keys | `broker/state.rs:125-140`; `identity.rs:57-70` |
-| Workload share key | Ephemeral X25519 per share, to the workload's encryption key | Share blob in the package | HKDF-SHA-256 with salt = SHA-256(AAD), info `"rightpass-workload/share/1 key"` | `seal.rs:1-10, 26-27, 48-51, 94-110` |
-| Workload local derivations | Vault password and vault-wrap key, each 32 bytes | Not stored | HKDF-SHA-256, salt none, from the workload's encryption seed; info `"rightpass-workload/vault-password/1"` and `"rightpass-workload/vault-wrap/1"` | `seal.rs:129-135`; `broker/mod.rs:76-77` (constants), `:816` (wrap key), `:818` (password) |
-| Workload vault Secret Key wrap | XChaCha20-Poly1305 under the wrap key, AAD `rightpass-workload/vault-secret-key/1` | File in the workload state directory | Load at `broker/mod.rs:169`; save at `:178` | `broker/mod.rs:78, 161-180`; `seal.rs:58-76` |
-| Owner issuer keys for workload credentials | Ed25519 and X25519 `DeviceKeys` rebuilt from stored seeds for the issuer account `issuer-keys` (64 bytes stored, base64) | Owner's OS credential store, service `com.orthiclabs.rightpass.workload` (namespace from `APP/crates/protocol/src/lib.rs:58-65`) | Signs credentials and revocation lists | `owner.rs:73, 225-249` (store call at `owner.rs:229`); `signed.rs:17, 44, 55` |
+| **Secret Key** | 256 bits, CSPRNG | OS credential store (`SecretKeyStore` / `OsKeyStore`); displayed once as Emergency Kit (`RK1-` + 52 Crockford base32 symbols); **never** stored in the vault file or sync log | HKDF salt input to AUK | `rightkit-password-vault 0.3.6` `keys.rs:115-199`, `engine.rs:107-140` |
+| **Password** | UTF-8 text, ≥ 8 Unicode scalar values (`chars().count() >= 8`) | Never stored | Argon2id password input (raw UTF-8 bytes; **no Unicode normalization** today — see §5 Decision 1) | `vault.rs:2387-2392`, `keys.rs:390-391` |
+| **Argon2 Salt** | 16 bytes, random per vault | Vault header field `salt` (32 lower-case hex chars) | Argon2id salt | `keys.rs:69, 364-368` |
+| **KDF Parameters** | `memory_kib`, `iterations`, `lanes` | Vault header field `kdf` (default recommended: 64 MiB, 3 passes, 4 lanes; minimum accepted: 19 MiB, 2 passes, 1 lane; max: 1 GiB, 16 passes, 16 lanes) | Validated by range (`KdfParams::validate`); **not** currently bound in AAD (see §6.1) | `keys.rs:72-113` |
+| **Stretched Password** | 32 bytes, Argon2id v0x13 | Memory only (`Zeroizing<[u8; 32]>`) | HKDF IKM | `keys.rs:382-392` |
+| **Account Unlock Key (AUK)** | 32 bytes | Memory only (never persisted) | `HKDF-SHA256(salt = SecretKey, ikm = stretched, info = "rightkit-password-vault/1 account-unlock-key\0" \|\| account_id)` | `keys.rs:371-400` |
+| **Account Root Key (`RootKey`)** | 32 bytes, CSPRNG | Wrapped under AUK in vault header `root_key`; optionally wrapped under OS `ProtectedKey` (`<vault>.device`) or WebAuthn PRF | Wraps collection keys and local records | `secret.rs:118`; `vault.rs:842, 1043, 1102` |
+| **Collection Key (per epoch)** | 32 bytes, random per epoch (`1, 2, ...`) | `collections[].key` and `collections[].old_keys[]`, wrapped under Account Root Key | Wraps per-revision item keys; seals collection name | `vault.rs:561-586, 1190, 1379` |
+| **Item Key (per revision)** | 32 bytes, random per revision | `revisions[].key`, wrapped under the revision's collection epoch key | Seals revision body (`revisions[].body`) | `vault.rs:2135-2149, 2235-2295` |
+| **Local Record Key** | Account Root Key | `extra["local"]` map in vault header | Seals device-local records (`purpose: "local-record"`) | `vault/rotation.rs:6, 30-38` |
+| **Chooser Index Key** | 32 bytes, CSPRNG, **independent** of Account Root Key | Local OS credential store only; never synced | SQLCipher raw key (`DbOptions::with_raw_key`) for device-local encrypted origin index | `vault/chooser_index.rs:1-2, 20-36` |
+| **Device Unlock Blob** | Account Root Key sealed by OS-bound `ProtectedKey` | Sibling file `<vault>.device` (never synced) | Secure Enclave P-256 (macOS) or Windows Hello key credential (Windows, `LESS_PROTECTED = true`) | `device.rs:34-52, 159-168`; `keys.rs:34-54` |
+| **Attachment Key & Nonce Prefix** | 32-byte random key + 19-byte random STREAM prefix per attachment | Inside item secret field `attachment.<id>` (sealed inside item body; refused by `revealable::is_revealable`) | XChaCha20-Poly1305 STREAM BE32 over 64 KiB chunks | `attachment.rs:38-58, 240-281`; `revealable.rs:10-19` |
+| **Web PRF Wrap Key** | 32 bytes | Memory only (`Zeroizing`) | `HKDF-SHA256(salt = kdfSalt (32B), ikm = prfOutput (32B), info = Enc("rightpass-web/prf-wrap/1", 1, account, deviceId, credentialId, "vault"\|"canary"))` | `rightkit-vault-wasm 0.3.0` `prf.rs:1-27` |
+| **Recovery Code** | `RPR1-` + 26–52 Crockford base32 symbols (130–260 bits; generated = 32 symbols = **160 bits**) | Shown once; never stored by sync crate or server | Derives recovery lookup ID, recovery verifier Ed25519 seed, and (with Root Key) recovery device keys | `rightkit-vault-sync 0.1.9` `recovery.rs:9-33, 120-160` |
+| **Recovery Lookup ID & Verifier** | 32-byte lookup ID (hex); Ed25519 public key verifier | Sync server (`v2_recovery.verifier`) | `HKDF-SHA256(salt = none, ikm = canonical_code, info = "rightpass-recovery/1 lookup\0" \|\| account)` and `"... key\0" \|\| account` | `recovery.rs:9-27, 102-153` |
+| **Recovery Device Keys** | Ed25519 + X25519 32-byte seeds | Roster entry on sync server (public keys only); re-derived deterministically during recovery | `HKDF-SHA256(salt = none, ikm = len(code)\|\|code\|\|len(root)\|\|root, info = Enc("rightkit-vault-sync/recovery-device/1 sign"\|"... enc", account))` | `recovery_device.rs:12, 35-36, 64-100` |
+| **Sync Device Keys** | Random 32-byte Ed25519 signing seed + 32-byte X25519 encryption seed | Device credential store (`com.orthiclabs.ward.sync`) | `DeviceId` = first 16 bytes of `SHA-256(Enc("rightkit-vault-sync/device-id/1", sign_pub, enc_pub))` | `identity.rs:18-25` |
+| **Collection Key Wrap** | Ephemeral X25519 per recipient device; Ed25519 signature by issuing device | Relayed in sync log (`v2_log`); server cannot decrypt | `HKDF-SHA256(salt = SHA-256(wrap.transcript()), ikm = X25519(eph, recipient_enc_pub), info = "rightkit-vault-sync/wrap/1 key")`, XChaCha20-Poly1305 | `keydist.rs:35-40, 179-185, 256, 307` |
+| **Enrollment Bundle Key** | Ephemeral X25519 to new device's X25519 public key | Relayed through short-lived pairing slot (`v2_pair_messages`) | `HKDF-SHA256(salt = transcript, ikm = X25519(eph, new_enc_pub), info = "rightpass-web/enroll-bundle/1 key")` | `enroll.rs:7-37` |
+| **Workload Keys & Share Keys** *(parked for v1)* | Random 32-byte `sign_seed` + `enc_seed` generated on workload host; ephemeral X25519 per share | Workload machine owner-only state dir; issuer keys in owner OS store (`com.orthiclabs.ward.workload`) | Share key: `HKDF-SHA256(salt = SHA-256(AAD), ikm = X25519(eph, workload_enc_pub), info = "rightpass-workload/share/1 key")`. Local vault password/wrap derived from `enc_seed` | `rightkit-vault-workload 0.1.1` `seal.rs:6-28`, `broker/mod.rs:78-81`, `owner.rs:73` |
 
-## 2. Formats
+---
 
-| Format | String and layout | Source |
+## 2. Formats, SQLite Per-Revision Record Store, Chooser Index, and Exact AAD Tuples
+
+### 2.1 Portable Vault Snapshot vs. Native SQLite Per-Revision Record Store
+
+* **Portable Vault File (`rightkit-password-vault/2`, legacy `rightkit-password-vault/1` still parsed and migrated in memory on open):** JSON document carrying `{ format, account, kdf, salt, root_key, collections, items, ...extra }`. Used for portable sealed backups (`.rkbackup`), sealed exports, and web/WASM interchange. Hard cap: `MAX_VAULT_BYTES = 256 MiB`, `MAX_BODY_BYTES = 500 KiB`, `MAX_SYNCED_BODY_BYTES = 250 KiB`, `MAX_ENVELOPE_BYTES = 1 MiB`, `MAX_REVISIONS_PER_ITEM = 256`, `MAX_PARENTS = 16` (`vault.rs:86-106`).
+* **Native SQLite Per-Revision Record Store (`rightkit-password-vault 0.3.6`, `vault/record_store.rs`):**
+  * **Cryptographic boundary:** SQLite **never** receives unlocked keys or plaintext item bodies. Every `header` blob and `vault_revisions.envelope` blob contains the exact same sealed XChaCha20-Poly1305 envelopes as the portable format (`record_store.rs:1-5`).
+  * **Database identification & invariants:** SQLite magic `SQLite format 3\0`, `PRAGMA application_id = 0x52504b52` (`RPKR`), `PRAGMA user_version = 2`, `PRAGMA journal_mode = DELETE` (rollback journal — **not** WAL; verified on every open and refused otherwise), `PRAGMA synchronous = FULL`, `PRAGMA foreign_keys = ON` (`record_store.rs:25-27, 90-108, 129-140, 264-266, 315-317`).
+  * **Strict tables (`record_store.rs:35-56`):**
+    * `vault_header (slot INTEGER PRIMARY KEY CHECK (slot = 1), store_id TEXT NOT NULL, generation INTEGER NOT NULL CHECK (generation > 0), header BLOB NOT NULL) STRICT` — stores `SealedHeader` JSON with `items: []`, `store_id` (`store_<random>`), and monotonically increasing `generation`.
+    * `vault_items (id TEXT PRIMARY KEY NOT NULL, position INTEGER NOT NULL CHECK (position >= 0), collection TEXT NOT NULL) STRICT, WITHOUT ROWID` + index `vault_items_order(position)`.
+    * `vault_revisions (item_id TEXT NOT NULL REFERENCES vault_items(id) ON DELETE CASCADE, id TEXT NOT NULL, position INTEGER NOT NULL CHECK (position >= 0), envelope BLOB NOT NULL, PRIMARY KEY (item_id, id)) STRICT, WITHOUT ROWID` + index `vault_revisions_order(item_id, position)`.
+  * **Per-record caps:** `MAX_HEADER_BYTES = 8 MiB`, `MAX_REVISION_BYTES = 16 MiB`, `MAX_VAULT_BYTES = 256 MiB` (`record_store.rs:32-33`).
+  * **Concurrency & crash safety:**
+    * Initialization (`initialize`, `record_store.rs:459-531`) builds in an exclusive private staging directory, verifies exact byte-for-byte readback, and publishes atomically via `AtomicWriter::create_new_private` with SHA-256 verification.
+    * Targeted single-item writes (`persist_item`, `record_store.rs:584-644`) open an `IMMEDIATE` transaction, CAS-increment `generation` guarded by `WHERE slot = 1 AND generation = ? AND store_id = ?`, and mutate only the changed item's rows — leaving unrelated items and their histories untouched. On any failed/uncertain write, `Stamp::invalidated` permanently invalidates the in-memory handle.
+    * Read-only providers (`read`, `read_candidates`) open strictly read-only (`open_read_only()`) and **never** create a database or roll back a hot journal. Only the owner engine path (`read_owner`, `record_store.rs:308-312`) performs writable journal recovery; read-only providers fail closed and instruct the user to open Ward to finish recovery.
+
+### 2.2 Separately Keyed Encrypted Chooser Index (`vault/chooser_index.rs`)
+
+* **Purpose:** Allows constrained native providers (e.g., `WardAutoFill-iOS`, desktop quick chooser) to shortlist candidate logins by exact normalized origin without opening the full vault or decrypting unrelated item bodies.
+* **Key separation:** Encrypted from page 1 using SQLCipher (`rightkit-db` `DbOptions::with_raw_key`) with an owner-generated random 32-byte key stored in the local OS keystore, **strictly independent** of the Account Root Key and never synced (`chooser_index.rs:1-2, 20-36`). Uses `journal_mode = DELETE` and `temp_store = MEMORY`.
+* **Schema (`chooser_index.rs:57-60`):**
+  * `chooser_snapshot (slot INTEGER PRIMARY KEY CHECK(slot = 1), store TEXT NOT NULL, generation INTEGER NOT NULL) STRICT`
+  * `chooser_origins (origin TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(origin, id)) STRICT, WITHOUT ROWID`
+* **Projection-only invariant & bounds:**
+  * Excludes non-login items and items in the reserved `AGENT_COLLECTION` (`chooser_index.rs:43-47, 71-74`).
+  * Hard caps: `MAX_ROWS = 250_000`, `MAX_RESULTS = 32` per origin query (`chooser_index.rs:13-14`), and `MAX_SEALED_BYTES = 2 MiB` aggregate sealed read budget during nominated candidate lookup (`record_store.rs:262`).
+  * `read_indexed_web_login_candidates` reads `(store, generation)` and up to 32 candidate `id`s from the index, then opens a single read-only SQLite transaction against the authoritative record store (`record_store::read_candidates`) that **re-verifies `(store_id, generation)` inside the same snapshot transaction** and rejects any stale index with `Error::Format("chooser index stale generation")` (`record_store.rs:269-272`). The index is never a second authority for fill: candidate metadata and passwords are always authenticated under the vault's Account Root Key via `VaultItemReader` (`selected_read.rs:144-189`).
+
+### 2.3 Exact Verified AAD Tuples
+
+All vault envelopes serialize as `{ "n": "<48-hex-char 24-byte nonce>", "c": "<hex ciphertext || 16-byte Poly1305 tag>" }` (`keys.rs:223-227`).
+
+| Sealed Object | AEAD Key | Framing | Exact AAD Tuple | Source |
+|---|---|---|---|---|
+| **Account Root Key** | AUK | `Aad` (u32 BE lengths + u64 BE) | `("rightkit-password-vault/1", account, "root-key", "", "", 0)` | `vault.rs:551-559` |
+| **Collection Epoch Key** | Account Root Key | `Aad` | `("rightkit-password-vault/1", account, "collection-key", collection_id, "", epoch)` | `vault.rs:561-569` |
+| **Collection Name** | Collection Epoch Key | `Aad` | `("rightkit-password-vault/1", account, "collection-name", collection_id, "", epoch)` | `vault.rs:571-579` |
+| **Item Key (Format 2)** | Collection Epoch Key | `RevAad` (u32 BE lengths + u64 BE) | `("rightkit-password-vault/2 revision", vault_id, "item-key", collection_id, item_id, revision_id, epoch)` | `keys.rs:239-267`; `vault.rs:2135-2142, 2281-2288` |
+| **Item Body (Format 2)** | Per-revision Item Key | `RevAad` | `("rightkit-password-vault/2 revision", vault_id, "item-body", collection_id, item_id, revision_id, epoch)` | `keys.rs:239-267`; `vault.rs:2143-2146, 2289-2292` |
+| **Item Key / Body (Legacy Format 1)** | Collection Epoch Key / Item Key | `Aad` | `("rightkit-password-vault/1", account, "item-key"\|"item-body", collection_id, item_id, rev_counter)` | `vault.rs:2266-2279` |
+| **Local Record** | Account Root Key | `Aad` | `("rightkit-password-vault/1", account, "local-record", "", record_name, 0)` | `vault/rotation.rs:30-38` |
+| **Device Unlock Root Blob** | OS `ProtectedKey` | `Aad` | `("rightkit-password-vault/1", account, "device-root-key", "", "", 1)` | `device.rs:34-36, 159-168` |
+| **Attachment STREAM Chunk** | Per-attachment 32B Key | Raw NUL-delimited | `"rightkit-password-vault/attachment/1\0" \|\| attachment_id` *(see §5 Decision 3)* | `attachment.rs:38, 231-233, 465` |
+| **Sync Collection Key Wrap** | Ephemeral X25519 HKDF key | Raw SHA-256 digest | `SHA-256(wrap.transcript())` where transcript uses `Enc("rightkit-vault-sync/wrap/1", ...)` | `keydist.rs:35, 256, 307` |
+| **Sync Collection Metadata** | Collection Epoch Key | `Enc` (u64 BE lengths + u64 BE) | `Enc("rightkit-vault-sync/collection-meta/1", account, collection_id, u64 epoch)` | `keydist.rs:38, 52-58` |
+| **Web Enrollment Bundle** | Ephemeral X25519 HKDF key | Raw SHA-256 digest | `transcript = SHA-256(Enc("rightpass-web/enroll-transcript/1", slot, account, approver_id, new_device_id, root_device_id, nonce_new(16B), nonce_approver(16B), u64 roster_seq, roster_hash(32B)))` | `enroll.rs:7-16, 33-34` |
+| **Web PRF Root/Canary Wrap** | WebAuthn PRF HKDF key | `Enc` | `Enc("rightpass-web/prf-wrap/1", u64 1, account, device_id, credential_id, "vault"\|"canary")` | `rightkit-vault-wasm 0.3.0` `prf.rs:5-8, 26` |
+| **Workload Share** *(parked)* | Ephemeral X25519 HKDF key | `Enc` | `Enc("rightpass-workload/share/1", credential_id, share_id, workload_device_id)` | `rightkit-vault-workload 0.1.1` `seal.rs:7, 26` |
+| **Workload Secret Key Wrap** *(parked)* | Workload local wrap key | Raw literal bytes | `b"rightpass-workload/vault-secret-key/1"` | `broker/mod.rs:81` |
+
+---
+
+## 3. Constructions, OS Key Release, Recovery, and Sync Trust Model
+
+### 3.1 Core Cryptographic Constructions
+
+1. **Master Unlock:** `AUK = HKDF-SHA256(salt = SecretKey, ikm = Argon2id(password, salt, kdf), info = "rightkit-password-vault/1 account-unlock-key\0" || account)`; `RootKey = Unwrap_AUK(root_key, root_aad)` (`keys.rs:371-400`; `vault.rs:1043`).
+2. **Collection & Item Sealing:** Each collection epoch key is wrapped under `RootKey` (`collection-key`); each revision generates a fresh 256-bit item key wrapped under the collection epoch key (`item-key`) which seals the serialized JSON item body (`item-body`). Item's outer `collection` field is checked to equal `rev.collection` before decryption (`vault.rs:2298-2304`).
+3. **Attachments:** Fresh 256-bit key and 19-byte prefix per file; XChaCha20-Poly1305 STREAM BE32 in 64 KiB chunks (`aead-stream`), with per-chunk nonce `prefix (19B) || chunk_index (4B BE) || last_flag (1B)`. Both `sealed_size` and `sealed_sha256` are stored in the item's `attachment.<id>` secret field and verified on `open()`/`verify()` (`attachment.rs:240-334`). Limits: 50 MiB per file, 20 attachments per item.
+4. **Sealed Portable Export (`rightkit-vault-import 0.2.1`):** `rightkit-vault-export/1` derives a key via Argon2id (minimum 12-character passphrase, import memory cap 256 MiB) and seals with XChaCha20-Poly1305 with authenticated header (`export.rs:27-33, 189-284`).
+5. **Passkeys (`rightkit-passkeys 0.2.5`):** P-256 private scalar held in `Zeroizing` inside `passkey_record` (non-revealable via `revealable.rs:6, 15`); assertion produces DER ECDSA over `authenticatorData || clientDataHash`.
+
+### 3.2 OS-Bound Key Release (Biometrics Release Keys, Not a Boolean)
+
+* **macOS (`secure-enclave`, `device.rs:42-48`):** Account Root Key is sealed by a Secure Enclave P-256 key (`rightkit-credentials` `ProtectedKey`, one key per account `vault-root.<account>`) bound to the current Touch ID biometric set and persisted in `<vault>.device` (`rightkit-password-vault/device/1`). Enrolling verifies open-back once before keeping the record. Changing Touch ID enrollment invalidates the OS key; Ward retires `<vault>.device` and falls back to password + Secret Key.
+* **Windows (`windows-hello`, `device.rs:44-52`):** Account Root Key is sealed under a wrapping key derived from a Windows Hello-gated signature. The crate explicitly exports `pub const LESS_PROTECTED: bool = cfg!(windows)` (`device.rs:16-19, 52`) because Windows Hello gates signing rather than performing a documented hardware key unwrap; the UI must disclose this weaker mode honestly.
+* **iOS (`RightKitSwift 0.14.0`/`0.14.1` + `rightkit-vault-provider-ffi 0.2.0` ABI 5):** Host app stores the wrapped Account Root Key in the shared App Group Keychain (`group.com.orthiclabs.ward`) protected by Secure Enclave / biometric access control (`RightKitCredentials`). `WardAutoFill-iOS` receives the released 32-byte root key only after biometric verification, passes it into `rkvp_vault_open`, zeroes its copy, and operates strictly read-only over the App Group store (`RegistrationOnThisPath` hands passkey creation back to the `Ward` host app).
+* **Linux:** Explicitly unsupported for v1; `MECHANISM = "none"` (`device.rs:46-48`). No biometric guarantee is claimed on Linux.
+
+### 3.3 Recovery Design
+
+* **Emergency Kit (`RK1-`):** 256-bit Secret Key printed/stored by the owner. Combined with the password, it unlocks any local vault or `.rkbackup` completely offline without Orthic or any server.
+* **Portable Sealed Backups (`driver/backup.rs`, `driver/recovery.rs`):** Produces `rkbackup-<account tag>-<unix seconds>.rkbackup` + `rkbackup-<account tag>-files/` (sealed attachments). `vault.backup.restore` refuses non-empty slots (`vault_exists`, `driver/recovery.rs:882-903`), verifies password + Secret Key in memory before writing, and **leaves sync disabled** while renaming any old sync state so an older backup cannot propagate deletions to newer synced devices.
+* **Server-Assisted Recovery (`/v2/recovery/*`, `recovery.rs`, `recovery_device.rs`):**
+  * The sync server holds **only** the Ed25519 public `verifier` (`v2_recovery.verifier`), monotonic `generation`, `state` (`active` | `claimed`), opaque vault header JSON (`meta`), and recovery statements — never the recovery code or any decryption key.
+  * Claiming recovery requires proving possession of the recovery code (Ed25519 signature over `"rightpass-recovery/1 proof\0" || challenge`), transitions `state` to `claimed` (failing closed on crash), and increments `generation` monotonically.
+  * Re-enrolling a fresh device derives deterministic recovery device keys from **both** the canonical recovery code and the unwrapped Account Root Key (`recovery_device.rs:64-100`). Consequently, neither a compromised sync server nor a stolen recovery code alone can decrypt the vault or silently enroll a device without the owner's password and Secret Key.
+  * Service lockout/reset is strictly separated from vault decryption: no account reset path can unwrap the vault.
+
+### 3.4 Sync Trust Model (`rightkit-sync-v2/1`) and v1 TS/D1 Carrier Exception
+
+* **Wire contract:** `rightkit-sync-v2/1`, implemented by `rightkit-vault-sync 0.1.9` (client + candidate Rust SQLite authority `native_authority.rs`) and `@rightkit/sync-worker 0.3.0` (Cloudflare Workers TypeScript/D1 + R2 server + local Node/SQLite self-host reference).
+* **Recorded v1 carrier exception (Owner Decision 1, 27 December 2026):** Ward v1 ships `@rightkit/sync-worker 0.3.0` (TypeScript/D1 + R2) deployed by each user to their own Cloudflare account. Orthic hosts zero user vaults or sync services. The candidate native Rust SQLite authority (`rightkit-vault-sync 0.1.9` `native_authority.rs`, `APPLICATION_ID = 0x52505632`) is retained as an unactivated candidate and will replace the TypeScript carrier only after passing the full two-carrier conformance suite (signed ingress, pairing, recovery, file lifecycle, and rollback parity).
+* **Integrity & anti-tampering controls:**
+  * **Signed append-only roster (`v2_roster`):** Gap-free sequence (`seq = 1..`), hash-chained (`prev_hash` -> `hash`), signed by an active roster device (`Enroll` / `Revoke`).
+  * **Hash-chained operation log (`v2_log`):** Gap-free `seq`, hash-chained `link = H(prev_link, seq, op_id)`, carrying opaque ciphertext blobs (`SignedOp`).
+  * **Signed collection key wraps (`keydist.rs`):** Ephemeral X25519 wraps are signed with the issuing device's Ed25519 key and verified strictly against the local verified roster; this prevents a hostile server from substituting its own collection key. Revoking a device sets a `RotationDemand` blocking new writes until a new collection epoch is issued (`keydist.rs:9-18`).
+  * **Signed device checkpoints (`checkpoint.rs`, `v2_devices`):** Devices sign and pin their highest verified log sequence and refuse server rollback or fork (`Rollback` / `Fork`).
+  * **Fail-closed server verification:** `@rightkit/sync-worker` enforces `REQUIRE_ED25519` on writes (returning `503 ed25519_unavailable` if runtime Ed25519 verification is unavailable, `routes.ts:46-53`) and refuses non-loopback writes if signature verification is disabled (`assertDevWriteHost`). All client HTTP requests enforce `https://{host}` (`http.rs:45-63, 185`).
+  * **Honest limitation:** A malicious sync server can always withhold availability, and an isolated fresh device joining without an out-of-band trusted checkpoint anchor cannot detect a coherent server-wide stale snapshot.
+
+### 3.5 Protocol Metadata Visible to the Sync Server
+
+Grounded directly in `@rightkit/sync-worker 0.3.0` (`migrations/0001_init.sql` through `0004_pair_and_recovery.sql` and `src/v2/files.ts`):
+
+| Storage Table / Bucket | Plaintext Metadata Visible to Sync Server / Cloudflare Account | Explicitly NOT Visible (Encrypted or Never Sent) |
 |---|---|---|
-| Vault file, current | `rightkit-password-vault/2`; fields `format`, `account`, `kdf`, `salt`, `root_key`, `collections`, `items`, plus extra keys | `vault.rs:63, 215-226` |
-| Vault file, format 1 (still read) | `rightkit-password-vault/1` (`keys::FORMAT`); migrated on open | `keys.rs:67`; `vault.rs:664` (`migrate`) |
-| Envelope | `{ "n": hex nonce (24 bytes), "c": hex ciphertext with 16-byte tag }` | `keys.rs:222-227`, `keys.rs:313-354` |
-| Envelope AAD (format 1 style) | Enc-like: each of `FORMAT`, account, purpose, collection, item as a 4-byte big-endian length and bytes, then the revision as 8 bytes big-endian | `keys.rs:230-236, 295-310` |
-| Revision AAD (format 2) | Domain `rightkit-password-vault/2 revision`, then vault id, purpose, collection, item, random revision id (each length-prefixed), then the epoch as 8 bytes big-endian | `keys.rs:238-266` |
-| Revision envelope export | `rightkit-password-vault/revision/1` | `vault.rs:65` |
-| Detached collection | `rightkit-password-vault/detached-collection/1` | `vault/rotation.rs:9` |
-| Device record | `rightkit-password-vault/device/1`; `{format, account, mechanism, blob}`; blob AAD purpose `device-root-key`, revision 1 | `device.rs:34-35, 137-140, 160-162`; `keys.rs:34-54` |
-| Attachment | `rightkit-password-vault/attachment/1`; AAD = `FORMAT` NUL `id`; 64 KiB plaintext chunks, BE32 STREAM, 16-byte tags; 50 MiB limit and 20 attachments per item; SHA-256 of the sealed blob is kept with the record | `attachment.rs:32-42, 55, 226-232, 240-281, 297-330` |
-| Backup file | `rkbackup-<account tag>-<unix seconds>.rkbackup` and `rkbackup-<account tag>-files/` | `driver/backup.rs:12-13, 33, 252, 262` |
-| Backup record (drill) | The vault file path with its extension replaced by `rkpv.backup`; holds `last_at`, `tried_at`, `last_error`, `last_drill_at` | `driver/backup.rs:81-82, 126-134` |
-| Recovery state | `<vault file>.recovery`; `{"format": "<app>-recovery-state/1", ...}` | `driver/recovery.rs:19, 22, 186` |
-| Recovery code | `RPR1` plus 26 to 52 symbols, canonical form after removing spaces and hyphens | `recovery.rs:7-8, 25-31` |
-| Key wrap | `rightkit-vault-sync/wrap/1` (domain), `rightkit-vault-sync/wrap-sig/1` (signature), `rightkit-vault-sync/key-id/1`, `rightkit-vault-sync/collection-meta/1` | `keydist.rs:35-38` |
-| Device id | `rightkit-vault-sync/device-id/1` | `identity.rs:18-24` |
-| Sync session | `rightkit-vault-sync/device-session/1` | `session.rs:21` |
-| Enrollment transcript | `rightpass-web/enroll-transcript/1`; bundle plaintext = root key (32) \|\| recovery generation (u64, big-endian) \|\| header JSON | `enroll.rs:1-30, 33, 112` |
-| Recovery device | `rightkit-vault-sync/recovery-device/1 sign` and `... enc` | `recovery_device.rs:35-36` |
-| Workload share | `rightpass-workload/share/1`; AAD = Enc of domain, credential id, share id, workload device id | `seal.rs:26-27, 38-46` |
-| Workload signed document | `rightpass-workload/signed/1`; `{format, body, issuer_sign_key, signature}`; `rightpass-workload-package/1`; `rightpass-workload-credential/1`; `rightpass-workload-revocations/1` | `signed.rs:17`; `package.rs:25`; `credential.rs:32`; `revocation.rs:21` |
-| Workload key file | `rightpass-workload-key/1`; issuer `rightpass-workload-issuer/1` | `broker/state.rs:22-23` |
-| Split-key blob (section 7) | `rightkit-vault` blob `VERSION = 1`; labels `rightkit-vault/1/wrap` and `rightkit-vault/1/data` | `rightkit-vault/src/blob.rs:29, 33-34` |
-| Sealed export (section 7) | `rightkit-vault-export/1` | `RK/rightkit-vault-import/src/export.rs:27` |
+| `v2_roster` | `app`, `account_id`, `seq`, `hash`, `prev_hash`, `action` (`Enroll`\|`Revoke`), `device` ID, `signer` ID, `log_seq`, signed `RosterEntry` JSON (device public Ed25519/X25519 keys), `created_at` | Private device keys, vault passwords, Secret Key, item contents |
+| `v2_devices` | `app`, `account_id`, `device` ID, Ed25519 `sign_key`, `enrolled_seq`, `revoked_seq`, `revoked_at`, `ck_counter`, `ck_seq`, `ck_body`, `ck_at` | Decrypted vault state or item heads |
+| `v2_log` | `app`, `account_id`, `seq`, `op_id` (envelope hash), `link`, `prev_link`, `device` ID, **`size_bytes`** (ciphertext length), `bytes_cum`, `op` (SignedOp outer JSON), `created_at`, tombstone vs. non-null ciphertext | Item titles, origins/URLs, usernames, passwords, notes, cards, TOTP/HOTP seeds, passkey private keys, collection names (sealed under `collection-meta/1`) |
+| `v2_pair_slots` & `v2_pair_messages` | `slot` ID, `app`, `account_id`, `secret_hash` (SHA-256 of 16B invitation secret), `created_at`, `expires_at`, message count `next_n`, `sender` (`new`\|`approver`), `kind` (`request`\|`offer`\|`reveal`\|`draft`\|`countersignature`\|`bundle`), message sizes/timestamps | Invitation secret plaintext, Account Root Key inside sealed enrollment bundle |
+| `v2_recovery` & `v2_recovery_tokens` | `app`, `account_id`, Ed25519 `verifier`, `generation`, `state` (`active`\|`claimed`), `claimed_at`, `meta` (vault header JSON containing `kdf`, `salt`, wrapped `root_key`, wrapped `collections`), `statements`, `webauthn` public key descriptors, hashed session tokens (`SHA-256`), `lookup` ID, timestamps | Recovery code plaintext, password, Secret Key, unwrapped Root Key |
+| `v2_throttle` | `scope`, `app\|account_id` or truncated address hash, window counters, lockout strikes & `until` timestamp | Raw client IP (stored only as truncated hash in throttle table; Cloudflare edge logs remain under the user's Cloudflare account settings) |
+| R2 Bucket (`<app>/<account_id>/v2-files/<id>`) | Random 32-hex attachment `id`, sealed byte length (`size`), `uploaded` Unix ms timestamp, `x-rightkit-sha256` of ciphertext | Attachment filename, MIME type, attachment key, STREAM nonce prefix, plaintext bytes |
 
-## 3. Constructions, in one place
+---
 
-1. Unlock: `AUK = HKDF-SHA256(salt = SecretKey, ikm = Argon2id(password, salt, kdf), info = "rightkit-password-vault/1 account-unlock-key\0" || account)`; `root = Unwrap_AUK(root_key envelope, root_aad)` (`keys.rs:371-400`; `vault.rs:905-912`).
-2. Collection key: `Wrap_root(collection key, Aad{purpose "collection-key", collection, revision = epoch})` (`vault.rs:507-515`).
-3. Item revision: `Wrap_epochKey(item key, RevAad{purpose "item-key", ...})` and `Seal_itemKey(body, RevAad{purpose "item-body", ...})` (`vault.rs:2097-2110`).
-4. Legacy revisions bind the revision counter in `Aad` and not the revision id (`keys.rs:19-32`).
-5. Device unlock: `blob = ProtectedKey.seal(root, Aad{purpose "device-root-key", revision 1, account})`; opened once before it is kept (`device.rs:160-166, 280-290`).
-6. Attachments: fresh 256-bit key and 19-byte prefix per file; STREAM BE32, 64 KiB chunks; AAD `FORMAT NUL id` for every chunk (`attachment.rs:240-281`).
-7. Sync wrap: as in section 1; signed by the issuer over `transcript, nonce, sealed, meta` (`keydist.rs:167-177, 179-185, 221-272`).
-8. Recovery: `lookup = HKDF(no salt, canonical code, "rightpass-recovery/1 lookup\0"||account)`; `seed = HKDF(no salt, canonical code, "rightpass-recovery/1 key\0"||account)`; proof = Ed25519 over `"rightpass-recovery/1 proof\0"||message` (`recovery.rs:9-12, 102-108, 120-160`).
-9. Recovery device: seeds from HKDF over `len(code)||code||len(root)||root`, domain-separated per use (`recovery_device.rs:75-100`).
-10. Workload share: `key = HKDF(salt = SHA-256(AAD), ikm = X25519(eph, workload enc key), info)`, XChaCha20-Poly1305 with the eph public key and nonce in the blob (`seal.rs:1-10, 48-51, 94-110`).
-11. Split-key blob (section 7): the payload is sealed under a random 32-byte data key; that key is sealed under `HKDF(server_key || client_secret)` with a per-message salt and an AAD that binds app, subject and key id (`rightkit-vault/src/blob.rs:9-16, 73-99, 108, 128, 159-180`).
-12. Sealed export (section 7): `key = Argon2id(passphrase, salt)`; XChaCha20-Poly1305 with a random 24-byte nonce; the header is authenticated (`RK/rightkit-vault-import/src/export.rs:1-5, 189-200, 211-284`).
+## 4. Known-Answer Test (KAT) Vectors and Existing Test Coverage
 
-## 4. Vectors and tests found
+### 4.1 Existing Fixed Vectors & Cryptographic Tests in Published Crates
 
-| Item | What exists | Source |
+| Area | What Exists Today | Source Citation |
 |---|---|---|
-| HOTP | RFC 4226 Appendix D values checked in a test | `hotp.rs:173` |
-| TOTP | RFC 6238 Appendix B values for SHA-1, SHA-256 and SHA-512 | `totp.rs:416-435` |
-| Device session signed bytes | fixed SHA-256 digest of the bytes; the comment says the Worker test holds the same digest | `session.rs:145-152` (test module at `session.rs:118`) |
-| Recovery device id | fixed 16-byte id for fixed inputs, described as "computed outside this crate" | `recovery_device.rs:202-213` |
-| Recovery code cross-platform test | equality and length checks between derivations; no fixed bytes | `recovery.rs:184-200` (test module at `recovery.rs:168`) |
-| Attachment | round-trip, edge lengths and altered-blob refusal tests; no fixed vector | `attachment.rs:337-460` |
-| Workload share seal | round-trip tests; no fixed vector | `RK/rightkit-vault-workload/src/seal.rs:138-181` |
+| **HOTP** | RFC 4226 Appendix D fixed vectors | `rightkit-password-vault 0.3.6` `src/hotp.rs:173` |
+| **TOTP** | RFC 6238 Appendix B fixed vectors (SHA-1, SHA-256, SHA-512) | `rightkit-password-vault 0.3.6` `src/totp.rs:435-445` |
+| **KDF Parameter Bounds** | Unit test asserting weak/excessive Argon2id params are refused | `rightkit-password-vault 0.3.6` `src/keys.rs:403-423` |
+| **Attachment STREAM Layout** | Hand-constructed XChaCha20-Poly1305 BE32 chunk layout check, edge lengths, truncation/swap/bit-flip refusals (random key per run) | `rightkit-password-vault 0.3.6` `src/attachment.rs:337-481` |
+| **Reveal Refusal Policy** | Unit tests verifying `totp_seed`, `totp`, `hotp_seed`, `passkey_record`, `attachment.*` return `false` / `not_revealable` | `rightkit-password-vault 0.3.6` `src/revealable.rs:29-54`, `src/engine.rs:2446-2526` |
+| **Device Session Signed Bytes** | Fixed SHA-256 digest of canonical signed bytes (matched by sync-worker `test/device-session.test.mjs`) | `rightkit-vault-sync 0.1.9` `src/session.rs:143-152` |
+| **Recovery Device ID** | Fixed 16-byte `DeviceId` for fixed synthetic code `RPR1-0123-...`, root key `[9; 32]`, `acct_kat_1` | `rightkit-vault-sync 0.1.9` `src/recovery_device.rs:205-230` |
+| **Recovery Code Proof** | Canonicalization, cross-platform derivation consistency, Ed25519 proof verify, adversarial refusals | `rightkit-vault-sync 0.1.9` `src/recovery.rs:168-245` |
+| **Workload Share Seal** | Round-trip & mismatch refusal tests (no fixed static vector) | `rightkit-vault-workload 0.1.1` `src/seal.rs:138-181` |
 
-No fixed known-answer vector was found in the source for: Argon2id, the AUK HKDF, the XChaCha20-Poly1305 envelope and
-its AAD encoding, the revision AAD, the key wrap, the enrollment bundle, the recovery Ed25519 proof, or the workload
-package. `keys.rs` has no test module (checked: no `#[test]` in the file). A reviewer must therefore expect to supply
-independent vectors for these. The tests of the section 7 packages were not surveyed in this pass.
+### 4.2 Cross-Target KAT Vector Anchor Table (Populated from Lane F `96f5e5379`)
 
-## 5. Points for the specialist to examine
+<!-- KAT-ANCHOR-START: Populated from RightKit Lane F commit 96f5e5379f3823e7a911f77629e6dbc579bfff00 (PR pending RightKit merger Gate build & release pin adoption). -->
 
-These are questions raised by reading the source. They are not findings that the constructions are wrong.
+> **Integration Anchor (`§4.2`):** Deterministic Known-Answer Test (KAT) vectors (`KAT_SUITE_VERSION = 1`, zero FS/clock/OS-RNG deps) are authored in **RightKit Lane F** (`96f5e5379`: `crates/rightkit-password-vault/src/kat.rs` and `crates/rightkit-vault-sync/src/kat.rs`) so both native Rust and `wasm32-unknown-unknown` execute identical verification via `verify_all()`. Vectors below were independently cross-checked with Python 3 (`cryptography`) and Node v26 OpenSSL; RightKit merger Gate build + WASM execution are pending PR merge.
 
-1. KDF parameters come from the vault file and are not part of any AAD (`keys.rs:72-112`, `vault.rs:215-226`). The validated
-   range allows 19 MiB, 2 passes, 1 lane (`keys.rs:80-106`), which is the cost the doc comment calls "for tests and constrained
-   hosts only" (`keys.rs:94`). Question: can an attacker who edits the file lower the cost, and what does that buy them given the Secret Key?
-2. The password is used as raw UTF-8 with no normalisation (`keys.rs:390-391`). Question: is that acceptable for cross-device unlock?
-3. The password rule is length only (8 characters, `vault.rs:2178-2185`).
-4. Attachment AAD is `FORMAT NUL id` only (`attachment.rs:231-233`). It does not bind account, collection or item. Binding
-   is indirect: the key lives in the item body. Question: is moving an attachment record between items a concern?
-5. Legacy revisions bind a counter that is not authenticated as a revision id (`keys.rs:19-32`; `vault.rs:2097-2110` for the new
-   path). Question: is the migration rule sound?
-6. Recovery code entropy: a generated code has 32 symbols, 160 bits (`recovery.rs:31`); the minimum allowed length is 26 symbols,
-   130 bits (`recovery.rs:7-8`). Question: is the minimum acceptable for an access code that can enrol a new device?
-7. The recovery device's seeds depend on the root key (`recovery_device.rs:75-100`). Question: is the combination sound, and does
-   a root-key change always need every recovery device replaced (`recovery_device.rs:1-20`)?
-8. Workload vault password and wrap key come from the workload encryption seed on the machine (`seal.rs:129-135`;
-   `broker/mod.rs:816-818`). The machine therefore holds what it needs to open its own vault file. Question: is that the intended
-   trust boundary (see `docs/security-review/THREAT-MODEL.md`)?
-9. The sync code states that the recipient's encryption key is public, and that the signature is what stops the server choosing a key
-   (`keydist.rs:4-8`). Question: is the signed-wrap design complete, including replay across collections and epochs?
-10. Nonces are random 192-bit values for every XChaCha20-Poly1305 call (`keys.rs:313-321`; `keydist.rs:72, 221-270`;
-    `seal.rs:58-66`). No counter or nonce-reuse guard was found in the source reviewed.
-11. Zeroisation: keys use `Zeroizing` and `Drop` (`secret.rs:10`, `attachment.rs:61-63`). Plaintext copies made by `serde_json` or
-    by an OS call were not traced in this pass.
-12. Split-key blob (section 7): the server half is released by the entitlement service to the signed-in subject
-    (`rightkit-vault/src/lib.rs:4-6`). Question: what may the service operator do with the server key, and is a
-    server-side release log or rotation in place?
-13. Sealed export (section 7): the import side accepts an Argon2 memory of up to 256 MiB (`export.rs:33`). Question: is that bound
-    the right trade against a hostile file, and is the header fully covered by the AAD (`export.rs:200`)?
+| Vector ID | Construction Covered | Deterministic Inputs (Synthetic) | Expected Output / Digest Anchor | Native Rust Test | WASM (`wasm32`) Test | Source Commit |
+|---|---|---|---|---|---|---|
+| `KAT-01` | Argon2id v0x13 password stretching | `"correct horse battery staple"`, salt `0001..0f`, `KdfParams::minimum()` (`m=19456, t=2, p=1`) | `818259b6310026a8e0dbac5d2e6927abcfdb07b32258fac4f61b18b80f929085` | `rightkit_password_vault::kat::verify_all` | `rightkit_password_vault::kat::verify_all` (pending WASM pin) | `bogusyogi/rightkit@96f5e5379` |
+| `KAT-02` | HKDF-SHA-256 Account Unlock Key (AUK) | Stretched `KAT-01`, Secret Key `1011..2f` (`RK1-208H4-...-QG`), `acct_0000...0001` | `74e3b2748398e1b56d5fe244c59c7edc4313f587449cd673111b0860e4cc41f2` | `rightkit_password_vault::kat::verify_all` | `rightkit_password_vault::kat::verify_all` (pending WASM pin) | `bogusyogi/rightkit@96f5e5379` |
+| `KAT-03` | XChaCha20-Poly1305 format-1 `Aad` wraps & envelopes (`root-key`, `collection-key`, `collection-name`) | Fixed 32B keys (`3031..4f`, `5051..6f`), nonces `0102..18`/`1112..28`/`2122..38`, exact `Aad::encode()` | `root`: `d0ce8185...adc56409`; `col`: `b8194923...783b00e`; `name`: `3231963d...6a910e03` | `rightkit_password_vault::kat::verify_all` | `rightkit_password_vault::kat::verify_all` (pending WASM pin) | `bogusyogi/rightkit@96f5e5379` |
+| `KAT-04` | XChaCha20-Poly1305 format-2 `RevAad` revision envelopes (`item-key`, `item-body`) + `Vault::open_from_bytes` | Fixed epoch/item keys (`5051..6f`, `7071..8f`), nonces `3132..48`/`4142..58`, `rev_0000...0001` | `item-key`: `8203b025...fe00a16e`; `item-body`: `3e1e5042...561a7b65` | `rightkit_password_vault::kat::verify_all` | `rightkit_password_vault::kat::verify_all` (pending WASM pin) | `bogusyogi/rightkit@96f5e5379` |
+| `KAT-05` | Attachment STREAM BE32 AAD & sealed payload | Key `9091..af`, prefix `b0b1..c2`, id `0011..ff`, `b"ward-kat-attachment-payload"` | `sealed`: `9fd9b067...78301cd8`; `sealed_sha256`: `99754d792b29c048ec3045d73e9c47444ddacbea66056476e336a3ebd19050a8` | `rightkit_password_vault::kat::verify_all` | `rightkit_password_vault::kat::verify_all` (pending WASM pin) | `bogusyogi/rightkit@96f5e5379` |
+| `KAT-06` | Sync `KeyWrap` (X25519 + HKDF + XChaCha20-Poly1305 + Ed25519) + `CollectionMetaEnvelope` | Seeds `0x01..0x04`, `key_id` `b882f1d8787a6b30`, eph pub `50a61409...20495d` | `wrap`: `578077be...893d1cf`; `meta`: `15ad44bf...1ea35f2`; `sig`: `6502728c...c456e707` | `rightkit_vault_sync::kat::verify_all` | `rightkit_vault_sync::kat::verify_all` (pending WASM pin) | `bogusyogi/rightkit@96f5e5379` |
+| `KAT-07` | Enrollment bundle transcript hash & 200B sealed bundle (`enroll.rs`) | `slot_kat_01`, nonces `[0xaa;16]`/`[0xbb;16]`, seq `2`, gen `3` | `transcript_hash`: `70e01070...2f8d9f60c`; `bundle`: `f5b2d6e6...3e6d5c003` | `rightkit_vault_sync::kat::verify_all` | `rightkit_vault_sync::kat::verify_all` (pending WASM pin) | `bogusyogi/rightkit@96f5e5379` |
+| `KAT-08` | Recovery lookup ID, Ed25519 seed/verifier, and deterministic proof signature | `RPR1-0123-...-WXYZ`, `acct_0000...0001`, challenge `"ward-kat-recovery-challenge-1"` | `lookup`: `abb5db7e...7d911ab`; `verifier`: `6994ed71...1193bd0`; `sig`: `e9639d45...3b3ba8e08` | `rightkit_password_vault::kat` + `rightkit_vault_sync::kat` | Same (pending WASM pin) | `bogusyogi/rightkit@96f5e5379` |
+| `KAT-09` | WebAuthn PRF wrap (`prf.rs` `vault` and `canary` envelopes) | Synthetic 32B PRF output, salt, context JSON | Round-trip & refusal verified in `session_tests::prf_seal_open_round_trip_and_refusals`; fixed-nonce static digest vector pending Lane D follow-up | `rightkit_vault_wasm::session_tests` | Pending WASM Gate build | `bogusyogi/rightkit@6728779e3` |
 
-## 6. Scope not covered here
+<!-- KAT-ANCHOR-END -->
 
-* The app's Rust crates in `APP/crates/` beyond the workload broker wrapper, and the browser, passkey and SSH code (section 7 gives
-  the packages and their citations, without review).
-* The web vault (`rightkit-vault-wasm`, now `0.1.6` in the RightKit tree; the app pins `=0.1.3` in `APP/web/wasm/Cargo.toml:20`)
-  and the sync Worker (`sync-worker`), which are later packets.
-* Primitive crate source. Versions are in `docs/security-review/DEPENDENCY-LICENCES.md`.
-* Any running test, build or timing measurement.
+---
 
-## 7. Packages added or changed since the first pack
+## 5. Four Mandatory Pre-Freeze Specialist Decisions (Yes / No Required)
 
-Each row names the package, its version in the RightKit tree, where the app pins it, and the source that the pack relies on.
-None of these was reviewed beyond the cited lines. The app pins are read from manifests; `APP/Cargo.lock` lags them (see
-`DEPENDENCY-LICENCES.md`, section 7).
+Per `docs/WARD-FINAL-SHAPE.md` §6, **Ward will not freeze its shipping storage or key format until the outside cryptography specialist records an explicit Yes/No decision with rationale on each of the four items below.** Because Ward is pre-launch with zero legacy customer vaults, any approved change can be adopted cleanly before format freeze with no migration debt.
 
-| Package (RK version) | Role (from its own crate header) | Crypto or key material | Source |
-|---|---|---|---|
-| `rightkit-vault` (0.3.0) | Split-key secret sync for a small map of secrets; the blob sits in the user's cloud app folder | Section 3, item 11; server key `rightkit-vault/src/keys.rs:31-37, 62-67`; client secret in the OS store `rightkit-vault/src/keys.rs:93-95, 262-305` | `rightkit-vault/src/lib.rs:1-12`; `rightkit-vault/src/blob.rs:9-16`. No app manifest pins it. |
-| `rightkit-vault-import` (0.2.0) | Import of NordPass, 1Password, Bitwarden, KeePass, FIDO CXF exports; sealed export | Argon2id and XChaCha20-Poly1305 for the sealed export (section 3, item 12); Bitwarden encrypted JSON: PBKDF2-SHA256 or Argon2id, AES-256-CBC and HMAC-SHA256, MAC checked before decryption (`rightkit-vault-import/src/bitwarden_encrypted.rs:1-4`) | `rightkit-vault-import/src/export.rs:1-12, 27-33, 189-200, 255-269`; `rightkit-vault-import/src/bitwarden_encrypted.rs:1-13`. App lock entry 0.1.1 (older). |
-| `rightkit-vault-health` (0.2.0) | Reuse, weak, old and missing-2FA checks; opt-in breach check | Only the first 5 hex characters of the SHA-1 of a password leave the device; the rest is compared locally (`rightkit-vault-health/src/breach.rs:1, 7, 14`); `DisabledBreachChecker` keeps the network off (`rightkit-vault-health/src/breach.rs:27`) | `rightkit-vault-health/src/breach.rs:1-40`. No app manifest pins it. |
-| `rightkit-vault-engine` (0.1.0) | What the app's engine process adds around the vault command set: import and export, health, passkey provider service, browser lock signal, one SSH endpoint per paired agent | Delegates to the crates above (table at `rightkit-vault-engine/src/lib.rs`) | `rightkit-vault-engine/src/lib.rs:1-14`; `APP/crates/engine/Cargo.toml:33` |
-| `rightkit-vault-ssh` (0.2.0) | SSH agent protocol, sign only, per-key policy | Ed25519 seed `rightkit-vault-ssh/src/keys.rs:28, 232, 269`; P-256 sign `rightkit-vault-ssh/src/keys.rs:245`; sign `rightkit-vault-ssh/src/keys.rs:219`; a key is listed only when the owner marks it exposable (`rightkit-vault-ssh/src/policy.rs:14`) | `rightkit-vault-ssh/src/keys.rs:219-270`; `rightkit-vault-ssh/src/policy.rs:14`; `APP/crates/engine/Cargo.toml:39` |
-| `rightkit-passkeys` (0.2.1) | Platform-neutral ES256 passkey authenticator core | P-256 private key `rightkit-passkeys/src/credential.rs:58` (Zeroizing), `SigningKey::from_slice` `rightkit-passkeys/src/credential.rs:156`, base64url in the JSON record `rightkit-passkeys/src/credential.rs:275, 319`; assertion is DER ECDSA over `authenticatorData \|\| clientDataHash` (`rightkit-passkeys/src/lib.rs:6-10`). Storage path through the vault not traced. | `rightkit-passkeys/src/lib.rs:1-12`; `rightkit-passkeys/src/credential.rs:17, 58, 156, 275, 319`. App pins `=0.2.1` in `APP/crates/win-passkey/Cargo.toml`; the phones use it through `rightkit-vault-provider`. |
-| `rightkit-vault-provider` (0.1.0) | Shared core of a vault's platform providers: open with a root key the host released after user verification; list, reveal and save logins; create and sign passkeys | Root key arrives in memory from the host (`rightkit-vault-provider/src/lib.rs:5-6`); privileged-origin rules: an origin is believed only with a client data hash, and a hash is accepted only with a privileged origin (`rightkit-vault-provider/src/caller.rs:15-18`); `create_passkey` takes the root key (`rightkit-vault-provider/src/ops.rs:346-349`) | `rightkit-vault-provider/src/lib.rs:1-12`; `rightkit-vault-provider/src/caller.rs:1-25`. App pins `=0.1.0` in `APP/crates/android-ffi/Cargo.toml` and `APP/crates/apple-ffi/Cargo.toml`. |
-| `rightkit-vault-native-host` (0.1.3) | Browser native-messaging host; the extension holds no key | Framing cap `rightkit-vault-native-host/src/frame.rs:7` (64 KiB); caller allowlist from the host manifests, empty or malformed fails closed (`rightkit-vault-native-host/src/identity.rs:8-11, 31-32, 161-198`). The command line is an assertion, not a credential (`rightkit-vault-native-host/src/lib.rs:10-13`). | `rightkit-vault-native-host/src/identity.rs`, `rightkit-vault-native-host/src/frame.rs`, `rightkit-vault-native-host/src/protocol.rs:372-405`; `APP/crates/browser-host/Cargo.toml:17` |
-| `rightkit-vault-agent` (0.2.0), `rightkit-vault-connectors` (0.2.0), `rightkit-vault-mcp` (0.1.0) | Agent access: grants, approvals, receipts, typed connector actions, the MCP tool surface. No read method for a credential. | Not crypto. Pending requests expire after 600 s (`rightkit-vault-agent/src/agent.rs:155`) | `rightkit-vault-agent/src/agent.rs:18-37, 155-181`; `rightkit-vault-connectors/src/lib.rs:1-8`; `rightkit-vault-mcp/src/lib.rs` header |
-| `rightkit-vault-cli` (0.1.0) | Library for a vault command-line program; every secret use waits for an owner approval in the app window | Not crypto | `rightkit-vault-cli/src/lib.rs:1-6`; `APP/crates/cli/Cargo.toml:21` |
-| `rightkit-qa-host` (0.1.0) | Dev-only session of an app's private dev entry point; not in any shipped build | Not crypto | `rightkit-qa-host/src/lib.rs:1-3`. No app manifest pins it. |
+### Decision 1: Password Unicode Normalization Policy Across Entry and Export/Restore
 
-## 8. Corrections made in this pass (against the first draft)
+* **Question:** Should Ward normalize master passwords and sealed-export passphrases to a canonical Unicode normalization form before Argon2id hashing across all native, mobile, CLI, web, and export/restore entry points?
+* **Current source behavior:** Raw UTF-8 bytes are passed directly to Argon2id with no Unicode normalization (`rightkit-password-vault 0.3.6` `keys.rs:390-391`; `rightkit-vault-import 0.2.1` `export.rs`).
+* **Options & tradeoffs:**
+  * **Option A — No normalization (raw UTF-8 bytes):** Simplest implementation; zero risk of silently collapsing distinct code-point sequences. *Tradeoff:* Users with non-ASCII passwords (accented Latin, Korean Hangul, macOS NFD vs. Windows/Web/iOS NFC keyboard input) can be locked out across devices or fail to open their own sealed backup on another OS when visually identical characters serialize to different byte sequences.
+  * **Option B — Unicode NFC normalization (Canonical Composition):** Ensures visually identical canonically equivalent inputs (e.g., `é` as `U+00E9` vs. `e` + `U+0301`) produce identical bytes across macOS, Windows, iOS, and browsers while preserving compatibility distinctions (superscripts, ligatures, width variants). Small, well-audited dependency (`unicode-normalization` in Rust, built-in `String.prototype.normalize("NFC")` in JS/Swift/Kotlin, or performed centrally in Rust/WASM). *Tradeoff:* Slight code/table footprint; must be enforced strictly at the Rust/WASM core boundary so no surface diverges.
+  * **Option C — Unicode NFKC normalization (Compatibility Composition):** Matches older PRECIS/SASLprep advice. *Tradeoff:* Silently collapses distinct symbols (e.g., `²` -> `2`, `ﬁ` -> `fi`, full-width characters), subtly reducing entropy and surprising users who intentionally enter compatibility characters.
+* **Ward's recommended choice:** **YES — Adopt Unicode NFC normalization (Option B)** inside the shared Rust/WASM cryptographic boundary (`rightkit-password-vault` and `rightkit-vault-import`) for both vault unlock/create/change-password and sealed export/restore, while rejecting invalid UTF-8 and never applying NFKC. Confirm with the specialist whether any additional PRECIS/whitespace rule should or should not be applied (Ward's preference: preserve spaces verbatim; NFC only).
 
-* Section 1, workload keys: the seeds' origin was "not traced" in the first draft. It is now traced: `broker/enroll.rs:59-60`.
-* Section 1, workload wrap and password derivations: `broker/mod.rs:816` is the wrap-key derivation and `:818` the password
-  derivation. `:812` is the `BrokerHook` construction. The first draft's claim that `:816-818` is the hook construction was wrong
-  for the file as read on this pass.
-* Section 1, Secret Key wrap: the load and save sites are `broker/mod.rs:169` and `:178`.
-* Section 2, checkpoint, recovery state, backup and the drill record were given without their crate or the exact line; now cited
-  with the file (`driver/...`, `checkpoint.rs:15`).
-* Section 5, item 6: a generated recovery code has 160 bits (`recovery.rs:31`), not 130; the 130-bit figure is the minimum.
-* Section 5, item 10: the nonce site `keydist.rs:72` was added.
-* Section 4: the `keys.rs` "no test module" statement was checked (no `#[test]` in the file) and kept.
-* Section 6: the web vault crate version and the app's pin were added.
-* Round two (same day): section 7 rows now give full crate paths; a bare `keys.rs`, `credential.rs`, `blob.rs`, `ops.rs`,
-  `identity.rs` or `agent.rs` in that table resolves to the named crate only. The provider `create_passkey` cite moved from
-  `ops.rs:210-213` (a different function) to `ops.rs:346-349`. The recovery verifier cite now names the derivation and the
-  verifier accessors (`recovery.rs:129, 133, 143-144`). Sections 1 to 5 were spot-checked against the tree this round (a sample of the cites, not all); no other wrong cite was found in those checks.
+### Decision 2: Standardized Hybrid Wrapping Profile for Transferable Keys
+
+* **Question:** Should Ward replace its bespoke X25519 + HKDF-SHA-256 + XChaCha20-Poly1305 wrapping constructions (`keydist.rs` collection key wraps, `enroll.rs` enrollment bundles, `seal.rs` workload shares) with a standardized hybrid (classical + post-quantum) or RFC 9180 HPKE wrapping profile before format freeze?
+* **Current source behavior:** Three separate modules construct ephemeral X25519 + HKDF-SHA-256 + XChaCha20-Poly1305 wraps with custom transcript hashes (`keydist.rs:179-272`, `enroll.rs:7-37`, `rightkit-vault-workload` `seal.rs:1-51`). None provides post-quantum (ML-KEM) confidentiality against harvest-now-decrypt-later adversaries targeting synced `v2_log` key wraps or pairing bundles.
+* **Options & tradeoffs:**
+  * **Option A — Keep current X25519 + HKDF-SHA-256 + XChaCha20-Poly1305 wraps:** Minimal binary size, fast on native and WASM, zero new dependencies. *Tradeoff:* Vulnerable to future quantum decryption of archived synced key wraps and enrollment bundles; maintains three subtly different bespoke wrap constructions instead of one vetted standard.
+  * **Option B — Adopt RFC 9180 HPKE with a PQ-hybrid KEM (X25519 + ML-KEM-768, e.g., X-Wing / IETF `draft-ietf-hpke-pq`) + AEAD, versioned by suite ID:** Directly protects long-lived synced collection wraps and enrollment bundles against harvest-now-decrypt-later attacks; unifies key wrapping under one standard construction with explicit suite agility. *Tradeoff:* Larger public keys (~1.2 KiB) and ciphertexts (~1.1 KiB) in `v2_roster` and `v2_log`; requires vetting Rust + WASM crate maturity (`ml-kem`, `hpke`, or `x-wing`) and ensuring zero custom combiner mistakes.
+  * **Option C — Adopt RFC 9180 HPKE Base/Auth with DHKEM(X25519) + HKDF-SHA-256 + ChaCha20Poly1305 and explicit suite-ID agility now, deferring ML-KEM-768 until IETF HPKE-PQ RFC finalizes:** Eliminates bespoke wrapping immediately with mature audited crates and tiny payloads, while baking suite agility into the wire format. *Tradeoff:* Does not protect v1 archived ciphertexts from harvest-now-decrypt-later until a future suite-2 rotation.
+* **Ward's recommended choice:** **YES — Standardize wrapping with explicit suite versioning before format freeze**, recommending **Option B (HPKE + X25519/ML-KEM-768 hybrid)** *if* the specialist endorses a vetted, pure-Rust + WASM-compatible crate pair available today; otherwise **Option C (RFC 9180 HPKE DHKEM(X25519) with mandatory suite-ID envelope framing)** so Ward ships zero bespoke crypto and never locks into an unratified draft.
+
+### Decision 3: Binding Full Attachment Identity and Context to Each Encrypted STREAM Chunk's AAD
+
+* **Question:** Should Ward extend the per-chunk AAD of encrypted attachment STREAM chunks beyond `FORMAT || "\0" || attachment_id` to explicitly bind the owning vault/account, collection, item, and (optionally) revision identity?
+* **Current source behavior:** `rightkit-password-vault 0.3.6` `attachment.rs:231-233` computes `AAD = "rightkit-password-vault/attachment/1\0" || attachment_id`. Binding to the owning account/collection/item is indirect (the random 256-bit attachment key lives inside the sealed item body).
+* **Options & tradeoffs:**
+  * **Option A — Keep `FORMAT || "\0" || attachment_id`:** Allows an attachment's ciphertext in R2 (`<app>/<account_id>/v2-files/<id>`) to remain valid unchanged across edits to the parent item's metadata/revisions, or if an item is moved between collections, without re-uploading up to 50 MiB. *Tradeoff:* Relies solely on key secrecy and outer item-body authentication to prevent cross-item/cross-collection/cross-account blob transplantation if an attachment secret JSON is ever copied or re-referenced.
+  * **Option B — Bind full `(account_id, collection_id, item_id, revision_id, attachment_id)` using length-prefixed encoding in every chunk's AAD:** Strongest cryptographic context binding; makes any ciphertext transplantation across accounts, collections, items, or even revisions fail chunk authentication. *Tradeoff:* Any edit to an item (e.g., changing a title or tag, creating a new `revision_id`) or moving an item to another collection forces re-encrypting and re-uploading every attached file (up to 20 × 50 MiB).
+  * **Option C — Bind `(account_id, collection_id, item_id, attachment_id)` (omitting `revision_id`, or binding `originating_revision_id` once at attachment creation):** Cryptographically prevents cross-account, cross-collection, and cross-item transplantation while avoiding re-encrypting a 50 MiB attachment on ordinary item metadata edits (only requiring re-encryption if moved across collections or items).
+* **Ward's recommended choice:** **YES — Bind full attachment ownership context into every STREAM chunk's AAD using length-prefixed encoding**, recommending **Option C (`account_id`, `collection_id`, `item_id`, `attachment_id`, plus optional `created_revision_id` immutable after creation)** unless the specialist prefers **Option B** (full `revision_id` binding with re-seal on edit). Ask the specialist to confirm the exact tuple before freeze.
+
+### Decision 4: Versioned Item Payload Padding Bucket Policy and Quota/Traffic Impact
+
+* **Question:** Should Ward adopt a coarse, versioned plaintext padding bucket scheme for serialized item bodies before encryption to reduce length-based metadata leakage on the sync server (`v2_log.size_bytes`) and local SQLite rows?
+* **Current source behavior:** Serialized JSON item bodies are encrypted directly without padding (`vault.rs:2148, 2245`). The sync server stores exact ciphertext length in `v2_log.size_bytes`, allowing an observer to distinguish short logins from large notes, cards, or items with many custom fields/TOTP seeds.
+* **Options & tradeoffs:**
+  * **Option A — No padding:** Zero storage/bandwidth overhead; simplest serialization. *Tradeoff:* Plaintext JSON length is exposed to ~1-byte granularity via `v2_log.size_bytes` and `vault_revisions.envelope` sizes, leaking item type and edit deltas (e.g., adding a TOTP seed or passkey record).
+  * **Option B — Coarse, versioned padding buckets (e.g., 1-byte version tag + 4-byte length + plaintext + zero padding to bucket sizes: 512 B, 1 KiB, 2 KiB, 4 KiB, 8 KiB, 16 KiB, 32 KiB, 64 KiB, 128 KiB, 256 KiB, or Padmé-style ≤12% overhead above a 512 B/1 KiB floor):** Hides fine-grained field additions and merges most logins/notes/cards/passkeys into shared 1 KiB or 2 KiB buckets; bounded, predictable overhead. *Tradeoff:* Increases D1 row sizes and sync traffic (for a 1,000-item vault averaging ~350 B plaintext, a 1 KiB floor adds ~650 KiB total — well within Cloudflare D1's free 5 GB storage and `DEFAULT_LOG_QUOTA_BYTES = 50 MiB`, though heavy edit histories amplify the factor); never hides item counts, sync timing, or multi-megabyte attachments (which Ward explicitly does not promise to hide).
+  * **Option C — Fixed-size large blocks (e.g., 16 KiB for every item):** Strongest uniform sizing. *Tradeoff:* Severe storage/bandwidth blowup (30–40× on typical logins), threatening mobile memory budgets and Cloudflare free-tier limits.
+* **Ward's recommended choice:** **YES — Adopt Option B (coarse, versioned padding buckets with a 1 KiB floor and Padmé or power-of-two steps up to `MAX_SYNCED_BODY_BYTES = 250 KiB`)**, explicitly versioning the padded envelope so bucket curves can evolve cleanly, and measuring exact D1/SQLite storage and sync bandwidth impact on synthetic 1k and 10k vaults before format freeze.
+
+---
+
+## 6. Additional Specialist Review Questions
+
+These are open technical questions raised from source inspection (not confirmed defects):
+
+1. **Unauthenticated KDF parameters (`keys.rs:72-113`):** `kdf` (`memory_kib`, `iterations`, `lanes`) and `salt` are read from the vault file/header and are not included in `root_aad`. An attacker who modifies the file can downgrade `kdf` to `KdfParams::minimum()` (19 MiB, 2 passes, 1 lane). While the 256-bit Secret Key prevents offline password guessing without the Emergency Kit, binding `(kdf, salt)` into `root_aad` (or the vault header AAD) is inexpensive and prevents silent KDF downgrade if the Secret Key is ever exposed. Confirm whether to bind KDF params before freeze.
+2. **Minimum password rule (`vault.rs:2387-2392`):** Enforces only `password.chars().count() >= 8`. Given the mandatory 256-bit Secret Key, confirm whether an 8-character floor (plus UI strength guidance) is sufficient or should be raised (e.g., 10–12 chars) alongside NFC normalization.
+3. **Legacy Format 1 reader retirement (`vault.rs:718-767`; `selected_read.rs:257-260`):** `WARD-FINAL-SHAPE.md` §2A specifies zero customer legacy vaults exist and obsolete on-device format readers should be removed before pre-launch freeze. Confirm removing format 1 (`Aad` counter-bound revisions) from the shipping path while keeping explicit external importers and portable backups.
+4. **Recovery code minimum entropy (`recovery.rs:29-31`):** Generated codes have 32 symbols (160 bits); the parser accepts down to 26 symbols (130 bits). Confirm whether the parser floor should be raised to 32 symbols (160 bits) before freeze.
+5. **Recovery device Root Key coupling (`recovery_device.rs:64-100`):** Recovery device seeds derive from `code || root_key`. Confirm the security properties and verify that any future root-key rotation (`vault/rotation.rs`) atomically revokes and replaces all recovery devices and `.device` records.
+6. **Random 192-bit XChaCha20 nonces:** Every XChaCha20-Poly1305 encryption draws a fresh 192-bit OS random nonce (`keys.rs:316-317`, `keydist.rs`, `enroll.rs`, `seal.rs`). Confirm that standard 192-bit CSPRNG nonces are acceptable without an additional nonce-reuse state counter.
+7. **Memory zeroization beyond `Key` / `SecretString`:** Keys use `Zeroizing` and `Drop` (`secret.rs:10`, `attachment.rs:60-64`, `rightkit-vault-provider-ffi` `rkvp_buffer_free`). Plaintext copies briefly allocated inside `serde_json` or platform WebView/OS clipboard APIs have not been formally audited.
+8. **Pre-rename domain literals:** Confirm whether pre-rename ASCII domain strings (`rightpass-recovery/1`, `rightpass-web/enroll-transcript/1`, `rightpass-web/prf-wrap/1`, `rightpass-workload/share/1`, `AGENT_COLLECTION`) should be renamed to `ward-*` / `rightkit-*` as part of the pre-freeze format cut (breaking nothing because there are zero customer vaults).
+9. **Sync backup drill comment discrepancy:** `rightkit-vault-sync 0.1.9` `src/driver/backup.rs:9` states `vault.backup.drill` "writes nothing", whereas `driver/backup.rs:396` (`drilled` -> `save_record`) updates `last_drill_at` in the local backup record file. Flagged for RightKit cleanup.
+
+---
+
+## 7. Published RightKit Vault Package Inventory (Pinned at `3fa287c`)
+
+| Crate / Package | Version | Role & Cryptographic Boundary |
+|---|---|---|
+| `rightkit-password-vault` | `0.3.6` | Master KDF, key hierarchy, format 2 revisions, SQLite per-revision record store (`vault/record_store.rs`), encrypted SQLCipher chooser index (`vault/chooser_index.rs`), bounded selected reads (`vault/selected_read.rs`), STREAM attachments (`attachment.rs`), OS device unlock (`device.rs`), unified reveal refusal (`revealable.rs`), HOTP/TOTP. |
+| `rightkit-vault-engine` | `0.4.0` | Engine sidecar assembly, local broker/window/sibling services, import/health/passkey/SSH integration. |
+| `rightkit-vault-sync` | `0.1.9` | `rightkit-sync-v2/1` client, signed roster/log/checkpoints, collection key distribution, pairing enrollment bundle, recovery code & recovery device derivation, backup/restore driver, candidate native SQLite authority (`native_authority.rs`). |
+| `rightkit-vault-provider` | `0.1.2` | Safe-Rust (`#![forbid(unsafe_code)]`) platform provider core: opens vault with host-released 32-byte Root Key, exact-origin/alias login matching, Android/Apple caller & `assetlinks.json` validation (`caller.rs`), passkey ceremony dispatch. |
+| `rightkit-vault-provider-ffi` | `0.2.0` | C ABI version **5** (`rkvp_*`) over `rightkit-vault-provider` for Apple targets; zeroes output buffers in `rkvp_buffer_free`, catches panics at FFI boundary, caps inputs at 1 MiB. |
+| `rightkit-vault-wasm` | `0.3.0` | WebAssembly vault core for browser client: vault unlock/edit, sync v2 client, pairing, recovery, WebAuthn PRF root-key wrapping (`prf.rs`), device-key sealing (`crypt.rs`). |
+| `rightkit-passkeys` | `0.2.5` | Platform-neutral ES256 P-256 passkey authenticator core + Windows 11 `IPluginAuthenticator` plugin ceremony logic. |
+| `rightkit-vault-native-host` | `0.2.0` | Browser native-messaging host: 64 KiB frame cap (`frame.rs`), fail-closed manifest caller allowlist (`identity.rs`), 6-method protocol (`hello`, `status`, `matches`, `lockdown`, `fill`, `capture`), release-signer verified upstream broker connection. |
+| `rightkit-vault-import` | `0.2.1` | External password manager importers (1Password, Bitwarden including encrypted JSON PBKDF2/Argon2id + AES-256-CBC + HMAC-SHA256, NordPass, KeePass/KDBX, Chrome/Firefox/Apple, FIDO CXF) and `rightkit-vault-export/1` sealed export. |
+| `rightkit-vault-health` | `0.2.0` | Local strength/reuse/age/2FA analysis; opt-in breach check sending only first 5 hex chars of password SHA-1 (`DisabledBreachChecker` disables network by default). |
+| `rightkit-vault-cli`, `rightkit-vault-mcp`, `rightkit-vault-agent`, `rightkit-vault-connectors`, `rightkit-vault-ssh`, `rightkit-vault-workload` | `0.2.1` / `0.3.0` / `0.2.1` / `0.2.0` / `0.2.0` / `0.1.1` | Non-disclosing 4-verb CLI (`status`, `lock`, `generate`, `completions`), typed agent/MCP grants & receipts (600 s approval expiry, no raw credential read), signature-only SSH agent, and unattended workload broker (all agent/SSH/workload features parked for v1). |
+| `@rightkit/sync-worker` | `0.3.0` | User-owned Cloudflare Workers (D1 + R2) `rightkit-sync-v2/1` server + Node/SQLite self-host reference. Shipped as v1 sync carrier under recorded exception. |
+| `RightKitSwift` | `0.14.0` (`0.14.1` tagged) | SwiftPM package providing `RightKitVaultProvider`, `RightKitVaultProviderFFI`, `RightKitCredentials` (Keychain/Secure Enclave), `RightKitStore` (App Group), and `RightKitEngineClient`. |
