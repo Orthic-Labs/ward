@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { createItemPane, describedGuard, firstCollection, LIMITS, searchSource, type SearchHit } from "@rightkit/vault-web";
 import { useDefaultCollection, useVaultSearch } from "@rightkit/vault-ui";
 import Generator from "./Generator";
@@ -14,9 +14,10 @@ const NO_COLLECTIONS: [] = [];
 
 /**
  * The vault list, search and item pane. The list holds ids and row text from the worker's search; nothing else about
- * an item is held on this side until one is opened, and a secret only when a person reveals or copies it.
+ * an item is held on this side until one is opened, and a secret only when a person reveals or copies it. `emptyIntro` is
+ * shown above the list only while the vault has no items and nothing is being searched for.
  */
-export default function VaultScreen() {
+export default function VaultScreen({ emptyIntro }: { emptyIntro?: ReactNode }) {
   const { call } = useSession();
   const [query, setQuery] = useState("");
   const [pane] = useState(() => createItemPane({ call, describe: messageOf }));
@@ -30,6 +31,8 @@ export default function VaultScreen() {
   const error = paneError || found.error;
 
   return (
+    <>
+    {emptyIntro !== undefined && found.hits !== undefined && hits.length === 0 && query === "" ? emptyIntro : null}
     <div className="rp-split">
       <nav className="rp-list" aria-label={COPY.web.results}>
         <input className="rp-search" type="search" data-testid="vault-search" placeholder={COPY.web.search} aria-label={V.search} value={query} onChange={(e) => { pane.clearError(); setQuery(e.target.value); }} maxLength={LIMITS.queryChars} autoComplete="off" />
@@ -85,5 +88,6 @@ export default function VaultScreen() {
         ) : null}
       </section>
     </div>
+    </>
   );
 }

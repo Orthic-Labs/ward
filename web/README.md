@@ -269,3 +269,26 @@ Pending:
 - Fresh verification for export, high-risk reveal and enrollment; `totp` depends on the core exposing it.
 - W3-09 tests: header tests against a live host, XSS, CSRF and session tests, browser matrix and KDF benchmarks, signed provenance (the manifest and headers are built, see Deployment).
 - Brand tokens: `styles.css` holds fallbacks; `brand:sync` output is not imported yet.
+
+## Front door and sign-up (`src/onboarding/`)
+
+A browser with no vault opens on `Welcome` (what Ward is, "Create your vault", "I already have a vault"), not on a bare
+list of flows. Creating shows where the person is in sign-up (`Steps`); an existing vault is brought here by pairing or
+recovery, as before. An empty vault shows `FirstRun` above the list, and the `Apps` page says where to get each app.
+
+Everything in this folder is presentation and wording. Three screens wait on logic that belongs in `@rightkit/vault-web`
+and are switched by flags in `src/onboarding/config.ts`, all `false` today, so nobody is shown a step this build cannot
+carry out:
+
+| Flag | Screen | Needs from `@rightkit/vault-web` |
+| --- | --- | --- |
+| `CLOUDFLARE_SETUP_WIRED` | `ConnectCloudflare` | A `CloudflareSetup` (shape in `src/onboarding/cloudflare.ts`): Cloudflare OAuth with PKCE, the token fallback, creating the D1 database, R2 bucket and sync Worker, and a sync origin chosen at run time instead of the build-time `VITE_SYNC_ORIGIN`. |
+| `SETUP_CODE_SIGN_IN_WIRED` | Sign-in with the Emergency Kit's setup code | A sign-in flow that takes the sign-in address, Secret Key and master password on a new browser. |
+| `WEB_IMPORT_WIRED` | `ImportPage` | Reading an export file in the vault worker and saving it as one removable batch. |
+
+`ConnectCloudflare` and `ImportPage` are complete screens; when a flag turns on, the app passes the package's object in
+and routes to the screen. Store links (`LINKS.appStore`, `LINKS.chromeExtension`) are empty until each listing exists;
+an empty link shows "Not available yet".
+
+This has been type-checked and looked at in a browser in light, dark and phone widths. It has not been through Gate,
+`TestWeb` or a wasm build.

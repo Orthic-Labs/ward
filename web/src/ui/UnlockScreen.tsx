@@ -5,6 +5,7 @@ import { enrollClient } from "../enroll/client";
 import { PRF_UNLOCK_WIRED } from "../enroll/config";
 import { E } from "../enroll/copy";
 import { ENROLL_COPY, ENROLL_MESSAGES } from "../enroll/messages";
+import Steps from "../onboarding/Steps";
 import { COPY } from "./copy";
 import RecoveryFinish from "./RecoveryFinish";
 import { messageOf, useSession } from "./session";
@@ -49,6 +50,7 @@ export default function UnlockScreen({ creating, onBack }: { creating: boolean; 
         }
       >
         <div className="rp-stack" data-testid="emergency-kit">
+          <Steps current="kit" />
           <div className="rp-auth-head">
             <h1>{T.kitTitle}</h1>
             <p className="rp-muted">{T.kitBody}</p>
@@ -83,6 +85,7 @@ export default function UnlockScreen({ creating, onBack }: { creating: boolean; 
       }
     >
       <form className="rp-stack" data-testid="unlock-view" onSubmit={submit}>
+        {creating ? <Steps current="password" /> : null}
         <div className="rp-auth-head">
           <h1>{creating ? COPY.web.enrollTitle : T.unlockTitle}</h1>
           <p className="rp-muted">{creating ? `${COPY.web.enrollBody} ${T.createBody}` : T.unlockBody}</p>
