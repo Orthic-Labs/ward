@@ -33,6 +33,16 @@ build = [
   { systems = ["windows"], cmd = "set TAURI_CONFIG={\"bundle\":{\"externalBin\":null,\"resources\":null}}&& cargo build -p ward-dev --locked --release", outputs = ["release/ward-dev.exe"] },
 ]
 
+# The Apple credential provider static library. On macOS, compile the three Apple targets so
+# apple/scripts/build-xcframework.sh can package Gate's stored archives into WardFFI.xcframework.
+[workspace.ward-apple-ffi]
+build = [
+  { systems = ["macos"], cmd = "cargo build -p ward-apple-ffi --locked --release --target aarch64-apple-ios", outputs = ["aarch64-apple-ios/release/libward_apple_ffi.a"] },
+  { systems = ["macos"], cmd = "cargo build -p ward-apple-ffi --locked --release --target aarch64-apple-ios-sim", outputs = ["aarch64-apple-ios-sim/release/libward_apple_ffi.a"] },
+  { systems = ["macos"], cmd = "cargo build -p ward-apple-ffi --locked --release --target aarch64-apple-darwin", outputs = ["aarch64-apple-darwin/release/libward_apple_ffi.a"] },
+  { systems = ["linux", "windows"], cmd = "cargo build -p ward-apple-ffi --locked --release" },
+]
+
 # The journeys in Go. Compiled here; armed journeys run outside Gate against only its verified tester output.
 [workspace.qa-go]
 dir = "qa-e2e/go"
