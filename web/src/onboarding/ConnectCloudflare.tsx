@@ -13,7 +13,7 @@ const C = O.cloudflare;
  * thing held here is the text of a token while it is being typed; it is handed over once and cleared.
  */
 export default function ConnectCloudflare({ setup, onDone, onLater }: { setup: CloudflareSetup; onDone: () => void; onLater?: () => void }) {
-  const { step, busy, error, signInAddress } = useSyncExternalStore(setup.subscribe, setup.getState);
+  const { step, busy, error, signInAddress, accounts } = useSyncExternalStore(setup.subscribe, setup.getState);
   const [tokenOpen, setTokenOpen] = useState(false);
   const [token, setToken] = useState("");
 
@@ -23,6 +23,34 @@ export default function ConnectCloudflare({ setup, onDone, onLater }: { setup: C
     setToken("");
     void setup.connectWithToken(value);
   };
+
+  if (step === "choosing_account" && accounts.length > 0) {
+    return (
+      <AuthStage>
+        <div className="rp-stack" data-testid="cloudflare-accounts">
+          <Steps current="cloudflare" />
+          <div className="rp-auth-head">
+            <h1>{C.title}</h1>
+            <p className="rp-muted">Choose which Cloudflare account will hold your encrypted vault.</p>
+          </div>
+          <div className="rp-stack-sm">
+            {accounts.map((acct) => (
+              <button
+                key={acct.id}
+                className="rp-btn rp-btn-full"
+                data-testid={`cloudflare-account-${acct.id}`}
+                disabled={busy}
+                onClick={() => void setup.selectAccount(acct.id)}
+              >
+                {acct.name}
+              </button>
+            ))}
+          </div>
+          {onLater ? <button className="rp-btn" data-variant="ghost" type="button" onClick={onLater}>{C.later}</button> : null}
+        </div>
+      </AuthStage>
+    );
+  }
 
   if (step === "done") {
     return (
