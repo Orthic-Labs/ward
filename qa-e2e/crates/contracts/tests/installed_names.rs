@@ -1,5 +1,5 @@
 //! The names installed copies already use. A change here orphans vaults and stored keys.
-use rightpass_protocol::{
+use ward_protocol::{
     browser_service, credential_namespace, credential_namespace_of, identity, passkey_service,
     run_as, vault_service, BUNDLE_ID, INSTALLED,
 };
@@ -7,14 +7,14 @@ use rightpass_protocol::{
 #[test]
 fn the_installed_names_are_frozen() {
     assert_eq!(identity(), &INSTALLED);
-    assert_eq!(vault_service(), "rightpass-vault");
-    assert_eq!(passkey_service(), "rightpass-passkey");
-    assert_eq!(browser_service(), "rightpass-browser");
-    assert_eq!(BUNDLE_ID, "com.orthiclabs.rightpass");
-    assert_eq!(credential_namespace(), "com.orthiclabs.rightpass");
+    assert_eq!(vault_service(), "ward-vault");
+    assert_eq!(passkey_service(), "ward-passkey");
+    assert_eq!(browser_service(), "ward-browser");
+    assert_eq!(BUNDLE_ID, "com.orthiclabs.ward");
+    assert_eq!(credential_namespace(), "com.orthiclabs.ward");
     assert_eq!(
         credential_namespace_of("vault"),
-        "com.orthiclabs.rightpass.vault"
+        "com.orthiclabs.ward.vault"
     );
     assert!(run_as(INSTALLED).is_err());
 }
@@ -34,5 +34,5 @@ fn the_vault_is_where_the_other_platforms_keep_it() {
 
 #[test]
 fn the_broker_admits_a_signer_on_each_desktop_platform() {
-    assert_eq!(rightpass_engine::owner::policy().signers().len(), 2);
+    assert_eq!(ward_engine::owner::policy().signers().len(), 2);
 }

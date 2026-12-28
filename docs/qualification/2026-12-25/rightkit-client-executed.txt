@@ -1,0 +1,48 @@
+Commit: 95f8b707a74ef1e143cd44f55aba0bb051dc3042
+Host: macOS workstation, arm64 (not a phone, Dell, or hosted deployment).
+Relevant test output excerpted from original Gate jobs, not rerun for this export.
+Per-step time is original log modification time (UTC).
+
+rightkit-android / Gate job 01798140568632232000-145e4e
+  01-test-1.log: 2026-12-24T19:34:36+00:00
+  test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+rightkit-password-vault / Gate job 01798140568633876000-bb5b15
+  01-test-1.log: 2026-12-24T19:34:39+00:00
+  test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.56s
+  test broker::tests::stdio_owner_cannot_be_selected_by_socket_label ... ok
+  test broker::tests::direct_window_commands_still_read_a_synthetic_owner_value ... ok
+  test vault::selected_read::tests::selected_snapshot_never_selects_a_tombstone_or_trailing_object ... ok
+  test vault::record_store::tests::new_native_database_reopens_and_selected_read_matches_the_sealed_snapshot ... ok
+  test vault::selected_read::tests::selected_snapshot_reads_the_same_revision_without_changing_the_source ... ok
+  test vault::record_store::tests::selected_read_does_not_load_an_unrelated_row_but_full_read_rejects_it ... ok
+  test vault::record_store::tests::portable_stage_is_exact_exclusive_and_keeps_the_source ... ok
+  test vault::record_store::tests::oversized_portable_record_cannot_publish_or_replace_a_committed_store ... ok
+  test vault::selected_read::tests::selected_snapshot_refuses_a_duplicate_or_malformed_unselected_record ... ok
+  test vault::record_store::tests::writer_generation_refuses_a_stale_change_and_preserves_the_winner ... ok
+  test result: ok. 166 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s
+
+rightkit-vault-engine / Gate job 01798140568634803000-459fea
+  01-test-1.log: 2026-12-24T19:34:37+00:00
+  test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+  test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+rightkit-vault-provider / Gate job 01798140568635799000-934f81
+  01-test-1.log: 2026-12-24T19:34:37+00:00
+  test provider_scale_tests::provider_fill_refuses_reserved_trashed_deleted_and_missing_items ... ok
+  test provider_scale_tests::synthetic_cold_and_warm_provider_fill_at_scale ... ok
+  test result: ok. 71 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+
+rightkit-vault-provider-ffi / Gate job 01798140568636910000-2dc93f
+  01-test-1.log: 2026-12-24T19:34:37+00:00
+  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+vault-extension-core / Gate job 01798140568638005000-f9d0dd
+  01-test-1.log: 2026-12-24T19:34:42+00:00
+  02-test-2.log: 2026-12-24T19:34:42+00:00
+  ✔ gesture mode: only a popup choice injects one packaged script into the document shown by the popup (0.841666ms)
+  ✔ gesture mode: missing grant, different document and nonmatching injection receipt cannot reach host fill (0.1405ms)
+  ℹ tests 257
+  ℹ pass 257
+  ℹ fail 0

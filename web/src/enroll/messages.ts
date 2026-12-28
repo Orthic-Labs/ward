@@ -27,7 +27,7 @@ export const ENROLL_MESSAGES: Readonly<Record<EnrollErrorCode, string>> = {
   internal: "That did not work. Try again.",
 };
 
-const STORAGE_MESSAGE = "Browser storage is unavailable (private mode or blocked). RightPass cannot keep a vault here.";
+const STORAGE_MESSAGE = "Browser storage is unavailable (private mode or blocked). Ward cannot keep a vault here.";
 
 /** The wording the enrollment worker and client are given. */
 export const ENROLL_COPY: EnrollCopy = {

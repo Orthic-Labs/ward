@@ -3,9 +3,25 @@
 Status: run in the tester window with 10,000 synthetic items, on the Mac (2026-12-22) and the Dell (2026-12-23): backup
 written, backup check read 10,000 items, wrong password refused, restore into an empty profile brought back 10,000. Not
 run with attachments, and the write check under "Results to report" was not made. Use
-synthetic data only and a disposable profile until `rightpass-dev` is qualified and the owner approves otherwise.
+synthetic data only and a disposable profile until `ward-dev` is qualified and the owner approves otherwise.
 Citations were checked against source on 2026-12-22 (second pass). `RK` is the RightKit tree (`crates/`, published from commit `707dee49b`), and
 `APP` is this repository; the RightKit tree was read with uncommitted changes, so pin a commit before running the drill.
+
+## Automated native engine journey (J-008)
+
+The 10,000-item results above predate this exact journey and did not cover attachments, a loader refusal or restart
+with byte-exact attachment readback. The current J-008 candidate has not run: Gate could not build the exact tester
+with the staged package pins. A blocked run is not a restore result.
+
+Build `ward-dev` and `qa-go` through Gate for the same clean commit. Use the Gate-held `qa-journeys` and
+`gate stored . --commit SHA --to build --workspace qa-go` for its report. Arm only `J-008`:
+`WARD_QA_JOURNEYS=1 qa-journeys run --commit SHA --stored stored.json --out NEWDIR --id J-008`.
+It resolves and rehashes the tester executable from Gate for the checkout's commit; caller-supplied binary and profile
+paths do not select an engine. The test starts synthetic source and target profiles, saves one login with a known
+attachment, reads the complete and deliberately incomplete sealed backup, checks wrong-password/corrupt-archive
+refusals, restores into the empty target, refuses an overwrite, and checks the restored login and byte-exact attachment
+after process restart. This does not qualify production packaging, an actual failed disk/network, or a hardware passkey.
+Do not manually substitute an installed app, a daily profile, or a daily backup.
 
 ## What the source provides
 
@@ -32,7 +48,7 @@ Refusals the drill and the restore report: a wrong password or Secret Key, or an
 (`driver/recovery.rs:849-856`); a restore into a device that already has a vault is refused with `vault_exists`
 (`driver/recovery.rs:856-862`).
 
-The app's CLI contract, `rightpass-engine contract --json`, is built from the table at `APP/crates/engine/src/lib.rs:63-127`
+The app's CLI contract, `ward-engine contract --json`, is built from the table at `APP/crates/engine/src/lib.rs:63-127`
 (usage at `lib.rs:4-6`). That table does not list the `vault.backup.*` names: they are window-only methods of the sync
 driver (`RK/rightkit-vault-sync/src/driver/mod.rs:93-113`, dispatched at `driver/recovery.rs:330-335`). Before running this
 drill, confirm the names in the app's own window or in the `doctor` output (`lib.rs:69` describes its method list). If the

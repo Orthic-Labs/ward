@@ -1,7 +1,7 @@
-// The RightPass Android app module (W2-05): CredentialProviderService, AutofillService and the activities they launch.
+// The Ward Android app module (W2-05): CredentialProviderService, AutofillService and the activities they launch.
 //
 // Native input (git-ignored, produced by cargo-ndk, see ../README.md):
-//   src/main/jniLibs/<abi>/librightpass_android_ffi.so
+//   src/main/jniLibs/<abi>/libward_android_ffi.so
 //
 // Every version below resolves (gradle.lockfile, Gradle 8.11.1). Compiled and linted on 2026-12-22; not run on a device yet.
 // `androidx.credentials:credentials` carries the `androidx.credentials.provider` package used here; 1.5.0 is the line the
@@ -13,13 +13,13 @@ plugins {
 }
 
 android {
-    namespace = "com.orthiclabs.rightpass.android"
+    namespace = "com.orthiclabs.ward.android"
     compileSdk = 35
     // Mirrors the rightkit-android pin (its src/abi.rs and scripts/toolchain.versions).
     ndkVersion = "27.2.12479018"
 
     defaultConfig {
-        applicationId = "com.orthiclabs.rightpass"
+        applicationId = "com.orthiclabs.ward"
         // minSdk 28 is the floor of the rightkit-android module (a RightKit choice). Credential Manager needs Android 14
         // (API 34); the Autofill service covers 28 to 33 and the apps that have not adopted Credential Manager.
         minSdk = 28

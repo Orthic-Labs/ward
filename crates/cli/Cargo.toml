@@ -1,5 +1,5 @@
 [package]
-name = "rightpass-cli"
+name = "ward-cli"
 version = "0.1.2"
 license = "Apache-2.0"
 edition = "2021"
@@ -7,11 +7,11 @@ rust-version = "1.98.0"
 publish = false
 
 [lib]
-name = "rightpass_cli"
+name = "ward_cli"
 path = "src/lib.rs"
 
 [[bin]]
-name = "rp"
+name = "ward-cli"
 path = "src/main.rs"
 
 [features]
@@ -19,7 +19,7 @@ default = []
 
 [dependencies]
 # The engine's name and the suite the vault lives in (`app_suite`), shared with the engine.
-rightpass-protocol = { path = "../protocol" }
+ward-protocol = { path = "../protocol" }
 # Secret references, `.env` profiles, templates, the owner's approval, running a program and shell completions.
 rightkit-vault-cli = { version = "=0.2.1", features = ["client"] }
 

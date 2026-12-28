@@ -1,14 +1,14 @@
 [package]
-name = "rightpass-apple-ffi"
+name = "ward-apple-ffi"
 version = "0.1.0"
 license = "Apache-2.0"
 edition = "2021"
 rust-version = "1.98.0"
 publish = false
-description = "RightPass Apple credential provider (W2-04): the minimal C ABI the iOS AutoFill extension links as a static library. Opens the sealed vault copy in the App Group with an already-unwrapped root key, lists AutoFill identities, fills a password after an exact-origin check, and signs a passkey assertion through rightkit-passkeys."
+description = "Ward Apple credential provider (W2-04): the minimal C ABI the iOS AutoFill extension links as a static library. Opens the sealed vault copy in the App Group with an already-unwrapped root key, lists AutoFill identities, fills a password after an exact-origin check, and signs a passkey assertion through rightkit-passkeys."
 
 [lib]
-name = "rightpass_apple_ffi"
+name = "ward_apple_ffi"
 path = "src/lib.rs"
 # `staticlib` is what the Xcode extension target links (built for the aarch64-apple-ios target); `rlib` is for the unit
 # tests and for a type check on a development host.
@@ -17,9 +17,9 @@ crate-type = ["staticlib", "rlib"]
 [dependencies]
 # The C ABI. It opens the vault with `root-key` only: no engine, broker or OS key store is linked into the extension
 # (an iOS extension has a small memory limit and no engine).
-rightkit-vault-provider-ffi = "=0.1.0"
+rightkit-vault-provider-ffi = "=0.2.0"
 # The decisions both phone providers share: opening, fills, saves and passkeys.
-rightkit-vault-provider = "=0.1.0"
+rightkit-vault-provider = "=0.1.2"
 
 # This crate cannot take `[lints] workspace = true`: the workspace table sets `unsafe_code = "forbid"`, and a C ABI needs
 # unsafe code (raw pointers in, a buffer handed out). So the table is the workspace's own, without that one line (the

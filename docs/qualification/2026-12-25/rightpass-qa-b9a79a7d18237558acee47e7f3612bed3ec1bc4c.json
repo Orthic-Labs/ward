@@ -1,0 +1,12 @@
+{
+  "commit": "b9a79a7d18237558acee47e7f3612bed3ec1bc4c",
+  "tree": "1fce529a72aa1c166e22d315f8ece66994a54819",
+  "build_status": "pass",
+  "tests_status": "pass",
+  "preflight_digest": "ff4d7e4f09c10f44eea10e3b05a160941c32b0c9573035cee35ee6a933a06120",
+  "build_digest": "83181c244395b2b39d5b8245a6668e7f29d7d9ebeb54ad87213535401ed93b1e",
+  "test_digest": "2c90cd74b88227f3a1347b359ef78689f2c7248254bc6f15ea75ae3532f39c43",
+  "workspaces": [
+    "qa-go"
+  ]
+}

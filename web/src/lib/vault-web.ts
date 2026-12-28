@@ -15,7 +15,7 @@ export { LOCK_CHANNEL } from "./product";
 
 /** Creates the dedicated vault worker. The bundler resolves the script from this module's location. */
 export const createVaultWorker = (): Worker =>
-  new Worker(new URL("../vault.worker.ts", import.meta.url), { type: "module", name: "rightpass-vault" });
+  new Worker(new URL("../vault.worker.ts", import.meta.url), { type: "module", name: "ward-vault" });
 
 /** A new client for one session. The session provider creates one and keeps it for the life of the page. */
 export const newVaultClient = (): VaultClient => new VaultClient(createVaultWorker);

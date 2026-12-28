@@ -1,7 +1,7 @@
 # Ward Third-Party Notices
 
 Build provenance: Ward 0.1.2, effective 2026-12-26.
-inputs: pnpm-lock.yaml sha256 9d6519cef88cf40615a7ed509c880ed6b55938097aadaa31eaf7cca8d04cb5f9; Cargo.lock sha256 fe9b758325f7bfc3ccba358a6005c318d5408a5975dccb5c1288f1e7ecad6d33; legal/THIRD_PARTY_NPM_LICENSES.html sha256 0b62bbf853df83435ca9a4071bcec8344c27ef003684356948b96a7c7ee4e541.
+inputs: pnpm-lock.yaml sha256 6a7aa3b907e8d64f9bc56385d94e07db450e6df45109fcf9470def7be51c1a7d; Cargo.lock sha256 1d2d36aebf2dbe8d29cb888fd2d0402b6c59dbf35e14e939fb355ca4afa67f8f; legal/THIRD_PARTY_NPM_LICENSES.html sha256 b5d71b7af1907f2cd6ec2487e4dd4393c7c7901e000242e5c94952e28a566c1d.
 generated-by=@rightkit/legal legal-snapshot from legal/NOTICES.template.md
 
 Ward includes third-party software that stays under its own licences. This notice does not reduce any permission those licences grant.

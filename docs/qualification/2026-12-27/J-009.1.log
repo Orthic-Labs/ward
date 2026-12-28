@@ -1,0 +1,4 @@
+=== RUN   TestANativeRecordStoreBackupRestoresIntoANativeRecordStore
+--- PASS: TestANativeRecordStoreBackupRestoresIntoANativeRecordStore (1.03s)
+=== NAME  
+PASS

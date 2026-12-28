@@ -1,6 +1,6 @@
 export const browsersCopy = {
   title: "Browser extension",
-  body: "Let the RightPass extension use this app in the browsers on this computer.",
+  body: "Let the Ward extension use this app in the browsers on this computer.",
   connect: "Connect browsers",
   disconnect: "Disconnect",
   working: "Working…",

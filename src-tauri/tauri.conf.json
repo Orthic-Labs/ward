@@ -1,9 +1,9 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "RightPass",
-  "mainBinaryName": "rightpass",
+  "productName": "Ward",
+  "mainBinaryName": "ward",
   "version": "0.1.2",
-  "identifier": "com.orthiclabs.rightpass",
+  "identifier": "com.orthiclabs.ward",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://127.0.0.1:5190",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "RightPass",
+        "title": "Ward",
         "width": 1180,
         "height": 760,
         "minWidth": 900,
@@ -30,7 +30,7 @@
   },
   "plugins": {
     "updater": {
-      "endpoints": ["https://api.orthiclabs.com/v1/apps/rightpass/releases/latest.json?platform={{target}}"],
+      "endpoints": ["https://api.orthiclabs.com/v1/apps/ward/releases/latest.json?platform={{target}}"],
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI5Mzk1RjlGRjQ2NjI2MUQKUldRZEptYjBuMTg1S1VSUXlBdFM4WmtzaHArYko0U2hRMDVlSDJmSExVZG82Q0hoQ2srUlhqanAK",
       "windows": { "installMode": "passive" }
     }
@@ -39,11 +39,11 @@
     "active": true,
     "createUpdaterArtifacts": true,
     "targets": ["nsis"],
-    "publisher": "Damned Ventures LLC",
-    "externalBin": ["binaries/rightpass-engine", "binaries/rightkit-vault-native-host", "binaries/rp", "binaries/rp-mcp"],
+    "publisher": "Rotten Hand LLC d/b/a Orthic Labs",
+    "externalBin": ["binaries/ward-engine", "binaries/ward-browser-host", "binaries/ward-cli", "binaries/ward-mcp"],
     "resources": {
-      "../extension/native-host-manifests/com.rightpass.vault.json": "com.rightpass.vault.json",
-      "../extension/native-host-manifests/com.rightpass.vault.firefox.json": "com.rightpass.vault.firefox.json"
+      "../extension/native-host-manifests/com.orthiclabs.ward.vault.json": "com.orthiclabs.ward.vault.json",
+      "../extension/native-host-manifests/com.orthiclabs.ward.vault.firefox.json": "com.orthiclabs.ward.vault.firefox.json"
     },
     "windows": { "nsis": { "installerIcon": "icons/icon.ico", "template": "../node_modules/@rightkit/release/templates/nsis-in-place-upgrade.nsi", "installerHooks": "../node_modules/@rightkit/release/templates/nsis-app-hooks.nsh" } },
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]

@@ -1,5 +1,5 @@
 [package]
-name = "rightpass-browser-host"
+name = "ward-browser-host"
 version = "0.1.2"
 license = "Apache-2.0"
 edition = "2021"
@@ -8,14 +8,14 @@ publish = false
 
 # The browser native-messaging host shipped beside the engine (W2-06, W4-07). The executable name is the one the engine
 # admits for the extension label (protocol BROWSER_HOST_NAME); the frames, the allowlist, the vault calls and the
-# lockdown upstream are all rightkit-vault-native-host's library. This crate only supplies the RightPass layout.
+# lockdown upstream are all rightkit-vault-native-host's library. This crate only supplies the Ward layout.
 [[bin]]
-name = "rightkit-vault-native-host"
+name = "ward-browser-host"
 path = "src/main.rs"
 
 [dependencies]
-rightpass-protocol = { path = "../protocol" }
-rightkit-vault-native-host = "=0.1.6"
+ward-protocol = { path = "../protocol" }
+rightkit-vault-native-host = "=0.2.0"
 
 [lints]
 workspace = true

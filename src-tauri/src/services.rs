@@ -28,14 +28,14 @@ use rightkit_tauri_shell::host::{
 pub const TRUSTED_WINDOWS: [&str; 1] = ["main"];
 
 /// The settings document's namespace and schema version. Bump the version with a migration in the renderer.
-pub const SETTINGS_NAMESPACE: &str = "rightpass";
+pub const SETTINGS_NAMESPACE: &str = "ward";
 pub const SETTINGS_VERSION: u32 = 1;
 /// Top-level settings keys the renderer may write. `onboarding.state` is `@rightkit/onboarding`'s progress and its
 /// mirror of the legal acceptance. Add each key the app's own settings write.
 pub const SETTINGS_KEYS: [&str; 1] = ["onboarding.state"];
 
 /// The legal receipt lives in its own document, beside the settings, so a settings reset never clears it.
-const LEGAL_NAMESPACE: &str = "rightpass-legal";
+const LEGAL_NAMESPACE: &str = "ward-legal";
 
 /// The device identity's account in the app's credential store.
 const DEVICE_ACCOUNT: &str = "device-id";
@@ -83,7 +83,7 @@ pub fn license_client(store: Store, data_root: &Path) -> Result<LicenseClient, S
 pub struct AppHttp(pub rightkit_http::Client);
 
 pub fn app_http(registration: Option<&LicenseRegistration>) -> Option<AppHttp> {
-    registered_http_client(registration, "RightPass", env!("CARGO_PKG_VERSION")).map(AppHttp)
+    registered_http_client(registration, "Ward", env!("CARGO_PKG_VERSION")).map(AppHttp)
 }
 
 /// Every host service, under one caller policy that trusts [`TRUSTED_WINDOWS`]. Logs are listed too: once host

@@ -14,7 +14,7 @@ test("the generated legal contract is the bundled manifest's", () => {
   assert.equal(contract.materialSha256, materialAcceptanceDigest(manifest));
 });
 
-// RightPass is Apache-2.0, so its manifest uses the open-source profile and carries no end-user agreement.
+// Ward is Apache-2.0, so its manifest uses the open-source profile and carries no end-user agreement.
 test("the bundled manifest is an open-source product's", () => {
   const manifest: LegalManifest = read("../../legal/legal-manifest.json");
   assertLegalManifest(manifest);

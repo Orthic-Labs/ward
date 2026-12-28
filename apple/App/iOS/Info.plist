@@ -2,11 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Host app (iPhone and iPad). Bundle ids come from project.yml; entitlements are in RightPass.entitlements. -->
+	<!-- Host app (iPhone and iPad). Bundle ids come from project.yml; entitlements are in Ward.entitlements. -->
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>RightPass</string>
+	<string>Ward</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -33,6 +33,6 @@
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>NSFaceIDUsageDescription</key>
-	<string>RightPass uses Face ID to confirm it is you before it fills a password or signs in with a passkey.</string>
+	<string>Ward uses Face ID to confirm it is you before it fills a password or signs in with a passkey.</string>
 </dict>
 </plist>

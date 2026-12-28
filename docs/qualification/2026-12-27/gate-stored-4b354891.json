@@ -1,0 +1,161 @@
+{
+  "commit": "4b354891ccd7bbccb43122cd8a23ae1ea63fd5b1",
+  "verified_at_utc": "2026-12-27T10:59:02.978Z",
+  "blocked_local": {
+    "qa-web": "missing wasm-bindgen-cli on host PATH"
+  },
+  "workspaces": {
+    "qa-checks": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": []
+    },
+    "qa-go": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": [
+        {
+          "step": "build:1",
+          "sha256": {
+            "journeys-go": "e2dd6c91a078db934292627161ea98adbdc27dc8a23f6230e99f35e09e91809e"
+          }
+        },
+        {
+          "step": "build:2",
+          "sha256": {
+            "qa-journeys": "1481a809d2161c93091ecb1fc3a437fb58aef8b0121cabf73c2e5b3d4ce3b963"
+          }
+        }
+      ]
+    },
+    "ward": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": [
+        {
+          "step": "build:1",
+          "sha256": {
+            "app/Ward.app/Contents/Info.plist": "01de7d87fa9e55badf10175d89b274bd3e62bb6c2791c2443cb90f8912467130",
+            "app/Ward.app/Contents/MacOS/ward": "81ccfc65d97a9f48923b1af6d0c9aaaa099945ac55761bdae05f55e06fc96386",
+            "app/Ward.app/Contents/MacOS/ward-browser-host": "58bc9bc9a0ac2bab65721512cf18d27ddc2255caadbf34a5dfbad7f00190ce45",
+            "app/Ward.app/Contents/MacOS/ward-cli": "a240699f49328f3c6135a4054259bfa51b24d76c77e8ee54d273ad54bfd8195b",
+            "app/Ward.app/Contents/MacOS/ward-engine": "b06941a5c0987adb01e6f6099bd89f7c55560c49e9de45f6c02fc76442e9292d",
+            "app/Ward.app/Contents/MacOS/ward-mcp": "929465a3249f4dfcdb427320526fe6c7a24a9de59c25ab99239ed04f409ab9c3",
+            "app/Ward.app/Contents/Resources/com.orthiclabs.ward.vault.firefox.json": "57ee3db91a78465d247edbbf5a9503dbc09ce52da463dfb18f6442cc49e72dcc",
+            "app/Ward.app/Contents/Resources/com.orthiclabs.ward.vault.json": "f43507af523b5a25272db3f3847e6fbf0ae4691fd27d49d160824411fa62ff42",
+            "app/Ward.app/Contents/Resources/icon.icns": "9f09a23bab4a0eff8034337eaeaec7a81f2c17e006159d284c0b8911b7754666",
+            "app/unsigned-app.json": "28f6433b1a70d51246dcaf9233dcec9feec7657f692bc94cbc7a3235d3a04811",
+            "app/ward-browser-host-aarch64-apple-darwin": "58bc9bc9a0ac2bab65721512cf18d27ddc2255caadbf34a5dfbad7f00190ce45",
+            "app/ward-cli-aarch64-apple-darwin": "a240699f49328f3c6135a4054259bfa51b24d76c77e8ee54d273ad54bfd8195b",
+            "app/ward-engine-aarch64-apple-darwin": "b06941a5c0987adb01e6f6099bd89f7c55560c49e9de45f6c02fc76442e9292d",
+            "app/ward-mcp-aarch64-apple-darwin": "929465a3249f4dfcdb427320526fe6c7a24a9de59c25ab99239ed04f409ab9c3"
+          }
+        }
+      ]
+    },
+    "ward-android-ffi": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": []
+    },
+    "ward-apple-ffi": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": []
+    },
+    "ward-browser-host": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": []
+    },
+    "ward-cli": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": []
+    },
+    "ward-contracts": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": []
+    },
+    "ward-dev": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": [
+        {
+          "step": "build:1",
+          "sha256": {
+            "release/ward-dev": "63b7fa66d3724a847dd3ea92e16af42c37b614ecdbb3831ba03f960e7ae3e528"
+          }
+        }
+      ]
+    },
+    "ward-engine": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": []
+    },
+    "ward-env": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": []
+    },
+    "ward-mcp": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": []
+    },
+    "ward-protocol": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": []
+    },
+    "ward-win-passkey": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": []
+    },
+    "ward-workload-broker": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": []
+    },
+    "web-wasm": {
+      "status": "pass",
+      "class_a": "pass",
+      "build_status": "pass",
+      "tests_status": "pass",
+      "outputs": []
+    }
+  }
+}

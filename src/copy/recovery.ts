@@ -1,4 +1,4 @@
-// RightPass wording for recovery, backup, restore, travel, the owner's event log and account defaults. Plain words.
+// Ward wording for recovery, backup, restore, travel, the owner's event log and account defaults. Plain words.
 // Components take their text from here. Where a refusal has no wording of its own, the engine's message is shown.
 
 /** A count of items in words: "1 item", "2 items". */
@@ -61,7 +61,7 @@ export const recoveryCopy = {
   backupDone: "The backup was written.",
   backupBytes: (n: number) => `${n.toLocaleString()} bytes`,
   backupExists: "A file is already there. Choose another name, or choose to replace it.",
-  backupFileType: "RightPass backup",
+  backupFileType: "Ward backup",
   backupAuto: {
     title: "Automatic backups",
     body: "Make an encrypted backup on a schedule, while the vault is unlocked. Each new backup is read back and opened before an older one is removed. The folder must already exist; it is never created for you.",
@@ -109,14 +109,14 @@ export const recoveryCopy = {
   restoreTitle: "Restore a backup",
   restoreBody: "Restores a backup into this device when it has no vault yet. Nothing is written unless the password and Secret Key open the backup. After a restore, sync is off and this device gets a new identity.",
   restorePath: "Backup file",
-  restorePathNote: "The full path of a RightPass backup file.",
+  restorePathNote: "The full path of a Ward backup file.",
   restoreBrowse: "Browse…",
   restorePassword: "Master password",
   restoreSecretKey: "Secret Key",
   restoreRun: "Restore",
   restoreWrong: "That did not open the backup. Check the password and the Secret Key.",
   restoreBusy: "Opening the backup…",
-  restoreDone: "Restored. Sync is off. This device has a new identity and is not in your account's device list. To sync again, add it from a device that is already signed in. Unlock RightPass with your master password.",
+  restoreDone: "Restored. Sync is off. This device has a new identity and is not in your account's device list. To sync again, add it from a device that is already signed in. Unlock Ward with your master password.",
   restoreOldState: "This device's old sync state was moved aside on this device. It was not deleted.",
   restoreExists: "This device already has a vault, so this backup cannot be restored here.",
   restoreLink: "Restore a backup instead",
@@ -127,7 +127,7 @@ export const securityCopy = {
   sectionLabel: "Security",
   lockedNote: "Unlock your vault to manage biometric unlock or change your master password.",
   deviceTitle: "Biometric unlock",
-  deviceBody: "Unlock RightPass on this device with Touch ID or Windows Hello instead of typing your master password every time.",
+  deviceBody: "Unlock Ward on this device with Touch ID or Windows Hello instead of typing your master password every time.",
   deviceEnrolled: (mechanism: string) => `Enabled (${mechanism}).`,
   deviceAvailable: (mechanism: string) => `Available (${mechanism}), not enabled yet.`,
   deviceLessProtected: "On this system, biometric unlock uses a signature-derived key rather than hardware-gated key release. Your master password remains the stronger boundary.",

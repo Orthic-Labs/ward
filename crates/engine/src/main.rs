@@ -1,5 +1,5 @@
-//! The engine executable: see `rightpass_engine`.
+//! The engine executable: see `ward_engine`.
 
 fn main() {
-    rightpass_engine::run(std::env::args().skip(1).collect());
+    ward_engine::run(std::env::args().skip(1).collect());
 }

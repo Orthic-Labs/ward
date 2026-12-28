@@ -3,7 +3,7 @@
 # temp folder, which must refuse each unsafe change.
 [[check]]
 id = "extension-policy"
-workspace = "rightpass-browser-host"
+workspace = "ward-browser-host"
 kind = "node"
 cmd = "node qa-e2e/extension/run.ts"
 reads = ["extension", "qa-e2e/extension"]
@@ -12,26 +12,38 @@ reads = ["extension", "qa-e2e/extension"]
 # save checks are in the packages. Also that the generated legal contract fits the bundled manifest. A stand-in shell; no window opens.
 [[check]]
 id = "window-behaviour"
-workspace = "rightpass"
+workspace = "ward"
 kind = "node"
 cmd = "pnpm exec node qa-e2e/window/run.ts"
 reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "src/generated", "legal", "qa-e2e/window", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
 
 # The tester build carries no bundled helpers: it is its own engine. Without this, Tauri's build step asks for them.
-[workspace.rightpass-dev]
+[workspace.ward-dev]
 clear_tauri_bundle = true
+# A tester embeds this candidate's frontend; it must not borrow a release build's ignored dist/.
+no_auto_setup = true
+extra_reads = ["index.html", "src", "vite.config.ts", "tsconfig.json", "legal", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
+setup = [
+  { cmd = "pnpm install --frozen-lockfile", reads = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"], outputs = ["node_modules"] },
+  { cmd = "pnpm run build", reads = ["index.html", "src", "vite.config.ts", "tsconfig.json", "legal", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"], outputs = ["dist"] },
+]
+# Retain the exact tester executable so a journey can verify it before executing it.
+build = [
+  { systems = ["macos", "linux"], cmd = "TAURI_CONFIG='{\"bundle\":{\"externalBin\":null,\"resources\":null}}' cargo build -p ward-dev --locked --release", outputs = ["release/ward-dev"] },
+  { systems = ["windows"], cmd = "set TAURI_CONFIG={\"bundle\":{\"externalBin\":null,\"resources\":null}}&& cargo build -p ward-dev --locked --release", outputs = ["release/ward-dev.exe"] },
+]
 
-# The journeys in Go. Compiled here; they run on the installed app outside gate.
+# The journeys in Go. Compiled here; armed journeys run outside Gate against only its verified tester output.
 [workspace.qa-go]
 dir = "qa-e2e/go"
 kind = "go"
 toolchain = "go1.27.5"
-systems = ["macos", "windows"]
+systems = ["macos", "windows", "linux"]
 build = [
-  { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/journeys-go\" .", outputs = ["journeys-go"] },
+  { systems = ["macos", "linux"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/journeys-go\" .", outputs = ["journeys-go"] },
   { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\journeys-go.exe\" .", outputs = ["journeys-go.exe"] },
   # RightKit's runner of journeys.toml.
-  { systems = ["macos"], cmd = "go build -trimpath -buildvcs=false -o \"$GATE_TARGET_DIR/qa-journeys\" github.com/bogusyogi/rightkit/qa/go/cmd/qa-journeys", outputs = ["qa-journeys"] },
+  { systems = ["macos", "linux"], cmd = "go build -trimpath -buildvcs=false -o \"$GATE_TARGET_DIR/qa-journeys\" github.com/bogusyogi/rightkit/qa/go/cmd/qa-journeys", outputs = ["qa-journeys"] },
   { systems = ["windows"], cmd = "go build -trimpath -buildvcs=false -o \"%GATE_TARGET_DIR%\\qa-journeys.exe\" github.com/bogusyogi/rightkit/qa/go/cmd/qa-journeys", outputs = ["qa-journeys.exe"] },
 ]
 # The harness test starts no app; the journeys themselves are never run from gate.
@@ -42,17 +54,18 @@ tests = ["go vet ./...", "go test -count=1 -run ^TestACondition ."]
 dir = "qa-e2e/go"
 kind = "go"
 toolchain = "go1.27.5"
-systems = ["macos", "windows"]
-extra_reads = ["apple"]
+systems = ["macos", "windows", "linux"]
+extra_reads = ["apple", "src-tauri/tauri.conf.json"]
 build = ["go vet ./checks"]
 tests = ["go test -count=1 -skip ^TestWeb ./checks"]
 
 # The checks of the web vault's built site, on a site built in the same run.
+# Browser output is OS-independent and requires wasm-bindgen-cli; Linux (web.yml) is its canonical CI runner.
 [workspace.qa-web]
 dir = "qa-e2e/go"
 kind = "go"
 toolchain = "go1.27.5"
-systems = ["macos", "windows"]
+systems = ["linux"]
 extra_reads = ["web", "src/copy.ts"]
 build = ["pnpm --dir ../../web install --frozen-lockfile", "pnpm --dir ../../web run build:release", "go vet ./checks"]
 tests = ["go test -count=1 -run ^TestWeb ./checks"]

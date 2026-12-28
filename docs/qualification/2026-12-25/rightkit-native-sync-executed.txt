@@ -1,0 +1,19 @@
+Commit: 3b7add172cffc384543c4cdc8fdf5b49554ff683
+Host: macOS workstation, arm64 (not a phone, Dell, or hosted deployment).
+Relevant test output excerpted from original Gate jobs, not rerun for this export.
+Per-step time is original log modification time (UTC).
+
+rightkit-vault-sync / Gate job 01798140966742182000-5c48a1
+  01-test-1.log: 2026-12-24T19:36:45+00:00
+  test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.09s
+  test native_authority::tests::native_bridge_refuses_an_unrelated_database_and_unsupported_routes ... ok
+  test native_authority::tests::quota_refusal_does_not_advance_verified_head ... ok
+  test native_authority::tests::mixed_push_matches_worker_order_without_advancing_on_refusal ... ok
+  test native_authority::files::tests::staged_upload_is_bound_to_device_scope_and_revocation_fences_commit ... ok
+  test native_authority::files::tests::failed_staging_and_account_limits_leave_no_partial_file ... ok
+  test native_authority::files::tests::initial_authority_database_upgrades_without_losing_existing_roster ... ok
+  test native_authority::tests::signed_revocation_survives_restart_and_refuses_a_fresh_write ... ok
+  test native_authority::tests::two_real_connections_admit_one_sequence_then_other_retries_at_next_head ... ok
+  test native_authority::tests::v2_wire_reopens_and_retains_exact_ops_roster_and_checkpoint_floor ... ok
+  test native_authority::files::tests::wire_file_contract_preserves_exact_opaque_bytes_across_restart ... ok
+  test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s

@@ -48,7 +48,7 @@ export interface WorkspaceProps {
 export default function Workspace(p: WorkspaceProps) {
   const content = contentView(p.active === "settings", p.phase, p.status);
   const { unlocked } = content;
-  useShortcuts([{ id: "rightpass.quick-access", chord: QUICK_ACCESS_CHORD, label: COPY.quick.title, group: COPY.app, allowInInput: true, when: () => unlocked, run: () => p.onQuickOpen(true) }]);
+  useShortcuts([{ id: "ward.quick-access", chord: QUICK_ACCESS_CHORD, label: COPY.quick.title, group: COPY.app, allowInInput: true, when: () => unlocked, run: () => p.onQuickOpen(true) }]);
 
   const agentsSection = AGENT_SECTIONS.find((x) => x === p.active);
   const syncSection = SYNC_SECTIONS.find((x) => x === p.active);

@@ -14,12 +14,12 @@ pub use rightkit_job_queue::{JobError, JobResult};
 pub use rightkit_roots::process::Identity;
 
 /// Engine name in the `hello` frame and in `doctor`.
-pub const ENGINE_NAME: &str = "rightpass-engine";
+pub const ENGINE_NAME: &str = "ward-engine";
 
 /// The installed app.
 pub const INSTALLED: Identity = Identity {
-    app: AppId::new("rightpass"),
-    name: "rightpass",
+    app: AppId::new("ward"),
+    name: "ward",
     engine: ENGINE_NAME,
     engine_args: &[],
 };
@@ -43,7 +43,7 @@ pub fn vault_service() -> String {
 }
 
 /// The installed app's bundle id (`src-tauri/tauri.conf.json`).
-pub const BUNDLE_ID: &str = "com.orthiclabs.rightpass";
+pub const BUNDLE_ID: &str = "com.orthiclabs.ward";
 
 /// The credential store namespace of the app itself (device identity and licence).
 pub fn credential_namespace() -> String {
@@ -55,15 +55,16 @@ pub fn credential_namespace_of(part: &str) -> String {
     format!("{}.{part}", credential_namespace())
 }
 
-/// The `hello` app label of the RightPass window: every `vault.*` method.
-pub const VAULT_WINDOW_APP: &str = "rightpass";
-/// The `hello` app label of the `rp` command line: status, lock, list, match and generate only.
-pub const VAULT_CLI_APP: &str = "rp";
-/// The `hello` app label of the agent endpoint (`rp-mcp`): the nine `vault.agent.*` agent methods and nothing else.
-pub const VAULT_AGENT_APP: &str = "rp-agent";
+/// The `hello` app label of the Ward window: every `vault.*` method.
+pub const VAULT_WINDOW_APP: &str = "ward";
+/// The `hello` app label of the non-disclosing `ward-cli` broker client: status, lock and generation only.
+/// Shell completions are local and never open the broker.
+pub const VAULT_CLI_APP: &str = "ward-cli";
+/// The `hello` app label of the agent endpoint (`ward-mcp`): the nine `vault.agent.*` agent methods and nothing else.
+pub const VAULT_AGENT_APP: &str = "ward-agent";
 /// The `hello` app label of the browser native messaging host on the vault broker: `EXTENSION_METHODS` only
 /// (status, matches, a reveal limited to the password of a login the page matches, capture). The host names it.
-pub const VAULT_EXTENSION_APP: &str = "rp-extension";
+pub const VAULT_EXTENSION_APP: &str = "ward-extension";
 
 /// The service name of the Windows passkey provider's endpoint. It is a second local service of the engine, apart from
 /// the vault broker: the broker's method lists are fixed by the vault crate (window, CLI and agent), and a passkey
@@ -74,10 +75,10 @@ pub fn passkey_service() -> String {
 
 /// The `hello` app label of the Windows passkey provider: the four `vault.passkey.*` methods and nothing else
 /// (`rightkit_vault_engine::passkey`).
-pub const PASSKEY_APP: &str = "rp-passkey";
+pub const PASSKEY_APP: &str = "ward-passkey";
 /// The file stem of the provider executable installed beside the engine. The engine identifies the process on the
 /// other end of every call as this executable before it answers.
-pub const PASSKEY_PROVIDER_NAME: &str = "rightpass-passkey-provider";
+pub const PASSKEY_PROVIDER_NAME: &str = "ward-passkey-provider";
 
 /// The service name of the browser lockdown endpoint (W4-07): a local service of the engine of its own, like the passkey
 /// provider's, because the vault broker's method lists are fixed by the vault crate and have no place for it.
@@ -86,10 +87,15 @@ pub fn browser_service() -> String {
 }
 
 /// The `hello` app label of the browser native messaging host: the lockdown method and nothing else.
-pub const BROWSER_APP: &str = "rp-browser";
+pub const BROWSER_APP: &str = "ward-browser";
 /// The file stem of the native messaging host installed beside the engine (crate `rightkit-vault-native-host`). The
 /// engine identifies the process on the other end of every call as this executable before it answers.
-pub const BROWSER_HOST_NAME: &str = "rightkit-vault-native-host";
+pub const BROWSER_HOST_NAME: &str = "ward-browser-host";
+/// The native-messaging host identifier browsers connect to (`connectNative`, manifest `name`, and
+/// `<id>.json` / `<id>.firefox.json`).
+pub const BROWSER_HOST_ID: &str = "com.orthiclabs.ward.vault";
+/// The MCP server name reported in `initialize`.
+pub const MCP_SERVER_NAME: &str = "ward-vault-mcp";
 
 /// This app's private data root: `<app folder>/data`, owner-only. The first call makes the process-wide
 /// release-or-test decision, before any store, log or credential opens. Every build decides "release": the real

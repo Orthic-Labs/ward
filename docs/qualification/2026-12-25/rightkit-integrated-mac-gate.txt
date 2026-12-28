@@ -1,0 +1,35 @@
+Commit: 10bf76469e8bc8cb10292cee3edd19eccb2e9699
+Tree: 14bdc89e84fd638cd9a8c75c4da36aa8fffb9165
+Gate run: 01798142376880077000-2ffc84
+Host: macOS arm64, canonical RightKit checkout
+Executed workspaces (candidate source, no installer):
+workspace rightkit-password-vault: pass
+workspace rightkit-vault-provider: pass
+workspace rightkit-vault-sync: pass
+workspace vault-extension-core: pass
+took 220 s, 130 s of it in line
+
+Job 01798142386994947000-8ed865
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.68s
+test vault::record_store::tests::editing_one_item_does_not_touch_another_items_rows ... ok
+test result: ok. 167 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.14s
+
+Job 01798142386996162000-9c06f8
+test ops::tests::encrypted_web_chooser_finds_candidates_and_refuses_a_stale_snapshot ... ok
+test result: ok. 73 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.62s
+
+Job 01798142386997380000-7906df
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.65s
+test native_authority::files::tests::authority_refuses_a_symlinked_blob_directory_without_using_the_target ... ok
+test native_authority::files::tests::v3_stores_only_metadata_in_sqlite_and_rejects_damaged_blob_bytes ... ok
+test native_authority::files::tests::maintenance_does_not_discard_another_handles_in_flight_stage ... ok
+test native_authority::files::tests::failed_metadata_commit_can_leave_only_an_unserved_reclaimable_blob ... ok
+test native_authority::files::tests::v2_inline_file_survives_additive_migration_and_can_be_deleted ... ok
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+Job 01798142386998335000-acb90c
+ℹ tests 257
+ℹ pass 257
+ℹ fail 0
+
+No runnable RightPass tester, package, release, hosted deployment, or installed-browser proof follows from these library results.

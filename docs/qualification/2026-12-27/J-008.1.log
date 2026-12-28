@@ -1,0 +1,4 @@
+=== RUN   TestASyntheticBackupRestoresIntoAFreshProfileWithAttachments
+--- PASS: TestASyntheticBackupRestoresIntoAFreshProfileWithAttachments (1.06s)
+=== NAME  
+PASS

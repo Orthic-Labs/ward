@@ -20,7 +20,7 @@ function run(checkOnly) {
       files: ["popup.js", "popup.css"],
     });
   }
-  checkExtensionDist(join(root, "dist"), { serviceWorker: "background.js", popupPage: "popup.html" });
+  checkExtensionDist(join(root, "dist"), { serviceWorker: "background.js", popupPage: "popup.html", gestureContentScript: "content.js" });
   console.log(checkOnly ? "extension check ok" : "extension build ok");
 }
 

@@ -4,6 +4,6 @@ import { EnrollClient } from "@rightkit/vault-web";
 import { ENROLL_COPY } from "./messages";
 
 export const enrollClient = new EnrollClient({
-  createWorker: () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module", name: "rightpass-enroll" }),
+  createWorker: () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module", name: "ward-enroll" }),
   copy: ENROLL_COPY,
 });

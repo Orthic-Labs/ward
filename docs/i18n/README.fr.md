@@ -1,61 +1,59 @@
-[English](../../README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · Français · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
+[English](../../README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · **Français** · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
 
-> Cette page est une traduction. En cas de différence avec le [README en anglais](../../README.md), c’est la version anglaise qui est à jour.
-
-<img src="../../assets/brand/ward.svg" alt="Logo de Ward" width="96">
+<img src="../../assets/brand/ward.svg" alt="Logo Ward" width="96">
 
 # Ward
 
-Un gestionnaire de mots de passe pour ordinateur, téléphone et navigateur, qui permet aussi aux agents de codage d’utiliser des identifiants de connexion après votre approbation.
+Un gestionnaire de mots de passe pour ordinateur, téléphone et navigateur qui permet aussi aux agents de code d'utiliser un identifiant après votre approbation, sans jamais exposer le secret.
 
-> **Statut : non publié.** Il n’y a encore rien à télécharger. Une revue indépendante de la cryptographie reste à mener à terme : n’utilisez donc Ward qu’avec des données de test inventées, jamais avec de vrais mots de passe.
+> **Statut : non publié.** Aucun téléchargement n'est disponible pour l'instant. Un audit cryptographique indépendant reste en cours : utilisez Ward uniquement avec des données de test fictives, jamais avec de vrais mots de passe.
 
-## Ce que fait l’application
+## Ce qu'il fait
 
-- **Un coffre-fort sur vos propres appareils.** Créez-le, verrouillez-le et déverrouillez-le, faites-y des recherches, importez des identifiants, effectuez des sauvegardes et restaurez-les.
-- **Synchronisation entre appareils associés.** Fonctionne hors ligne, résout les conflits et vous permet de retirer un appareil.
-- **Des identifiants de connexion pour les agents de codage.** Vous approuvez chaque demande dans la fenêtre de l’application :
-  - `rp run` transmet des secrets à un seul programme.
-  - `rp read` et `rp totp` affichent un secret, et `rp inject` remplit un template. **Un agent qui exécute ces commandes peut voir ce qu’elles affichent.**
-  - Le serveur MCP permet à un agent d’utiliser des identifiants de connexion par l’intermédiaire d’un connecteur et ne lui donne jamais le secret.
+- **Un coffre sur vos propres appareils.** Créer, verrouiller et déverrouiller, rechercher, importer des identifiants, sauvegarder et restaurer.
+- **Synchronisation entre appareils appairés.** Fonctionne hors ligne, résout les conflits et permet de révoquer un appareil.
+- **Identifiants pour agents de code (sans divulgation).**
+  - Le serveur MCP (`ward-mcp`) permet à un agent d'utiliser un identifiant via un connecteur typé autorisé après votre validation dans Ward, sans jamais lui remettre le secret.
+  - La ligne de commande (`ward-cli`) est conçue pour ne rien divulguer : seuls `ward-cli status`, `ward-cli lock`, `ward-cli generate` et `ward-cli completions` sont disponibles. Les commandes qui affichent des secrets ou listent des entrées sont supprimées par conception ; ouvrez Ward directement pour consulter ou copier un identifiant.
 
-## Où en est chaque partie
+## État de chaque composant
 
-| Partie | État |
+| Composant | État |
 |---|---|
-| Application Windows et macOS | Des builds 0.1.1 signés ont été testés sur nos propres ordinateurs, avec des données inventées |
-| Extension de navigateur (Chromium et Firefox) | Code écrit ; absente de toutes les boutiques d’extensions |
-| Applications iPhone et Android, fournisseur de clés d’accès (passkeys) pour Windows, coffre-fort web, broker pour les machines sans opérateur | Code écrit ; jamais exécuté sur un véritable appareil, un véritable navigateur ou une véritable machine |
-| Linux | Ne fonctionne pas encore ([ce qui manque](../../docs/LINUX.md)) |
+| Application Windows et macOS | Builds de test signés exécutés sur nos machines avec des données fictives |
+| Extension de navigateur (Chromium) | Extension MV3 sur geste uniquement compilée et vérifiée ; non publiée sur les boutiques |
+| Apps iPhone et Android, fournisseur passkeys Windows, coffre web, broker sans surveillance | Écrits ; pas encore exécutés sur un appareil ou une machine réelle |
+| Linux | Qualification synthétique headless branchée ; verrouillage auto à la mise en veille/écran verrouillé encore ouvert ([ce qui manque](../../docs/LINUX.md)) |
 
-[docs/HANDOFF.md](../../docs/HANDOFF.md) énumère tous les tests, l’ordinateur sur lequel chacun a réussi et ce qui reste ouvert.
+[docs/HANDOFF.md](../../docs/HANDOFF.md) recense chaque test effectué et les points ouverts.
 
-Ward s’appelait RightPass jusqu’au 25 décembre 2026. Les fenêtres de l’application elle-même, ses noms de programme et de fichiers ainsi que les documents plus anciens utilisent encore ce nom. Les identifiants internes (`rightpass`, `com.orthiclabs.rightpass`) restent tels quels, car les coffres-forts enregistrés et les clés stockées en dépendent.
+Ward s'appelait RightPass jusqu'au 25 décembre 2026. Comme seuls des coffres de test existent, tous les noms d'application, binaires (`ward`, `ward-engine`, `ward-cli`, `ward-mcp`, `ward-browser-host`), identifiants de bundle (`com.orthiclabs.ward`) et hôtes de messagerie native (`com.orthiclabs.ward.vault`) ont été définitivement renommés en Ward.
 
 ## Sécurité
 
-- [Dossier de revue de la cryptographie](../../docs/security-review)
-- [Ce que Ward protège quand un agent travaille dans un navigateur, et ce qu’il ne protège pas](../../docs/BROWSER_ISOLATION.md)
+- [Forme finale de publication et périmètre](../../docs/WARD-FINAL-SHAPE.md)
+- [Dossier d'audit cryptographique](../../docs/security-review)
+- [Ce que Ward protège lorsqu'un agent utilise un navigateur, et ce qu'il ne protège pas](../../docs/BROWSER_ISOLATION.md)
 - [Architecture](../../docs/pack-v2/02_Architecture.md) et [accès des agents](../../docs/pack-v2/04_Agent_Access.md)
 - [Signaler une vulnérabilité en privé](../../SECURITY.md)
 
-## Travailler sur le code
+## Contribuer au code
 
-Un clone propre ne compile pas encore entièrement : certaines des versions de [RightKit](https://github.com/bogusyogi/rightkit) qu’il épingle ne sont pas publiées. Les builds et les tests Rust passent par `gate`, l’outil de build de [RustRight](https://github.com/bogusyogi/rustright) ; les commandes des paquets passent par `pnpm exec`. Voir [CONTRIBUTING.md](../../CONTRIBUTING.md).
+Les compilations et tests Rust passent par `gate` de [RustRight](https://github.com/bogusyogi/rustright) ; les commandes de paquets passent par `pnpm exec`. Voir [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
-Ce dépôt contient les noms, les textes, les écrans, la configuration et les tests de l’application. La logique se trouve dans RightKit.
+Ce dépôt contient les noms, libellés, écrans, configurations et tests de l'application ; la logique réside dans [RightKit](https://github.com/bogusyogi/rightkit).
 
 | Dossier | Contenu |
 |---|---|
-| `src`, `src-tauri` | La fenêtre de bureau et son hôte |
-| `crates` | Le processus du moteur, la ligne de commande `rp`, le serveur MCP, l’hôte du navigateur, le broker de workloads, le fournisseur de clés d’accès pour Windows, les ponts pour téléphone et le build destiné aux testeurs (`dev`) |
-| `extension`, `web` | L’extension de navigateur et le coffre-fort web |
-| `apple`, `android` | Les fournisseurs pour téléphone et Mac et leurs applications hôtes |
-| `qa-e2e`, `journeys.toml`, `tests/scenarios` | Les parcours de l’application (tests de bout en bout) |
-| `legal`, `packaging`, `assets` | Textes juridiques, éléments du programme d’installation et fichiers de marque |
+| `src`, `src-tauri` | Fenêtre desktop et son hôte |
+| `crates` | Moteur, CLI `ward-cli`, serveur MCP, hôte navigateur, broker de charge, fournisseur passkeys Windows, ponts mobiles et build de test (`dev`) |
+| `extension`, `web` | Extension de navigateur et coffre web |
+| `apple`, `android` | Fournisseurs mobile et Mac et leurs apps hôtes |
+| `qa-e2e`, `journeys.toml`, `tests/scenarios` | Parcours de tests E2E |
+| `legal`, `packaging`, `assets` | Mentions légales, empaquetage et fichiers de marque |
 
 ## Licence
 
-[Apache License 2.0](../../LICENSE) ; voir [NOTICE](../../NOTICE). Les logiciels tiers conservent leurs propres licences ([legal/THIRD_PARTY_NOTICES.md](../../legal/THIRD_PARTY_NOTICES.md)). Le nom et le logo de Ward ne sont pas concédés sous licence : la section 6 de la licence n’accorde aucun droit sur les marques.
+[Apache License 2.0](../../LICENSE) ; voir [NOTICE](../../NOTICE). Les logiciels tiers conservent leurs propres licences ([legal/THIRD_PARTY_NOTICES.md](../../legal/THIRD_PARTY_NOTICES.md)). Le nom et le logo Ward ne sont pas sous licence : la section 6 n'accorde aucun droit de marque.
 
 Créé par [Orthic Labs](https://orthiclabs.com), nom commercial de Rotten Hand LLC.

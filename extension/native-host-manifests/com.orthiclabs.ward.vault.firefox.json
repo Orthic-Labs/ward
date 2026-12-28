@@ -1,0 +1,14 @@
+{
+  "name": "com.orthiclabs.ward.vault",
+  "description": "Ward native messaging host",
+  "path": "__ABSOLUTE_PATH_TO_rightkit-vault-native-host__",
+  "type": "stdio",
+  "allowed_extensions": [
+    "{5f81f3ff-d6f0-4077-a41b-757f94fdb93d}"
+  ],
+  "rightkit_lockdown": {
+    "service": "ward-browser",
+    "app": "ward-browser",
+    "method": "vault.browser.lockdown"
+  }
+}

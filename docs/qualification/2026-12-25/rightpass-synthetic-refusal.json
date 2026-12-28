@@ -1,0 +1,22 @@
+{
+  "schema": "rightkit.journeys.go/1",
+  "app": "rightpass",
+  "platform": "macos",
+  "commit": "dc77cb807e819d8874bb8ca81250de144e0ed994",
+  "manifest_sha256": "f66a2d5f2655694519dc778c1d9275d5944339bb665b3e5f005c3ed52faf21dd",
+  "started_at": "2026-12-24T19:24:22.696793Z",
+  "ended_at": "2026-12-24T19:24:23.282904Z",
+  "verdict": "failed",
+  "journeys": [
+    {
+      "id": "J-001",
+      "status": "blocked",
+      "reason": "BLOCKED: read Gate's tester output: exit status 2"
+    },
+    {
+      "id": "J-008",
+      "status": "blocked",
+      "reason": "BLOCKED: read Gate's tester output: exit status 2"
+    }
+  ]
+}

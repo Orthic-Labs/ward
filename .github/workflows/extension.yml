@@ -1,6 +1,6 @@
 # Managed by right-git — do not hand-edit. Run `right-git sync` to update.
 # Template: workflows.custom | Template version: 1.8.0
-name: rightpass-rightpass-extension
+name: ward-ward-extension
 run-name: ${{ github.workflow }} of ${{ inputs.expected_sha }} (request ${{ inputs.request_id }})
 on:
   workflow_dispatch:

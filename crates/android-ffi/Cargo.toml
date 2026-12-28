@@ -1,16 +1,16 @@
 [package]
-name = "rightpass-android-ffi"
+name = "ward-android-ffi"
 version = "0.1.0"
 license = "Apache-2.0"
 edition = "2021"
 rust-version = "1.98.0"
 publish = false
-description = "RightPass Android provider core (W2-05): the Rust half of the Credential Manager provider and the Autofill service. It opens the vault file from app storage with a root key the Kotlin side released after BiometricPrompt, decides the calling app's binding, lists credential identities and signs passkey registrations and assertions through rightkit-passkeys."
+description = "Ward Android provider core (W2-05): the Rust half of the Credential Manager provider and the Autofill service. It opens the vault file from app storage with a root key the Kotlin side released after BiometricPrompt, decides the calling app's binding, lists credential identities and signs passkey registrations and assertions through rightkit-passkeys."
 
 [lib]
-name = "rightpass_android_ffi"
+name = "ward_android_ffi"
 path = "src/lib.rs"
-# `cdylib` is the one library the app loads (`System.loadLibrary("rightpass_android_ffi")`); `rlib` is for host tests.
+# `cdylib` is the one library the app loads (`System.loadLibrary("ward_android_ffi")`); `rlib` is for host tests.
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
@@ -19,7 +19,7 @@ crate-type = ["cdylib", "rlib"]
 # which `src/jni_boundary.rs` expands in this cdylib.
 rightkit-android = { version = "=0.3.10", features = ["vault-jni"] }
 # The decisions both phone providers share: opening, fills, saves and passkeys.
-rightkit-vault-provider = "=0.1.0"
+rightkit-vault-provider = "=0.1.2"
 
 # This crate cannot take `[lints] workspace = true`: the workspace table sets `unsafe_code = "forbid"`, and the JNI
 # exports need `#[no_mangle]`, which that lint counts as unsafe code. So the table is the workspace's own without that one

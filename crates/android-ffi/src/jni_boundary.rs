@@ -1,8 +1,8 @@
 //! The JNI boundary: the only file of this crate with exported native symbols.
 //!
 //! The exports are RightKit's `export_vault_jni!`, expanded in this crate so they are items of the app's one cdylib. It
-//! also re-exports `RightKitNative.nativeInit`, which `RightKit.init(..., libraryName = "rightpass_android_ffi")` looks up
-//! in `librightpass_android_ffi.so`. UNVERIFIED on a device build (rightkit-android's README says the same).
+//! also re-exports `RightKitNative.nativeInit`, which `RightKit.init(..., libraryName = "ward_android_ffi")` looks up
+//! in `libward_android_ffi.so`. UNVERIFIED on a device build (rightkit-android's README says the same).
 //!
 //! The Kotlin counterpart is RightKit's `com.orthiclabs.rightkit.android.vault.NativeVault`, so the symbols are
 //! `Java_com_orthiclabs_rightkit_android_vault_NativeVault_<method>`. The crate pin and the Gradle module must come from the

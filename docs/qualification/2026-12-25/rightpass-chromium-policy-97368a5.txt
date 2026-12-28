@@ -1,0 +1,27 @@
+RightPass Chromium source diagnostic: 97368a576ea534eeb9f8d6fd0d8df277a2ff4ed2
+RightKit compiler input: 2b3f3bf1d49774a6a83e851506fc52d79f29a81a
+macOS arm64; TypeScript 7.0.2; Node 26.15.0
+Isolated exact-source check, not Gate, installed browser or registry-lock qualification.
+extension check ok
+✔ the extension check on a copy: the real build passes; inline script, a remote URL and code from a string are refused (223.800917ms)
+✔ the extension policy on a copy refuses broad permission or restored passive injection (251.006041ms)
+✔ manifest: MV3, no incognito, exactly these permissions and no host permissions (0.429417ms)
+✔ manifest: strict extension CSP, no remote code (0.098042ms)
+✔ manifest: gesture only, or one static script in the isolated top frame (0.102792ms)
+✔ manifest: the background is a module and the popup is the only page (0.102ms)
+✔ sources: no remote code, no dynamic code, no HTML injection (1.96875ms)
+✔ sources: no persistence of any kind (no chrome.storage, no web storage, no IndexedDB, no cookies) (0.249208ms)
+✔ sources: nothing injects into the page's own world (0.469583ms)
+✔ content script: a classic script, with no imports and no exports (0.081208ms)
+✔ content script: it only starts the core's page agent, with the runtime and the banner (0.0995ms)
+✔ native host manifests: each shipped browser family uses only its own extension (0.248292ms)
+✔ background: it only starts the core's background controller, with this app's names, limits and words (0.044542ms)
+✔ background: the core's default limits are the ones this app allows (1.837708ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 482.742708

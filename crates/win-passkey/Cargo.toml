@@ -1,27 +1,27 @@
 [package]
-name = "rightpass-win-passkey"
+name = "ward-win-passkey"
 version = "0.1.0"
 license = "Apache-2.0"
 edition = "2021"
 rust-version = "1.98.0"
 publish = false
-description = "RightPass Windows 11 passkey provider (W2-03): the out-of-process COM plugin authenticator the OS activates. It holds no vault key and no passkey: it verifies the OS request, has Windows verify the person, and asks the engine's passkey endpoint to create or sign."
+description = "Ward Windows 11 passkey provider (W2-03): the out-of-process COM plugin authenticator the OS activates. It holds no vault key and no passkey: it verifies the OS request, has Windows verify the person, and asks the engine's passkey endpoint to create or sign."
 
 [lib]
-name = "rightpass_win_passkey"
+name = "ward_win_passkey"
 path = "src/lib.rs"
 
 [[bin]]
-name = "rightpass-passkey-provider"
+name = "ward-passkey-provider"
 path = "src/main.rs"
 
 [dependencies]
 # The ceremonies, the host rules, the engine connection and the Windows COM glue.
 rightkit-passkeys = "=0.2.5"
 # The names of the four passkey methods the engine serves. Same pin as the engine.
-rightkit-vault-engine = "=0.2.2"
+rightkit-vault-engine = "=0.4.0"
 # The endpoint's service name and app label, and the engine's file name (shared with the engine).
-rightpass-protocol = { path = "../protocol" }
+ward-protocol = { path = "../protocol" }
 
 [lints]
 workspace = true

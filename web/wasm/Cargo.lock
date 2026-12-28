@@ -389,6 +389,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0371c26396e93b4f4ff605864f3b76fb0d5a9873f2b17e37a84e30e137cad92f"
 dependencies = [
  "libc",
+ "serde",
+ "serde_json",
+ "sha2",
  "thiserror",
  "zeroize",
 ]
@@ -408,9 +411,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-password-vault"
-version = "0.3.1"
+version = "0.3.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5f012f938e4428913ac5ba19898da5844deb8fef85f3445c9039bd28a597cb40"
+checksum = "2278b841c19b25b1c9037ef58f51aa93bfea35a15df0229ab555c871b33d48d8"
 dependencies = [
  "aead-stream",
  "argon2",
@@ -449,9 +452,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-wasm"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9392eef26d9b27c4cfa1645d4d595487c1423f839c0782610e66d3e54093bb43"
+checksum = "f1f64df05b7e369c39ef870851bc47d87315dce95c4a363b89a6449650ae83c6"
 dependencies = [
  "chacha20poly1305",
  "data-encoding",
@@ -467,14 +470,6 @@ dependencies = [
  "sha2",
  "wasm-bindgen",
  "zeroize",
-]
-
-[[package]]
-name = "rightpass-web-wasm-pin"
-version = "0.0.0"
-dependencies = [
- "rightkit-vault-wasm",
- "wasm-bindgen",
 ]
 
 [[package]]
@@ -658,6 +653,14 @@ checksum = "f4987bdc12753382e0bec4a65c50738ffaabc998b9cdd1f952fb5f39b0048a96"
 dependencies = [
  "crypto-common",
  "ctutils",
+]
+
+[[package]]
+name = "ward-web-wasm-pin"
+version = "0.0.0"
+dependencies = [
+ "rightkit-vault-wasm",
+ "wasm-bindgen",
 ]
 
 [[package]]

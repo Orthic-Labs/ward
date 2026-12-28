@@ -1,6 +1,6 @@
 # Managed by right-git — do not hand-edit. Run `right-git sync` to update.
 # Template: workflows.custom | Template version: 1.8.0
-name: rightpass-rightpass-web
+name: ward-ward-web
 run-name: ${{ github.workflow }} of ${{ inputs.expected_sha }} (request ${{ inputs.request_id }})
 on:
   workflow_dispatch:
@@ -87,9 +87,9 @@ jobs:
           pnpm install --frozen-lockfile --ignore-scripts
       - name: 'Install the pinned wasm tools'
         shell: bash
+        working-directory: web
         run: |
-          rustup target add wasm32-unknown-unknown
-          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          pnpm exec rightkit-vault-wasm-build --install-tools
       - name: 'Build the wasm and the web app'
         shell: bash
         working-directory: web
@@ -100,11 +100,29 @@ jobs:
         working-directory: web
         run: |
           bash scripts/check-dist.sh
+      - name: 'Install pinned Go 1.27.5'
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/go1.27.5.linux-amd64.tar.gz"
+          curl --fail --silent --show-error --location --output "$archive" "https://go.dev/dl/go1.27.5.linux-amd64.tar.gz"
+          echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  $archive" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/go-1.27.5"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/go-1.27.5"
+          echo "$RUNNER_TEMP/go-1.27.5/go/bin" >> "$GITHUB_PATH"
+      - name: 'Run qa-web TestWeb checks'
+        shell: bash
+        working-directory: qa-e2e/go
+        run: |
+          set -euo pipefail
+          GOTOOLCHAIN=local go version
+          GOTOOLCHAIN=local go vet ./checks
+          GOTOOLCHAIN=local go test -count=1 -run ^TestWeb ./checks
       - name: Upload build artifact
         if: ${{ success() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: rightpass-web-${{ inputs.expected_sha }}
+          name: ward-web-${{ inputs.expected_sha }}
           path: 'web/dist/**'
           retention-days: 14
           if-no-files-found: error

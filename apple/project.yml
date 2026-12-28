@@ -1,17 +1,18 @@
-# RightPass for Apple: the Xcode project as a readable definition (XcodeGen spec). `xcodegen generate` in this folder writes
-# RightPass.xcodeproj. The generated project is not checked in here: generate it on a Mac with Xcode.
+# Ward for Apple: the Xcode project as a readable definition (XcodeGen spec). `xcodegen generate` in this folder writes
+# Ward.xcodeproj. The generated project is not checked in here: generate it on a Mac with Xcode.
 #
 # Targets:
-#   RightPass-iOS             iPhone and iPad host app (App/iOS: Info.plist, entitlements)
-#   RightPass-macOS           macOS 14+ host app, sandboxed (App/macOS: Info.plist, entitlements)
-#   RightPassAutoFill-iOS     iOS credential provider extension (Extension/Shared, Extension/iOS)
-#   RightPassAutoFill-macOS   macOS credential provider extension (Extension/Shared, Extension/macOS)
+#   Ward-iOS             iPhone and iPad host app (App/iOS: Info.plist, entitlements)
+#   WardAutoFill-iOS     iOS credential provider extension (Extension/Shared, Extension/iOS)
+#   WardAutoFill-macOS   macOS credential provider build target, not embedded by the current release
 #
-# Not set here, so the owner or the gate supplies them: the Rust static library (librightpass_apple_ffi.a, crates/apple-ffi)
-# and its link flags, the marketing and build versions, and the real bundle ids (the ones below are placeholders that match
-# ProviderConfiguration.placeholder). The team id is the published one.
+# The Tauri app is the only macOS Ward application. This project does not make a replacement Mac app with the
+# same bundle ID. Do not stage the macOS extension until the Tauri host, release and signed-device checks are ready.
+#
+# Produce Artifacts/WardFFI.xcframework using the same RightKit candidate as the Swift package.
+# The iOS app and its embedded extension are one signed distribution unit.
 
-name: RightPass
+name: Ward
 
 options:
   deploymentTarget:
@@ -25,89 +26,71 @@ settings:
     CODE_SIGN_STYLE: Automatic
     GENERATE_INFOPLIST_FILE: NO
     SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.2"
+    CURRENT_PROJECT_VERSION: "1"
 
 packages:
-  RightPassApple:
+  WardApple:
     path: .
 
 targets:
-  RightPass-iOS:
+  Ward-iOS:
     type: application
     platform: iOS
     sources:
+      - path: App/Shared
       - path: App/iOS
         excludes:
           - Info.plist
-          - RightPass.entitlements
-    info:
-      path: App/iOS/Info.plist
-    entitlements:
-      path: App/iOS/RightPass.entitlements
+          - Ward.entitlements
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.rightpass
+        INFOPLIST_FILE: App/iOS/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/iOS/Ward.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: com.orthiclabs.ward
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
-      - target: RightPassAutoFill-iOS
-      - package: RightPassApple
-        product: RightPassAppleGlue
+      - framework: Artifacts/WardFFI.xcframework
+        embed: false
+      - target: WardAutoFill-iOS
+      - package: WardApple
+        product: WardAppleGlue
 
-  RightPass-macOS:
-    type: application
-    platform: macOS
-    sources:
-      - path: App/macOS
-        excludes:
-          - Info.plist
-          - RightPass.entitlements
-    info:
-      path: App/macOS/Info.plist
-    entitlements:
-      path: App/macOS/RightPass.entitlements
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.rightpass
-        ENABLE_HARDENED_RUNTIME: YES
-    dependencies:
-      - target: RightPassAutoFill-macOS
-      - package: RightPassApple
-        product: RightPassAppleGlue
-
-  RightPassAutoFill-iOS:
+  WardAutoFill-iOS:
     type: app-extension
     platform: iOS
     sources:
       - path: Extension/Shared
-    info:
-      path: Extension/iOS/Info.plist
-    entitlements:
-      path: Extension/iOS/RightPassAutoFill.entitlements
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.rightpass.autofill
+        INFOPLIST_FILE: Extension/iOS/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Extension/iOS/WardAutoFill.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: com.orthiclabs.ward.autofill
         TARGETED_DEVICE_FAMILY: "1,2"
     dependencies:
-      - package: RightPassApple
-        product: RightPassAppleGlue
-      - package: RightPassApple
-        product: RightPassProviderCore
+      - framework: Artifacts/WardFFI.xcframework
+        embed: false
+      - package: WardApple
+        product: WardAppleGlue
+      - package: WardApple
+        product: WardProviderCore
 
-  RightPassAutoFill-macOS:
+  WardAutoFill-macOS:
     type: app-extension
     platform: macOS
     sources:
       - path: Extension/Shared
-    info:
-      path: Extension/macOS/Info.plist
-    entitlements:
-      path: Extension/macOS/RightPassAutoFill.entitlements
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.rightpass.autofill
+        INFOPLIST_FILE: Extension/macOS/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Extension/macOS/WardAutoFill.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: com.orthiclabs.ward.autofill
         ENABLE_HARDENED_RUNTIME: YES
     dependencies:
-      - package: RightPassApple
-        product: RightPassAppleGlue
-      - package: RightPassApple
-        product: RightPassProviderCore
+      - framework: Artifacts/WardFFI.xcframework
+        embed: false
+      - package: WardApple
+        product: WardAppleGlue
+      - package: WardApple
+        product: WardProviderCore

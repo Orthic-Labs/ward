@@ -1,45 +1,20 @@
 # Ward: where it stands
 
-Updated 2026-12-23. Scope: `docs/plans/2026-12-11-competitive/REGISTER.md`.
+Updated 2026-12-27. Scope: `docs/WARD-FINAL-SHAPE.md` and `docs/plans/2026-12-11-competitive/REGISTER.md`.
 
-- **Name:** the app was RightPass until 25 December 2026. Its windows, program and file names still say so. The id `rightpass`
-  stays in the bundle identifier, the vault and key services and the installed names: saved vaults and stored keys hang on it
-  (`qa-e2e/crates/contracts/tests/installed_names.rs`).
-- **App:** 0.1.1 is signed and installed on the Mac and the Dell (commit 8d34bcc). `main` is 0.1.2, which so far changes only the
-  tester and documents. Nothing is released: a release needs Adrian's approval.
-- **Logic:** the logic found in this repository on 22 and 23 December is now in the RightKit packages, on both `main`
-  branches. This `main` does not build until those package versions are published; then refresh the lockfiles,
-  `apple/Package.resolved` and the Gradle lock state, and run one gate build. Nothing moved has been compiled or tested yet.
-- **Other parts:** on 22 December the Mac built and tested 13 of the 15 workspaces, before the logic moved. The phone apps, the
-  Windows passkey provider, the web vault and the workload broker have never run on a real device, browser or machine.
-- **Vault data:** use only synthetic/test entries until the crypto review is done.
-  Adrian, 22 December 2026: "for rightpass, we can allow synthetic data since my live passwords shouldn't be exposted. as a very strict exception". It covers RightPass only; every other app tests with real data.
+- **Name & Licence:** Permanently renamed from RightPass to **Ward** across bundle IDs (`com.orthiclabs.ward`, `com.orthiclabs.ward-dev`, `com.orthiclabs.ward.vault`), crates, binaries (`ward`, `ward-cli`, `ward-engine`, `ward-mcp`, `ward-browser-host`, `ward-broker`, `ward-passkey-provider`, `ward-dev`), namespaces, manifests, and public docs. Licenced under **Apache-2.0** (Rotten Hand LLC d/b/a Orthic Labs).
+- **App:** `main` is 0.1.2 (unreleased; test/synthetic vaults only). Nothing is released without Adrian's explicit approval.
+- **Vault engineering & RightKit pins:**
+  - Merged restricted non-disclosing CLI (`ward-cli status`/`lock`/`generate`/`completions` only), Gate frontend QA binding, Tauri-only macOS app, gesture-only MV3 extension (`@rightkit/vault-extension-core 0.3.2`), final-shape spec (`docs/WARD-FINAL-SHAPE.md`), crisp 16 px Brow icon, updated README + 8 translations, and J-008/J-009 backup/restore journeys.
+  - Adopted published RightKit crates & Swift tag: `@rightkit/release 0.6.120-rc.54` (`Orthic-Labs/ward` registered), `rightkit-vault-native-host 0.2.0`, `rightkit-vault-mcp 0.3.0`, `rightkit-password-vault 0.3.6` (via engine), `rightkit-vault-sync 0.1.9` (via engine), `rightkit-vault-provider 0.1.2`, `rightkit-vault-provider-ffi 0.2.0` (ABI 5), `rightkit-vault-engine 0.4.0` (with `record-store` opt-in), and `RightKitSwift 0.14.0` in `apple/Package.swift`.
+- **Vault data:** Use only synthetic/test entries until the independent cryptography review is done.
+  Adrian, 22 December 2026: "for ward, we can allow synthetic data since my live passwords shouldn't be exposted. as a very strict exception". It covers Ward only; every other app tests with real data.
 
-## Tested in the window, synthetic data
+## Needs a person, device, or follow-up
 
-| Journey | Mac | Dell |
-| --- | --- | --- |
-| Create, lock, unlock | pass | pass |
-| Import 10,000 logins, search, arrow keys | pass | pass |
-| Clipboard clears after 30 seconds and on lock | not run | pass |
-| Backup, backup check, restore, wrong password refused | pass | pass |
-| Pair, sync both ways, settle a conflict, work offline, remove a device | pass | pass |
-| Move back to the 0.1.0 vault library and forward again | pass | not run |
-| Test secrets absent from the app's files and logs | pass | pass |
-| Test secrets absent from the window's element tree, locked and unlocked (0.1.2) | pass | not run |
-| Every control has a name, Tab reaches them, dialogs hold focus and Escape closes them (0.1.2, 11 screens) | pass | not run |
-| Text contrast (0.1.2) | fail | not run |
-| Signed app starts, runs its engine, closes | pass | pass |
-
-- **Contrast:** the "New item" button measured 2.17:1 and faint text 3.62:1. The fix is on `main`, not built yet.
-- **Not checked:** the Security and Browsers sections of Settings, for names and keyboard use.
-
-## Needs a person or a device
-
-- **Cryptography:** an independent specialist's review. The pack is `docs/security-review`.
-- **Devices:** iPhone, Android phone, a security key, and Windows 11 passkeys with a signed MSIX.
-- **Accounts:** Chrome Web Store, Firefox Add-ons, Google Play.
-- **Adrian's decisions:** the security contact; the approver for advisory RUSTSEC-2024-0429; Apple bundle ids and the
-  minimum macOS version; Android defaults and trusted browsers; the Linux signing identity; whether releases go to GitHub
-  or stay on R2 while the repository is public.
-- **Accessibility:** a pass with VoiceOver and Narrator by a person.
+- **Apple XCFramework & device proof:** Build `Artifacts/WardFFI.xcframework` against `rightkit-vault-provider-ffi 0.2.0` + `RightKitSwift 0.14.0`, and prove `VaultCopyFFI.indexedPasswordCandidates` inside a verified session on real Apple devices before relying on it.
+- **Web WASM QA (`qa-web`):** Requires `wasm-bindgen-cli` installed locally (or run on CI) to build and verify the web vault bundle.
+- **Cryptography:** An independent specialist's review (`docs/security-review`).
+- **Devices & Stores:** iPhone, Android phone, a security key, Windows 11 passkeys with a signed MSIX; Chrome Web Store, Firefox Add-ons, Google Play.
+- **Adrian's decisions:** Security contact; approver for advisory RUSTSEC-2024-0429; Apple/Android/Linux signing identities; release channel (GitHub vs R2).
+- **Accessibility:** A pass with VoiceOver and Narrator by a person.

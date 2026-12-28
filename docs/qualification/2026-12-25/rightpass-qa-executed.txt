@@ -1,0 +1,15 @@
+Commit: dc77cb807e819d8874bb8ca81250de144e0ed994
+Host: macOS workstation, arm64. Gate job 01798140260804358000-a88461. Not a tester/native restore run.
+Original build/vet/uncached harness excerpts:
+[01-build-1.log: 2026-12-24T19:24:20+00:00]
+$ go test -c -buildvcs=false -o "$GATE_TARGET_DIR/journeys-go" .
+[01-test-1.log: 2026-12-24T19:24:21+00:00]
+$ go vet ./...
+[02-build-2.log: 2026-12-24T19:24:21+00:00]
+$ go build -trimpath -buildvcs=false -o "$GATE_TARGET_DIR/qa-journeys" github.com/bogusyogi/rightkit/qa/go/cmd/qa-journeys
+[02-test-2.log: 2026-12-24T19:24:22+00:00]
+$ go test -count=1 -run ^TestACondition .
+ok  	github.com/bogusyogi/rightpass/qa-e2e/go	0.610s
+
+The later app Gate run at b9a79a7 reused this QA workload; see its separately labelled cached receipt.
+J-001/J-008 blocked before a tester was launched; see rightpass-synthetic-refusal.json.

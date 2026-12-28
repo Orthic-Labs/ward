@@ -1,5 +1,5 @@
 [package]
-name = "rightpass-workload-broker"
+name = "ward-workload-broker"
 version = "0.1.0"
 license = "Apache-2.0"
 edition = "2021"
@@ -9,7 +9,7 @@ publish = false
 # The program that runs on an unattended machine (W4-08). Everything it decides is rightkit-vault-workload's; this is its
 # command line and the words a person reads.
 [[bin]]
-name = "rp-broker"
+name = "ward-broker"
 path = "src/main.rs"
 
 [features]
@@ -17,7 +17,7 @@ default = []
 
 [dependencies]
 # The service and agent labels, shared with the engine.
-rightpass-protocol = { path = "../protocol" }
+ward-protocol = { path = "../protocol" }
 rightkit-vault-workload = { version = "=0.1.1", features = ["broker"] }
 
 [lints]
