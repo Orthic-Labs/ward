@@ -1,6 +1,10 @@
 import { useState } from "react";
 import EnrollScreen from "../enroll/EnrollScreen";
 import RevokedGate from "../enroll/RevokedGate";
+import { O } from "../onboarding/copy";
+import FirstRun from "../onboarding/FirstRun";
+import GetApps from "../onboarding/GetApps";
+import ImportPage from "../onboarding/ImportPage";
 import { COPY } from "./copy";
 import DevicesPage from "./DevicesPage";
 import { SessionProvider, useSession } from "./session";
@@ -10,7 +14,7 @@ import { AuthStage, IconLock, WardMark } from "./WardChrome";
 
 function Shell() {
   const { phase, lock } = useSession();
-  const [page, setPage] = useState<"vault" | "devices">("vault");
+  const [page, setPage] = useState<"vault" | "devices" | "apps" | "import">("vault");
 
   if (phase === "loading") {
     return (
@@ -41,6 +45,7 @@ function Shell() {
           <nav className="rp-nav" aria-label={COPY.app}>
             <button className="rp-btn" data-variant="ghost" aria-current={page === "vault"} onClick={() => setPage("vault")}>{COPY.nav.all}</button>
             <button className="rp-btn" data-variant="ghost" aria-current={page === "devices"} onClick={() => setPage("devices")}>{COPY.web.devicesTitle}</button>
+            <button className="rp-btn" data-variant="ghost" data-testid="nav-apps" aria-current={page === "apps"} onClick={() => setPage("apps")}>{O.apps.nav}</button>
           </nav>
           <span className="rp-grow" />
           <span className="rp-tag" data-testid="lock-state">
@@ -53,7 +58,14 @@ function Shell() {
           </button>
         </div>
       </header>
-      <main className="rp-main">{page === "vault" ? <VaultScreen /> : <DevicesPage />}</main>
+      <main className="rp-main">
+        {page === "vault" ? (
+          <VaultScreen emptyIntro={<FirstRun onApps={() => setPage("apps")} onImport={() => setPage("import")} onPasskey={() => setPage("devices")} />} />
+        ) : null}
+        {page === "devices" ? <DevicesPage /> : null}
+        {page === "apps" ? <GetApps /> : null}
+        {page === "import" ? <ImportPage onBack={() => setPage("vault")} /> : null}
+      </main>
     </div>
   );
 }

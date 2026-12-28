@@ -3,25 +3,29 @@ import { COPY } from "../ui/copy";
 import RecoveryFlow from "../ui/RecoveryFlow";
 import { useSession } from "../ui/session";
 import UnlockScreen from "../ui/UnlockScreen";
-import { AuthStage, IconChevron, IconDevices, IconKey, IconPlus, IconShieldCheck } from "../ui/WardChrome";
+import { AuthStage, IconChevron, IconDevices, IconKey, IconShieldCheck } from "../ui/WardChrome";
 import { enrollClient } from "./client";
 import { E } from "./copy";
+import { O } from "../onboarding/copy";
+import Welcome from "../onboarding/Welcome";
 import { enrollMessage } from "./messages";
 import { createPairing } from "@rightkit/vault-web";
 
-type Mode = "choose" | "create" | "pair" | "recover";
+type Mode = "welcome" | "have" | "create" | "pair" | "recover";
 
 /**
- * The screen for a browser with no vault. Three ways in: create a new vault, pair with a trusted device, or recover.
- * Pairing and recovery run in the enroll worker; leaving a flow is the package's, which terminates the worker and
- * discards every session.
+ * The screens for a browser with no vault. The front door (`Welcome`) offers a new vault or an existing one; an existing
+ * one is brought here by pairing with a trusted device or by recovery. Pairing and recovery run in the enroll worker;
+ * leaving a flow is the package's, which terminates the worker and discards every session.
  */
 export default function EnrollScreen() {
-  const [mode, setMode] = useState<Mode>("choose");
-  const back = () => setMode("choose");
-  if (mode === "create") return <UnlockScreen creating onBack={back} />;
-  if (mode === "pair") return <PairFlow onBack={back} />;
-  if (mode === "recover") return <RecoveryFlow onBack={back} />;
+  const [mode, setMode] = useState<Mode>("welcome");
+  const home = () => setMode("welcome");
+  const have = () => setMode("have");
+  if (mode === "welcome") return <Welcome onCreate={() => setMode("create")} onHave={have} />;
+  if (mode === "create") return <UnlockScreen creating onBack={home} />;
+  if (mode === "pair") return <PairFlow onBack={have} />;
+  if (mode === "recover") return <RecoveryFlow onBack={have} />;
   return (
     <AuthStage
       footer={
@@ -31,25 +35,17 @@ export default function EnrollScreen() {
         </>
       }
     >
-      <div className="rp-stack" data-testid="enroll-choose">
+      <div className="rp-stack" data-testid="enroll-have">
         <div className="rp-auth-head">
-          <h1>{E.chooseTitle}</h1>
-          <p className="rp-muted">{E.chooseBody}</p>
+          <h1>{O.have.title}</h1>
+          <p className="rp-muted">{O.have.body}</p>
         </div>
         <div className="rp-choice-list">
-          <button className="rp-choice" data-variant="primary" data-testid="enroll-create" onClick={() => setMode("create")}>
-            <span className="rp-choice-icon"><IconPlus /></span>
-            <span className="rp-choice-copy">
-              <span className="rp-choice-title">{E.create}</span>
-              <span className="rp-choice-sub">Start a fresh encrypted vault in this browser</span>
-            </span>
-            <IconChevron className="rp-ico-sm rp-choice-arrow" />
-          </button>
-          <button className="rp-choice" data-testid="enroll-pair" onClick={() => setMode("pair")}>
+          <button className="rp-choice" data-variant="primary" data-testid="enroll-pair" onClick={() => setMode("pair")}>
             <span className="rp-choice-icon"><IconDevices /></span>
             <span className="rp-choice-copy">
               <span className="rp-choice-title">{E.pair}</span>
-              <span className="rp-choice-sub">Connect using a pairing invitation from Ward</span>
+              <span className="rp-choice-sub">{O.have.pairSub}</span>
             </span>
             <IconChevron className="rp-ico-sm rp-choice-arrow" />
           </button>
@@ -57,10 +53,15 @@ export default function EnrollScreen() {
             <span className="rp-choice-icon"><IconKey /></span>
             <span className="rp-choice-copy">
               <span className="rp-choice-title">{E.recover}</span>
-              <span className="rp-choice-sub">Restore access with your Recovery Kit</span>
+              <span className="rp-choice-sub">{O.have.recoverSub}</span>
             </span>
             <IconChevron className="rp-ico-sm rp-choice-arrow" />
           </button>
+        </div>
+        <div className="rp-row-plain">
+          <button className="rp-btn" data-variant="ghost" onClick={home}>{E.back}</button>
+          <span className="rp-grow" />
+          <button className="rp-link" type="button" onClick={() => setMode("create")}>{E.create}</button>
         </div>
       </div>
     </AuthStage>
