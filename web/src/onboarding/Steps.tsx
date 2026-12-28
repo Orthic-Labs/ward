@@ -3,8 +3,8 @@ import { O } from "./copy";
 
 export type SignUpStep = "password" | "kit" | "cloudflare";
 
-/** The steps this build's sign-up has, in order. Cloudflare is listed only when this build can carry it out. */
-export const SIGN_UP_STEPS: readonly SignUpStep[] = CLOUDFLARE_SETUP_WIRED ? ["password", "kit", "cloudflare"] : ["password", "kit"];
+/** The steps this build's sign-up has, in order. Cloudflare runs before the Emergency Kit when wired so the kit includes the sign-in address. */
+export const SIGN_UP_STEPS: readonly SignUpStep[] = CLOUDFLARE_SETUP_WIRED ? ["cloudflare", "password", "kit"] : ["password", "kit"];
 
 /** Where a person is in sign-up. Presentation only: it holds no state and decides nothing. */
 export default function Steps({ current }: { current: SignUpStep }) {

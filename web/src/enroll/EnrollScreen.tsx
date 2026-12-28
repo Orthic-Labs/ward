@@ -6,6 +6,7 @@ import UnlockScreen from "../ui/UnlockScreen";
 import { AuthStage, IconChevron, IconDevices, IconKey, IconShieldCheck } from "../ui/WardChrome";
 import { enrollClient } from "./client";
 import { E } from "./copy";
+import { CLOUDFLARE_SETUP_WIRED } from "../onboarding/config";
 import { O } from "../onboarding/copy";
 import Welcome from "../onboarding/Welcome";
 import { enrollMessage } from "./messages";
@@ -22,7 +23,14 @@ export default function EnrollScreen() {
   const [mode, setMode] = useState<Mode>("welcome");
   const home = () => setMode("welcome");
   const have = () => setMode("have");
-  if (mode === "welcome") return <Welcome onCreate={() => setMode("create")} onHave={have} />;
+  const startCreate = () => {
+    if (CLOUDFLARE_SETUP_WIRED) {
+      window.location.assign("/setup");
+      return;
+    }
+    setMode("create");
+  };
+  if (mode === "welcome") return <Welcome onCreate={startCreate} onHave={have} />;
   if (mode === "create") return <UnlockScreen creating onBack={home} />;
   if (mode === "pair") return <PairFlow onBack={have} />;
   if (mode === "recover") return <RecoveryFlow onBack={have} />;

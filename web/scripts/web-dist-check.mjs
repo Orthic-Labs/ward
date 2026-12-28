@@ -36,11 +36,15 @@ export function checkStaticDist(dist) {
     const absent = listed.filter((name) => !found.includes(name));
     fail(`the manifest does not list exactly what is in dist (unlisted: ${unlisted.join(", ") || "none"}; listed only: ${absent.join(", ") || "none"})`);
   }
-  const page = read("index.html", "no CSP in index.html");
-  // Line by line, as grep reads: `<script src=...>` closed on the next line is not inline script.
-  if (page.split("\n").some((text) => /<script[^>]*>[^<]/.test(text))) fail("inline script in index.html");
-  if (/(src|href)="https?:\/\//.test(page)) fail("third-party URL in index.html");
-  if (!page.includes("Content-Security-Policy")) fail("no CSP in index.html");
+  const htmlPaths = listed.filter((name) => name.endsWith(".html"));
+  if (!htmlPaths.includes("index.html")) fail("no CSP in index.html");
+  for (const htmlPath of htmlPaths) {
+    const page = read(htmlPath, `no CSP in ${htmlPath}`);
+    // Line by line, as grep reads: `<script src=...>` closed on the next line is not inline script.
+    if (page.split("\n").some((text) => /<script[^>]*>[^<]/.test(text))) fail(`inline script in ${htmlPath}`);
+    if (/(src|href)="https?:\/\//.test(page)) fail(`third-party URL in ${htmlPath}`);
+    if (!page.includes("Content-Security-Policy")) fail(`no CSP in ${htmlPath}`);
+  }
   if (!read("_headers", "no frame-ancestors in _headers").includes("frame-ancestors")) fail("no frame-ancestors in _headers");
   const result = `${sha256(path.join(dist, "build-manifest.json"))}  build-manifest.json\n`;
   writeFileSync(path.join(dist, "build-manifest.json.sha256"), result);

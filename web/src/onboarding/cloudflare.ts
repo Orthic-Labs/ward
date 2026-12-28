@@ -1,73 +1,81 @@
 // Ward's Cloudflare setup configuration over @rightkit/vault-web (`createCloudflareSetup`).
-// All PKCE OAuth, token verification, D1/R2/Worker provisioning, and relay logic lives in RightKit;
-// this file supplies only Ward's resource names, origins, and environment configuration.
+// All PKCE OAuth, token verification, SHA-256 bundle verification, D1/R2/Worker provisioning,
+// health checks, and one-time owner claim logic lives in RightKit; this file supplies only Ward's
+// resource names, origins, and environment configuration.
 
 import {
   CLOUDFLARE_SETUP_SCOPES,
   createCloudflareSetup,
   type CloudflareAccountChoice,
-  type CloudflareClaimContext,
-  type CloudflareD1Migration,
+  type CloudflareOwnerClaimInput,
   type CloudflareSetup,
   type CloudflareSetupState,
   type CloudflareSetupStep,
   type CloudflareWorkerBundle,
 } from "@rightkit/vault-web";
 
-export type { CloudflareAccountChoice, CloudflareClaimContext, CloudflareSetup, CloudflareSetupState, CloudflareSetupStep };
+export type {
+  CloudflareAccountChoice,
+  CloudflareOwnerClaimInput,
+  CloudflareSetup,
+  CloudflareSetupState,
+  CloudflareSetupStep,
+};
+
+import { EXPECTED_SYNC_WORKER_HASHES } from "virtual:sync-worker-hashes";
 
 const WEB_ORIGIN = "https://ward.orthiclabs.com";
 const OAUTH_CLIENT_ID = (import.meta.env["VITE_CF_OAUTH_CLIENT_ID"] as string | undefined) ?? "";
 
 async function loadWardSyncWorkerBundle(): Promise<CloudflareWorkerBundle> {
-  // Fetch the same-origin packaged Rust sync Worker manifest and its canonical SQL migrations.
-  const res = await fetch("/sync-worker/bundle.json", { cache: "no-store" });
+  // Fetch the same-origin packaged Rust sync Worker manifest and parts; RightKit verifies each part's SHA-256
+  // digest against the hashes baked into the SRI-protected page before uploading anything to Cloudflare.
+  const res = await fetch("/sync-worker/bundle.json", { cache: "no-store", redirect: "error" });
   if (!res.ok) {
-    throw new Error("Sync service bundle is not included in this preview build yet.");
+    throw new Error("Sync service bundle is not included in this build yet.");
   }
   const manifest = (await res.json()) as {
     mainModule: string;
     compatibilityDate: string;
-    parts: ReadonlyArray<{ name: string; contentType: string; path: string }>;
-    migrations: ReadonlyArray<{ id: string; path: string }>;
+    parts: ReadonlyArray<{ name: string; contentType: string; path: string; sha256: string }>;
   };
   const parts = await Promise.all(
     manifest.parts.map(async (part) => {
-      const partRes = await fetch(part.path, { cache: "no-store" });
+      const partRes = await fetch(part.path, { cache: "no-store", redirect: "error" });
       if (!partRes.ok) throw new Error(`Missing sync worker asset ${part.name}`);
       return {
         name: part.name,
         contentType: part.contentType,
         content: new Uint8Array(await partRes.arrayBuffer()),
+        sha256: part.sha256,
       };
-    }),
-  );
-  const migrations: CloudflareD1Migration[] = await Promise.all(
-    (manifest.migrations ?? []).map(async (mig) => {
-      const migRes = await fetch(mig.path, { cache: "no-store" });
-      if (!migRes.ok) throw new Error(`Missing database migration ${mig.id}`);
-      return { id: mig.id, sql: await migRes.text() };
     }),
   );
   return {
     mainModule: manifest.mainModule,
     compatibilityDate: manifest.compatibilityDate,
     parts,
-    migrations,
   };
 }
 
-let claimHandler: ((context: CloudflareClaimContext) => Promise<void>) | null = null;
+let originPinHandler: ((signInAddress: string) => Promise<void>) | null = null;
+let ownershipVerifier: ((signInAddress: string) => Promise<boolean>) | null = null;
 
-/** Registers the vault-worker owner claim handler once runtime sync origin wiring (section 4.2) is connected. */
-export function registerOwnerClaimHandler(handler: (context: CloudflareClaimContext) => Promise<void>): void {
-  claimHandler = handler;
+/** Registers the vault-worker handler that pins the claimed `syncOrigin` in IndexedDB. */
+export function registerOriginPinHandler(handler: (signInAddress: string) => Promise<void>): void {
+  originPinHandler = handler;
+}
+
+/** Registers the vault-worker handler that proves device ownership via `/v2/device/challenge` + `/v2/device/session`. */
+export function registerOwnershipVerifier(verifier: (signInAddress: string) => Promise<boolean>): void {
+  ownershipVerifier = verifier;
 }
 
 export const cloudflareSetup: CloudflareSetup = createCloudflareSetup({
   relayBasePath: "/api/cf-setup",
   oauthClientId: OAUTH_CLIENT_ID,
-  redirectUri: typeof window !== "undefined" ? `${window.location.origin}/` : `${WEB_ORIGIN}/`,
+  // OAuth returns strictly to `/setup`, the only route whose CSP allows `https://dash.cloudflare.com`.
+  redirectUri: typeof window !== "undefined" ? `${window.location.origin}/setup` : `${WEB_ORIGIN}/setup`,
   scopes: CLOUDFLARE_SETUP_SCOPES,
   appId: "ward",
   webOrigin: WEB_ORIGIN,
@@ -75,11 +83,15 @@ export const cloudflareSetup: CloudflareSetup = createCloudflareSetup({
   databaseName: "ward-sync-db",
   bucketName: "ward-sync-blobs",
   loadWorkerBundle: loadWardSyncWorkerBundle,
-  onClaimReady: async (context) => {
-    if (!claimHandler) {
-      throw new Error("Owner claim handler is not wired in this build yet.");
+  ...(EXPECTED_SYNC_WORKER_HASHES ? { expectedPartHashes: EXPECTED_SYNC_WORKER_HASHES } : {}),
+  verifyDeviceOwnership: async (signInAddress) => {
+    if (!ownershipVerifier) return false;
+    return ownershipVerifier(signInAddress);
+  },
+  onClaimed: async (signInAddress) => {
+    if (originPinHandler) {
+      await originPinHandler(signInAddress);
     }
-    await claimHandler(context);
   },
   tokenTemplateName: "Ward Sync Setup",
 });

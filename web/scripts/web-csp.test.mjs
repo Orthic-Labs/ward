@@ -25,11 +25,16 @@ test("values that would add a directive or leave the tag, and names that are not
   assert.throws(() => contentSecurityPolicies({ ...input("'none'"), development: { omit: ["trusted-type"] } }), /not in directives/);
 });
 
-test("the plugin writes the build policy, or the dev policy on the dev server", () => {
-  const { handler } = cspPlugin({ meta: "M", development: "D" }).transformIndexHtml;
+test("the plugin writes the build policy, or the dev policy on the dev server, with optional per-route overrides", () => {
+  const { handler } = cspPlugin(
+    { meta: "M", development: "D" },
+    { "setup/index.html": { meta: "SETUP_M", development: "SETUP_D" } },
+  ).transformIndexHtml;
   const tagged = (policy) => `<head>\n    <meta http-equiv="Content-Security-Policy" content="${policy}" /></head>`;
-  assert.equal(handler("<head></head>", {}), tagged("M"));
-  assert.equal(handler("<head></head>", { server: {} }), tagged("D"));
+  assert.equal(handler("<head></head>", { path: "/index.html" }), tagged("M"));
+  assert.equal(handler("<head></head>", { path: "/index.html", server: {} }), tagged("D"));
+  assert.equal(handler("<head></head>", { path: "/setup/index.html" }), tagged("SETUP_M"));
+  assert.equal(handler("<head></head>", { path: "/setup/index.html", server: {} }), tagged("SETUP_D"));
   assert.throws(() => handler("<html></html>", {}), /no <head>/);
 });
 

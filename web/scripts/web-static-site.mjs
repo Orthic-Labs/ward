@@ -24,6 +24,7 @@ export function headersFile({ comment, rules }) {
     `# ${line(comment, "headers comment")}`,
     ...rules.flatMap((rule) => [
       line(rule.path, "header path"),
+      ...(rule.detach ?? []).map((name) => `  ! ${line(name, "detached header name")}`),
       ...Object.entries(rule.headers).map(([name, value]) => `  ${line(name, "header name")}: ${line(value, `value of ${name}`)}`),
       "",
     ]),
@@ -52,21 +53,25 @@ export function sealStaticBundle(bundle, { app, version, commit, inputs = {}, cs
   for (const [name, file] of Object.entries(bundle)) {
     if (name.endsWith(".js") || name.endsWith(".css")) sri.set(`/${name}`, `sha384-${digest("sha384", bytesOf(file), "base64")}`);
   }
-  const html = bundle["index.html"];
-  if (html === undefined || html.type !== "asset") throw new Error("rightkit-static-site: index.html is missing from the bundle");
-  let page = typeof html.source === "string" ? html.source : Buffer.from(html.source).toString("utf8");
-  let tagged = 0;
-  page = page.replace(/<(?:script|link)\b[^>]*>/g, (tag) => {
-    const ref = /\b(?:src|href)="([^"]+)"/.exec(tag)?.[1];
-    if (ref === undefined || /\bintegrity=/.test(tag)) return tag;
-    const hash = sri.get(ref);
-    if (hash === undefined) return tag;
-    tagged += 1;
-    return tag.replace(/\s*\/?>$/, (end) => ` integrity="${hash}"${end}`);
-  });
-  if (tagged === 0) throw new Error("rightkit-static-site: no script or stylesheet tag received an integrity attribute");
-  if (/<script\b(?![^>]*\bsrc=)/.test(page)) throw new Error("rightkit-static-site: inline script in index.html");
-  html.source = page;
+  const htmlEntries = Object.entries(bundle).filter(([name, file]) => name.endsWith(".html") && file.type === "asset");
+  if (!htmlEntries.some(([name]) => name === "index.html")) {
+    throw new Error("rightkit-static-site: index.html is missing from the bundle");
+  }
+  for (const [htmlName, html] of htmlEntries) {
+    let page = typeof html.source === "string" ? html.source : Buffer.from(html.source).toString("utf8");
+    let tagged = 0;
+    page = page.replace(/<(?:script|link)\b[^>]*>/g, (tag) => {
+      const ref = /\b(?:src|href)="([^"]+)"/.exec(tag)?.[1];
+      if (ref === undefined || /\bintegrity=/.test(tag)) return tag;
+      const hash = sri.get(ref);
+      if (hash === undefined) return tag;
+      tagged += 1;
+      return tag.replace(/\s*\/?>$/, (end) => ` integrity="${hash}"${end}`);
+    });
+    if (tagged === 0) throw new Error(`rightkit-static-site: no script or stylesheet tag received an integrity attribute in ${htmlName}`);
+    if (/<script\b(?![^>]*\bsrc=)/.test(page)) throw new Error(`rightkit-static-site: inline script in ${htmlName}`);
+    html.source = page;
+  }
 
   // An asset emitted by the plugin is not in `bundle` yet (rolldown), so `_headers` is hashed from its source directly.
   const headerBytes = Buffer.from(headerText, "utf8");

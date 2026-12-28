@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { AuthStage, IconShieldCheck } from "../ui/WardChrome";
 import type { CloudflareSetup } from "./cloudflare";
 import { LINKS } from "./config";
@@ -12,10 +12,24 @@ const C = O.cloudflare;
  * screen shows the setup's state, says what will be created and asked for, and passes the two ways to start. The only
  * thing held here is the text of a token while it is being typed; it is handed over once and cleared.
  */
-export default function ConnectCloudflare({ setup, onDone, onLater }: { setup: CloudflareSetup; onDone: () => void; onLater?: () => void }) {
-  const { step, busy, error, signInAddress, accounts } = useSyncExternalStore(setup.subscribe, setup.getState);
+export default function ConnectCloudflare({
+  setup,
+  onConnected,
+  onLater,
+}: {
+  setup: CloudflareSetup;
+  onConnected: () => void;
+  onLater?: () => void;
+}) {
+  const { step, busy, error, accounts } = useSyncExternalStore(setup.subscribe, setup.getState);
   const [tokenOpen, setTokenOpen] = useState(false);
   const [token, setToken] = useState("");
+
+  useEffect(() => {
+    if (step === "connected") {
+      onConnected();
+    }
+  }, [step, onConnected]);
 
   const submitToken = (e: FormEvent) => {
     e.preventDefault();
@@ -52,27 +66,6 @@ export default function ConnectCloudflare({ setup, onDone, onLater }: { setup: C
     );
   }
 
-  if (step === "done") {
-    return (
-      <AuthStage>
-        <div className="rp-stack" data-testid="cloudflare-done">
-          <Steps current="cloudflare" />
-          <div className="rp-auth-head">
-            <h1>{C.done}</h1>
-            <p className="rp-muted">{C.sealed}</p>
-          </div>
-          <div className="rp-kit-box">
-            <div className="rp-kit-row">
-              <div className="rp-muted rp-small">{C.address}</div>
-              <div className="rp-kit-value rp-break" data-testid="cloudflare-address">{signInAddress}</div>
-            </div>
-          </div>
-          <button className="rp-btn rp-btn-full" data-variant="primary" data-testid="cloudflare-continue" onClick={onDone}>{C.continue}</button>
-        </div>
-      </AuthStage>
-    );
-  }
-
   return (
     <AuthStage
       footer={
@@ -90,8 +83,10 @@ export default function ConnectCloudflare({ setup, onDone, onLater }: { setup: C
         </div>
         {busy ? <p className="rp-notice" role="status">{step === "creating" ? C.creating : C.authorizing}</p> : null}
         {error ? <p className="rp-notice" data-tone="bad" role="alert" data-testid="cloudflare-error">{error}</p> : null}
-        <button className="rp-btn rp-btn-full" data-variant="primary" data-testid="cloudflare-start" disabled={busy} onClick={() => void setup.connect()}>{C.connect}</button>
-        <p className="rp-faint rp-small">{C.connectNote}</p>
+        <button className="rp-btn rp-btn-full" data-variant="primary" data-testid="cloudflare-start" disabled={busy} onClick={() => void setup.connect()}>
+          {C.connect}
+        </button>
+        <p className="rp-muted rp-small">{C.connectNote}</p>
         <div className="rp-panel rp-stack-sm">
           <h2 className="rp-h3">{C.createsTitle}</h2>
           <ul className="rp-bullets">{C.creates.map((line) => <li key={line}>{line}</li>)}</ul>

@@ -128,6 +128,19 @@ async function main() {
   if (!rootCsp.includes("frame-ancestors 'none'")) {
     throw new Error("Live Content-Security-Policy is missing frame-ancestors 'none'");
   }
+  if (rootCsp.includes("dash.cloudflare.com")) {
+    throw new Error("Root vault route / must not permit dash.cloudflare.com in Content-Security-Policy");
+  }
+
+  // 1b. If setup/index.html is shipped, verify /setup carries the split CSP with dash.cloudflare.com.
+  if (manifest.files.some((entry) => entry.path === "setup/index.html")) {
+    const setup = await fetchStrict(`${origin}/setup`);
+    const setupCsp = setup.headers.get("content-security-policy") ?? "";
+    assertTrustedTypesPolicy(setupCsp);
+    if (!setupCsp.includes("frame-ancestors 'none'") || !setupCsp.includes("https://dash.cloudflare.com")) {
+      throw new Error(`Setup route /setup CSP mismatch: ${setupCsp}`);
+    }
+  }
 
   // 2. Check every published asset in `build-manifest.json`.
   let checked = 0;

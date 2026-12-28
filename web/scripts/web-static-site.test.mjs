@@ -127,6 +127,29 @@ test("the plugin runs last, in builds only, and emits both generated files as as
   assert.deepEqual(emitted, sealStaticBundle(bundle(), options).map((asset) => ({ type: "asset", ...asset })));
 });
 
+test("detach rules emit ! Header-Name and secondary HTML routes receive SRI and manifest hashing", () => {
+  const setupCsp = "default-src 'none'; connect-src 'self' https://dash.cloudflare.com; frame-ancestors 'none'";
+  const multiOptions = {
+    ...options,
+    headers: {
+      comment: "Generated.",
+      rules: [
+        { path: "/*", headers: { "Content-Security-Policy": csp } },
+        { path: "/setup", detach: ["Content-Security-Policy"], headers: { "Content-Security-Policy": setupCsp } },
+      ],
+    },
+  };
+  const multiBundle = {
+    ...bundle(),
+    "setup/index.html": { type: "asset", source: page },
+  };
+  const [headers, manifest] = sealStaticBundle(multiBundle, multiOptions);
+  assert.match(headers.source, /\/setup\n  ! Content-Security-Policy\n  Content-Security-Policy: /);
+  assert.match(multiBundle["setup/index.html"].source, /integrity="sha384-/);
+  const parsed = JSON.parse(manifest.source);
+  assert.ok(parsed.files.some((f) => f.path === "setup/index.html"));
+});
+
 test("the dist check exits 1 on a refusal and 2 on bad usage", () => {
   const cli = fileURLToPath(new URL("./web-dist-check.mjs", import.meta.url));
   const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", windowsHide: true });
