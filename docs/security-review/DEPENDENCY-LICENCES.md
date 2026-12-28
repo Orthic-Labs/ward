@@ -14,7 +14,7 @@ The December 2026 discrepancy between earlier drafts (GPL-3.0 vs. proprietary `l
   * Copyright holder / licensor: **Rotten Hand LLC d/b/a Orthic Labs**.
   * Verified across: `LICENSE`, `NOTICE`, `SECURITY.md`, `legal/LICENSE.md`, `legal/legal-manifest.json` (`schema: 2`, `effectiveDate: 2026-12-26`, `acceptanceVersion: ward-2026-12-26-v3`, `profile: oss`), `legal/THIRD_PARTY_NOTICES.md`, `package.json`, `web/package.json`, and `extension/package.json`.
   * Ward's 12 internal Rust workspace crates are `publish = false` (covered by the repository root `LICENSE` and ignored by `deny.toml` `private = { ignore = true }`).
-* **RightKit (`bogusyogi/rightkit` / `Orthic-Labs/rightkit`):** All published RightKit Rust crates, `@rightkit/*` npm packages, `@rightkit/sync-worker`, and `RightKitSwift` declare **`MIT OR Apache-2.0`**, consumed by Ward under **Apache-2.0**.
+* **RightKit (`bogusyogi/rightkit` / `Orthic-Labs/rightkit`):** All published RightKit Rust crates, the portable Rust sync server and Cloudflare Workers Rust WASM host (`rightkit-vault-sync-server` and `rightkit-vault-sync-worker`), `@rightkit/*` npm packages, and `RightKitSwift` declare **`MIT OR Apache-2.0`**, consumed by Ward under **Apache-2.0**.
 * **`deny.toml` `[licenses] allow` policy:** `MIT`, `MIT-0`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, `Zlib`, `BSL-1.0`, `CC0-1.0`, `Unicode-3.0`, `Unicode-DFS-2016`, `OFL-1.1`, `MPL-2.0` (file-level copyleft, allowed unmodified), `Unlicense`, `CDLA-Permissive-2.0`. GPL, AGPL, and LGPL-only crates are disallowed.
 
 ---

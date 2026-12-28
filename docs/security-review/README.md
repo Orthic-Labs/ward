@@ -1,6 +1,6 @@
 # Ward Security Review Packet
 
-**Status (27 December 2026):** Prepared from pinned source for an independent outside cryptography and security specialist. No independent review has occurred yet, and nothing in this packet certifies the product. **The storage and key formats remain explicitly unfrozen until this outside review completes and its four mandatory pre-freeze decisions are settled.**
+**Status (28 December 2026):** Prepared from pinned source for an independent outside cryptography and security specialist. No independent review has occurred yet, and nothing in this packet certifies the product. **The storage and key formats remain explicitly unfrozen until this outside review completes and its four mandatory pre-freeze decisions are settled.**
 
 No Rust builds, compilations, or test runs were executed to produce this packet; verification in this lane is source-and-lockfile inspection only, while builds and Gate checks are serialized separately on primary checkouts. Every statement cites pinned source files, published package versions, or lockfile records so a reviewer can verify each claim independently.
 
@@ -9,35 +9,35 @@ No Rust builds, compilations, or test runs were executed to produce this packet;
 * **Product & repository:** Ward — `https://github.com/Orthic-Labs/ward` (formerly named RightPass prior to the December 2026 rename).
 * **Licence:** Apache License, Version 2.0 (`LICENSE`, `NOTICE`, `legal/LICENSE.md`, `legal/legal-manifest.json` `ward-2026-12-26-v3`, `SECURITY.md`). Copyright 2026 Rotten Hand LLC d/b/a Orthic Labs.
 * **Shared library repository:** RightKit (`https://github.com/bogusyogi/rightkit`, mirrored for SwiftPM tags at `https://github.com/Orthic-Labs/rightkit`), licensed `MIT OR Apache-2.0` and consumed by Ward under Apache-2.0.
-* **Ward baseline commit:** `3fa287c1b3472948f0b18e2f4a1a7f82` (`3fa287c`, 27 December 2026).
+* **Ward baseline commit:** `9a727460b963d0f93dd7b35cf6de1cba63d985fe` (`main @ 9a72746`, 28 December 2026); RightKit sync server/worker baseline: `main @ 24877c619a` (`24877c619ab0e4eb70b636ed0838f34822514819`).
 * **Canonical product specification:** `docs/WARD-FINAL-SHAPE.md` (25 December 2026).
 
-### Published RightKit Vault Packages Pinned at `3fa287c`
+### Published RightKit Vault Packages Pinned at `9a72746`
 
 | Component | Package / Crate | Pinned Version | Notes |
 |---|---|---|---|
-| Core vault, KDF, AEAD, SQLite record store, chooser index | `rightkit-password-vault` | `0.3.6` | Published on crates.io (`MIT OR Apache-2.0`) |
-| Desktop engine assembly & local services | `rightkit-vault-engine` | `0.4.0` | Features `assembly`, `record-store` |
-| Sync protocol client, recovery, roster, candidate authority | `rightkit-vault-sync` | `0.1.9` | Wire contract `rightkit-sync-v2/1` |
-| Shared mobile/desktop provider core | `rightkit-vault-provider` | `0.1.2` | Safe Rust (`#![forbid(unsafe_code)]`) |
-| Apple C ABI shim over provider | `rightkit-vault-provider-ffi` | `0.2.0` | C ABI version **5** (`rkvp_abi_version() == 5`) |
-| Apple Swift package (Keychain, App Group, provider client) | `RightKitSwift` (`Orthic-Labs/rightkit`) | `0.14.0` | Locked at `4bfc55b02a4b8ca77424de3d45c099a4249bf556`; tag `0.14.1` available in RightKit |
-| WebAssembly vault core (browser client) | `rightkit-vault-wasm` | `0.3.0` | Pinned in `web/wasm/Cargo.toml` |
-| Web vault TypeScript controller | `@rightkit/vault-web` | `0.4.0` | Pinned in `web/package.json` |
+| Core vault, KDF, AEAD, SQLite record store, chooser index | `rightkit-password-vault` | `0.3.7` | Published on crates.io (`MIT OR Apache-2.0`); native SQLite record store is the sole default storage backend (`WARD_DEV_NATIVE_RECORD_STORE` removed); ships `kat.rs` |
+| Desktop engine assembly & local services | `rightkit-vault-engine` | `0.5.1` | Feature `assembly` (enables native SQLite record store as the sole default; `WARD_DEV_NATIVE_RECORD_STORE` removed) |
+| Sync protocol client, recovery, roster, candidate authority | `rightkit-vault-sync` | `0.2.0` | Wire contract `rightkit-sync-v2/1`; ships `kat.rs` |
+| Shared mobile/desktop provider core | `rightkit-vault-provider` | `0.1.3` | Safe Rust (`#![forbid(unsafe_code)]`) |
+| Apple C ABI shim over provider | `rightkit-vault-provider-ffi` | `0.3.1` | C ABI version **6** (`rkvp_abi_version() == 6`) |
+| Apple Swift package (Keychain, App Group, provider client) | `RightKitSwift` (`Orthic-Labs/rightkit`) | `0.16.0` | Locked at `1df8e6c28fbec7804ed0a9a1aa0a23399dbb06a7` in `apple/Package.resolved` |
+| WebAssembly vault core (browser client) | `rightkit-vault-wasm` | `0.3.2` | Pinned in `web/wasm/Cargo.toml` |
+| Web vault TypeScript controller | `@rightkit/vault-web` | `0.5.1` | Pinned in `web/package.json` |
 | Desktop UI controllers & hooks | `@rightkit/vault-ui` | `0.3.0` | Pinned in `package.json` and `web/package.json` |
 | MV3 browser extension core (explicit fill only) | `@rightkit/vault-extension-core` | `0.3.2` | Pinned in `extension/package.json` |
 | Browser native-messaging host | `rightkit-vault-native-host` | `0.2.0` | Six-method surface (`hello`, `status`, `matches`, `lockdown`, `fill`, `capture`) |
-| Sync service carrier (v1 user-owned Cloudflare Worker) | `@rightkit/sync-worker` | `0.3.0` | TypeScript/D1 + R2 under recorded v1 exception (see `CRYPTO-REVIEW-PACK.md` §3.4) |
-| Passkey authenticator core | `rightkit-passkeys` | `0.2.5` | ES256 P-256 authenticator + Windows plugin core |
+| Portable Rust sync server & Cloudflare Workers Rust WASM host | `rightkit-vault-sync-server` `0.1.0` & `rightkit-vault-sync-worker` `0.1.0` | RightKit `main @ 24877c619a` | `rightkit-vault-sync-server` (`MemorySyncStore`, `SqliteSyncStore`, native `selfhost` HTTP binary) + Cloudflare Workers Rust WASM host (`worker 0.10.0`, D1 `DB_0` + R2 `BLOBS`, WebCrypto Ed25519 with pure-Rust `check_strict_ed25519_inputs` pre-check, migrations `0001..0005.sql` in `crates/rightkit-vault-sync-worker/migrations/`; see `CRYPTO-REVIEW-PACK.md` §3.4) |
+| Passkey authenticator core | `rightkit-passkeys` | `0.2.6` | ES256 P-256 authenticator + Windows plugin core |
 | Import / sealed export | `rightkit-vault-import` | `0.2.1` | External manager importers + `rightkit-vault-export/1` |
 | Vault health & opt-in breach prefix check | `rightkit-vault-health` | `0.2.0` | 5-hex-char SHA-1 k-anonymity prefix only; opt-in |
-| Non-disclosing CLI / MCP / agent / SSH / workload (parked for v1) | `rightkit-vault-cli` `0.2.1`, `rightkit-vault-mcp` `0.3.0`, `rightkit-vault-agent` `0.2.1`, `rightkit-vault-connectors` `0.2.0`, `rightkit-vault-ssh` `0.2.0`, `rightkit-vault-workload` `0.1.1` | As listed | Compiled and retained; excluded from v1 feature expansion |
+| Non-disclosing CLI / MCP / agent / SSH / workload (parked for v1) | `rightkit-vault-cli` `0.2.1`, `rightkit-vault-mcp` `0.3.0`, `rightkit-vault-agent` `0.2.1`, `rightkit-vault-connectors` `0.2.0`, `rightkit-vault-ssh` `0.2.0`, `rightkit-vault-workload` `0.1.2` | As listed | Compiled and retained; excluded from v1 feature expansion |
 
 ## 2. Contents of This Packet
 
 | File | Primary Reader | Summary |
 |---|---|---|
-| [`CRYPTO-REVIEW-PACK.md`](CRYPTO-REVIEW-PACK.md) | Outside cryptography specialist | Complete key hierarchy, SQLite per-revision record store, separately keyed encrypted chooser index, exact verified AAD tuples, OS key release, recovery design, `rightkit-sync-v2/1` trust model and server-visible metadata, `§4` KAT vector anchor table (ready for Lane F's cross-target native+WASM vectors), and the **four mandatory pre-freeze yes/no specialist decisions**. |
+| [`CRYPTO-REVIEW-PACK.md`](CRYPTO-REVIEW-PACK.md) | Outside cryptography specialist | Complete key hierarchy, SQLite per-revision record store (sole default), separately keyed encrypted chooser index, exact verified AAD tuples, OS key release, recovery design, `rightkit-sync-v2/1` trust model and server-visible metadata over the portable Rust sync server and Cloudflare Workers Rust WASM host, `§4` KAT vector anchor table (`KAT-01..KAT-08` shipped in `0.3.7`/`0.2.0`), and the **four mandatory pre-freeze yes/no specialist decisions**. |
 | [`THREAT-MODEL.md`](THREAT-MODEL.md) | Specialist, engineers, and users | Protected assets, `WARD-FINAL-SHAPE.md` §3 security requirements and threat boundaries, the four principal identities (human owner, scoped local agent, scoped remote agent, unattended workload), user-owned Cloudflare sync boundaries, explicit-fill-only MV3 extension boundary, and honest web-client supply-chain disclosure. |
 | [`DEPENDENCY-LICENCES.md`](DEPENDENCY-LICENCES.md) | Specialist, owner, and compliance gate | Apache-2.0 licence resolution, live dependency and licence tallies across `Cargo.lock` (700 entries), `web/wasm/Cargo.lock` (77 entries), root/web/extension `package.json` & `pnpm-lock.yaml`, and `apple/Package.resolved`, notable MPL-2.0 / multi-licence crates, and open advisory exceptions from `.rightkit/advisory-exceptions.json`. |
 
@@ -58,7 +58,7 @@ Public release and format freeze require completion of the following review item
    2. Standardized hybrid wrapping profile for transferable enrollment, collection, and share keys.
    3. Binding full attachment identity and context (account, collection, item, revision) to each encrypted STREAM chunk's AAD.
    4. Versioned item payload padding bucket policy and quota/traffic impact.
-4. **Known-Answer Test (KAT) verification (`CRYPTO-REVIEW-PACK.md` §4):** Verify the committed cross-target (`native` + `wasm32-unknown-unknown`) KAT vectors once populated by Lane F into the `§4` anchor table.
+4. **Known-Answer Test (KAT) verification (`CRYPTO-REVIEW-PACK.md` §4):** Verify the committed cross-target (`native` + `wasm32-unknown-unknown`) KAT vectors in the `§4` anchor table (`KAT-01..KAT-08` shipped in `rightkit-password-vault 0.3.7` and `rightkit-vault-sync 0.2.0`, plus `KAT-09` follow-up).
 5. **Sync, enrollment, and recovery protocols (`CRYPTO-REVIEW-PACK.md` §3; `THREAT-MODEL.md` §2–§4):** Verify `rightkit-sync-v2/1` signed roster/log/checkpoint invariants, recovery code verifier and recovery-device derivation, pairing transcript binding, and protocol metadata disclosures.
 6. **OS key custody and provider boundaries (`CRYPTO-REVIEW-PACK.md` §3.2; `THREAT-MODEL.md` §5–§6):** Verify macOS Secure Enclave (`secure-enclave`), Windows Hello (`windows-hello`, `LESS_PROTECTED` disclosure), iOS Keychain + read-only `WardAutoFill-iOS` extension boundary, explicit-fill-only MV3 extension controls, and web-client delivery risks.
 
@@ -128,14 +128,15 @@ This runbook governs response to a suspected or confirmed compromise of any Ward
 * **Licence alignment:** Resolved. Ward is licensed under **Apache-2.0** (`LICENSE`, `NOTICE`, `legal/LICENSE.md`, `legal/legal-manifest.json`, `SECURITY.md`). RightKit crates and packages are `MIT OR Apache-2.0`.
 * **Disclosure policy:** Resolved. `SECURITY.md` is committed with private contact `hello@orthiclabs.com`.
 * **Compromised-signing-key runbook:** Drafted in §5 above.
-* **Lockfile pin alignment:** Root `Cargo.lock` carries the exact published RightKit crate versions pinned in Ward manifests (`rightkit-password-vault 0.3.6`, `rightkit-vault-engine 0.4.0`, `rightkit-vault-sync 0.1.9`, `rightkit-vault-provider 0.1.2`, `rightkit-vault-provider-ffi 0.2.0`).
+* **Lockfile pin alignment:** Root `Cargo.lock` and `web/wasm/Cargo.lock` both align on the exact published RightKit crate versions pinned at Ward `main @ 9a72746` (`rightkit-password-vault 0.3.7`, `rightkit-vault-engine 0.5.1`, `rightkit-vault-sync 0.2.0`, `rightkit-vault-provider 0.1.3`, `rightkit-vault-provider-ffi 0.3.1`, `rightkit-vault-wasm 0.3.2`, `rightkit-vault-workload 0.1.2`, `rightkit-passkeys 0.2.6`, `@rightkit/vault-web 0.5.1`, `RightKitSwift 0.16.0`).
+* **Native SQLite storage default:** Resolved. The native SQLite per-revision record store is now the sole default storage backend (`rightkit-vault-engine 0.5.1` `assembly`; `WARD_DEV_NATIVE_RECORD_STORE` removed).
+* **Portable Rust sync server & Cloudflare Workers Rust WASM host:** Resolved at RightKit `main @ 24877c619a`. The retired TypeScript sync carrier has been removed and replaced by `rightkit-vault-sync-server` (`MemorySyncStore`, `SqliteSyncStore`, native `selfhost` HTTP binary) and `rightkit-vault-sync-worker` (`worker 0.10.0`, D1 `DB_0` + R2 `BLOBS`, WebCrypto Ed25519 with pure-Rust `check_strict_ed25519_inputs` pre-check, migrations `0001..0005.sql` in `crates/rightkit-vault-sync-worker/migrations/`).
 * **Native-host method surface documentation:** `rightkit-vault-native-host 0.2.0` `lib.rs` accurately documents all six handled methods (`hello`, `status`, `matches`, `lockdown`, `fill`, `capture`).
 
 ### Open Items Blocking Format Freeze or Public Release
 
 1. **Outside specialist engagement and sign-off:** Engage an independent cryptography specialist with this packet and obtain explicit yes/no answers to the four mandatory pre-freeze decisions (`CRYPTO-REVIEW-PACK.md` §5).
-2. **Cross-target KAT vectors (`CRYPTO-REVIEW-PACK.md` §4):** Populate the `§4` KAT anchor table once Lane F commits deterministic native + `wasm32-unknown-unknown` test vectors.
+2. **Cross-target KAT verification (`CRYPTO-REVIEW-PACK.md` §4):** `KAT-01..KAT-08` are shipped in `rightkit-password-vault 0.3.7` and `rightkit-vault-sync 0.2.0` (aligned across root `Cargo.lock` and `web/wasm/Cargo.lock`); complete WASM Gate execution and add the `KAT-09` fixed-nonce static digest vector.
 3. **Advisory exception review (`DEPENDENCY-LICENCES.md` §5):** `.rightkit/advisory-exceptions.json` (`RUSTSEC-2024-0429` on Linux-only `glib 0.18.5`) has `reviewBy: 2026-12-04` and needs renewal or upstream upgrade before release.
-4. **Minor `web/wasm/Cargo.lock` alignment:** `web/wasm/Cargo.lock` transitively locks `rightkit-password-vault 0.3.5` and `rightkit-vault-sync 0.1.4` under `rightkit-vault-wasm 0.3.0`; unify with `0.3.6` / `0.1.9` in the next RightKit batch.
-5. **Minor RightKit doc comment:** `rightkit-vault-sync 0.1.9` `src/driver/backup.rs:9` still says `vault.backup.drill` "writes nothing", whereas `driver/backup.rs:396` (`drilled` -> `save_record`) updates `last_drill_at` in the backup record file (`<vault>.rkpv.backup`).
-6. **Hardware & gate qualification:** Run canonical Gate (`cargo deny check`, `cargo audit`, unit/contract/journey suites) and physical device qualification across macOS, Windows, iOS, web, and Chrome/Edge before public release.
+4. **Minor RightKit doc comment:** `rightkit-vault-sync 0.2.0` `src/driver/backup.rs:9` still says `vault.backup.drill` "writes nothing", whereas `driver/backup.rs` (`drilled` -> `save_record`) updates `last_drill_at` in the backup record file (`<vault>.rkpv.backup`).
+5. **Hardware & gate qualification:** Run canonical Gate (`cargo deny check`, `cargo audit`, unit/contract/journey suites) and physical device qualification across macOS, Windows, iOS, web, and Chrome/Edge before public release.

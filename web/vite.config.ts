@@ -19,7 +19,8 @@ export default defineConfig(({ mode }) => {
   const syncOrigin = requireSyncOrigin(env["VITE_SYNC_ORIGIN"], "VITE_SYNC_ORIGIN must be a bare https origin, for example https://api.example.com");
   const pkg = JSON.parse(readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8")) as { version: string };
   const { policies, headers } = strictStaticPolicy({
-    connect: [syncOrigin],
+    // 'self' is required so vault.worker.ts can fetch its same-origin hashed rp_wasm_bg-*.wasm asset via wasm-bindgen init().
+    connect: ["'self'", syncOrigin],
     devConnect: "ws://127.0.0.1:5191",
     allowSelf: ["clipboard-read", "clipboard-write"],
     trustedTypes: [WORKER_TRUSTED_TYPE_POLICY],
