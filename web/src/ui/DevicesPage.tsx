@@ -8,12 +8,19 @@ import { useSession } from "./session";
 export default function DevicesPage() {
   const { account } = useSession();
   return (
-    <section className="rp-stack" data-testid="devices-page">
-      <h1>{COPY.web.devicesTitle}</h1>
-      <p className="rp-muted">{COPY.web.devicesBody}</p>
+    <section className="rp-devices-wrap" data-testid="devices-page">
+      <div className="rp-auth-head">
+        <h1>{COPY.web.devicesTitle}</h1>
+        <p className="rp-muted">{COPY.web.devicesBody}</p>
+      </div>
       <div className="rp-panel rp-stack">
-        <div><div className="rp-muted rp-small">{COPY.web.thisBrowser}</div><div>{COPY.web.sessionNote}</div></div>
-        {account ? <div><div className="rp-muted rp-small">{COPY.web.accountId}</div><div className="rp-mono rp-break">{account}</div></div> : null}
+        <div className="rp-kit-row"><div className="rp-muted rp-small">{COPY.web.thisBrowser}</div><div>{COPY.web.sessionNote}</div></div>
+        {account ? (
+          <>
+            <hr className="rp-divider" />
+            <div className="rp-kit-row"><div className="rp-muted rp-small">{COPY.web.accountId}</div><div className="rp-kit-value">{account}</div></div>
+          </>
+        ) : null}
       </div>
       <SyncPanel />
       {PRF_UNLOCK_WIRED ? <PrfPanel /> : null}

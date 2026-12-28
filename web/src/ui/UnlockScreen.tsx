@@ -8,6 +8,7 @@ import { ENROLL_COPY, ENROLL_MESSAGES } from "../enroll/messages";
 import { COPY } from "./copy";
 import RecoveryFinish from "./RecoveryFinish";
 import { messageOf, useSession } from "./session";
+import { AuthStage, IconShieldCheck } from "./WardChrome";
 
 const T = COPY.unlock;
 
@@ -16,7 +17,7 @@ const T = COPY.unlock;
  * unlock is offered, and when the kit is dropped are the packages' (`createUnlock` over `unlockViewSources`, and
  * `createPrfUnlock`). Password + Secret Key remains visible whenever passkey unlock is unsupported, cancelled or stale.
  */
-export default function UnlockScreen({ creating }: { creating: boolean }) {
+export default function UnlockScreen({ creating, onBack }: { creating: boolean; onBack?: () => void }) {
   const session = useSession();
   const { notice, resume, resumed } = session;
   const [sources] = useState(() => unlockViewSources(session, { creating, describe: messageOf }));
@@ -39,15 +40,33 @@ export default function UnlockScreen({ creating }: { creating: boolean }) {
   if (resume) return <RecoveryFinish onSaved={resumed} />;
   if (kit) {
     return (
-      <main className="rp-center" data-testid="emergency-kit">
-        <h1>{T.kitTitle}</h1>
-        <p className="rp-muted">{T.kitBody}</p>
-        <div className="rp-panel rp-stack">
-          <div><div className="rp-muted rp-small">{T.kitAccount}</div><div className="rp-mono">{kit.account}</div></div>
-          <div><div className="rp-muted rp-small">{T.secretKey}</div><div className="rp-mono rp-break" data-testid="secret-key">{kit.secret_key}</div></div>
+      <AuthStage
+        footer={
+          <>
+            <IconShieldCheck />
+            <span>{COPY.web.sessionNote}</span>
+          </>
+        }
+      >
+        <div className="rp-stack" data-testid="emergency-kit">
+          <div className="rp-auth-head">
+            <h1>{T.kitTitle}</h1>
+            <p className="rp-muted">{T.kitBody}</p>
+          </div>
+          <div className="rp-kit-box">
+            <div className="rp-kit-row">
+              <div className="rp-muted rp-small">{T.kitAccount}</div>
+              <div className="rp-kit-value">{kit.account}</div>
+            </div>
+            <hr className="rp-divider" />
+            <div className="rp-kit-row">
+              <div className="rp-muted rp-small">{T.secretKey}</div>
+              <div className="rp-kit-value" data-testid="secret-key">{kit.secret_key}</div>
+            </div>
+          </div>
+          <button className="rp-btn rp-btn-full" data-variant="primary" data-testid="kit-done" onClick={unlock.acknowledgeKit}>{T.kitDone}</button>
         </div>
-        <div><button className="rp-btn" data-variant="primary" data-testid="kit-done" onClick={unlock.acknowledgeKit}>{T.kitDone}</button></div>
-      </main>
+      </AuthStage>
     );
   }
 
@@ -55,18 +74,25 @@ export default function UnlockScreen({ creating }: { creating: boolean }) {
   const submit = (e: FormEvent) => { e.preventDefault(); void unlock.submit(creating); };
 
   return (
-    <main className="rp-center">
+    <AuthStage
+      footer={
+        <>
+          <IconShieldCheck />
+          <span>{COPY.web.sessionNote}</span>
+        </>
+      }
+    >
       <form className="rp-stack" data-testid="unlock-view" onSubmit={submit}>
-        <h1>{creating ? COPY.web.enrollTitle : T.unlockTitle}</h1>
-        <p className="rp-muted">{creating ? `${COPY.web.enrollBody} ${T.createBody}` : T.unlockBody}</p>
+        <div className="rp-auth-head">
+          <h1>{creating ? COPY.web.enrollTitle : T.unlockTitle}</h1>
+          <p className="rp-muted">{creating ? `${COPY.web.enrollBody} ${T.createBody}` : T.unlockBody}</p>
+        </div>
         {notice ? <p className="rp-notice" role="status">{notice}</p> : null}
         {prf.available ? (
-          <div className="rp-panel rp-stack" data-testid="unlock-prf-panel">
-            <div>
-              <button className="rp-btn" data-variant="primary" type="button" data-testid="unlock-prf" disabled={prf.busy} onClick={() => void prfUnlock.unlock()}>
-                {prf.busy ? E.prfUnlocking : E.prfUnlock}
-              </button>
-            </div>
+          <div className="rp-panel rp-stack-sm" data-testid="unlock-prf-panel">
+            <button className="rp-btn rp-btn-full" data-variant="primary" type="button" data-testid="unlock-prf" disabled={prf.busy} onClick={() => void prfUnlock.unlock()}>
+              {prf.busy ? E.prfUnlocking : E.prfUnlock}
+            </button>
             <p className="rp-muted rp-small">{E.prfFallbackNote}</p>
           </div>
         ) : null}
@@ -82,15 +108,17 @@ export default function UnlockScreen({ creating }: { creating: boolean }) {
         {needKey ? (
           <label className="rp-field">{T.secretKey}
             <input data-testid="unlock-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={secretKey} onChange={(e) => unlock.setSecretKey(e.target.value)} />
-            <span className="rp-muted rp-small">{T.secretKeyNote}</span>
+            <span className="rp-faint rp-small">{T.secretKeyNote}</span>
           </label>
         ) : null}
         {error ? <p className="rp-notice" data-tone="bad" role="alert" data-testid="unlock-error">{error}</p> : null}
-        <div><button className="rp-btn" data-variant="primary" type="submit" data-testid="unlock-submit" disabled={!canSubmit}>{creating ? T.create : T.unlock}</button></div>
-        <p className="rp-faint rp-small">{COPY.web.sessionNote}</p>
+        <div className="rp-row-plain">
+          <button className="rp-btn rp-grow" data-variant="primary" type="submit" data-testid="unlock-submit" disabled={!canSubmit}>{creating ? T.create : T.unlock}</button>
+          {onBack ? <button className="rp-btn" data-variant="ghost" type="button" onClick={onBack}>{E.back}</button> : null}
+        </div>
         {creating ? <p className="rp-faint rp-small">{COPY.web.recoverHint}</p> : null}
         <p className="rp-faint rp-small">{T.review}</p>
       </form>
-    </main>
+    </AuthStage>
   );
 }

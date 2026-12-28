@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { createRevokedGate } from "@rightkit/vault-web";
 import { COPY } from "../ui/copy";
 import { useSession } from "../ui/session";
+import { AuthStage, IconShieldCheck } from "../ui/WardChrome";
 import { enrollClient } from "./client";
 import { E } from "./copy";
 import { revocation } from "./revocation";
@@ -23,15 +24,19 @@ export default function RevokedGate({ children }: { children: ReactNode }) {
 
   if (!revoked) return <>{children}</>;
   return (
-    <main className="rp-center">
+    <AuthStage
+      footer={
+        <>
+          <IconShieldCheck />
+          <span>{COPY.web.sessionNote}</span>
+        </>
+      }
+    >
       <div className="rp-stack" data-testid="revoked">
         <h1>{E.revokedTitle}</h1>
         <p className="rp-notice" data-tone="bad" role="alert">{E.revokedBody}</p>
-        <p className="rp-faint rp-small">{COPY.web.sessionNote}</p>
-        <div>
-          <button className="rp-btn" data-variant="primary" disabled={busy} data-testid="revoked-again" onClick={() => void gate.setUpAgain()}>{E.revokedAgain}</button>
-        </div>
+        <button className="rp-btn rp-btn-full" data-variant="primary" disabled={busy} data-testid="revoked-again" onClick={() => void gate.setUpAgain()}>{E.revokedAgain}</button>
       </div>
-    </main>
+    </AuthStage>
   );
 }
