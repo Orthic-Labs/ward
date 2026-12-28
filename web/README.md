@@ -73,7 +73,7 @@ targets, and the Argon2id benchmark must pass on supported browsers at the recor
 
 ## Security headers
 
-`strictStaticPolicy` of `@rightkit/release/web-csp.mjs` builds one policy from the origins `vite.config.ts` gives it, for both the meta tag and the generated `dist/_headers`. The
+`strictStaticPolicy` of `scripts/web-csp.mjs` builds one policy from the origins `vite.config.ts` gives it, for both the meta tag and the generated `dist/_headers`. The
 header policy is the meta policy plus `frame-ancestors 'none'`, which a meta tag cannot carry.
 
 ```text

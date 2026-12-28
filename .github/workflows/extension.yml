@@ -71,12 +71,6 @@ jobs:
         with:
           version: 12.29.0
       - run: pnpm install --frozen-lockfile
-      - name: RightKit ownership (protected registry roots)
-        if: ${{ runner.os != 'Linux' }}
-        shell: bash
-        env:
-          RIGHT_GIT_EXPECTED_SHA: ${{ inputs.expected_sha }}
-        run: test "$(git rev-parse HEAD)" = "$RIGHT_GIT_EXPECTED_SHA" && pnpm exec right-release ownership --app . --advisory-when-pending
       - name: 'Install'
         shell: bash
         working-directory: extension

@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { cspPlugin, strictStaticPolicy } from "@rightkit/release/web-csp.mjs";
-import { staticSitePlugin } from "@rightkit/release/web-static-site.mjs";
+import { cspPlugin, strictStaticPolicy } from "./scripts/web-csp.mjs";
+import { staticSitePlugin } from "./scripts/web-static-site.mjs";
 import { requireSyncOrigin, WORKER_TRUSTED_TYPE_POLICY } from "@rightkit/vault-web";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 
-// Production CSP (03_Web_Vault.md section 8, W3-09). The policy and the hardening headers are @rightkit/release's
+// Production CSP (03_Web_Vault.md section 8, W3-09). The policy and the hardening headers are in scripts/
 // `strictStaticPolicy`: one directive list feeds the meta tag and the `_headers` file this build emits. This file gives it
 // the origins, the permissions the page keeps and the `_headers` comment. The policy is only ever built from the
 // build-time sync origin, never from runtime input. connect-src names that origin alone: the sync fetch is the only

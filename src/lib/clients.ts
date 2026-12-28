@@ -33,7 +33,7 @@ import {
 import { shell } from "./shell";
 
 /** Internal to the typed clients. Nothing is logged here: inputs and results may hold secrets. */
-const engineCall = createEngineCall<EngineCommand>(shellTransport(shell, "the engine needs the Tauri shell; install a development build with `right-release dev`"));
+const engineCall = createEngineCall<EngineCommand>(shellTransport(shell, "the engine needs the Tauri shell; open the Ward app"));
 
 /** Engine health check behind the status footer. */
 export const doctorClient = createDoctorClient(engineCall);
