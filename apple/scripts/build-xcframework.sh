@@ -44,36 +44,46 @@ require_tool() {
   fi
 }
 
-require_tool cargo
-require_tool rustup
+PREBUILT_ARCHIVES=0
+if [[ -n "${IOS_LIB:-}" && -n "${SIM_LIB:-}" && -n "${MAC_ARM_LIB:-}" ]]; then
+  PREBUILT_ARCHIVES=1
+fi
+
 require_tool xcrun
 require_tool xcodebuild
 if [[ "${RUN_XCODEGEN}" == "1" ]]; then
   require_tool xcodegen
 fi
 
-TARGETS=("aarch64-apple-ios" "aarch64-apple-ios-sim" "aarch64-apple-darwin")
-if [[ "${INCLUDE_MACOS_X86_64}" == "1" ]]; then
-  TARGETS+=("x86_64-apple-darwin")
-fi
+if [[ "${PREBUILT_ARCHIVES}" == "0" ]]; then
+  require_tool cargo
+  require_tool rustup
 
-installed_targets="$(rustup target list --installed)"
-for target in "${TARGETS[@]}"; do
-  if ! grep -qx "${target}" <<<"${installed_targets}"; then
-    echo "error: rustup target '${target}' is not installed (run: rustup target add ${target})" >&2
-    exit 1
+  TARGETS=("aarch64-apple-ios" "aarch64-apple-ios-sim" "aarch64-apple-darwin")
+  if [[ "${INCLUDE_MACOS_X86_64}" == "1" ]]; then
+    TARGETS+=("x86_64-apple-darwin")
   fi
-done
 
-echo "==> Building ward-apple-ffi release staticlibs"
-for target in "${TARGETS[@]}"; do
-  echo "    cargo build --release -p ward-apple-ffi --target ${target}"
-  cargo build --manifest-path "${REPO_ROOT}/Cargo.toml" --release -p ward-apple-ffi --target "${target}"
-done
+  installed_targets="$(rustup target list --installed)"
+  for target in "${TARGETS[@]}"; do
+    if ! grep -qx "${target}" <<<"${installed_targets}"; then
+      echo "error: rustup target '${target}' is not installed (run: rustup target add ${target})" >&2
+      exit 1
+    fi
+  done
 
-IOS_LIB="${TARGET_DIR}/aarch64-apple-ios/release/libward_apple_ffi.a"
-SIM_LIB="${TARGET_DIR}/aarch64-apple-ios-sim/release/libward_apple_ffi.a"
-MAC_ARM_LIB="${TARGET_DIR}/aarch64-apple-darwin/release/libward_apple_ffi.a"
+  echo "==> Building ward-apple-ffi release staticlibs"
+  for target in "${TARGETS[@]}"; do
+    echo "    cargo build --release -p ward-apple-ffi --target ${target}"
+    cargo build --manifest-path "${REPO_ROOT}/Cargo.toml" --release -p ward-apple-ffi --target "${target}"
+  done
+
+  IOS_LIB="${TARGET_DIR}/aarch64-apple-ios/release/libward_apple_ffi.a"
+  SIM_LIB="${TARGET_DIR}/aarch64-apple-ios-sim/release/libward_apple_ffi.a"
+  MAC_ARM_LIB="${TARGET_DIR}/aarch64-apple-darwin/release/libward_apple_ffi.a"
+else
+  echo "==> Using prebuilt ward-apple-ffi archives (Gate outputs)"
+fi
 
 verify_symbols() {
   local label="$1"
@@ -84,7 +94,7 @@ verify_symbols() {
   fi
   echo "==> Verifying exported ABI 5 rkvp_* symbols in ${label}"
   local exported
-  exported="$(xcrun nm -gU "${archive}")"
+  exported="$(xcrun nm -gU --no-llvm-bc "${archive}")"
   for sym in "${REQUIRED_SYMBOLS[@]}"; do
     if ! grep -Fq " ${sym}" <<<"${exported}"; then
       echo "error: symbol '${sym}' missing from ${label} (${archive})" >&2
