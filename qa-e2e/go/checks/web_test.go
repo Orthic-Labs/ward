@@ -29,7 +29,7 @@ func TestWebTheSiteCheckRefusesChangedFilesAndForeignScript(t *testing.T) {
 	dist, aside := filepath.Join(folder, "dist"), filepath.Join(folder, "aside")
 	copyTree(t, filepath.Join(web, "dist"), dist)
 	check := func() (int, string) {
-		return node(t, folder, filepath.Join(web, "node_modules/@rightkit/release/web-dist-check.mjs"), "--dist", dist)
+		return node(t, folder, filepath.Join(web, "scripts/web-dist-check.mjs"), "--dist", dist)
 	}
 	accepted := func(what string) {
 		t.Helper()

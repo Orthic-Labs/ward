@@ -201,9 +201,6 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@rightkit/release':
-        specifier: 0.6.120-rc.61
-        version: 0.6.120-rc.61
       '@rightkit/theme':
         specifier: 0.4.0
         version: 0.4.0
@@ -231,15 +228,6 @@ packages:
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
 
-  '@rightkit/ci@0.5.5':
-    resolution: {integrity: sha512-+lYxJm523M4eoB9nAxiB9c2U1hkAvfbkcr1TlVvkndPdBpzkZbiPjTmPnYB4nAe67BsyRh1o1j2AC877sJAizw==}
-    hasBin: true
-
-  '@rightkit/outdated@0.3.2':
-    resolution: {integrity: sha512-IbQEVxFCopGBHA8G5ARskpS2c6sxHROYR11ljZbAxS71sXDSMNBIQODTeqRI5sioYiTiDZ5XW1oy4lbmpTHSvA==}
-    engines: {node: '>=26.15.0'}
-    hasBin: true
-
   '@rightkit/platform-ui@0.4.9':
     resolution: {integrity: sha512-Xx+ycBbLkA+HfOZo5UvUfPgUhbrdx/cQYknJDSF3XlbCl7cWho1tIqaPoJybc2JQ3k5um9XYbU1fozlgKz6h3g==}
     peerDependencies:
@@ -248,10 +236,6 @@ packages:
     peerDependenciesMeta:
       '@tauri-apps/plugin-os':
         optional: true
-
-  '@rightkit/release@0.6.120-rc.61':
-    resolution: {integrity: sha512-YXtl5YnKQkTnei1sYvrIAcg2TgFEC1a9svPMC7tWXpBofcxN4tQy07E8rifL26YbKHVcbuBwfhwNWsPgfSNlJQ==}
-    hasBin: true
 
   '@rightkit/theme@0.4.0':
     resolution: {integrity: sha512-nAMIy469rUjYZt3M4KEKhV9VVE946109Ani4sRpbzTbInAO4pMCaQF8QwsBJMVTPKA6VySEl+iHQvo5LAqiC4g==}
@@ -651,10 +635,6 @@ packages:
   scheduler@0.28.0:
     resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
 
-  smol-toml@1.9.1:
-    resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
-    engines: {node: '>= 18'}
-
   source-map-js@1.3.0:
     resolution: {integrity: sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q==}
     engines: {node: '>=6.0.0'}
@@ -718,21 +698,9 @@ snapshots:
 
   '@oxc-project/types@0.160.0': {}
 
-  '@rightkit/ci@0.5.5': {}
-
-  '@rightkit/outdated@0.3.2':
-    dependencies:
-      '@rightkit/ci': 0.5.5
-      smol-toml: 1.9.1
-
   '@rightkit/platform-ui@0.4.9(react@19.3.1)':
     dependencies:
       react: 19.3.1
-
-  '@rightkit/release@0.6.120-rc.61':
-    dependencies:
-      '@rightkit/outdated': 0.3.2
-      smol-toml: 1.9.1
 
   '@rightkit/theme@0.4.0': {}
 
@@ -976,8 +944,6 @@ snapshots:
       '@rolldown/binding-win32-x64-msvc': 1.3.4
 
   scheduler@0.28.0: {}
-
-  smol-toml@1.9.1: {}
 
   source-map-js@1.3.0: {}
 

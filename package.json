@@ -13,11 +13,7 @@
     "build": "pnpm exec vite build",
     "typecheck": "tsc --noEmit",
     "brand:sync": "rightkit-theme generate assets/brand/brand.json --out src/brand.css --format tailwind",
-    "brand:check": "rightkit-theme generate assets/brand/brand.json --out src/brand.css --format tailwind --check",
-    "release:doctor": "right-release doctor",
-    "deps:check": "right-release deps --check",
-    "deps:audit": "right-release deps --audit",
-    "deps:update": "right-release deps --update"
+    "brand:check": "rightkit-theme generate assets/brand/brand.json --out src/brand.css --format tailwind --check"
   },
   "dependencies": {
     "@rightkit/app-update": "0.4.14",
@@ -46,7 +42,6 @@
     "@rightkit/lint": "0.2.4",
     "@rightkit/qa": "0.8.0",
     "@rightkit/qa-chrome": "0.2.0",
-    "@rightkit/release": "0.6.120-rc.61",
     "@tailwindcss/vite": "^4.3.3",
     "@tauri-apps/cli": "^2.12.4",
     "@types/react": "^19.3.0",

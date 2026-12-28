@@ -1,0 +1,12 @@
+{
+  "app": "ward",
+  "provider": "r2-rightapps",
+  "mac": {
+    "installer": "Ward_aarch64.dmg",
+    "updater": "Ward.app.tar.gz"
+  },
+  "windows": {
+    "installer": "Ward_x64-setup.exe",
+    "project": "."
+  }
+}

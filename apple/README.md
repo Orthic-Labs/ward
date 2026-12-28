@@ -19,7 +19,7 @@ device behaviour remain unqualified.
 | `Extension/iOS`, `Extension/macOS` | `Info.plist` and entitlement templates for the extension targets |
 | `App/iOS` | The iPhone/iPad host app's `Info.plist` and entitlements |
 | `project.yml` | XcodeGen definition: iOS app + embedded iOS extension; separate macOS extension build target only |
-| `../src-tauri` and `../right-release.config.json` | The only macOS app and its existing updater/installer identity |
+| `../src-tauri` and `../right-package.json` | The only macOS app and its existing updater/installer identity |
 ## Design
 
 ### Why two paths, and why the vault copy exists at all

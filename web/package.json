@@ -25,7 +25,6 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@rightkit/release": "0.6.120-rc.61",
     "@rightkit/theme": "0.4.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.0",

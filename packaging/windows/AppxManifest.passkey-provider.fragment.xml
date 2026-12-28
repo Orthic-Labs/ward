@@ -2,11 +2,11 @@
 <!--
   Ward Windows passkey provider (W2-03): the MSIX manifest, with the plugin registration in it.
 
-  Status: manifest fragment for `@rightkit/release`'s `windows.identity` sparse MSIX pipeline bundled alongside
+  Status: manifest fragment for the sparse MSIX that right-stage's `identity` makes bundled alongside
   Ward's signed NSIS installer (`src-tauri/tauri.conf.json`, `bundle.targets`). The provider only works when it runs
   with the package identity of a signed sparse MSIX that declares its COM server, so this file records what that
-  package's AppxManifest.xml must contain. When wired into `right-release.config.json` (`windows.identity`),
-  `@rightkit/release` handles packaging, signing, and verification using `uap10:AllowExternalContent` and the
+  package's AppxManifest.xml must contain. When wired into `right-stage.json` (`identity`),
+  RightKit handles packaging, signing, and verification using `uap10:AllowExternalContent` and the
   `FRAGMENT` sections below.
 
   Tokens (@LIKE_THIS@) are substituted at package build time:

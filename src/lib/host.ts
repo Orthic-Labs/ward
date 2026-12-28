@@ -3,5 +3,5 @@
 import { createInvoke } from "@rightkit/tauri";
 
 export const invoke = createInvoke({
-  unavailable: (command) => `"${command}" needs the Tauri shell; install a development build with \`right-release dev\``,
+  unavailable: (command) => `"${command}" needs the Tauri shell; open the Ward app`,
 });
