@@ -125,6 +125,12 @@ private struct WardOnboardingView: View {
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.large)
+
+                        if let webURL = URL(string: "https://ward.orthiclabs.com") {
+                            Link("New to Ward? Create your vault at ward.orthiclabs.com", destination: webURL)
+                                .font(.footnote)
+                                .padding(.top, 4)
+                        }
                     }
 
                     Divider()

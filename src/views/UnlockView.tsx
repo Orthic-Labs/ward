@@ -4,10 +4,13 @@ import { COPY } from "../copy";
 import { recoveryCopy } from "../copy/recovery";
 import { useUnlock, type DeviceRefusal, type UnlockError, type VaultStatus } from "@rightkit/vault-ui";
 import { vault } from "../lib/clients";
+import { shell } from "../lib/shell";
 import JoinView from "./JoinView";
 import RestoreForm from "./RestoreForm";
 
 const T = COPY.unlock;
+const isTesterBuild = (): boolean =>
+  (globalThis as { __WARD_TESTER__?: unknown }).__WARD_TESTER__ === true;
 const DEVICE_WORDS: Readonly<Record<DeviceRefusal, string>> = {
   cancelled: T.deviceCancelled,
   denied: T.deviceDenied,
@@ -58,6 +61,34 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
         <h1 className="m-0 text-xl font-semibold">{recoveryCopy.restoreTitle}</h1>
         <RestoreForm onRestored={onUnlocked} />
         <div><Button variant="secondary" data-testid="restore-back" onClick={() => setRestoring(false)}>{recoveryCopy.back}</Button></div>
+      </div>
+    );
+  }
+
+  // Shipped Mac and Windows apps are sign-in only (no vault creation, no setup).
+  // The isolated `ward-dev` tester build injects `__WARD_TESTER__` so QA journeys can still create fresh test vaults.
+  if (creating && !isTesterBuild()) {
+    return (
+      <div className="mx-auto flex max-w-md flex-col gap-4 p-8" data-testid="signin-only-view">
+        <h1 className="m-0 text-xl font-semibold">{T.signInTitle}</h1>
+        <p className="rp-muted m-0">{T.signInBody}</p>
+        <div className="flex flex-col gap-2">
+          <Button variant="primary" type="button" data-testid="join-link" onClick={() => setJoining(true)}>{COPY.join.link}</Button>
+          <Button variant="secondary" type="button" data-testid="restore-link" onClick={() => setRestoring(true)}>{recoveryCopy.restoreLink}</Button>
+        </div>
+        <p className="rp-muted m-0 text-sm">
+          {T.signInNewUser}{" "}
+          <button
+            type="button"
+            className="cursor-pointer border-0 bg-transparent p-0 underline"
+            style={{ color: "inherit" }}
+            data-testid="signin-web-link"
+            onClick={() => void shell?.openExternal(T.signInWebUrl)}
+          >
+            {T.signInWebLabel}
+          </button>
+        </p>
+        <p className="rp-faint m-0 text-xs">{T.review}</p>
       </div>
     );
   }

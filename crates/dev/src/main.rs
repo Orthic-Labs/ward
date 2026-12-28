@@ -7,7 +7,14 @@ struct DevEntry;
 
 impl StartupExtension for DevEntry {
     fn attach(&self, builder: Builder) -> Builder {
-        builder.plugin(rightkit_control::builder::<tauri::Wry>("ward").build())
+        let tester_flag = tauri::plugin::Builder::<tauri::Wry>::new("ward-tester")
+            .js_init_script(
+                "Object.defineProperty(globalThis, '__WARD_TESTER__', { value: true, configurable: false, writable: false });",
+            )
+            .build();
+        builder
+            .plugin(tester_flag)
+            .plugin(rightkit_control::builder::<tauri::Wry>("ward").build())
     }
 }
 

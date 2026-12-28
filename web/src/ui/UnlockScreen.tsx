@@ -5,6 +5,9 @@ import { enrollClient } from "../enroll/client";
 import { PRF_UNLOCK_WIRED } from "../enroll/config";
 import { E } from "../enroll/copy";
 import { ENROLL_COPY, ENROLL_MESSAGES } from "../enroll/messages";
+import { cloudflareSetup } from "../onboarding/cloudflare";
+import { CLOUDFLARE_SETUP_WIRED } from "../onboarding/config";
+import ConnectCloudflare from "../onboarding/ConnectCloudflare";
 import Steps from "../onboarding/Steps";
 import { COPY } from "./copy";
 import RecoveryFinish from "./RecoveryFinish";
@@ -37,8 +40,17 @@ export default function UnlockScreen({ creating, onBack }: { creating: boolean; 
   const prf = useSyncExternalStore(prfUnlock.subscribe, prfUnlock.getState);
   useEffect(() => prfUnlock.watch(), [prfUnlock]);
 
+  const [connectCloudflare, setConnectCloudflare] = useState(false);
+
   // A recovery begun before a restart is finished here, before the vault opens.
   if (resume) return <RecoveryFinish onSaved={resumed} />;
+  if (connectCloudflare && CLOUDFLARE_SETUP_WIRED) {
+    const done = () => {
+      setConnectCloudflare(false);
+      unlock.acknowledgeKit();
+    };
+    return <ConnectCloudflare setup={cloudflareSetup} onDone={done} onLater={done} />;
+  }
   if (kit) {
     return (
       <AuthStage
@@ -66,7 +78,14 @@ export default function UnlockScreen({ creating, onBack }: { creating: boolean; 
               <div className="rp-kit-value" data-testid="secret-key">{kit.secret_key}</div>
             </div>
           </div>
-          <button className="rp-btn rp-btn-full" data-variant="primary" data-testid="kit-done" onClick={unlock.acknowledgeKit}>{T.kitDone}</button>
+          <button
+            className="rp-btn rp-btn-full"
+            data-variant="primary"
+            data-testid="kit-done"
+            onClick={() => (CLOUDFLARE_SETUP_WIRED ? setConnectCloudflare(true) : unlock.acknowledgeKit())}
+          >
+            {T.kitDone}
+          </button>
         </div>
       </AuthStage>
     );

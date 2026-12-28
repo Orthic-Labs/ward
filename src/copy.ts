@@ -18,6 +18,10 @@ export const COPY = {
   },
   unlock: {
     createTitle: "Create your vault", createBody: "Choose a master password. It never leaves this device and cannot be recovered, so pick one you will remember.",
+    signInTitle: "Sign in to Ward", signInBody: "Pair with a trusted device or restore an existing backup to open your vault on this computer.",
+    signInNewUser: "New to Ward? Create your vault on the web first:",
+    signInWebLabel: "ward.orthiclabs.com",
+    signInWebUrl: "https://ward.orthiclabs.com",
     unlockTitle: "Unlock Ward", unlockBody: "Enter your master password.",
     password: "Master password", confirm: "Repeat master password", secretKey: "Secret Key",
     secretKeyNote: "This device has no Secret Key yet. Enter the one from your Emergency Kit.",
