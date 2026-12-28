@@ -124,6 +124,7 @@ func TestWebAPolicyValueThatWouldAddARuleStopsTheBuild(t *testing.T) {
 		}
 	})
 	write(t, filepath.Join(folder, "package.json"), read(t, filepath.Join(web, "package.json")))
+	copyTree(t, filepath.Join(web, "scripts"), filepath.Join(folder, "scripts"))
 	settings := filepath.Join(folder, "vite.config.ts")
 	original := read(t, filepath.Join(web, "vite.config.ts"))
 	// A `;` in a value the app gives the policy would start another directive: the production list and the dev one.
