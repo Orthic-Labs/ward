@@ -3805,9 +3805,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-daemon"
-version = "0.9.12"
+version = "0.9.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95f5314a0e1c3199b7b1787ce97ef6230aa941c79b3f876582d200451bbca52a"
+checksum = "fd35b25c40800ec3023191d25c96bb5de3d2cd8680342aa65b277b20985d3e6c"
 dependencies = [
  "core-foundation",
  "getrandom 0.4.3",
@@ -3843,9 +3843,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-fs"
-version = "0.5.6"
+version = "0.5.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2379d69d9cfd6863074a39417b2c3f768cef4d15c859927471c0ab47dbe8445e"
+checksum = "6fe475f795031aba12ebed8477b31ba4e83aa6b058803085f55fff2fa6e32f28"
 dependencies = [
  "libc",
  "serde",
@@ -3969,9 +3969,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-qa-host"
-version = "0.1.2"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bedf4f72df4efbc05f07cdf0625fbafbc9f4d49c6ec63571bd8980e6b9d1cf8c"
+checksum = "7e38abb3bf05b30b3cbcaa9005f26328f5d6bc7996044be279051770ec90a3dc"
 dependencies = [
  "blake3",
  "rightkit-child-process",
@@ -4066,9 +4066,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-engine"
-version = "0.5.0"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb1864f3e1e575a290e8939fa8a5289a288135c46a29fd60bd49af3ba548a609"
+checksum = "3da31adad5563147b49e44cc429f4e1c03cd91dd5cd39bb284997e21afe5a7cb"
 dependencies = [
  "base64ct",
  "psl",
@@ -4087,7 +4087,7 @@ dependencies = [
  "rightkit-vault-import",
  "rightkit-vault-native-host",
  "rightkit-vault-ssh",
- "rightkit-vault-sync",
+ "rightkit-vault-sync 0.2.0",
  "rightkit-vault-workload",
  "serde_json",
  "zeroize",
@@ -4185,6 +4185,25 @@ dependencies = [
  "ed25519-dalek",
  "getrandom 0.4.3",
  "hkdf",
+ "rightkit-identity",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+ "x25519-dalek",
+ "zeroize",
+]
+
+[[package]]
+name = "rightkit-vault-sync"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e555f27ce3373092833de72c6a7dfd90bffd0e9cc83e747916b679e9edce7ccf"
+dependencies = [
+ "chacha20poly1305",
+ "ed25519-dalek",
+ "getrandom 0.4.3",
+ "hkdf",
  "rightkit-credentials",
  "rightkit-fs",
  "rightkit-http",
@@ -4213,7 +4232,7 @@ dependencies = [
  "rightkit-fs",
  "rightkit-password-vault",
  "rightkit-vault-connectors",
- "rightkit-vault-sync",
+ "rightkit-vault-sync 0.1.10",
  "ring",
  "serde",
  "serde_json",

@@ -29,7 +29,7 @@
     "@rightkit/platform-ui": "0.4.9",
     "@rightkit/react-shell": "0.9.5",
     "@rightkit/settings-ui": "0.9.2",
-    "@rightkit/tauri": "0.4.9",
+    "@rightkit/tauri": "0.4.10",
     "@rightkit/tauri-shell": "0.1.6",
     "@rightkit/theme": "0.4.0",
     "@rightkit/vault-ui": "0.3.0",

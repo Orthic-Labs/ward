@@ -4,13 +4,13 @@ Orthic hosts no user vaults and no sync servers. If you want your devices (Mac, 
 
 Your sync service stores only end-to-end encrypted ciphertext and signed device-roster metadata. Cloudflare never receives your master password, Secret Key, or plaintext vault items.
 
-> All Worker source code, SQL migrations, and deployment automation live in RightKit's `@rightkit/sync-worker` package (`packages/sync-worker`). This directory holds Ward's naming configuration (`ward-cloudflare.json`) and instructions only.
+> All Worker source code, SQL migrations, and deployment automation live in RightKit's `rightkit-vault-sync-worker` crate (`crates/rightkit-vault-sync-worker`). This directory holds Ward's naming configuration (`ward-cloudflare.json`) and instructions only.
 
 ## What gets created in your Cloudflare account
 
 The one-command deployment creates a single-owner, free-plan-sized footprint:
 
-- **1 Cloudflare Worker** (`ward-sync-api`) running `@rightkit/sync-worker` in `single-owner` mode.
+- **1 Cloudflare Worker** (`ward-sync-api`) running `rightkit-vault-sync-worker` (Rust `wasm32` bundle) in `single-owner` mode.
 - **1 D1 database** (`ward-sync-db`) storing encrypted operation logs, signed device roster, checkpoints, and recovery verifier metadata (within Cloudflare's 500 MB free-plan D1 limit).
 - **1 R2 bucket** (`ward-sync-blobs`) storing sealed item attachments (within Cloudflare's 10 GB free-plan R2 tier).
 - **2 generated Worker secrets** (`SYNC_JWT_SECRET` and a one-time `ENROLMENT_CLAIM_SECRET`), uploaded directly to Cloudflare and never committed to disk in `wrangler.toml`.
@@ -23,7 +23,7 @@ The one-command deployment creates a single-owner, free-plan-sized footprint:
    - Sync API: `https://api.<your-domain>`
    - Web Vault (optional): `https://vault.<your-domain>`
    *(For initial testing before connecting a domain, you may pass `--workers-dev` instead of `--domain`.)*
-4. RightKit's `@rightkit/sync-worker` release bundle or checkout (referred to below as `$SYNC_WORKER_DIR`).
+4. RightKit's `crates/rightkit-vault-sync-worker` release bundle or checkout (referred to below as `$SYNC_WORKER_DIR`), with the Gate-built WASM packaged into `$SYNC_WORKER_DIR/build/index.js` via `scripts/package-worker.mjs`.
 
 ## 1. One-command deploy
 
@@ -59,7 +59,7 @@ Per Ward's origin-isolation rules, the sync API (`api.`) and the static Web Vaul
 
 ## 4. Upgrade without data loss (and rollback)
 
-When a new version of `@rightkit/sync-worker` is released:
+When a new version of `rightkit-vault-sync-worker` is released:
 
 ```sh
 node "$SYNC_WORKER_DIR/scripts/cf-deploy.mjs" upgrade \

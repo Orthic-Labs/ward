@@ -17,7 +17,7 @@ crate-type = ["cdylib", "rlib"]
 # The Android bridge (W2-05 reuses it instead of its own JNI context capture): `RightKit.init` captures the JavaVM, the
 # application Context and the app-private paths. `vault-jni` adds `export_vault_jni!`, the JNI surface over the vault,
 # which `src/jni_boundary.rs` expands in this cdylib.
-rightkit-android = { version = "=0.3.10", features = ["vault-jni"] }
+rightkit-android = { version = "=0.3.11", features = ["vault-jni"] }
 # The decisions both phone providers share: opening, fills, saves and passkeys.
 rightkit-vault-provider = "=0.1.3"
 

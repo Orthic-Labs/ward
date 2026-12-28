@@ -16,7 +16,6 @@
     "rateLimitPerMinute": 1200,
     "accountStorageCapBytes": 262144000,
     "fileStorageCapBytes": 1073741824,
-    "tombstoneCompactDays": 90,
     "blobSpillBytes": 65536
   }
 }

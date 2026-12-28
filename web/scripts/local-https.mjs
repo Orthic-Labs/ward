@@ -3,7 +3,7 @@
 //   1. Serves `web/dist/` on `https://vault.ward.localhost:<VAULT_PORT>` (default 8443) with every header rule from
 //      `web/dist/_headers` applied verbatim and `.wasm` served as `application/wasm`.
 //   2. Terminates TLS on `https://api.ward.localhost:<API_PORT>` (default 8444) and proxies to the local
-//      `@rightkit/sync-worker` selfhost server (`http://127.0.0.1:8787` by default).
+//      Rust `rightkit-vault-sync-server` selfhost binary (`http://127.0.0.1:8787` by default).
 //
 // Browser-facing origins must be `.localhost` HTTPS hostnames (never `http://` or `127.0.0.1`) so `VITE_SYNC_ORIGIN`
 // build-time CSP, Trusted Types, Safari workers, and WebAuthn RP IDs match production.

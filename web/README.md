@@ -92,10 +92,10 @@ default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; scri
   and serve `dist/` over locally trusted `.localhost` HTTPS with `scripts/local-https.mjs` (never plain `http://` or `127.0.0.1`).
   The real response headers must be probed in local HTTPS, staging, and production with `scripts/verify-live.mjs`.
 
-## Local `.localhost` HTTPS development (with `mkcert` + `@rightkit/sync-worker` selfhost)
+## Local `.localhost` HTTPS development (with `mkcert` + Rust `rightkit-vault-sync-server` selfhost)
 
 Do **not** test sync, WebAuthn PRF, or Safari Workers over `http://127.0.0.1`. Front both the built static web vault and
-the local `@rightkit/sync-worker` self-host server with locally trusted `.localhost` TLS certificates so build-time
+the local Rust `rightkit-vault-sync-server` self-host binary with locally trusted `.localhost` TLS certificates so build-time
 `VITE_SYNC_ORIGIN` CSP, Trusted Types, Safari module workers, CORS allow-lists, and WebAuthn RP IDs match production:
 
 1. **Install local CA and issue `.localhost` certs** (stored inside gitignored `web/.cache/local-tls/`):
@@ -107,17 +107,17 @@ the local `@rightkit/sync-worker` self-host server with locally trusted `.localh
      -key-file  web/.cache/local-tls/ward.localhost-key.pem \
      vault.ward.localhost api.ward.localhost
    ```
-2. **Start the local `@rightkit/sync-worker` selfhost server** on loopback HTTP (`127.0.0.1:8787`), advertising the exact HTTPS API origin and allow-listing only the vault origin:
+2. **Start the local Rust `rightkit-vault-sync-server` binary** on loopback HTTP (`127.0.0.1:8787`), advertising the exact HTTPS API origin and allow-listing only the vault origin:
    ```bash
    SELFHOST_DATA_DIR=/tmp/ward-selfhost-dev \
    SELFHOST_HOST=127.0.0.1 \
    SELFHOST_PORT=8787 \
    SELFHOST_PUBLIC_ORIGIN=https://api.ward.localhost:8444 \
    WEB_ORIGINS=https://vault.ward.localhost:8443 \
-   ALLOWED_APPS=rightpass \
-   RECOVERY_APP=rightpass \
+   ALLOWED_APPS=ward \
+   RECOVERY_APP=ward \
    SYNC_JWT_SECRET="$(openssl rand -hex 32)" \
-   node /path/to/rightkit/packages/sync-worker/dist/selfhost/main.js
+   rightkit-vault-sync-server
    ```
 3. **Build the web vault pinned to the HTTPS API origin and verify `dist/`**:
    ```bash
