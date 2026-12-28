@@ -35,13 +35,14 @@ Updated 2026-12-28 (19:20 IST). Written solely by Lane H (coordinator). Pre-disp
 - **App-side files:** `web/vite.config.ts`, `qa-e2e/go/checks/web_test.go`, `web/scripts/local-https.mjs`, `web/scripts/verify-live.mjs`.
 
 ## Lane E — iOS app and AutoFill (read-only extension)
-- **Works now:** `RightKitSwift 0.16.0` (with sign-out fix) and `rightkit-vault-provider-ffi 0.3.1` (ABI 6) published and adopted on `lane/h-wave2`; thin Ward SwiftUI views (`WardVaultAssembly.swift`, `WardRootView.swift`) and `apple/scripts/build-xcframework.sh` integrated.
-- **Xcode 27.3 Simulator build PASS (28 Dec 2026):**
+- **Works now:** `RightKitSwift 0.16.0` (with sign-out fix) and `rightkit-vault-provider-ffi 0.3.1` (ABI 6) published and adopted on `main`; thin Ward SwiftUI views (`WardVaultAssembly.swift`, `WardRootView.swift`, `WardAutoFillStatusView.swift`) wired to `VaultPairingController`, `VaultRecoveryController`, `VaultSyncCoordinator`, and `VaultSyncFFI` (replaced stale pre-ABI-6 placeholder text).
+- **Xcode 27.3 Simulator + macOS extension build & live launch PASS (28 Dec 2026):**
   - `.gate.toml` `[workspace.ward-apple-ffi]` builds and stores `libward_apple_ffi.a` via Gate for `aarch64-apple-ios` (`19.5 s`), `aarch64-apple-ios-sim` (`19.7 s`), and `aarch64-apple-darwin` (`16.3 s`).
-  - `apple/scripts/build-xcframework.sh` (fixed to accept prebuilt Gate archives and pass `--no-llvm-bc` to `xcrun nm` for Rust 1.100.1 / LLVM 23 bitcode compatibility) verified all 16 required `rkvp_*` symbols in all 3 slices, assembled `apple/Artifacts/WardFFI.xcframework`, and generated `apple/Ward.xcodeproj` via `xcodegen`.
-  - `xcodebuild -project apple/Ward.xcodeproj -scheme Ward-iOS -configuration Debug -destination 'platform=iOS Simulator,id=5F232F3F-1FB7-4FDF-B6D3-FB52E6B39C09' CODE_SIGNING_ALLOWED=NO build` -> **`BUILD SUCCEEDED`** (`Ward-iOS.app` + embedded & validated `WardAutoFill-iOS.appex` linked against `WardFFI.xcframework` + `RightKitSwift @ 0.16.0`).
+  - `apple/scripts/build-xcframework.sh` verified all 16 required `rkvp_*` symbols in all 3 slices, assembled `apple/Artifacts/WardFFI.xcframework`, and generated `apple/Ward.xcodeproj` via `xcodegen`.
+  - `xcodebuild` passed for **`Ward-iOS`** (`Ward-iOS.app` + embedded & validated `WardAutoFill-iOS.appex` on `iPhone 18 Pro` Simulator) AND **`WardAutoFill-macOS`** (`BUILD SUCCEEDED`), and `TestTheAppleIdentifiersAgree` (`qa-checks`) passed.
+  - Installed and launched `com.orthiclabs.ward` live on booted `iPhone 18 Pro` Simulator: verified live rendering of the `Ward` onboarding UI (`Pair with a Trusted Device`, `Sign In to Recover`, `Ward AutoFill` status) with `com.orthiclabs.ward.autofill(0.1.2)` registered via `pluginkit`.
 - **Blocked:** Physical iPhone qualification awaits `6KLGD3LLKF` provisioning and connected iPhone.
-- **App-side files:** `apple/Sources/WardAppleGlue/{WardVaultAssembly.swift,WardRootView.swift}`, `apple/scripts/build-xcframework.sh`, `.gate.toml`.
+- **App-side files:** `apple/Sources/WardAppleGlue/{WardVaultAssembly.swift,WardRootView.swift,WardAutoFillStatusView.swift}`, `apple/scripts/build-xcframework.sh`, `.gate.toml`.
 
 ## Lane F — Vault core and storage (RightKit)
 - **Works now:** Merged and published (`rightkit-password-vault 0.3.7`, `rightkit-vault-engine 0.5.1`, `rightkit-vault-sync 0.2.0`, `rightkit-vault-provider 0.1.3`, `rightkit-vault-provider-ffi 0.3.1`, `rightkit-vault-workload 0.1.2`). Native SQLite is the sole default in Ward `lane/h-wave2`, `WARD_DEV_NATIVE_RECORD_STORE` opt-in removed, and verified end-to-end on Mac across all 6 headless journeys (`J-001`, `J-006`, `J-008`, `J-009`, `J-012`, `J-013`).
@@ -60,5 +61,6 @@ Updated 2026-12-28 (19:20 IST). Written solely by Lane H (coordinator). Pre-disp
 - **Blocked:** Specialist reviewer selection and `RUSTSEC-2024-0429` renewal before public release.
 
 ## Lane J — Browser fill in Chrome & Edge (explicit-fill only, follows Lane G)
-- **Works now:** `extension/` (`becijghjkckiomdffkbplnnojembaceh`, `capture: false`) and `crates/browser-host/` pass static policy checks; `J-016`/`J-017` compile cleanly.
-- **Blocked:** Live Chrome/Edge execution awaits interactive Mac/Windows browser sessions.
+- **Works now:** `extension/` (`becijghjkckiomdffkbplnnojembaceh`, `capture: false`) passes `tsc --noEmit`, `pnpm --dir extension run build`, `qa-e2e/extension/run.ts` (14/14 PASS), `qa-e2e/window/run.ts` (4/4 PASS), and cloud `extension.yml` (`52319567357` on `main`).
+- **Live Chrome 159 verification PASS (28 Dec 2026):** Loaded built MV3 `extension/dist` into real Google Chrome (`Chrome/159.0.8154.113`) via CDP `Extensions.loadUnpacked`: confirmed exact extension ID `becijghjkckiomdffkbplnnojembaceh`, exact minimal permissions (`nativeMessaging`, `activeTab`, `webNavigation`, `scripting`; zero host permissions), clean `background.js` service worker + `popup.html` render (0 JS exceptions, fail-closed without native host), and zero passive autofill or leaked page globals on a live login form.
+- **Blocked:** Full native-host end-to-end Chrome/Edge `J-016`/`J-017` journeys await signed Mac/Windows `ward-browser-host` + `ward-engine` builds after `theo` clears the Gate slot.
