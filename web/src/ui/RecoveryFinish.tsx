@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { createRecoveryFinishing } from "@rightkit/vault-web";
 import { VAULT_WEB_COPY } from "../copy/vault-web";
 import { messageOf, useSession } from "./session";
+import { AuthStage } from "./WardChrome";
 
 const T = VAULT_WEB_COPY.recovery;
 
@@ -27,48 +28,50 @@ export default function RecoveryFinish({ onSaved }: { onSaved: () => void }) {
 
   if (stage === "working") {
     return (
-      <main className="rp-center">
+      <AuthStage>
         <div className="rp-stack" data-testid="recover-finishing">
           {busy ? <p className="rp-muted" role="status">{T.finishing}</p> : null}
           {err}
           {busy ? null : (
-            <div className="rp-row-plain">
-              <button className="rp-btn" data-variant="primary" type="button" data-testid="recover-finish-retry" onClick={retry}>{T.finishRetry}</button>
-            </div>
+            <button className="rp-btn rp-btn-full" data-variant="primary" type="button" data-testid="recover-finish-retry" onClick={retry}>{T.finishRetry}</button>
           )}
         </div>
-      </main>
+      </AuthStage>
     );
   }
 
   if (stage === "missing") {
     return (
-      <main className="rp-center">
+      <AuthStage>
         <div className="rp-stack" data-testid="recover-missing">
-          <h1>{T.missingTitle}</h1>
-          <p className="rp-muted">{T.missingBody}</p>
+          <div className="rp-auth-head">
+            <h1>{T.missingTitle}</h1>
+            <p className="rp-muted">{T.missingBody}</p>
+          </div>
           <p className="rp-muted" data-testid="recover-missing-count">{missingKeys}</p>
           {err}
           <div className="rp-row-plain">
-            <button className="rp-btn" data-variant="primary" type="button" data-testid="recover-missing-retry" disabled={busy} onClick={retry}>{T.missingSync}</button>
+            <button className="rp-btn rp-grow" data-variant="primary" type="button" data-testid="recover-missing-retry" disabled={busy} onClick={retry}>{T.missingSync}</button>
             <button className="rp-btn" data-variant="danger" type="button" data-testid="recover-missing-continue" disabled={busy} onClick={continueWithMissing}>{T.missingContinue}</button>
           </div>
         </div>
-      </main>
+      </AuthStage>
     );
   }
 
   return (
-    <main className="rp-center">
+    <AuthStage>
       <div className="rp-stack" data-testid="recover-newcode">
-        <h1>{T.newCodeTitle}</h1>
-        <p className="rp-muted">{T.newCodeBody}</p>
-        <div className="rp-mono rp-break" data-testid="recover-new-code">{newCode}</div>
-        {err}
-        <div className="rp-row-plain">
-          <button className="rp-btn" data-variant="primary" type="button" data-testid="recover-saved" disabled={busy || newCode === ""} onClick={saved}>{T.saved}</button>
+        <div className="rp-auth-head">
+          <h1>{T.newCodeTitle}</h1>
+          <p className="rp-muted">{T.newCodeBody}</p>
         </div>
+        <div className="rp-kit-box">
+          <div className="rp-kit-value" data-testid="recover-new-code">{newCode}</div>
+        </div>
+        {err}
+        <button className="rp-btn rp-btn-full" data-variant="primary" type="button" data-testid="recover-saved" disabled={busy || newCode === ""} onClick={saved}>{T.saved}</button>
       </div>
-    </main>
+    </AuthStage>
   );
 }

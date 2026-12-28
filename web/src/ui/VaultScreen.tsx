@@ -6,6 +6,7 @@ import { COPY } from "./copy";
 import ItemForm from "./ItemForm";
 import ItemView from "./ItemView";
 import { messageOf, useSession } from "./session";
+import { IconKey, IconPlus } from "./WardChrome";
 
 const V = COPY.vault;
 /** The collections are read by `firstCollection`; the view holds none. */
@@ -33,13 +34,20 @@ export default function VaultScreen() {
       <nav className="rp-list" aria-label={COPY.web.results}>
         <input className="rp-search" type="search" data-testid="vault-search" placeholder={COPY.web.search} aria-label={V.search} value={query} onChange={(e) => { pane.clearError(); setQuery(e.target.value); }} maxLength={LIMITS.queryChars} autoComplete="off" />
         <div className="rp-row-plain">
-          <button className="rp-btn" data-variant="primary" data-testid="new-item" disabled={collection === ""} onClick={pane.create}>{COPY.web.newItem}</button>
-          <button className="rp-btn" data-variant="ghost" onClick={pane.generator}>{V.generator}</button>
+          <button className="rp-btn rp-grow" data-variant="primary" data-testid="new-item" disabled={collection === ""} onClick={pane.create}>
+            <IconPlus className="rp-ico-sm" />
+            {COPY.web.newItem}
+          </button>
+          <button className="rp-btn" onClick={pane.generator}>{V.generator}</button>
         </div>
         {error ? <p className="rp-notice" data-tone="bad" role="alert">{error}</p> : null}
         <p className="rp-faint rp-small" aria-live="polite">{COPY.web.showing(hits.length)}</p>
         {hits.length === 0 ? (
-          <div className="rp-empty"><strong>{query ? V.noResults : V.empty}</strong><span className="rp-muted">{query ? V.noResultsBody : V.emptyBody}</span></div>
+          <div className="rp-empty">
+            <span className="rp-empty-icon"><IconKey /></span>
+            <strong>{query ? V.noResults : V.empty}</strong>
+            <span className="rp-muted rp-small">{query ? V.noResultsBody : V.emptyBody}</span>
+          </div>
         ) : (
           <ul role="listbox" aria-label={COPY.web.results} className="rp-rows">
             {hits.map((h) => (
@@ -68,7 +76,13 @@ export default function VaultScreen() {
           </div>
         ) : null}
         {mode.kind === "view" && selected !== undefined ? <ItemView id={selected} revisionKey={version} onEdit={pane.edit} onDelete={pane.confirmDelete} /> : null}
-        {mode.kind === "view" && selected === undefined ? <div className="rp-empty"><strong>{V.select}</strong><span className="rp-muted">{V.selectBody}</span></div> : null}
+        {mode.kind === "view" && selected === undefined ? (
+          <div className="rp-empty">
+            <span className="rp-empty-icon"><IconKey /></span>
+            <strong>{V.select}</strong>
+            <span className="rp-muted rp-small">{V.selectBody}</span>
+          </div>
+        ) : null}
       </section>
     </div>
   );

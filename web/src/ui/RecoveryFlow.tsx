@@ -5,6 +5,7 @@ import { ENROLL_COPY } from "../enroll/messages";
 import { VAULT_WEB_COPY } from "../copy/vault-web";
 import RecoveryFinish from "./RecoveryFinish";
 import { messageOf, useSession } from "./session";
+import { AuthStage } from "./WardChrome";
 
 const T = VAULT_WEB_COPY.recovery;
 
@@ -36,10 +37,12 @@ export default function RecoveryFlow({ onBack }: { onBack: () => void }) {
 
   if (stage === "signin") {
     return (
-      <main className="rp-center">
+      <AuthStage>
         <form className="rp-stack" onSubmit={signIn} data-testid="recover-signin">
-          <h1>{T.signinTitle}</h1>
-          <p className="rp-muted">{T.body}</p>
+          <div className="rp-auth-head">
+            <h1>{T.signinTitle}</h1>
+            <p className="rp-muted">{T.body}</p>
+          </div>
           <label className="rp-field">{T.accountLabel}
             <input data-testid="recover-account" className="rp-mono" autoComplete="off" spellCheck={false} autoFocus value={account} onChange={(e) => recovery.set("account", e.target.value)} />
           </label>
@@ -48,17 +51,17 @@ export default function RecoveryFlow({ onBack }: { onBack: () => void }) {
           </label>
           {err}
           <div className="rp-row-plain">
-            <button className="rp-btn" data-variant="primary" type="submit" data-testid="recover-signin-submit" disabled={busy || !ready}>{T.signIn}</button>
+            <button className="rp-btn rp-grow" data-variant="primary" type="submit" data-testid="recover-signin-submit" disabled={busy || !ready}>{T.signIn}</button>
             <button className="rp-btn" data-variant="ghost" type="button" onClick={cancel}>{T.cancel}</button>
           </div>
         </form>
-      </main>
+      </AuthStage>
     );
   }
 
   if (stage === "verify") {
     return (
-      <main className="rp-center">
+      <AuthStage>
         <form className="rp-stack" onSubmit={verify} data-testid="recover-verify">
           <h1>{T.verifyTitle}</h1>
           <label className="rp-field">{T.anchorLabel}
@@ -69,17 +72,17 @@ export default function RecoveryFlow({ onBack }: { onBack: () => void }) {
           </label>
           {err}
           <div className="rp-row-plain">
-            <button className="rp-btn" data-variant="primary" type="submit" data-testid="recover-verify-submit" disabled={busy || !ready}>{T.verify}</button>
+            <button className="rp-btn rp-grow" data-variant="primary" type="submit" data-testid="recover-verify-submit" disabled={busy || !ready}>{T.verify}</button>
             <button className="rp-btn" data-variant="ghost" type="button" onClick={cancel}>{T.cancel}</button>
           </div>
         </form>
-      </main>
+      </AuthStage>
     );
   }
 
   if (stage === "unlock") {
     return (
-      <main className="rp-center">
+      <AuthStage>
         <form className="rp-stack" onSubmit={prepare} data-testid="recover-unlock">
           <h1>{T.unlockTitle}</h1>
           <label className="rp-field">{T.passwordLabel}
@@ -90,11 +93,9 @@ export default function RecoveryFlow({ onBack }: { onBack: () => void }) {
           </label>
           {busy ? <p className="rp-muted" role="status">{T.sending}</p> : null}
           {err}
-          <div className="rp-row-plain">
-            <button className="rp-btn" data-variant="primary" type="submit" data-testid="recover-prepare" disabled={busy || !ready}>{T.prepare}</button>
-          </div>
+          <button className="rp-btn rp-btn-full" data-variant="primary" type="submit" data-testid="recover-prepare" disabled={busy || !ready}>{T.prepare}</button>
         </form>
-      </main>
+      </AuthStage>
     );
   }
 
