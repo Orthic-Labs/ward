@@ -3,7 +3,7 @@
 // behind a false flag is not reachable: nobody is shown a step this build cannot carry out.
 
 /** Setting up the sync service in the person's own Cloudflare account from this page (sign-in or a pasted token). */
-export const CLOUDFLARE_SETUP_WIRED = true;
+export const CLOUDFLARE_SETUP_WIRED = false;
 
 /** Signing in on a new browser with the setup code or the sign-in address and Secret Key from the Emergency Kit. */
 export const SETUP_CODE_SIGN_IN_WIRED = false;
