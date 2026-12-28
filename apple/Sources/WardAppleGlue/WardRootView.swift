@@ -39,7 +39,7 @@ public struct WardRootView: View {
     private var content: some View {
         switch assembly.session.phase {
         case .unpaired, .revoked:
-            WardOnboardingView(wasRevoked: assembly.session.phase == .revoked)
+            WardOnboardingView(assembly: assembly, wasRevoked: assembly.session.phase == .revoked)
         case .locked, .unlocking:
             WardUnlockView(session: assembly.session, onUnlocked: {
                 Task { await assembly.browser.reload() }
@@ -80,24 +80,308 @@ private struct WardPrivacyVeil: View {
 
 @available(iOS 17.0, macOS 14.0, *)
 private struct WardOnboardingView: View {
+    @Bindable var assembly: WardVaultAssembly
     let wasRevoked: Bool
+    @State private var showPairing = false
+    @State private var showRecovery = false
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 20) {
-                Image(systemName: "lock.shield").font(.system(size: 48))
-                Text(WardConstants.productName).font(.largeTitle.bold())
-                if wasRevoked {
-                    Text("This device was removed from your account.")
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
+            ScrollView {
+                VStack(spacing: 24) {
+                    VStack(spacing: 12) {
+                        Image(systemName: "lock.shield.fill")
+                            .font(.system(size: 52))
+                            .foregroundStyle(.primary)
+                        Text(WardConstants.productName)
+                            .font(.largeTitle.bold())
+                        if wasRevoked {
+                            Text("This device was removed from your account. Pair again or recover access.")
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(.red)
+                        } else {
+                            Text("Pair with a trusted Ward device or sign in with your Recovery Kit.")
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.top, 24)
+
+                    VStack(spacing: 12) {
+                        Button {
+                            showPairing = true
+                        } label: {
+                            Label("Pair with a Trusted Device", systemImage: "qrcode.viewfinder")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+
+                        Button {
+                            showRecovery = true
+                        } label: {
+                            Label("Sign In to Recover", systemImage: "key.viewfinder")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                    }
+
+                    Divider()
+
+                    WardAutoFillStatusView()
                 }
-                Text("Hub pairing and clean-device recovery on iOS await the rightkit-vault-sync FFI bridge.")
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
-                WardAutoFillStatusView()
+                .padding(24)
             }
-            .padding(24)
+            .sheet(isPresented: $showPairing) {
+                WardPairingSheet(pairing: assembly.pairing, syncOrigin: $assembly.syncOrigin)
+            }
+            .sheet(isPresented: $showRecovery) {
+                WardRecoverySheet(recovery: assembly.recovery, syncOrigin: $assembly.syncOrigin)
+            }
+        }
+    }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+private struct WardPairingSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var pairing: VaultPairingController
+    @Binding var syncOrigin: String
+    @State private var invitation = ""
+    @State private var enteredCode = ""
+    @State private var isWorking = false
+    @State private var localError: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                switch pairing.phase {
+                case .idle, .failed, .burned:
+                    Section("Sync Service & Invitation") {
+                        TextField("Sync Server (https://api.example.com)", text: $syncOrigin)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            .keyboardType(.URL)
+                            #endif
+                        TextField("Pairing Invitation (RPI1~...)", text: $invitation)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                    }
+                    Section {
+                        Button("Start Pairing") {
+                            isWorking = true
+                            localError = nil
+                            Task {
+                                defer { isWorking = false }
+                                do {
+                                    try await pairing.begin(invitation: invitation, serverOrigin: syncOrigin)
+                                } catch {
+                                    localError = pairing.lastError ?? "Could not start pairing."
+                                }
+                            }
+                        }
+                        .disabled(isWorking || syncOrigin.isEmpty || invitation.isEmpty)
+                    }
+
+                case .waitingForOffer(let account, _, _):
+                    Section("Waiting for Approving Device") {
+                        HStack(spacing: 12) {
+                            ProgressView()
+                            Text("Waiting for offer on \(account)…")
+                        }
+                        Button("Check for Offer") {
+                            isWorking = true
+                            localError = nil
+                            Task {
+                                defer { isWorking = false }
+                                do {
+                                    _ = try await pairing.pollForOffer()
+                                } catch {
+                                    localError = pairing.lastError ?? "Could not check for pairing offer."
+                                }
+                            }
+                        }
+                        .disabled(isWorking)
+                    }
+
+                case .awaitingCodeConfirmation(let displayedCode, let approver, _):
+                    Section("Compare Verification Code") {
+                        Text("Confirm the 6-digit code shown on \(approver).")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        Text(displayedCode)
+                            .font(.title.monospaced().bold())
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.vertical, 6)
+                        TextField("Enter 6-digit code from approving device", text: $enteredCode)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .keyboardType(.numberPad)
+                            #endif
+                        Button("Confirm Code") {
+                            localError = nil
+                            do {
+                                try pairing.confirmCode(userEnteredCode: enteredCode)
+                                enteredCode = ""
+                            } catch {
+                                localError = pairing.lastError ?? "Code confirmation failed."
+                            }
+                        }
+                        .disabled(enteredCode.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+
+                case .awaitingBundle:
+                    Section("Completing Enrolment") {
+                        HStack(spacing: 12) {
+                            ProgressView()
+                            Text("Waiting for sealed vault bundle…")
+                        }
+                        Button("Complete Pairing") {
+                            isWorking = true
+                            localError = nil
+                            Task {
+                                defer { isWorking = false }
+                                do {
+                                    _ = try await pairing.pollForDraftAndCountersign()
+                                    _ = try await pairing.pollForBundleAndFinish()
+                                } catch {
+                                    localError = pairing.lastError ?? "Could not finish pairing yet."
+                                }
+                            }
+                        }
+                        .disabled(isWorking)
+                    }
+
+                case .completed(let deviceID, _, let generation):
+                    Section("Device Paired") {
+                        LabeledContent("Device", value: deviceID)
+                        LabeledContent("Generation", value: "\(generation)")
+                        Button("Done") { dismiss() }
+                    }
+                }
+
+                if let errorText = localError ?? pairing.lastError {
+                    Section {
+                        Text(errorText).foregroundStyle(.red)
+                    }
+                }
+            }
+            .navigationTitle("Pair Device")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        pairing.cancel()
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+private struct WardRecoverySheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var recovery: VaultRecoveryController
+    @Binding var syncOrigin: String
+    @State private var account = ""
+    @State private var recoveryCode = ""
+    @State private var isWorking = false
+    @State private var localError: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                switch recovery.phase {
+                case .idle, .failed:
+                    Section("Recovery Details") {
+                        TextField("Sync Server (https://api.example.com)", text: $syncOrigin)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            .keyboardType(.URL)
+                            #endif
+                        TextField("Account", text: $account)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                        SecureField("Recovery Code (RPR1-...)", text: $recoveryCode)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                    }
+                    Section {
+                        Button("Continue") {
+                            isWorking = true
+                            localError = nil
+                            Task {
+                                defer { isWorking = false }
+                                do {
+                                    _ = try await recovery.beginAndFetchBundle(
+                                        account: account,
+                                        recoveryCode: recoveryCode,
+                                        serverOrigin: syncOrigin
+                                    )
+                                } catch {
+                                    localError = recovery.lastError ?? "Could not start recovery."
+                                }
+                            }
+                        }
+                        .disabled(isWorking || syncOrigin.isEmpty || account.isEmpty || recoveryCode.isEmpty)
+                    }
+
+                case .authenticating, .enrolling:
+                    Section("Recovering Access") {
+                        HStack(spacing: 12) {
+                            ProgressView()
+                            Text("Verifying recovery credentials…")
+                        }
+                    }
+
+                case .awaitingRootKey(let recoveredAccount, let generation):
+                    Section("Bundle Verified") {
+                        LabeledContent("Account", value: recoveredAccount)
+                        LabeledContent("Generation", value: "\(generation)")
+                        Text("Recovery bundle verified. Unwrap your Account Root Key to finish device enrolment.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+
+                case .completed(let deviceID, let generation, let newCode):
+                    Section("Recovery Complete") {
+                        LabeledContent("Device", value: deviceID)
+                        LabeledContent("Generation", value: "\(generation)")
+                        Text("Save your new Recovery Code:")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        Text(newCode)
+                            .font(.body.monospaced())
+                            .textSelection(.enabled)
+                        Button("Done") { dismiss() }
+                    }
+                }
+
+                if let errorText = localError ?? recovery.lastError {
+                    Section {
+                        Text(errorText).foregroundStyle(.red)
+                    }
+                }
+            }
+            .navigationTitle("Recover Access")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        recovery.cancel()
+                        dismiss()
+                    }
+                }
+            }
         }
     }
 }
@@ -435,14 +719,21 @@ private struct WardGeneratorView: View {
 @available(iOS 17.0, macOS 14.0, *)
 private struct WardSyncAndAutoFillView: View {
     @Bindable var assembly: WardVaultAssembly
+    @State private var showPairing = false
+    @State private var showRecovery = false
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Sync, Pairing & Recovery") {
-                    Text("iOS sync, hub pairing, and clean-device recovery await the rightkit-vault-sync FFI bridge.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                Section("Personal Sync Service") {
+                    TextField("Sync Server (https://api.example.com)", text: $assembly.syncOrigin)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.URL)
+                        #endif
+                    Button("Pair with Another Device") { showPairing = true }
+                    Button("Recover Access") { showRecovery = true }
                 }
                 Section("AutoFill") {
                     WardAutoFillStatusView()
@@ -457,6 +748,12 @@ private struct WardSyncAndAutoFillView: View {
                 }
             }
             .navigationTitle("AutoFill & Sync")
+            .sheet(isPresented: $showPairing) {
+                WardPairingSheet(pairing: assembly.pairing, syncOrigin: $assembly.syncOrigin)
+            }
+            .sheet(isPresented: $showRecovery) {
+                WardRecoverySheet(recovery: assembly.recovery, syncOrigin: $assembly.syncOrigin)
+            }
         }
     }
 }

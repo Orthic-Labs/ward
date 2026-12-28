@@ -1,7 +1,7 @@
 import AuthenticationServices
 import SwiftUI
 
-/// This shell reports the OS switch only. It does not enrol, create or unlock a vault.
+/// Reports the iOS/macOS AutoFill Credential Provider switch state.
 public struct WardAutoFillStatusView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var enabled: Bool?
@@ -9,22 +9,28 @@ public struct WardAutoFillStatusView: View {
     public init() {}
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             Label("Ward AutoFill", systemImage: "key.fill")
-                .font(.title2.bold())
+                .font(.headline)
                 .accessibilityAddTraits(.isHeader)
             Text(status)
+                .font(.subheadline)
             #if os(iOS)
-            Text("To change it, open Settings and search for AutoFill & Passwords.")
-            #else
-            Text("To change it, open System Settings and search for Password AutoFill.")
-            #endif
-            Text("The system setting does not enrol a vault. This app cannot set up AutoFill on its own yet.")
+            Text("Enable Ward in Settings → General → AutoFill & Passwords to fill logins and passkeys in Safari and apps.")
+                .font(.footnote)
                 .foregroundStyle(.secondary)
+            #else
+            Text("Enable Ward in System Settings → General → AutoFill & Passwords.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            #endif
         }
-        .padding(24)
-        .frame(maxWidth: 460, alignment: .leading)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .task {
+            let current = await isProviderEnabled()
+            guard !Task.isCancelled else { return }
+            enabled = current
+        }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             let current = await isProviderEnabled()
