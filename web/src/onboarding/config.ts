@@ -14,7 +14,7 @@ export const WEB_IMPORT_WIRED = false;
 /** Store pages, added once each listing exists. An empty address hides its button. */
 export const LINKS = {
   source: "https://github.com/Orthic-Labs/ward",
-  releases: "https://github.com/Orthic-Labs/ward/releases",
+  releases: "",
   security: "https://github.com/Orthic-Labs/ward/blob/main/SECURITY.md",
   cloudflareSignUp: "https://dash.cloudflare.com/sign-up",
   appStore: "",
