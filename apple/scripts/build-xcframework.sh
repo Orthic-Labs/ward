@@ -94,7 +94,7 @@ verify_symbols() {
   fi
   echo "==> Verifying exported ABI 5 rkvp_* symbols in ${label}"
   local exported
-  exported="$(xcrun nm -gU "${archive}")"
+  exported="$(xcrun nm -gU --no-llvm-bc "${archive}")"
   for sym in "${REQUIRED_SYMBOLS[@]}"; do
     if ! grep -Fq " ${sym}" <<<"${exported}"; then
       echo "error: symbol '${sym}' missing from ${label} (${archive})" >&2
