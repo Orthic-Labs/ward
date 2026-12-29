@@ -27,6 +27,14 @@ the Ward signing identity. It reads no environment variables.
 On a workload machine the host is the workload broker instead: `ward-mcp --principal <id> --broker <state-dir>`, where
 `<state-dir>` is the `--state-dir` of `ward-broker run` and `ward-broker` sits beside `ward-mcp`. See `docs/WORKLOAD_BROKER.md`.
 
+## Grants
+
+For work that is not a typed connector action, an agent asks with `grant_request` for one use of one service: `proxy`
+(its HTTP requests go through a loopback address that adds the credential), `token` (a short-lived minted token), `run`
+(one exact command with the credential in one variable), `fill` or `call`. It shows the user the six-digit code, which
+the Ward prompt shows too, polls `auth_status` for the `grant_id`, then uses `grant_proxy`, `grant_token`, `grant_run`
+or `grant_fill`. `grant_list` and `grant_show` report its own grants. None of them returns a stored credential.
+
 ## Claude Code
 
 ```json
