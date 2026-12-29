@@ -7,8 +7,8 @@ then activates the provider's COM server for passkey requests from browsers and 
 `GetAssertion` and `CancelOperation` with the CTAP2 request. This crate builds that COM server's program. The server
 itself is `rightkit_passkeys::plugin`; this crate supplies the class id, names, engine values, framing and wording.
 
-Build status: compiles cleanly and passed 16/16 Gate workspaces on macOS and Windows (`7a40eab4`). It has not yet been
-packaged in a signed MSIX or run on a Windows 11 (`>= 10.0.26100.6725`) device; the API surface was written against
+Build status: an earlier version passed 16/16 Gate workspaces on macOS and Windows (`7a40eab4`). The current one is
+tested on Linux and type-checked for Windows only. It has not been linked on Windows, packaged, signed or run on a Windows 11 (`>= 10.0.26100.6725`) device; the API surface was written against
 Windows SDK 10.0.26100.0 headers and Microsoft's PasskeyManager sample.
 
 ## How it fits

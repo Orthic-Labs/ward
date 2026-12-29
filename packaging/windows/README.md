@@ -12,6 +12,12 @@ folder, which gives `ward-passkey-provider.exe` what Windows requires of a passk
 | `assets/` | The package logos, resized from `src-tauri/icons/icon.png` |
 | `check-on-dell.ps1` | Checks of an installed build |
 
+## Blocked: signing the identity package
+
+`passkey-hooks.nsh` signs the MSIX the way `right-stage`'s README says (`right-package sign`). That command refuses any
+file that does not start with `MZ` (`r2-upload/qa.go`, `CheckWindowsSigningInput`), so it refuses every MSIX. Do not add
+the include below until RightKit can sign one.
+
 ## Not wired yet
 
 These files are outside `packaging/windows`; until they change, the installer does not ship the provider.
@@ -38,6 +44,9 @@ These files are outside `packaging/windows`; until they change, the installer do
    `!include "${__FILEDIR__}\..\..\packaging\windows\passkey-hooks.nsh"`
 
 ## What this does not do
+
+* **Stop another program removing Ward as a provider altogether.** `--unregister` is refused, but any program running as
+  the same person can still remove the identity package (`Remove-AppxPackage`). That is how per-user packages work.
 
 * **Passwords.** Windows has a plugin API for passkeys only. No Microsoft API found lets a password manager serve
   passwords to other apps through a system prompt. Password filling stays with the browser extension and quick access.

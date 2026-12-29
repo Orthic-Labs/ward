@@ -3,6 +3,8 @@
 !include "$%RIGHT_PACKAGE_TEMPLATES%\nsis-sparse-identity.nsh"
 
 ; The package right-stage made (right-stage.root.json), signed before the installer packs it.
+; BLOCKED: `right-package sign` refuses a file that is not a program ("not a Windows executable"), and an MSIX is a zip,
+; so this line stops the installer build until RightKit can sign one. It stays: an unsigned package cannot be installed.
 !system '"$%RIGHT_RELEASE_NODE%" sign "${__FILEDIR__}\out\WardIdentity.msix"' = 0
 
 !macro NSIS_HOOK_POSTINSTALL

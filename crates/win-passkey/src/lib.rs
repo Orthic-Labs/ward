@@ -17,8 +17,8 @@
 //!   verification, the run-time bound plugin API, registration) are `rightkit_passkeys::plugin`. This crate holds what
 //!   is Ward's own: the class id, names, engine values and wording. On other platforms the binary is a stub.
 //!
-//! Build status: compiles cleanly and passed 16/16 Gate workspaces on macOS and Windows (`7a40eab4`). It has not yet
-//! been packaged in a signed MSIX or run on a Windows 11 `>= 10.0.26100.6725` device; the README lists every API shape
+//! Build status: an earlier version passed 16/16 Gate workspaces on macOS and Windows (`7a40eab4`). The current one has
+//! not been linked on Windows, packaged, signed or run on a Windows 11 `>= 10.0.26100.6725` device; the README lists every API shape
 //! and platform behaviour to confirm on hardware.
 
 #![forbid(unsafe_code)]

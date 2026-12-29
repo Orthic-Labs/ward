@@ -1,6 +1,7 @@
 # Read-only checks of an installed Ward on Windows 11. Run in PowerShell as the person who installed Ward:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\check-on-dell.ps1
-# It changes nothing but one thing it expects to be refused: it asks the provider to unregister.
+# It only reads, except that it asks the provider to unregister and expects a refusal. A build from before the refusal
+# would unregister; run --register in the install folder afterwards if that happens.
 param([string]$InstallDir = "$env:LOCALAPPDATA\Ward")
 $ErrorActionPreference = 'Stop'
 $failed = 0
@@ -18,6 +19,11 @@ foreach ($exe in $provider, (Join-Path $InstallDir 'ward-engine.exe')) {
     if (!(Test-Path $exe)) { Check "installed: $exe" $false 'missing'; continue }
     $signature = Get-AuthenticodeSignature $exe
     Check "signed: $exe" ($signature.Status -eq 'Valid') "$($signature.Status): $($signature.SignerCertificate.Subject)"
+}
+
+if (!(Test-Path $provider)) {
+    Write-Output "$failed failed; nothing else can be checked without $provider"
+    exit $failed
 }
 
 [xml]$manifest = Get-Content (Join-Path $PSScriptRoot 'AppxManifest.xml')
