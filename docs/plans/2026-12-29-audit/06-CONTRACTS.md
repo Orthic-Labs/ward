@@ -76,6 +76,33 @@ L4 lands these three first, as stubs that refuse, so L8 and L9 can code against 
 - A parent-process check is extra, never the only gate, and ships on a platform only after a test there proves the browser is the parent. On Windows Chrome is believed to start hosts through `cmd.exe`; treat that as unproven either way.
 - `ward-engine --stdio` refuses to serve without a one-use launch secret from its parent.
 
+## Version 1.1: rulings on problems the lanes found
+
+These settle the contract problems reported by L1, L2 and L4 after their first pass. Where a ruling says a module "is the reference", the other side matches that code, and the owner keeps its doc comment current.
+
+**C1**
+- `account` is the level-1 `account_id`, on every platform. The account service issues it at sign-up, before the vault exists, and the vault is created with it as its ID. A desktop or phone that creates a vault signs up first.
+- Formats 1 and 2 are refused and not migrated. No vault of those formats has shipped to a user.
+
+**C2**
+- Bytes on the wire are lower-case hex. The action names are `prove` and `rotate`. L2's `worker_auth.rs` in `rightkit-vault-sync` is the reference for request and answer bodies.
+- The challenge returns `salt` and `kdf`, so the Worker must hold them: `/cf/provision` receives `public_key`, `salt` and `kdf` and stores them with the proof key.
+- Rotate signs more than prove. Its transcript is the C2 transcript with action `rotate`, followed by `lp(new_public_key32) || lp(new_salt16) || memory_kib_u32_be || iterations_u32_be || lanes_u32_be`. The Worker refuses a rotate whose signature does not cover the key and settings it is asked to store. L2 changes the client; L3 the Worker.
+- Two Worker routes were missing, both behind a proved session: one serves the vault header and the signed device list, one lets a new browser enrol itself. L2's `account_device.rs` is the reference for their bodies; L3 serves them under `/v2/`.
+
+**C4**
+- The verifier is 32 bytes, sent as lower-case hex. One Rust module computes it for every client: the account service crate exposes it behind a `client` feature, and the web (through WASM) and the desktop both call that. No second implementation.
+- A new route binds another login or authenticator to an account: `POST /login/bind`. It needs a current level-1 session, or the Cloudflare proof from `/recover/cf-prove`.
+
+**C5**
+- The web store keeps the whole sealed vault file. A format 3 vault does not open from a header plus revision rows.
+- The recovery code has the form `RPR1-` followed by letters and digits. Screens show that form.
+- The workload share wrap moves to the same hybrid scheme as the other wraps (L8).
+
+**C7**
+- `hello` and `pair` cannot be signed, because no key exists yet. Every other call is signed.
+- Open: the launch secret proves only that the caller knows 32 bytes it chose itself. The engine must also establish that its parent is a signed Ward program. How is decided on the Mac and the Dell at integration, with a test on each; until then S14 stays open.
+
 ## Line numbers
 
 Find code by symbol name. The line numbers in the earlier work pack are wrong.
