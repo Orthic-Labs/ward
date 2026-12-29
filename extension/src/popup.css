@@ -25,3 +25,6 @@ button.open { flex: 1; display: flex; flex-direction: column; align-items: flex-
 label.edit { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; color: var(--muted); }
 label.edit input { border-radius: 8px; color: var(--ink); }
 .actions { margin-top: 10px; }
+.offer { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.offer .actions { justify-content: flex-end; }
+button.link { border: 0; background: none; text-decoration: underline; }

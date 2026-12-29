@@ -183,13 +183,30 @@ function draw(view: PopupView): void {
     case "refused": return say(refusalText(view.code), button(TEXT.back, view.back));
   }
   const site = view.origin ? new URL(view.origin).host : TEXT.unknownAccount;
-  const nodes: HTMLElement[] = [el("h2", TEXT.forSite(site))];
+  const nodes: HTMLElement[] = [];
+  const offered = view.pending;
+  if (offered) {
+    nodes.push(box(
+      "offer",
+      el("strong", offered.update ? TEXT.updateLogin(offered.updateTitle || site) : TEXT.saveLogin),
+      el("span", [site, offered.username].filter(Boolean).join(" · "), { class: "muted" }),
+      box(
+        "actions",
+        ...(offered.never ? [button(TEXT.never, offered.never, "link")] : []),
+        button(TEXT.notNow, offered.dismiss),
+        button(offered.update ? TEXT.update : TEXT.save, offered.save, "primary"),
+      ),
+    ));
+  }
+  nodes.push(el("h2", TEXT.forSite(site)));
+  let first: HTMLButtonElement | undefined;
   if (view.logins.length === 0) nodes.push(el("p", TEXT.noLogins, { class: "muted" }));
   for (const [index, login] of view.logins.entries()) {
     const fill = button(TEXT.fill, () => {
       fill.disabled = true;
       login.fill();
     }, index === 0 ? "primary" : "");
+    first ??= fill;
     nodes.push(row(login.title || site, login.username, () => void attempt(() => openItem(login.id)), fill));
   }
 
@@ -204,7 +221,11 @@ function draw(view: PopupView): void {
     nodes.push(row(address.title, address.label, address.fill, button(TEXT.fill, address.fill)));
   }
   pageView = nodes;
-  if (!search.value.trim()) show(...pageView);
+  if (!search.value.trim()) {
+    show(...pageView);
+    // The shortcut opens the popup; Enter then fills the first login.
+    first?.focus();
+  }
 }
 
 frame(false);

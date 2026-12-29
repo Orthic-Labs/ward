@@ -3,7 +3,7 @@
   "name": "Ward",
   "version": "0.1.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArjitRUTwi2xUJHXTb0pfDqL0eqPDQMAnluLItvN/65TIOKBFzQ8huvEn3hKHejFM/UFDM1MsKlKXpjP76lS4QwyhEWJyrPfDnH/zzXDPyO1ldOlYoundlDaxPf8Spw9ve8L4YLXInW7lyUszoga5AGgk71DZtEgguBy6j066o568IaqnMCNthHv0N85j5dGU2DLqduKdWtTjBs3tjC3nqlXLVSwHWrPzFR61zLhe/gbMAXdEMWRzk0pP14wOF9+4VFNOFVFj/zdyN9coOGixW65zUAOEM9WWS8ZjK0Cm9NIRlZ5hZHLBxubNeSe1MIz8NaE2spmh8ZJJd9DThZ3wPQIDAQAB",
-  "description": "Fill logins from your Ward vault when you choose them. Holds no keys and no vault.",
+  "description": "Fill and keep logins with your Ward vault, through the Ward app. Holds no vault.",
   "minimum_chrome_version": "121",
   "incognito": "not_allowed",
   "permissions": [
@@ -12,6 +12,22 @@
     "webNavigation",
     "scripting"
   ],
+  "content_scripts": [
+    {
+      "matches": ["https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false,
+      "match_about_blank": false,
+      "match_origin_as_fallback": false
+    }
+  ],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Ctrl+Shift+L", "mac": "Command+Shift+L" },
+      "description": "Open Ward to fill this page"
+    }
+  },
   "background": {
     "service_worker": "background.js",
     "type": "module"

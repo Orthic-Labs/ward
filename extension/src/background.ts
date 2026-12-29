@@ -13,6 +13,8 @@ startBackground(api, {
   popupPage: "popup.html",
   // The pairing key: every request is signed, and a password fill spends a click token.
   signer: webCryptoSigner(),
+  // Offer to keep a login after a sign-in; the app decides what to offer.
+  offers: { badge: "+" },
   gesturePageScript: "content.js",
   cardLabels: CARD_LABELS,
   addressLabels: ADDRESS_LABELS,

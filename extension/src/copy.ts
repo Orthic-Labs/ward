@@ -60,6 +60,11 @@ export const TEXT = {
   waiting: "Checking the page and Ward. If the app asks for approval, confirm there.",
   fillOnly: "Fills only when you choose an item here.",
   back: "Back",
+  saveLogin: "Save this login to Ward?",
+  updateLogin: (title: string) => `Update the password for ${title}?`,
+  update: "Update",
+  notNow: "Not now",
+  never: "Never for this site",
   failed: "Ward could not do that.",
   unknownAccount: "Ward",
 };
