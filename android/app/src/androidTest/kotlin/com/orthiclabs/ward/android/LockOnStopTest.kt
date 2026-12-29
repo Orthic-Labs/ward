@@ -13,8 +13,8 @@ import org.junit.Test
 
 /**
  * Leaving the launcher screen locks it. What a lock drops is RightKit's and tested there (`UnlockControllerTest`); this
- * checks that the activity asks for it. NOT RUN YET. For an emulator with no enrolment: the test run removes the app and
- * its data from the device.
+ * checks that the activity asks for it. NOT RUN YET. For an emulator where Ward is not set up: the test
+ * run removes the app and its data from the device.
  */
 class LockOnStopTest {
     @Test
@@ -45,9 +45,9 @@ class LockOnStopTest {
     }
 
     private fun passwordField(activity: MainActivity): EditText {
-        val hint = activity.getString(R.string.enrol_password_hint)
+        val hint = activity.getString(R.string.password_hint)
         val field = views(activity.window.decorView).filterIsInstance<EditText>().firstOrNull { it.hint?.toString() == hint }
-        return checkNotNull(field) { "the enrolment screen is not shown: use a device without an enrolment" }
+        return checkNotNull(field) { "no password field is shown: use a device where Ward is not set up" }
     }
 
     private fun views(view: View): List<View> =
