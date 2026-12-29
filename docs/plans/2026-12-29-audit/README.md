@@ -14,6 +14,7 @@ Read-only work on Ward at `cc25e53` (branch `feat/cf-setup-relay-and-signin-apps
 | [02-SUBSYSTEMS.md](02-SUBSYSTEMS.md) | Ward in fourteen subsystems, each compared with open-source products; the US cryptographic standards question; the gap against 1Password and NordPass; what else is missing |
 | [04-SOURCES.md](04-SOURCES.md) | A source link and a verdict for every outside claim in the comparison, the claims that were wrong and what changed, and the source tables for Dashlane, Keeper and Apple Passwords |
 | [05-WORK-ORDERS.md](05-WORK-ORDERS.md) | One work order per lane (ten, plus the lead), each ready to hand to an agent: what it owns, its steps in order, what it waits on, Adrian's own words it answers to, and what the lead will run before a step is called done |
+| [06-CONTRACTS.md](06-CONTRACTS.md) | The contracts between lanes, frozen by the lead so lanes can code at once: keys from the master password, the Worker proof, the access ticket, the account service routes, the format, the engine seams and the browser host. Not compiled or run |
 | [03-IMPLEMENTATION-PLAN.md](03-IMPLEMENTATION-PLAN.md) | The plan: 71 steps in tables plus P7.0 (a step for this week), in nine phases, executed as ten parallel lanes with named sub-agents and no shared files. Every step names its RightKit crate and the TypeScript it deletes. Includes the agent CLI design, the server design, Adrian's answers of 29 December and the one question still open |
 
 ## What you asked for, and where it is
