@@ -384,9 +384,9 @@ checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
 
 [[package]]
 name = "rightkit-fs"
-version = "0.5.3"
+version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0371c26396e93b4f4ff605864f3b76fb0d5a9873f2b17e37a84e30e137cad92f"
+checksum = "d29b7b365f2a4d0628f9aba1b541425173650f6ba2f3f4ef2327d44c21adf214"
 dependencies = [
  "libc",
  "serde",
@@ -398,9 +398,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-identity"
-version = "0.1.3"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7e636ef18084ea4a72bdacf9939b0ad459a960bb39954f924ba09586c856705"
+checksum = "6500178afb1a52a366e6ac0a5177fc3895a73aa5fc5cf73f35745d5ec9a7da3d"
 dependencies = [
  "getrandom",
  "rightkit-fs",
@@ -432,9 +432,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-sync"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e555f27ce3373092833de72c6a7dfd90bffd0e9cc83e747916b679e9edce7ccf"
+checksum = "65c7a4ce32f04b97dc88aac4e2e8f25e1e40ff50a4e003812916f9a084acf9f7"
 dependencies = [
  "chacha20poly1305",
  "ed25519-dalek",

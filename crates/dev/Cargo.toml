@@ -22,13 +22,13 @@ ward = { path = "../../src-tauri", features = ["custom-protocol"] }
 ward-engine = { path = "../engine" }
 ward-env = { path = "../env" }
 ward-protocol = { path = "../protocol" }
-rightkit-control = "=0.6.14"
-rightkit-qa-host = "=0.1.5"
+rightkit-control = "=0.7.0"
+rightkit-qa-host = "=0.2.0"
 rightkit-roots = "=0.3.6"
 tauri = "2"
 
 [build-dependencies]
-rightkit-build-script = "=0.1.0"
+rightkit-build-script = "=0.1.1"
 
 [lints]
 workspace = true
