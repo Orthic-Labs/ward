@@ -1,9 +1,27 @@
-body { margin: 0; min-width: 280px; font: 13px system-ui, sans-serif; color: CanvasText; background: Canvas; }
-main { padding: 12px; display: grid; gap: 8px; }
-h1 { font-size: 13px; margin: 0; }
-p { margin: 0; }
-button { font: inherit; padding: 6px 10px; text-align: left; cursor: pointer; }
-.row { display: grid; gap: 2px; }
-.muted { opacity: 0.7; }
-.banner { border: 1px solid GrayText; padding: 8px; display: grid; gap: 6px; }
+:root { color-scheme: light dark; --ink: #1f211e; --paper: #efefea; --card: #fdfdfb; --line: #dcded7; --muted: #5f625c; }
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #ecede8; --paper: #1b1c1a; --card: #242622; --line: #3a3c37; --muted: #a5a89f; }
+}
+body { width: 360px; margin: 0; background: var(--paper); color: var(--ink); font: 13px/1.45 system-ui, sans-serif; }
+main { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.header, .footer, .actions { display: flex; align-items: center; gap: 8px; }
+[hidden] { display: none !important; }
+.footer .muted { margin-left: auto; }
+.content { background: var(--card); border-radius: 12px; padding: 8px 12px; max-height: 440px; overflow-y: auto; }
+h1 { font-size: 16px; margin: 4px 0 8px; }
+h2 { font-size: 12px; font-weight: 500; color: var(--muted); margin: 6px 0; }
+.muted { color: var(--muted); }
+input { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; }
+.header input { flex: 1; }
+button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+button:disabled { opacity: 0.5; cursor: default; }
+.row, .field { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+button.open { flex: 1; display: flex; flex-direction: column; align-items: flex-start; border: 0; background: none; border-radius: 0; padding: 0; text-align: left; min-width: 0; }
+.value { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.secret { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
 .code { font: 600 24px/1.4 ui-monospace, monospace; letter-spacing: 0.15em; text-align: center; }
+label.edit { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; color: var(--muted); }
+label.edit input { border-radius: 8px; color: var(--ink); }
+.actions { margin-top: 10px; }
