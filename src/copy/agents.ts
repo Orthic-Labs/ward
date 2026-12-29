@@ -1,6 +1,9 @@
 // Wording for agent access, pairing and the owner's request window. Plain words. No secret is ever shown here.
 
 export const AGENT_COPY = {
+  heldTitle: "What agents hold now", heldNone: "No agent holds a grant", heldRevoke: "Revoke", heldRevokeAll: "Revoke all",
+  heldUntil: (time: string) => `Until ${time}`,
+  heldUses: (n: number) => (n === 1 ? "1 use left" : `${n} uses left`),
   // Shared
   cancel: "Cancel",
   failed: "That did not go through. Try again.",

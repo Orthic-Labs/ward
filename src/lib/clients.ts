@@ -29,6 +29,7 @@ import {
   explainRefusal,
   shellTransport,
   type EngineCommand,
+  type GrantCommand,
 } from "@rightkit/vault-ui";
 import { shell } from "./shell";
 
@@ -39,6 +40,8 @@ const engineCall = createEngineCall<EngineCommand>(shellTransport(shell, "the en
 export const doctorClient = createDoctorClient(engineCall);
 
 export const vault = createVaultClient(engineCall);
+/** The window's grant calls. */
+export const grantCall = createEngineCall<GrantCommand>(shellTransport(shell, "the engine needs the Tauri shell; open the Ward app"));
 export const agents = createAgentClient(engineCall);
 export const sync = createSyncClient(engineCall);
 export const workloads = createWorkloadClient(engineCall);
