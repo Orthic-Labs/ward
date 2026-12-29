@@ -2,6 +2,12 @@
 import RightKitVaultProvider
 import RightKitVaultProviderFFI
 import SwiftUI
+import WardProviderCore
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 /// Root SwiftUI shell for Ward on iOS. Pure assembly over `RightKitVaultProvider` models (Rule 2.1).
 @available(iOS 17.0, macOS 14.0, *)
@@ -25,13 +31,37 @@ public struct WardRootView: View {
             case .background:
                 assembly.session.didEnterBackground()
             case .active:
-                Task { _ = await assembly.session.didBecomeActive() }
+                Task {
+                    _ = await assembly.session.didBecomeActive()
+                    await assembly.phoneSync.sync()
+                }
             default:
                 break
             }
         }
-        .onOpenURL { url in
-            _ = assembly.browser.handleIncomingURL(url, scheme: WardConstants.urlScheme)
+        // Any touch is the person using the app; without this the idle lock would close on someone reading.
+        .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in
+            assembly.session.recordUserActivity()
+        })
+        // Runs while the app is up: the idle lock every five seconds, a sync pass every minute.
+        .task {
+            var ticks = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                _ = await assembly.session.checkInactivityTimeout()
+                ticks += 1
+                if ticks % 12 == 0, scenePhase == .active { await assembly.phoneSync.sync() }
+            }
+        }
+        // What a pass brought in is listed at once.
+        .onChange(of: assembly.phoneSync.state) { _, next in
+            if case .synced = next { Task { await assembly.browser.reload() } }
+        }
+        // A pass runs each time the vault opens.
+        .task(id: assembly.session.isUnlocked) {
+            guard assembly.session.isUnlocked else { return }
+            await assembly.phoneSync.sync()
+            await assembly.browser.reload()
         }
     }
 
@@ -82,312 +112,86 @@ private struct WardPrivacyVeil: View {
 private struct WardOnboardingView: View {
     @Bindable var assembly: WardVaultAssembly
     let wasRevoked: Bool
-    @State private var showPairing = false
-    @State private var showRecovery = false
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 24) {
-                    VStack(spacing: 12) {
-                        Image(systemName: "lock.shield.fill")
-                            .font(.system(size: 52))
-                            .foregroundStyle(.primary)
-                        Text(WardConstants.productName)
-                            .font(.largeTitle.bold())
-                        if wasRevoked {
-                            Text("This device was removed from your account. Pair again or recover access.")
-                                .multilineTextAlignment(.center)
-                                .foregroundStyle(.red)
-                        } else {
-                            Text("Pair with a trusted Ward device or sign in with your Recovery Kit.")
-                                .multilineTextAlignment(.center)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.top, 24)
-
-                    VStack(spacing: 12) {
-                        Button {
-                            showPairing = true
-                        } label: {
-                            Label("Pair with a Trusted Device", systemImage: "qrcode.viewfinder")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-
-                        Button {
-                            showRecovery = true
-                        } label: {
-                            Label("Sign In to Recover", systemImage: "key.viewfinder")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
-
-                        if let webURL = URL(string: "https://ward.orthiclabs.com") {
-                            Link("New to Ward? Create your vault at ward.orthiclabs.com", destination: webURL)
-                                .font(.footnote)
-                                .padding(.top, 4)
-                        }
-                    }
-
-                    Divider()
-
-                    WardAutoFillStatusView()
-                }
-                .padding(24)
-            }
-            .sheet(isPresented: $showPairing) {
-                WardPairingSheet(pairing: assembly.pairing, syncOrigin: $assembly.syncOrigin)
-            }
-            .sheet(isPresented: $showRecovery) {
-                WardRecoverySheet(recovery: assembly.recovery, syncOrigin: $assembly.syncOrigin)
-            }
-        }
-    }
-}
-
-@available(iOS 17.0, macOS 14.0, *)
-private struct WardPairingSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Bindable var pairing: VaultPairingController
-    @Binding var syncOrigin: String
+    @State private var login = VaultAccountLogin()
+    @State private var masterPassword = ""
     @State private var invitation = ""
-    @State private var enteredCode = ""
-    @State private var isWorking = false
-    @State private var localError: String?
+    @State private var typedCode = ""
+
+    private var account: VaultPhoneAccount { assembly.account }
 
     var body: some View {
         NavigationStack {
             Form {
-                switch pairing.phase {
-                case .idle, .failed, .burned:
-                    Section("Sync Service & Invitation") {
-                        TextField("Sync Server (https://api.example.com)", text: $syncOrigin)
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .textInputAutocapitalization(.never)
-                            .keyboardType(.URL)
-                            #endif
-                        TextField("Pairing Invitation (RPI1~...)", text: $invitation)
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .textInputAutocapitalization(.never)
-                            #endif
-                    }
-                    Section {
-                        Button("Start Pairing") {
-                            isWorking = true
-                            localError = nil
-                            Task {
-                                defer { isWorking = false }
-                                do {
-                                    try await pairing.begin(invitation: invitation, serverOrigin: syncOrigin)
-                                } catch {
-                                    localError = pairing.lastError ?? "Could not start pairing."
-                                }
-                            }
-                        }
-                        .disabled(isWorking || syncOrigin.isEmpty || invitation.isEmpty)
-                    }
-
-                case .waitingForOffer(let account, _, _):
-                    Section("Waiting for Approving Device") {
-                        HStack(spacing: 12) {
-                            ProgressView()
-                            Text("Waiting for offer on \(account)…")
-                        }
-                        Button("Check for Offer") {
-                            isWorking = true
-                            localError = nil
-                            Task {
-                                defer { isWorking = false }
-                                do {
-                                    _ = try await pairing.pollForOffer()
-                                } catch {
-                                    localError = pairing.lastError ?? "Could not check for pairing offer."
-                                }
-                            }
-                        }
-                        .disabled(isWorking)
-                    }
-
-                case .awaitingCodeConfirmation(let displayedCode, let approver, _):
-                    Section("Compare Verification Code") {
-                        Text("Confirm the 6-digit code shown on \(approver).")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                        Text(displayedCode)
-                            .font(.title.monospaced().bold())
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .padding(.vertical, 6)
-                        TextField("Enter 6-digit code from approving device", text: $enteredCode)
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .keyboardType(.numberPad)
-                            #endif
-                        Button("Confirm Code") {
-                            localError = nil
-                            do {
-                                try pairing.confirmCode(userEnteredCode: enteredCode)
-                                enteredCode = ""
-                            } catch {
-                                localError = pairing.lastError ?? "Code confirmation failed."
-                            }
-                        }
-                        .disabled(enteredCode.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-
-                case .awaitingBundle:
-                    Section("Completing Enrolment") {
-                        HStack(spacing: 12) {
-                            ProgressView()
-                            Text("Waiting for sealed vault bundle…")
-                        }
-                        Button("Complete Pairing") {
-                            isWorking = true
-                            localError = nil
-                            Task {
-                                defer { isWorking = false }
-                                do {
-                                    _ = try await pairing.pollForDraftAndCountersign()
-                                    _ = try await pairing.pollForBundleAndFinish()
-                                } catch {
-                                    localError = pairing.lastError ?? "Could not finish pairing yet."
-                                }
-                            }
-                        }
-                        .disabled(isWorking)
-                    }
-
-                case .completed(let deviceID, _, let generation):
-                    Section("Device Paired") {
-                        LabeledContent("Device", value: deviceID)
-                        LabeledContent("Generation", value: "\(generation)")
-                        Button("Done") { dismiss() }
+                if wasRevoked {
+                    Text("This device was removed from your account.").foregroundStyle(.red)
+                }
+                Section("Ward Account") {
+                    TextField("Email", text: $login.email)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.emailAddress)
+                        #endif
+                    SecureField("Account Password", text: $login.accountPassword)
+                    TextField("Authenticator Code (if you use one)", text: $login.totp)
+                    Button("Create Account") {
+                        Task { await account.signUp(email: login.email, accountPassword: login.accountPassword) }
                     }
                 }
-
-                if let errorText = localError ?? pairing.lastError {
-                    Section {
-                        Text(errorText).foregroundStyle(.red)
+                Section("Open Your Vault") {
+                    SecureField("Master Password", text: $masterPassword)
+                    Button("Sign In") {
+                        Task {
+                            await account.signIn(login, masterPassword: masterPassword)
+                            masterPassword = ""
+                        }
                     }
+                    .disabled(masterPassword.isEmpty)
                 }
+                Section("Pair With Another Device") {
+                    TextField("Pairing Invitation (RPI1~...)", text: $invitation)
+                        .autocorrectionDisabled()
+                    Button("Start Pairing") { Task { await account.pair(login, invitation: invitation) } }
+                        .disabled(invitation.isEmpty)
+                    pairing
+                }
+                Section("Forgot Master Password") {
+                    // The Cloudflare proof needs the client id and redirect address the account service will name.
+                    Text("Recovering from this iPhone is not available yet. Use the web vault.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                if let error = account.error {
+                    Section { Text(error).foregroundStyle(.red) }
+                }
+                if account.busy {
+                    Section { ProgressView() }
+                }
+                Section { WardAutoFillStatusView() }
             }
-            .navigationTitle("Pair Device")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        pairing.cancel()
-                        dismiss()
-                    }
-                }
-            }
+            .disabled(account.busy)
+            .navigationTitle(WardConstants.productName)
         }
     }
-}
 
-@available(iOS 17.0, macOS 14.0, *)
-private struct WardRecoverySheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Bindable var recovery: VaultRecoveryController
-    @Binding var syncOrigin: String
-    @State private var account = ""
-    @State private var recoveryCode = ""
-    @State private var isWorking = false
-    @State private var localError: String?
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                switch recovery.phase {
-                case .idle, .failed:
-                    Section("Recovery Details") {
-                        TextField("Sync Server (https://api.example.com)", text: $syncOrigin)
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .textInputAutocapitalization(.never)
-                            .keyboardType(.URL)
-                            #endif
-                        TextField("Account", text: $account)
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .textInputAutocapitalization(.never)
-                            #endif
-                        SecureField("Recovery Code (RPR1-...)", text: $recoveryCode)
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .textInputAutocapitalization(.never)
-                            #endif
-                    }
-                    Section {
-                        Button("Continue") {
-                            isWorking = true
-                            localError = nil
-                            Task {
-                                defer { isWorking = false }
-                                do {
-                                    _ = try await recovery.beginAndFetchBundle(
-                                        account: account,
-                                        recoveryCode: recoveryCode,
-                                        serverOrigin: syncOrigin
-                                    )
-                                } catch {
-                                    localError = recovery.lastError ?? "Could not start recovery."
-                                }
-                            }
-                        }
-                        .disabled(isWorking || syncOrigin.isEmpty || account.isEmpty || recoveryCode.isEmpty)
-                    }
-
-                case .authenticating, .enrolling:
-                    Section("Recovering Access") {
-                        HStack(spacing: 12) {
-                            ProgressView()
-                            Text("Verifying recovery credentials…")
-                        }
-                    }
-
-                case .awaitingRootKey(let recoveredAccount, let generation):
-                    Section("Bundle Verified") {
-                        LabeledContent("Account", value: recoveredAccount)
-                        LabeledContent("Generation", value: "\(generation)")
-                        Text("Recovery bundle verified. Unwrap your Account Root Key to finish device enrolment.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-
-                case .completed(let deviceID, let generation, let newCode):
-                    Section("Recovery Complete") {
-                        LabeledContent("Device", value: deviceID)
-                        LabeledContent("Generation", value: "\(generation)")
-                        Text("Save your new Recovery Code:")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                        Text(newCode)
-                            .font(.body.monospaced())
-                            .textSelection(.enabled)
-                        Button("Done") { dismiss() }
-                    }
-                }
-
-                if let errorText = localError ?? recovery.lastError {
-                    Section {
-                        Text(errorText).foregroundStyle(.red)
-                    }
+    @ViewBuilder
+    private var pairing: some View {
+        switch account.screen?.screen {
+        case "waiting_offer", "waiting_bundle":
+            Text("Waiting for your other device.")
+            Button("Check Again") { Task { await account.step() } }
+        case "confirm_code":
+            Text(account.screen?.code ?? "").font(.title.monospaced().bold())
+            TextField("Code shown on the other device", text: $typedCode)
+            Button("Confirm Code") {
+                Task {
+                    await account.step(code: typedCode)
+                    typedCode = ""
                 }
             }
-            .navigationTitle("Recover Access")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        recovery.cancel()
-                        dismiss()
-                    }
-                }
-            }
+            .disabled(typedCode.isEmpty)
+        default:
+            EmptyView()
         }
     }
 }
@@ -396,63 +200,78 @@ private struct WardRecoverySheet: View {
 private struct WardUnlockView: View {
     @Bindable var session: VaultSessionLockController
     let onUnlocked: () -> Void
+    @State private var showPassword = false
 
     var body: some View {
-        VStack(spacing: 20) {
-            Image(systemName: session.biometryKind.symbolName).font(.system(size: 48))
-            Text("Unlock \(WardConstants.productName)").font(.title2.bold())
+        VStack(spacing: 16) {
+            Spacer()
+            Image(systemName: "lock.shield.fill").font(.system(size: 52))
+            Text("Ward is locked").font(.title2.bold())
             if let error = session.lastError {
                 Text(error).foregroundStyle(.red).multilineTextAlignment(.center)
             }
-            Button("Unlock with \(session.biometryKind.systemName)") {
+            Spacer()
+            // The system prompt offers the iPhone passcode when Face ID or Touch ID does not succeed.
+            Button {
                 Task {
                     if await session.unlockWithBiometry(reason: WardConstants.unlockPrompt) {
                         onUnlocked()
                     }
                 }
+            } label: {
+                Text("Unlock with \(session.biometryKind.systemName)").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .controlSize(.large)
             .disabled(session.phase == .unlocking)
+            Button {
+                showPassword = true
+            } label: {
+                Text("Use master password").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
         }
         .padding(24)
+        .sheet(isPresented: $showPassword) {
+            WardReenrolView(session: session, reason: "Open your vault with your master password.",
+                            onUnlocked: onUnlocked)
+        }
     }
 }
 
 @available(iOS 17.0, macOS 14.0, *)
 private struct WardReenrolView: View {
     @Bindable var session: VaultSessionLockController
+    var reason = "Enter your master password once to turn Face ID and AutoFill back on."
     let onUnlocked: () -> Void
     @State private var password = ""
-    @State private var secretKey = ""
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Biometrics Changed") {
-                    Text("Enter your master password and Secret Key once to re-enable biometric unlock and AutoFill.")
+                Section("Master Password") {
+                    Text(reason)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     SecureField("Master Password", text: $password)
-                    TextField("Secret Key", text: $secretKey)
-                        .autocorrectionDisabled()
                 }
                 if let error = session.lastError {
                     Section { Text(error).foregroundStyle(.red) }
                 }
                 Section {
-                    Button("Re-enrol Device") {
+                    Button("Unlock") {
                         Task {
-                            if await session.enrolWithPassphrase(password: password, secretKey: secretKey) {
+                            if await session.enrolWithPassphrase(password: password) {
                                 password = ""
-                                secretKey = ""
-                                onUnlocked()
+                                                    onUnlocked()
                             }
                         }
                     }
-                    .disabled(password.isEmpty || secretKey.isEmpty)
+                    .disabled(password.isEmpty)
                 }
             }
-            .navigationTitle("Re-enrol \(WardConstants.productName)")
+            .navigationTitle(WardConstants.productName)
         }
     }
 }
@@ -467,8 +286,8 @@ private struct WardMainTabsView: View {
                 .tabItem { Label("Vault", systemImage: "key.fill") }
             WardGeneratorView(generator: assembly.generator)
                 .tabItem { Label("Generator", systemImage: "wand.and.stars") }
-            WardSyncAndAutoFillView(assembly: assembly)
-                .tabItem { Label("AutoFill", systemImage: "arrow.triangle.2.circlepath") }
+            WardSettingsView(assembly: assembly)
+                .tabItem { Label("Settings", systemImage: "slider.horizontal.3") }
         }
         .task { await assembly.browser.reload() }
     }
@@ -479,13 +298,14 @@ private struct WardVaultListView: View {
     @Bindable var browser: VaultBrowserViewModel<VaultCopyFFI>
     @Bindable var session: VaultSessionLockController
     @State private var showNewLogin = false
-    @State private var showNewPasskey = false
 
     var body: some View {
         NavigationStack {
             List(browser.filteredItems) { item in
                 NavigationLink {
-                    WardItemDetailView(item: item, browser: browser)
+                    WardItemDetailView(item: item, browser: browser, code: {
+                        await WardOneTimeCode.read(item, session: session)
+                    })
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title).font(.headline)
@@ -504,12 +324,7 @@ private struct WardVaultListView: View {
             .navigationTitle(WardConstants.productName)
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Menu {
-                        Button("New Login", systemImage: "person.badge.key") { showNewLogin = true }
-                        Button("New Passkey", systemImage: "person.badge.shield.checkmark") { showNewPasskey = true }
-                    } label: {
-                        Image(systemName: "plus")
-                    }
+                    Button("New Login", systemImage: "plus") { showNewLogin = true }
                     Button("Lock", systemImage: "lock.fill") {
                         Task { await session.lock() }
                     }
@@ -518,35 +333,24 @@ private struct WardVaultListView: View {
             .sheet(isPresented: $showNewLogin) {
                 WardNewLoginSheet(browser: browser)
             }
-            .sheet(isPresented: $showNewPasskey) {
-                WardNewPasskeySheet(browser: browser, handoff: nil)
-            }
-            .sheet(item: Binding(
-                get: { browser.pendingPasskeyHandoff.map { IdentifiableHandoff(handoff: $0) } },
-                set: { if $0 == nil { browser.clearPendingPasskeyHandoff() } }
-            )) { item in
-                WardNewPasskeySheet(browser: browser, handoff: item.handoff)
-            }
         }
     }
-}
-
-private struct IdentifiableHandoff: Identifiable {
-    let id = UUID()
-    let handoff: PasskeyRegistrationHandoff
 }
 
 @available(iOS 17.0, macOS 14.0, *)
 private struct WardItemDetailView: View {
     let item: VaultItemSummary
     @Bindable var browser: VaultBrowserViewModel<VaultCopyFFI>
+    let code: () async -> String?
+    @State private var oneTimeCode: String?
 
     var body: some View {
         Form {
             Section("Details") {
                 LabeledContent("Title", value: item.title)
                 if !item.subtitle.isEmpty {
-                    LabeledContent("Account", value: item.subtitle)
+                    LabeledContent("Username", value: item.subtitle)
+                    Button("Copy Username") { WardClipboard.copy(item.subtitle) }
                 }
                 ForEach(item.origins, id: \.self) { origin in
                     LabeledContent("Site", value: origin)
@@ -559,6 +363,7 @@ private struct WardItemDetailView: View {
                 Section("Password") {
                     if let revealed = browser.revealedPassword {
                         Text(revealed.password).font(.body.monospaced()).textSelection(.enabled)
+                        Button("Copy Password") { WardClipboard.copy(revealed.password) }
                         Button("Hide Password") { browser.hideSecrets() }
                     } else {
                         Button("Reveal Password") {
@@ -566,10 +371,12 @@ private struct WardItemDetailView: View {
                         }
                     }
                 }
-                if let reading = browser.totpReading(for: item) {
-                    Section("One-Time Code") {
-                        LabeledContent("Code", value: reading.formattedCode)
-                        LabeledContent("Expires in", value: "\(reading.remainingSeconds)s")
+                Section("One-Time Code") {
+                    if let oneTimeCode {
+                        LabeledContent("Code", value: oneTimeCode)
+                        Button("Copy Code") { WardClipboard.copy(oneTimeCode) }
+                    } else {
+                        Button("Show Code") { Task { oneTimeCode = await code() } }
                     }
                 }
             } else if item.kind == .card {
@@ -592,7 +399,10 @@ private struct WardItemDetailView: View {
             }
         }
         .navigationTitle(item.title)
-        .onDisappear { browser.hideSecrets() }
+        .onDisappear {
+            browser.hideSecrets()
+            oneTimeCode = nil
+        }
     }
 }
 
@@ -640,55 +450,6 @@ private struct WardNewLoginSheet: View {
 }
 
 @available(iOS 17.0, macOS 14.0, *)
-private struct WardNewPasskeySheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Bindable var browser: VaultBrowserViewModel<VaultCopyFFI>
-    @State private var draft: VaultPasskeyDraft
-    @State private var errorText: String?
-
-    init(browser: VaultBrowserViewModel<VaultCopyFFI>, handoff: PasskeyRegistrationHandoff?) {
-        self.browser = browser
-        self._draft = State(initialValue: VaultPasskeyDraft(
-            rpID: handoff?.rpID ?? "",
-            userName: handoff?.userName ?? ""
-        ))
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Host-App Passkey Creation") {
-                    TextField("Relying Party (example.com)", text: $draft.rpID)
-                        .autocorrectionDisabled()
-                    TextField("Username", text: $draft.userName)
-                        .autocorrectionDisabled()
-                }
-                if let errorText {
-                    Section { Text(errorText).foregroundStyle(.red) }
-                }
-            }
-            .navigationTitle("Create Passkey")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Create") {
-                        Task {
-                            do {
-                                _ = try await browser.createPasskey(draft)
-                                dismiss()
-                            } catch {
-                                errorText = "Could not create passkey."
-                            }
-                        }
-                    }
-                    .disabled(!draft.isValid)
-                }
-            }
-        }
-    }
-}
-
-@available(iOS 17.0, macOS 14.0, *)
 private struct WardGeneratorView: View {
     @Bindable var generator: VaultPasswordGeneratorViewModel<VaultCopyFFI>
 
@@ -723,23 +484,19 @@ private struct WardGeneratorView: View {
 }
 
 @available(iOS 17.0, macOS 14.0, *)
-private struct WardSyncAndAutoFillView: View {
+private struct WardSettingsView: View {
     @Bindable var assembly: WardVaultAssembly
-    @State private var showPairing = false
-    @State private var showRecovery = false
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Personal Sync Service") {
-                    TextField("Sync Server (https://api.example.com)", text: $assembly.syncOrigin)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        .keyboardType(.URL)
-                        #endif
-                    Button("Pair with Another Device") { showPairing = true }
-                    Button("Recover Access") { showRecovery = true }
+                Section("Sync") {
+                    LabeledContent("Status", value: status)
+                    if assembly.phoneSync.rootRotationOwed {
+                        Text("A removed device's key is replaced when you unlock the other device with your password.")
+                            .font(.footnote)
+                    }
+                    Button("Sync Now") { Task { await assembly.phoneSync.sync(manual: true) } }
                 }
                 Section("AutoFill") {
                     WardAutoFillStatusView()
@@ -749,17 +506,53 @@ private struct WardSyncAndAutoFillView: View {
                         Task { await assembly.session.lock() }
                     }
                     Button("Sign Out on This Device", role: .destructive) {
-                        Task { try? await assembly.session.signOut() }
+                        Task { try? await assembly.phoneSync.forget() }
                     }
                 }
             }
-            .navigationTitle("AutoFill & Sync")
-            .sheet(isPresented: $showPairing) {
-                WardPairingSheet(pairing: assembly.pairing, syncOrigin: $assembly.syncOrigin)
-            }
-            .sheet(isPresented: $showRecovery) {
-                WardRecoverySheet(recovery: assembly.recovery, syncOrigin: $assembly.syncOrigin)
-            }
+            .navigationTitle("Settings")
+        }
+    }
+
+    private var status: String {
+        switch assembly.phoneSync.state {
+        case .never: return "Not synced yet"
+        case .syncing: return "Syncing…"
+        case .synced(let at): return "Synced \(at.formatted(date: .omitted, time: .shortened))"
+        case .problem(let message): return message
+        }
+    }
+}
+
+private enum WardClipboard {
+    /// Kept off other devices and cleared by the system after a minute.
+    static func copy(_ text: String) {
+        #if canImport(UIKit)
+        UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: [
+            .localOnly: true,
+            .expirationDate: Date().addingTimeInterval(60),
+        ])
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        #endif
+    }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+@MainActor
+private enum WardOneTimeCode {
+    private struct Reply: Decodable { let code: String }
+
+    static func read(_ item: VaultItemSummary, session: VaultSessionLockController) async -> String? {
+        guard let origin = item.origins.first, let url = ProviderConfiguration.ward.vaultFileURL() else { return nil }
+        return try? await session.withActiveRootKey { key in
+            let library = VaultCopyFFI()
+            let vault = try library.open(path: url.path, key: key)
+            defer { library.close(vault) }
+            return try VaultCopyAnswer.decode(Reply.self) {
+                try library.oneTimeCode(vault, recordID: item.recordID, serviceURL: origin)
+            }.code
         }
     }
 }

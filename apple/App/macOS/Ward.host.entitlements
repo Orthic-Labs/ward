@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Added to the Tauri Ward.app when the AutoFill extension is embedded. The release pipeline merges these with the
+	     entitlements the app already has; all three need a provisioning profile embedded in the app. -->
+	<key>com.apple.application-identifier</key>
+	<string>6KLGD3LLKF.com.orthiclabs.ward</string>
+	<key>com.apple.developer.team-identifier</key>
+	<string>6KLGD3LLKF</string>
+	<key>com.apple.developer.authentication-services.autofill-credential-provider</key>
+	<true/>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>6KLGD3LLKF.group.com.orthiclabs.ward</string>
+	</array>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>6KLGD3LLKF.com.orthiclabs.ward.shared</string>
+	</array>
+</dict>
+</plist>
