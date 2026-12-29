@@ -52,21 +52,18 @@ is the `ward-passkey-provider` executable installed beside the engine.
 
 ## Register the provider in Windows Settings
 
-Needs Windows 11 24H2 or 25H2 at build 26100.6725 or 26200.6725 or later (the Microsoft sample's requirement), and the
-signed MSIX of Ward built from `packaging/windows/AppxManifest.passkey-provider.fragment.xml`. A loose copy of the
-program cannot register: the registration call needs the package identity.
+Needs Windows 11 24H2 or 25H2 at build 26100.6725 or 26200.6725 or later, and Ward installed with its identity package
+(see `packaging/windows/README.md`). A loose copy of the program cannot register: the call needs the package identity.
 
-1. Install the MSIX. It puts `ward-engine.exe` and `ward-passkey-provider.exe` in the same folder.
-2. Open a terminal and run `ward-passkey-provider` (the package's app execution alias; `--register` is the same).
-   A message box says Ward is registered and whether it is switched on. Running it twice fails the second time:
-   run `ward-passkey-provider --unregister` first.
-3. Open **Settings > Accounts > Passkeys > Advanced options**, switch **Ward** on, and pass the Windows Hello check.
+1. Install Ward. The installer registers the identity package and runs `ward-passkey-provider.exe --register`.
+2. Open **Settings > Accounts > Passkeys > Advanced options**, switch **Ward** on, and pass the Windows Hello check.
    No program can do this step for the person.
-4. Start Ward and unlock the vault. A locked vault makes the provider decline every request.
-5. Try it on a test site such as webauthn.io: create a passkey, choose Ward, pass Windows Hello; then sign in.
-   `ward-passkey-provider --status` says whether the provider is switched on.
+3. Start Ward and unlock the vault. A locked vault makes the provider decline every request.
+4. Try it on a test site such as webauthn.io: create a passkey, choose Ward, pass Windows Hello; then sign in.
+   `ward-passkey-provider.exe --status`, run from the install folder, says whether the provider is switched on.
 
-To remove it: `ward-passkey-provider --unregister`, then uninstall the package.
+To stop using it, switch Ward off in the same Settings page, or uninstall Ward. `--unregister` is refused: the program
+cannot tell its owner from any other program that starts it (finding S24).
 
 ## The Windows API surface, and how each name was confirmed
 
@@ -85,7 +82,6 @@ sample's source where noted.
 | COM server registration, `runFullTrust`, `-PluginActivated` | sample's `Package.appxmanifest` |
 | `BCrypt*` verification, RSA PSS with SHA-256 and a 32-byte salt | sample's `VerifySignatureHelper`; `windows` 0.62.2 source for the Rust signatures |
 | HRESULT to DOM error mapping | `WebAuthNGetErrorName` comment in webauthn.h |
-| `windows.appExecutionAlias` in the manifest | documented schema, not in the sample; not verified |
 
 Not used: the `_2` functions (`WebAuthNPluginAddAuthenticator2` and others) need OS build 26100.8524 or later
 (microsoft/webauthn README); `EXPERIMENTAL_` names (a different, older interface IID); `WebAuthNPluginAuthenticator*Credentials`
@@ -109,7 +105,8 @@ None of this can be checked here. In the order a first device test should look a
 * The provider and the engine finding each other: the engine admits only the signed, sibling provider
   (`crates/engine/src/owner.rs` enforces `rightkit_daemon::suite_peer_policy()`, currently macOS team `6KLGD3LLKF` and
   Windows Authenticode signer `Damned Ventures LLC`), so live testing requires an Authenticode-signed build.
-* Packaging: the manifest template, the app execution alias, signing, and install.
+* Packaging: the identity package, the embedded program manifest, signing, install, update and uninstall. Whether
+  removing the package also removes the plugin registration is not documented; check that Settings no longer lists Ward.
 * `CoInitializeSecurity` with a restrictive access list is not called (U10).
 
 ## Known gaps

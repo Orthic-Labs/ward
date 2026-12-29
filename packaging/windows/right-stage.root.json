@@ -1,0 +1,14 @@
+{
+  "identity": {
+    "to": "packaging/windows/out/WardIdentity.msix",
+    "manifest": "packaging/windows/AppxManifest.xml",
+    "version": "src-tauri/tauri.conf.json",
+    "assets": {
+      "WardStoreLogo.png": "packaging/windows/assets/WardStoreLogo.png",
+      "WardSquare150x150Logo.png": "packaging/windows/assets/WardSquare150x150Logo.png",
+      "WardSquare44x44Logo.png": "packaging/windows/assets/WardSquare44x44Logo.png",
+      "WardSquare44x44Logo.targetsize-48_altform-unplated.png": "packaging/windows/assets/WardSquare44x44Logo.targetsize-48_altform-unplated.png"
+    },
+    "copies": "packaging/windows/out/Assets"
+  }
+}

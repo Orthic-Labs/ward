@@ -26,7 +26,7 @@
 
 use std::time::Duration;
 
-use rightkit_passkeys::plugin::host::clsid_from_text;
+use rightkit_passkeys::plugin::host::{clsid_from_text, ProviderCommand, ProviderInvocation};
 use rightkit_passkeys::plugin::response::ResponseFraming;
 
 pub mod engine;
@@ -41,19 +41,50 @@ pub const IDLE_EXIT: Duration = Duration::from_secs(60);
 pub const FRAMING: ResponseFraming = ResponseFraming::Bare;
 
 /// The plugin's COM class id. Generated for this crate. It must be the same in the MSIX manifest
-/// (`packaging/windows/AppxManifest.passkey-provider.fragment.xml`), in the registration call and in
+/// (`packaging/windows/AppxManifest.xml`), in the registration call and in
 /// `CoRegisterClassObject`. Never reuse it for another component.
 pub const CLSID_TEXT: &str = "7c3e9a52-5b1d-4f0e-9a64-3d2b8e1f6c07";
 /// The numeric form of [`CLSID_TEXT`], read from it so the two name one class.
 pub const CLSID_U128: u128 = clsid_from_text(CLSID_TEXT);
 
-/// Minimum Windows 11 build exposing the WebAuthn plugin authenticator API (`TargetDeviceFamily/@MinVersion` in
-/// `packaging/windows/AppxManifest.passkey-provider.fragment.xml`).
+/// Minimum Windows 11 build exposing the WebAuthn plugin authenticator API. The identity package itself installs on
+/// older builds (`packaging/windows/AppxManifest.xml`); the provider says "unsupported" there.
 pub const MIN_WINDOWS_BUILD_TEXT: &str = "10.0.26100.6725";
+
+/// What to say when asked to remove the registration.
+pub const UNREGISTER_REFUSED: &str = "Ward does not remove its passkey registration on request, because any program on this PC could ask. To stop using Ward for passkeys, switch it off in Settings > Accounts > Passkeys > Advanced options, or uninstall Ward.";
+
+/// Whether these arguments ask to remove the registration, which this program never does (finding S24): it cannot tell
+/// its owner from any other program that starts it. Read with the same parser that runs the commands, so no spelling
+/// gets past one and not the other. `--register` and `--status` change nothing that is in use.
+pub fn asks_to_unregister<'a>(args: impl IntoIterator<Item = &'a str>) -> bool {
+    ProviderInvocation::parse(args).command == ProviderCommand::Unregister
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // rk-test: pure
+    #[test]
+    fn every_way_of_asking_to_unregister_is_refused() {
+        for args in [
+            &["--unregister"][..],
+            &["--unregister", "--quiet"],
+            &["--unregister", "--json"],
+            &["--quiet", "--unregister"],
+        ] {
+            assert!(asks_to_unregister(args.iter().copied()), "{args:?}");
+        }
+        for args in [
+            &[][..],
+            &["--register"],
+            &["--status", "--json"],
+            &["-PluginActivated", "--unregister"],
+        ] {
+            assert!(!asks_to_unregister(args.iter().copied()), "{args:?}");
+        }
+    }
 
     // rk-test: pure
     #[test]

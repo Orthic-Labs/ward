@@ -1,0 +1,56 @@
+# Ward on Windows: the passkey provider package
+
+Ward stays an NSIS install. A signed **identity package** (an MSIX with no program in it) is registered over the install
+folder, which gives `ward-passkey-provider.exe` what Windows requires of a passkey provider.
+
+| File | What it is |
+| --- | --- |
+| `AppxManifest.xml` | The identity package: the COM server Windows starts for passkey requests |
+| `ward-passkey-provider.exe.manifest` | Embedded in the program by `crates/win-passkey/build.rs`; ties it to the package |
+| `passkey-hooks.nsh` | Installer: signs and registers the package, registers the provider; removes the package on uninstall |
+| `right-stage.root.json` | The `identity` step for `right-stage`; goes to the repository root as `right-stage.json` |
+| `assets/` | The package logos, resized from `src-tauri/icons/icon.png` |
+| `check-on-dell.ps1` | Checks of an installed build |
+
+## Not wired yet
+
+These files are outside `packaging/windows`; until they change, the installer does not ship the provider.
+
+1. Root `right-stage.json`: the content of `right-stage.root.json`.
+2. `.gate.toml`, Windows package step: build `ward-passkey-provider` (`-p ward-win-passkey`), copy it to
+   `src-tauri/binaries/ward-passkey-provider-x86_64-pc-windows-msvc.exe`, and run `right-stage right-stage.json` before
+   `tauri build`.
+3. `src-tauri/tauri.windows.conf.json` (a new file, so the Mac build is untouched). `externalBin` replaces the list, so it
+   names all of them:
+
+   ```json
+   {
+     "bundle": {
+       "externalBin": ["binaries/ward-engine", "binaries/ward-browser-host", "binaries/ward-cli", "binaries/ward-mcp", "binaries/ward-passkey-provider"],
+       "resources": {
+         "../packaging/windows/out/WardIdentity.msix": "WardIdentity.msix",
+         "../packaging/windows/out/Assets": "Assets"
+       }
+     }
+   }
+   ```
+4. `src-tauri/windows/installer-hooks.nsh`, after the existing include:
+   `!include "${__FILEDIR__}\..\..\packaging\windows\passkey-hooks.nsh"`
+
+## What this does not do
+
+* **Passwords.** Windows has a plugin API for passkeys only. No Microsoft API found lets a password manager serve
+  passwords to other apps through a system prompt. Password filling stays with the browser extension and quick access.
+* **Unlocking a locked vault from the prompt.** The engine's passkey service has no unlock method; a locked vault makes
+  the provider decline.
+* **Listing Ward passkeys in browser autofill** (`WebAuthNPluginAuthenticatorAddCredentials`) and **PRF**: both need
+  work in `rightkit-passkeys` and `rightkit-vault-engine`.
+
+## Microsoft documentation used
+
+* <https://learn.microsoft.com/en-us/windows/apps/develop/security/third-party>
+* <https://learn.microsoft.com/en-us/windows/win32/api/webauthnplugin/>
+* <https://learn.microsoft.com/en-us/windows/win32/api/webauthnplugin/nf-webauthnplugin-webauthnpluginauthenticatoraddcredentials>
+* <https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/grant-identity-to-nonpackaged-apps>
+* <https://github.com/microsoft/webauthn> (`webauthnplugin.h`, README)
+* <https://github.com/microsoft/Windows-classic-samples/tree/main/Samples/PasskeyManager>
