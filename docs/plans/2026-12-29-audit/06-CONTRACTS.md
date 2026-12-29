@@ -103,6 +103,17 @@ These settle the contract problems reported by L1, L2 and L4 after their first p
 - `hello` and `pair` cannot be signed, because no key exists yet. Every other call is signed.
 - Open: the launch secret proves only that the caller knows 32 bytes it chose itself. The engine must also establish that its parent is a signed Ward program. How is decided on the Mac and the Dell at integration, with a test on each; until then S14 stays open.
 
+## Version 1.2: a recovery ticket alone opens nothing
+
+L3 reported that a forged recovery ticket could read the vault header and replace the proof key. That breaks two locked rulings: a break-in at Orthic's service cannot fetch a sealed vault, and R9 needs the Cloudflare proof **and** one held key. This replaces the recovery-ticket parts of C2 and of the 1.1 route table.
+
+1. A recovery ticket alone gets the `recovery_wraps` and a fresh 16-byte nonce with its expiry. It gets no header, roster, key wraps or record. A recovery wrap opens only with the printed code or the recovery passkey.
+2. The client opens a wrap, which gives the root key, and derives the sign-in device from it (`sign_in_device_keys`).
+3. It signs with that device's Ed25519 key: the C2 transcript with action `recover`. With the ticket and that signature the Worker answers the full `GET /v2/auth/header` state. The Worker checks the signature against the active sign-in device in the roster it holds.
+4. Rotate during recovery needs the ticket and a signature by the same key over the 1.1 rotate transcript, with a second fresh nonce. The Worker refuses a rotate that carries only a ticket.
+
+An enrolled device that recovers with its biometrics signs with its own device key in steps 3 and 4. L2 owns the client and the bodies in `account_device.rs` and `worker_auth.rs`; L3 owns the Worker; L10 adds the attack.
+
 ## Line numbers
 
 Find code by symbol name. The line numbers in the earlier work pack are wrong.
