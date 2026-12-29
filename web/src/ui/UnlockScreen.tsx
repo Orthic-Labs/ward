@@ -9,6 +9,7 @@ import Steps from "../onboarding/Steps";
 import { COPY } from "./copy";
 import RecoveryFinish from "./RecoveryFinish";
 import { messageOf, useSession } from "./session";
+import StartOverEmptyVault from "./StartOverEmptyVault";
 import { AuthStage, IconShieldCheck } from "./WardChrome";
 
 const T = COPY.unlock;
@@ -126,6 +127,7 @@ export default function UnlockScreen({ creating, onBack }: { creating: boolean; 
           <button className="rp-btn rp-grow" data-variant="primary" type="submit" data-testid="unlock-submit" disabled={!canSubmit}>{creating ? T.create : T.unlock}</button>
           {onBack ? <button className="rp-btn" data-variant="ghost" type="button" onClick={onBack}>{E.back}</button> : null}
         </div>
+        {!creating && needKey ? <StartOverEmptyVault onReset={() => window.location.assign("/")} /> : null}
         {creating ? <p className="rp-faint rp-small">{COPY.web.recoverHint}</p> : null}
         <p className="rp-faint rp-small">{T.review}</p>
       </form>

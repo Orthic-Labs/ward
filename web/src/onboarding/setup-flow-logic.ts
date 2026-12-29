@@ -1,27 +1,29 @@
 // Pure state transitions for the `/setup` onboarding flow.
-// Key safety invariant: once `enroll` has succeeded and produced an Emergency Kit,
-// a failure in Cloudflare provisioning NEVER returns to the password form — it moves to
-// `provision_failed` where the user can either retry Cloudflare setup on the already-enrolled
-// vault or continue straight to their Emergency Kit without sync.
+// Key safety invariant: immediately after `enroll` succeeds, the Secret Key is shown on the `kit`
+// screen and the user MUST confirm "I have saved it" (`acknowledgeKitAndProceed`) BEFORE
+// Cloudflare provisioning starts. That way, if the tab reloads or closes mid-provisioning or on a
+// failure screen, the user already holds their Secret Key. The sign-in address is shown on the
+// final `sync_done` screen after provisioning succeeds.
 
 export type SetupPhase =
   | "cloudflare"
   | "password"
+  | "kit"
   | "unlock_existing"
   | "provisioning"
   | "provision_failed"
   | "reconnect_cloudflare"
-  | "kit"
-  | "sync_done";
+  | "sync_done"
+  | "done_local";
 
 export interface KitRecord {
   readonly account: string;
   readonly secretKey: string;
-  readonly signInAddress: string;
 }
 
 export interface SetupFlowState {
   readonly phase: SetupPhase;
+  readonly enrolled: boolean;
   readonly skippedCloudflare: boolean;
   readonly kit: KitRecord | null;
   readonly signInAddress: string;
@@ -47,7 +49,8 @@ export interface SetupFlowDeps {
 export function initialSetupFlowState(cloudflareWired: boolean, hasExistingVault: boolean): SetupFlowState {
   if (hasExistingVault) {
     return {
-      phase: cloudflareWired ? "cloudflare" : "sync_done",
+      phase: cloudflareWired ? "cloudflare" : "done_local",
+      enrolled: true,
       skippedCloudflare: !cloudflareWired,
       kit: null,
       signInAddress: "",
@@ -57,6 +60,7 @@ export function initialSetupFlowState(cloudflareWired: boolean, hasExistingVault
   }
   return {
     phase: cloudflareWired ? "cloudflare" : "password",
+    enrolled: false,
     skippedCloudflare: !cloudflareWired,
     kit: null,
     signInAddress: "",
@@ -66,11 +70,11 @@ export function initialSetupFlowState(cloudflareWired: boolean, hasExistingVault
 }
 
 /**
- * Runs vault enrollment and (when Cloudflare was connected) Worker provisioning + owner claim.
- * Guarantees that once `enroll` succeeds, `kit` is preserved and any provisioning error lands on
- * `provision_failed` (never back on `password`).
+ * Enrolls the new browser vault and IMMEDIATELY moves to `kit` so the Secret Key is shown and
+ * saved BEFORE any Cloudflare provisioning begins. Never calls `prepareOwnerClaim` or
+ * `provisionAndClaim`.
  */
-export async function submitEnrollmentAndProvision(
+export async function submitEnrollment(
   current: SetupFlowState,
   password: string,
   deps: SetupFlowDeps,
@@ -89,40 +93,55 @@ export async function submitEnrollmentAndProvision(
     return failed;
   }
 
-  const baseKit: KitRecord = {
-    account: enrolled.account,
-    secretKey: enrolled.kit,
+  const kitState: SetupFlowState = {
+    ...current,
+    phase: "kit",
+    enrolled: true,
+    kit: {
+      account: enrolled.account,
+      secretKey: enrolled.kit,
+    },
     signInAddress: "",
+    error: "",
+  };
+  onStateChange?.(kitState);
+  return kitState;
+}
+
+/**
+ * Called ONLY after the user clicks "I have saved it" on the Emergency Kit screen.
+ * Drops the Secret Key from UI state, then starts Cloudflare provisioning (if connected) or
+ * finishes local-only setup (`done_local`).
+ */
+export async function acknowledgeKitAndProceed(
+  current: SetupFlowState,
+  deps: SetupFlowDeps,
+  onStateChange?: (next: SetupFlowState) => void,
+): Promise<SetupFlowState> {
+  const withoutKit: SetupFlowState = {
+    ...current,
+    enrolled: true,
+    kit: null,
+    error: "",
   };
 
-  if (current.skippedCloudflare || !deps.isCloudflareConnected()) {
+  if (withoutKit.skippedCloudflare || !deps.isCloudflareConnected()) {
     const done: SetupFlowState = {
-      ...current,
-      phase: "kit",
-      kit: baseKit,
-      signInAddress: "",
-      error: "",
+      ...withoutKit,
+      phase: "done_local",
     };
     onStateChange?.(done);
     return done;
   }
 
-  const usedTokenPath = deps.isTokenPath();
-  const provisioning: SetupFlowState = {
-    ...current,
-    phase: "provisioning",
-    kit: baseKit,
-    usedTokenPath,
-    error: "",
-  };
-
-  return provisionExistingVault(provisioning, deps, onStateChange);
+  return provisionExistingVault(withoutKit, deps, onStateChange);
 }
 
 /**
- * Provisions and claims Cloudflare sync for an already-enrolled, unlocked vault (either a retry
- * after `provision_failed` during initial setup, or an existing user turning on sync later).
- * Never calls `enroll` and never returns to `password`.
+ * Provisions and claims Cloudflare sync for an already-enrolled, unlocked vault (either right
+ * after the user confirmed saving their Emergency Kit, on retry after `provision_failed`, or when
+ * an existing user turns on sync later). Never calls `enroll`, never returns to `password`, and
+ * lands on `sync_done` with `signInAddress` on success.
  */
 export async function provisionExistingVault(
   current: SetupFlowState,
@@ -133,6 +152,8 @@ export async function provisionExistingVault(
   const provisioning: SetupFlowState = {
     ...current,
     phase: "provisioning",
+    enrolled: true,
+    kit: null,
     usedTokenPath,
     error: "",
   };
@@ -144,11 +165,9 @@ export async function provisionExistingVault(
       ownerRootSignKey: prepared.ownerRootSignKey,
       entryJson: prepared.entryJson,
     });
-    const nextKit = current.kit ? { ...current.kit, signInAddress } : null;
     const next: SetupFlowState = {
       ...provisioning,
-      phase: nextKit ? "kit" : "sync_done",
-      kit: nextKit,
+      phase: "sync_done",
       signInAddress,
       usedTokenPath,
       error: "",
@@ -166,12 +185,12 @@ export async function provisionExistingVault(
   }
 }
 
-/** Leaves Cloudflare provisioning failed state and shows the already-created Emergency Kit without sync. */
+/** Leaves Cloudflare provisioning failed state without re-enrolling and returns to the vault. */
 export function continueWithoutSync(current: SetupFlowState, resetCloudflare: () => void): SetupFlowState {
   resetCloudflare();
   return {
     ...current,
-    phase: current.kit ? "kit" : "sync_done",
+    phase: "done_local",
     skippedCloudflare: true,
     error: "",
   };

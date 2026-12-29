@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { AuthStage, IconShieldCheck } from "../ui/WardChrome";
 import type { CloudflareSetup } from "./cloudflare";
 import { LINKS } from "./config";
@@ -16,10 +16,12 @@ export default function ConnectCloudflare({
   setup,
   onConnected,
   onLater,
+  extra,
 }: {
   setup: CloudflareSetup;
   onConnected: () => void;
   onLater?: () => void;
+  extra?: ReactNode;
 }) {
   const { step, busy, error, accounts } = useSyncExternalStore(setup.subscribe, setup.getState);
   const [tokenOpen, setTokenOpen] = useState(false);
@@ -61,6 +63,7 @@ export default function ConnectCloudflare({
             ))}
           </div>
           {onLater ? <button className="rp-btn" data-variant="ghost" type="button" onClick={onLater}>{C.later}</button> : null}
+          {extra}
         </div>
       </AuthStage>
     );
@@ -110,6 +113,7 @@ export default function ConnectCloudflare({
           </form>
         ) : null}
         {onLater ? <button className="rp-btn" data-variant="ghost" type="button" disabled={busy} onClick={onLater}>{C.later}</button> : null}
+        {extra}
       </div>
     </AuthStage>
   );
