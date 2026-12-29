@@ -11,7 +11,6 @@ export const ENROLL_MESSAGES: Readonly<Record<EnrollErrorCode, string>> = {
   bundle_invalid: "The keys sent to this browser did not verify, so nothing was accepted.",
   rollback: "The server showed an older device list than this browser has already seen. Nothing was accepted.",
   unlock_failed: "The password is not right for this vault.",
-  secret_key_needed: "This browser cannot open this vault with the password alone.",
   kdf_out_of_range: "This vault asks for key derivation settings outside the supported range.",
   kdf_unsupported: "This browser cannot allocate the memory this vault needs to unlock. Use another browser or device.",
   recovery_invalid: "That recovery code is not valid. Check it against your recovery sheet.",

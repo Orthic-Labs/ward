@@ -23,7 +23,7 @@ const FOLDER = "folder:";
 /** The front door for a browser with no vault: welcome, sign-up or sign-in. A setup under way is taken up again. */
 function FrontDoor() {
   const { opened } = useSession();
-  const [screen, setScreen] = useState<"welcome" | "create" | "signin">(() => (signUpStore.checkpoint() === undefined ? "welcome" : "create"));
+  const [screen, setScreen] = useState<"welcome" | "create" | "signin">(() => (signUpStore.pending() ? "create" : "welcome"));
   const done = useCallback(() => opened(undefined), [opened]);
   if (screen === "create") return <SignUpFlow onBack={() => setScreen("welcome")} onDone={done} />;
   if (screen === "signin") return <SignIn onCreate={() => setScreen("create")} />;
@@ -100,7 +100,7 @@ function Vault() {
           {place === "devices" ? <DevicesPage onTurnOnSync={() => setPlace("sync_setup")} /> : null}
           {place === "apps" ? <GetApps /> : null}
           {place === "import" ? <ImportPage onBack={() => setPlace("vault")} /> : null}
-          {place === "sync_setup" ? <SignUpFlow onDone={() => setPlace("vault")} /> : null}
+          {place === "sync_setup" ? <SignUpFlow turnOnSync onDone={() => setPlace("vault")} /> : null}
         </div>
       )}
     </AppShell>
@@ -109,6 +109,10 @@ function Vault() {
 
 function Screens() {
   const { phase } = useSession();
+  // Sign-up outlives a lock and the trip to Cloudflare: it is taken up again where it was.
+  const [returning] = useState(() => signUpStore.redirect() !== undefined && window.location.search !== "");
+  const [settled, setSettled] = useState(false);
+  const settle = useCallback(() => setSettled(true), []);
   if (phase === "loading") {
     return (
       <AuthStage>
@@ -125,6 +129,7 @@ function Screens() {
     );
   }
   if (phase === "unenrolled") return <FrontDoor />;
+  if (!settled && (returning || (phase === "unlocked" && signUpStore.pending()))) return <SignUpFlow onDone={settle} />;
   if (phase === "locked") return <UnlockScreen />;
   return <Vault />;
 }

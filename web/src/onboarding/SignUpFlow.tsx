@@ -3,6 +3,7 @@ import type { SignUpAction, SignUpReply, SignUpView } from "@rightkit/vault-web"
 import { signUpStore } from "../lib/signup-store";
 import { COPY } from "../ui/copy";
 import { messageOf, useSession } from "../ui/session";
+import UnlockScreen from "../ui/UnlockScreen";
 import { WardMark } from "../ui/WardChrome";
 import { O } from "./copy";
 
@@ -12,8 +13,8 @@ const S = O.signUp;
  * Sign-up (frames W1 and W2). `view.stage` is the Rust machine's answer and picks the screen; each button sends one
  * action. Nothing here orders the steps or judges a value. Coming back from Cloudflare sends the query it came back with.
  */
-export default function SignUpFlow({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
-  const { call } = useSession();
+export default function SignUpFlow({ onDone, onBack, turnOnSync = false }: { onDone: () => void; onBack?: () => void; turnOnSync?: boolean }) {
+  const { call, phase } = useSession();
   const [view, setView] = useState<SignUpView>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -56,9 +57,21 @@ export default function SignUpFlow({ onDone, onBack }: { onDone: () => void; onB
     }
   }, [send]);
 
+  // "Turn on sync" opens a finished, local-only sign-up again at its Cloudflare step.
+  const offering = turnOnSync && view?.stage === "done" && view.localOnly;
   useEffect(() => {
-    if (view?.stage === "done") onDone();
-  }, [view, onDone]);
+    if (view?.stage !== "done" || offering) return;
+    signUpStore.finish();
+    onDone();
+  }, [view, offering, onDone]);
+
+  // The first sync needs the vault open; it runs once it is.
+  const synced = useRef(false);
+  useEffect(() => {
+    if (view?.stage !== "first_sync" || phase !== "unlocked" || synced.current) return;
+    synced.current = true;
+    void send({ kind: "first_sync" });
+  }, [view, phase, send]);
 
   return (
     <div className="wd-start">
@@ -68,13 +81,13 @@ export default function SignUpFlow({ onDone, onBack }: { onDone: () => void; onB
       </header>
       <main className="wd-start-main">
         {problem || view?.error ? <p className="rp-notice" data-tone="bad" role="alert" data-testid="signup-error">{problem || view?.error}</p> : null}
-        {view ? <Stage view={view} busy={busy} send={send} onBack={onBack} /> : <p className="rp-muted" role="status">{S.working}</p>}
+        {view ? <Stage view={offering ? { ...view, stage: "connect" } : view} busy={busy} send={send} onBack={onBack} leave={() => { signUpStore.finish(); onDone(); }} /> : <p className="rp-muted" role="status">{S.working}</p>}
       </main>
     </div>
   );
 }
 
-type StageProps = { view: SignUpView; busy: boolean; send: (action: SignUpAction) => Promise<void>; onBack: (() => void) | undefined };
+type StageProps = { view: SignUpView; busy: boolean; send: (action: SignUpAction) => Promise<void>; onBack: (() => void) | undefined; leave: () => void };
 
 function Stage(props: StageProps) {
   const { view, busy, send } = props;
@@ -114,15 +127,30 @@ function Stage(props: StageProps) {
         </section>
       );
     case "first_sync":
-      return (
-        <section className="rp-stack" data-testid="setup-sync-done">
-          <h1>{S.firstSyncTitle}</h1>
-          <div className="rp-kit-box"><div className="rp-muted rp-small">{S.address}</div><div className="rp-kit-value rp-break">{view.syncAddress}</div></div>
-        </section>
-      );
+      return <FirstSyncStep {...props} />;
     case "done":
       return null;
   }
+}
+
+/** The vault's home is made. After the trip to Cloudflare the vault is opened again first; then it syncs. */
+function FirstSyncStep({ view, busy, send, leave }: StageProps) {
+  const { phase } = useSession();
+  return (
+    <section className="rp-stack" data-testid="setup-sync-done">
+      <h1>{S.firstSyncTitle}</h1>
+      <div className="rp-kit-box"><div className="rp-muted rp-small">{S.address}</div><div className="rp-kit-value rp-break">{view.syncAddress}</div></div>
+      {phase === "unlocked" ? (
+        <div className="rp-row-plain">
+          <button className="rp-btn" data-variant="primary" data-testid="first-sync-retry" disabled={busy} onClick={() => void send({ kind: "first_sync" })}>{busy ? S.syncing : S.retry}</button>
+          {/* The address is stored, so the background sync keeps trying. */}
+          <button className="rp-btn" data-testid="open-vault" disabled={busy} onClick={leave}>{S.open}</button>
+        </div>
+      ) : (
+        <UnlockScreen />
+      )}
+    </section>
+  );
 }
 
 function AccountStep({ busy, send, onBack }: StageProps) {

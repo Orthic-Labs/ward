@@ -53,6 +53,7 @@ export const O = {
     firstSyncTitle: "Your vault's home is ready",
     address: "Sync address",
     open: "Open vault",
+    syncing: "Syncing.",
   },
   signIn: {
     newHere: "New here?",
@@ -70,7 +71,8 @@ export const O = {
     enterAfter: "Enter after level 1",
     unlock: "Unlock",
     never: "The master password never leaves this browser.",
-    unavailable: "Opening a vault from another device is not available in this build.",
+    unavailable: "Your master password was accepted. Fetching the vault to a new browser is not available in this build.",
+    proving: "Checking.",
     lost: "Lost your sign-in or forgot your master password? Recovery is not available in this build.",
     continue: "Continue",
     different: "The account password must be different from your master password.",

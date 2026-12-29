@@ -1,10 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { COPY } from "../ui/copy";
+import { VaultCallError } from "@rightkit/vault-web";
 import { messageOf, useSession } from "../ui/session";
 import { WardMark } from "../ui/WardChrome";
 import { O } from "./copy";
 
 const T = O.signIn;
+// The account and proof refusals are fixed sentences of our own from the core; show them as they are.
+const said = (error: unknown): string =>
+  error instanceof VaultCallError && ["sign_in", "throttled", "sync", "invalid", "conflict"].includes(error.code) ? error.message : messageOf(error);
 const S = O.signUp;
 
 /** W4: two levels. The account finds the vault; opening it on a new browser waits for the Worker proof client. */
@@ -16,6 +20,24 @@ export default function SignIn({ onCreate }: { onCreate: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [found, setFound] = useState<{ syncAddress: string | null }>();
+  const [master, setMaster] = useState("");
+  const [proven, setProven] = useState(false);
+
+  const prove = async (e: FormEvent) => {
+    e.preventDefault();
+    const typed = master;
+    setMaster("");
+    setBusy(true);
+    setError("");
+    try {
+      await call("sign_in_prove", { password: typed });
+      setProven(true);
+    } catch (refused) {
+      setError(said(refused));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -26,7 +48,7 @@ export default function SignIn({ onCreate }: { onCreate: () => void }) {
     try {
       setFound(await call("sign_in", { email, password: typed, totp }));
     } catch (refused) {
-      setError(messageOf(refused));
+      setError(said(refused));
     } finally {
       setBusy(false);
     }
@@ -54,19 +76,19 @@ export default function SignIn({ onCreate }: { onCreate: () => void }) {
             <span className="rp-faint rp-small">{T.different}</span>
           </div>
         </form>
-        <section className="rp-panel rp-stack">
+        <form className="rp-panel rp-stack" data-testid="sign-in-open" onSubmit={(e) => void prove(e)}>
           <p className="rp-faint rp-small">{T.level2}</p>
           <h1>{T.openTitle}</h1>
           <p className="rp-muted">{T.locked}</p>
           {found?.syncAddress ? <p className="rp-mono rp-break" data-testid="found-address">{found.syncAddress}</p> : null}
-          <label className="rp-field">{S.masterPassword}<input type="password" disabled placeholder={T.enterAfter} /></label>
+          <label className="rp-field">{S.masterPassword}<input type="password" autoComplete="current-password" disabled={!found?.syncAddress} placeholder={found?.syncAddress ? "" : T.enterAfter} value={master} onChange={(e) => setMaster(e.target.value)} /></label>
           <div className="rp-row-plain">
-            <button className="rp-btn" disabled>{T.unlock}</button>
+            <button className="rp-btn" type="submit" disabled={busy || master === "" || !found?.syncAddress}>{busy && master === "" && found ? T.proving : T.unlock}</button>
             <span className="rp-faint rp-small">{T.never}</span>
           </div>
-          {found ? <p className="rp-notice" role="status">{T.unavailable}</p> : null}
+          {proven ? <p className="rp-notice" role="status" data-testid="sign-in-proven">{T.unavailable}</p> : null}
           <p className="rp-faint rp-small">{T.lost}</p>
-        </section>
+        </form>
       </main>
     </div>
   );
