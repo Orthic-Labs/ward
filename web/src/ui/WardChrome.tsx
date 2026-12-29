@@ -7,8 +7,8 @@ export function WardMark({ className = "rp-mark" }: { className?: string }) {
     <svg className={className} viewBox="0 0 200 200" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="ward-mark-bg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#2A3B35" />
-          <stop offset="100%" stopColor="#121A17" />
+          <stop offset="0%" stopColor="#2C2C31" />
+          <stop offset="100%" stopColor="#17171A" />
         </linearGradient>
       </defs>
       <path
@@ -16,7 +16,7 @@ export function WardMark({ className = "rp-mark" }: { className?: string }) {
         d="M100 0C148 0 172 0 186 14S200 52 200 100S200 172 186 186S148 200 100 200S28 200 14 186S0 148 0 100S0 28 14 14S52 0 100 0Z"
       />
       <path
-        fill="#E8EEEB"
+        fill="#FDFDFB"
         d="M36 44L75 57V83L47 73L53 89L67 94V111L86 124V66L100 71L114 66V124L133 111V94L147 89L153 73L125 83V57L164 44V122Q164 130 157 135L117 162L100 150L83 162L43 135Q36 130 36 122Z"
       />
     </svg>

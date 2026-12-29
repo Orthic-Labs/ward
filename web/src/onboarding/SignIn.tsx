@@ -1,0 +1,73 @@
+import { useState, type FormEvent } from "react";
+import { COPY } from "../ui/copy";
+import { messageOf, useSession } from "../ui/session";
+import { WardMark } from "../ui/WardChrome";
+import { O } from "./copy";
+
+const T = O.signIn;
+const S = O.signUp;
+
+/** W4: two levels. The account finds the vault; opening it on a new browser waits for the Worker proof client. */
+export default function SignIn({ onCreate }: { onCreate: () => void }) {
+  const { call } = useSession();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [totp, setTotp] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [found, setFound] = useState<{ syncAddress: string | null }>();
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const typed = password;
+    setPassword("");
+    setBusy(true);
+    setError("");
+    try {
+      setFound(await call("sign_in", { email, password: typed, totp }));
+    } catch (refused) {
+      setError(messageOf(refused));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="wd-start">
+      <header className="wd-start-bar">
+        <span className="rp-bar-brand"><WardMark /><span>{COPY.app}</span></span>
+        <span>{T.newHere} <button className="rp-link" type="button" onClick={onCreate}>{T.createLink}</button></span>
+      </header>
+      <main className="wd-start-main wd-split-start">
+        <form className="rp-stack" data-testid="sign-in" onSubmit={(e) => void submit(e)}>
+          <p className="rp-faint rp-small">{T.level1}</p>
+          <h1>{T.title}</h1>
+          {[T.google, T.apple, T.cloudflare].map((label) => <button key={label} className="rp-btn rp-btn-full" type="button" disabled>{label}</button>)}
+          <p className="rp-faint rp-small">{T.providersSoon}</p>
+          <p className="rp-muted rp-small">{T.orEmail}</p>
+          <label className="rp-field">{S.email}<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <label className="rp-field">{S.accountPassword}<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          <label className="rp-field">{S.totp}<input inputMode="numeric" autoComplete="one-time-code" value={totp} onChange={(e) => setTotp(e.target.value)} /></label>
+          {error ? <p className="rp-notice" data-tone="bad" role="alert">{error}</p> : null}
+          <div className="rp-row-plain">
+            <button className="rp-btn" data-variant="primary" type="submit" disabled={busy || email === "" || password === ""}>{T.continue}</button>
+            <span className="rp-faint rp-small">{T.different}</span>
+          </div>
+        </form>
+        <section className="rp-panel rp-stack">
+          <p className="rp-faint rp-small">{T.level2}</p>
+          <h1>{T.openTitle}</h1>
+          <p className="rp-muted">{T.locked}</p>
+          {found?.syncAddress ? <p className="rp-mono rp-break" data-testid="found-address">{found.syncAddress}</p> : null}
+          <label className="rp-field">{S.masterPassword}<input type="password" disabled placeholder={T.enterAfter} /></label>
+          <div className="rp-row-plain">
+            <button className="rp-btn" disabled>{T.unlock}</button>
+            <span className="rp-faint rp-small">{T.never}</span>
+          </div>
+          {found ? <p className="rp-notice" role="status">{T.unavailable}</p> : null}
+          <p className="rp-faint rp-small">{T.lost}</p>
+        </section>
+      </main>
+    </div>
+  );
+}

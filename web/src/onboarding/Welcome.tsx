@@ -1,6 +1,6 @@
 import { COPY } from "../ui/copy";
 import { IconShieldCheck, WardMark } from "../ui/WardChrome";
-import { CLOUDFLARE_SETUP_WIRED, LINKS } from "./config";
+import { LINKS } from "./config";
 import { O } from "./copy";
 
 const W = O.welcome;
@@ -10,11 +10,6 @@ const W = O.welcome;
  * buttons hand over to the create and the existing-vault flows.
  */
 export default function Welcome({ onCreate, onHave }: { onCreate: () => void; onHave: () => void }) {
-  const steps = [
-    { title: W.step1Title, body: W.step1Body },
-    { title: W.step2Title, body: W.step2Body },
-    CLOUDFLARE_SETUP_WIRED ? { title: W.step3CloudTitle, body: W.step3CloudBody } : { title: W.step3Title, body: W.step3Body },
-  ];
   return (
     <div className="rp-welcome" data-testid="enroll-choose">
       <header className="rp-welcome-bar">
@@ -38,7 +33,7 @@ export default function Welcome({ onCreate, onHave }: { onCreate: () => void; on
           </div>
         </section>
         <section className="rp-cards" aria-label={W.stepsLabel}>
-          {steps.map((s, i) => (
+          {W.steps.map((s, i) => (
             <div className="rp-card" key={s.title}>
               <span className="rp-step-n" aria-hidden="true">{i + 1}</span>
               <h2>{s.title}</h2>

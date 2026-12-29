@@ -33,14 +33,13 @@ const REQUIRED_ROOT_HEADERS = [
 function parseArgs(argv) {
   let origin = "";
   let dist = "dist";
-  let checkRelay = false;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--origin" && argv[i + 1]) {
       origin = argv[++i];
     } else if (argv[i] === "--dist" && argv[i + 1]) {
       dist = argv[++i];
     } else if (argv[i] === "--check-relay") {
-      checkRelay = true;
+      // The setup relay is gone. The deploy workflow still passes the flag, so it is accepted and does nothing.
     } else {
       throw new Error(`Unexpected argument: ${argv[i]}`);
     }
@@ -48,7 +47,7 @@ function parseArgs(argv) {
   if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin)) {
     throw new Error("--origin must be a bare https origin, for example https://vault.ward.localhost:8443");
   }
-  return { origin: origin.toLowerCase(), dist: path.resolve(dist), checkRelay };
+  return { origin: origin.toLowerCase(), dist: path.resolve(dist) };
 }
 
 function parseRootHeaders(headersText) {
@@ -108,7 +107,7 @@ async function fetchStrict(url) {
 }
 
 async function main() {
-  const { origin, dist, checkRelay } = parseArgs(process.argv.slice(2));
+  const { origin, dist } = parseArgs(process.argv.slice(2));
   const manifest = JSON.parse(readFileSync(path.join(dist, "build-manifest.json"), "utf8"));
   const expectedRootHeaders = parseRootHeaders(readFileSync(path.join(dist, "_headers"), "utf8"));
 
@@ -135,57 +134,13 @@ async function main() {
     throw new Error("Root vault route / must not permit dash.cloudflare.com in Content-Security-Policy");
   }
 
-  // 1b. If setup/index.html is shipped, verify /setup/ carries the split CSP with dash.cloudflare.com.
-  if (manifest.files.some((entry) => entry.path === "setup/index.html")) {
-    const setup = await fetchStrict(`${origin}/setup/`);
-    const setupCsp = setup.headers.get("content-security-policy") ?? "";
-    assertTrustedTypesPolicy(setupCsp);
-    if (!setupCsp.includes("frame-ancestors 'none'") || !setupCsp.includes("https://dash.cloudflare.com")) {
-      throw new Error(`Setup route /setup/ CSP mismatch: ${setupCsp}`);
-    }
-  }
-
-  // 1c. When checking a Cloudflare Pages deployment, prove `/api/cf-setup/*` is served by the Pages Function
-  // and enforces same-origin, bearer auth, and the strict allowlist (no `/d1/.../query`, no `/secrets`).
-  if (checkRelay) {
-    const noOrigin = await fetch(`${origin}/api/cf-setup/user/tokens/verify`, { redirect: "error", cache: "no-store" });
-    if (noOrigin.status !== 403) {
-      throw new Error(`Relay same-origin guard returned HTTP ${noOrigin.status} (expected 403)`);
-    }
-    const sameOriginHeaders = { Origin: origin, "Sec-Fetch-Site": "same-origin" };
-    const noAuth = await fetch(`${origin}/api/cf-setup/user/tokens/verify`, {
-      headers: sameOriginHeaders,
-      redirect: "error",
-      cache: "no-store",
-    });
-    if (noAuth.status !== 401) {
-      throw new Error(`Relay bearer-auth guard returned HTTP ${noAuth.status} (expected 401)`);
-    }
-    const authHeaders = { ...sameOriginHeaders, Authorization: "Bearer probe-token-never-forwarded" };
-    for (const [method, blockedPath] of [
-      ["POST", "/api/cf-setup/accounts/00000000000000000000000000000000/d1/database/00000000-0000-0000-0000-000000000000/query"],
-      ["PUT", "/api/cf-setup/accounts/00000000000000000000000000000000/workers/scripts/ward-sync/secrets"],
-    ]) {
-      const res = await fetch(`${origin}${blockedPath}`, {
-        method,
-        headers: authHeaders,
-        redirect: "error",
-        cache: "no-store",
-      });
-      if (res.status !== 403) {
-        throw new Error(`Relay blocked route ${method} ${blockedPath} returned HTTP ${res.status} (expected 403)`);
-      }
-    }
-  }
-
   // 2. Check every published asset in `build-manifest.json`.
-  // Skip `_headers` and `_worker.js`: Cloudflare Pages consumes them as deployment metadata/Worker code
-  // rather than serving them publicly (both are verified by SHA-256 against build-manifest.json before deploy,
-  // and `_worker.js` is exercised live by `--check-relay`).
+  // Skip `_headers`: Cloudflare Pages consumes it as deployment metadata rather than serving it (it is verified by
+  // SHA-256 against build-manifest.json before deploy).
   let checked = 0;
   let wasmChecked = 0;
   for (const entry of manifest.files) {
-    if (entry.path === "_headers" || entry.path === "_worker.js") continue;
+    if (entry.path === "_headers") continue;
     const urlPath =
       entry.path === "index.html"
         ? "/"
