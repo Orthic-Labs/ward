@@ -17,7 +17,8 @@ Adrian ran a Gemini review of this folder against primary vendor documents. It f
 | Proton Pass keys are "OpenPGP-derived" | Partly | Random AES-256-GCM keys, wrapped with OpenPGP for sharing; Recurity audit May 2026; credential exchange on its roadmap | No | Corrected |
 | 1Password Agentic Autofill approval lasts until the app locks | Partly | Up to 30 days per approved item | No | Corrected |
 | NordPass rows | Not opened | 19 of 20 right; native desktop autofill is No, not Limited | No | Corrected |
-| Dashlane: password history, price, emergency access, aliases, prompts | Partly or unknown | Per-item history on all plans; $59.88 direct; emergency access retired; no aliases; prompts yes | No | Cells replaced |
+| Dashlane: password history, emergency access, aliases, prompts | Partly or unknown | Per-item history on all plans; emergency access retired; no aliases; prompts yes | No | Cells replaced |
+| Dashlane price | $64.99 (family $97.90), from the App Store | $59.88 direct (family $89.88) | Yes: its pricing page (https://www.dashlane.com/pricing-personal) showed $5.42 and $8.13 a month billed annually, about $65 and $98 | Gemini's figure not applied; the page's is. Prices may differ by region |
 | Keeper share links | 1 hour to 90 days | Custom up to 180 days | Seen in the first reader's own notes | Corrected |
 | Apple cards and addresses | "Yes, in Safari" | Held by Safari, Wallet and Contacts, not the Passwords app; Mac app autofill yes | No | Corrected |
 | EU CRA guidance C(2026) 6013 dated 17 November 2026 | From a search result | Published 27 July 2026 | No | Date below is wrong; use 27 July 2026, unopened |

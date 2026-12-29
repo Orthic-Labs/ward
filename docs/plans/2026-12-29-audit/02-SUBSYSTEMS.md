@@ -338,7 +338,7 @@ Added 29 December 2026. The first reader could not open Dashlane's help centre; 
 | Watch | Codes only; no vault unlock | Apple Watch codes; Wear OS approval | Watch unlocks the Mac | No |
 | Audits, bounty, paper | SOC 2, ISO 27001, pen-test summary, bounty, white paper | SOC 2, ISO 27001, FIPS 140-3, quarterly pen tests, bounty | Bounty; platform security guide | None |
 | Encryption | Argon2d, AES-256-CBC with HMAC; ML-DSA passkey option | PBKDF2 at 1,000,000 rounds, AES-256-GCM; ML-KEM on the transmission key, rolling out | End to end, AES-256-GCM; no post-quantum statement for Keychain | Argon2id plus Secret Key, XChaCha20-Poly1305; no post-quantum wrap yet |
-| Price a year | $59.88 direct (family $89.88); more through the App Store | $39.99 (family $84.99); other trackers show $42.99 | Free | Free |
+| Price a year | About $65 ($5.42 a month billed yearly; family $8.13 a month, about $98), as its pricing page showed me | $39.99 (family $84.99); other trackers show $42.99 | Free | Free |
 | Linux and browsers | Linux listed, detail ? | Linux, and six browsers | No Linux, no Android; Windows through browser extensions | Chrome on Mac and Windows |
 
 What these three add to the picture:
