@@ -1,11 +1,10 @@
-import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Button, Checkbox, EmptyState, Input, Notice, PromptDialog, Select } from "@rightkit/react-shell/react";
 import { useWindowedList } from "@rightkit/platform-ui/headless";
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
 import { useVaultGuard, itemSubtitle, SORT_KEYS, useVaultList, vaultNameReady, type SortKey, type Collection, type ItemSummary } from "@rightkit/vault-ui";
 import { KIND_NAMES, search, vault } from "../lib/clients";
-import GeneratorDialog from "./GeneratorDialog";
 import ItemDetail from "./ItemDetail";
 import ItemForm from "./ItemForm";
 
@@ -25,19 +24,21 @@ const SORT_OPTIONS = SORT_KEYS.map((key) => ({ value: key, label: L.sort[key] })
  * `items` is the vault's item summaries. The list does not come from it: a new array means the vault changed, so the
  * search is asked again.
  */
-export default function VaultView({ destination, items, collections, onChanged }: {
+export default function VaultView({ destination, items, collections, searchSlot, onChanged }: {
   destination: string;
   items: readonly ItemSummary[];
   collections: readonly Collection[];
+  searchSlot: HTMLElement | null;
   onChanged: () => void;
 }) {
   const guard = useVaultGuard();
   // The query, selection, editor and new-vault state, and what a capped or empty list says, are @rightkit/vault-ui's.
   const {
-    query, sort, favoritesOnly, editing, newVault, addFailed, searchFailed, shown, current, searched, capped, empty, detail,
-    setQuery, setSort, setFavoritesOnly, choose, newItem, edit, cancelEdit, saved, askVault, cancelVault, addVault,
+    query, sort, favoritesOnly, editing, newVault, addFailed, searchFailed, shown, current, searched, capped, empty,
+    selectedId, setQuery, setSort, setFavoritesOnly, choose, newItem, edit, cancelEdit, saved, askVault, cancelVault, addVault,
   } = useVaultList({ search, guard, destination, items, addCollection: vault.addCollection, onChanged });
-  const [generator, setGenerator] = useState(false);
+  // The panel is open for an item the person chose or saved, and for the editor. The list's own first row is not one.
+  const open = editing !== undefined || (current !== undefined && selectedId === current.id);
 
   const list = useWindowedList({
     count: shown.length,
@@ -50,19 +51,21 @@ export default function VaultView({ destination, items, collections, onChanged }
   const windowed = shown.slice(list.first, list.last);
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-[minmax(260px,340px)_1fr]" data-testid="vault-view">
-      <section className="rp-line flex min-h-0 flex-col border-r" aria-label={L.searchLabel}>
-        <div className="flex items-center gap-2 p-3">
-          <Input type="search" data-testid="vault-search" autoComplete="off" spellCheck={false} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={T.search} aria-label={L.searchLabel} className="min-w-0 flex-1" />
+    <div className={`grid h-full min-h-0 ${open ? "grid-cols-[minmax(0,1fr)_minmax(320px,420px)]" : "grid-cols-1"}`} data-testid="vault-view">
+      {searchSlot ? createPortal(
+        <>
+          <Input type="search" data-testid="vault-search" autoComplete="off" spellCheck={false} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={T.search} aria-label={L.searchLabel} className="w-64" />
           <Button variant="primary" size="sm" data-testid="new-item" onClick={newItem}>{T.newItem}</Button>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 px-3 pb-2">
+        </>,
+        searchSlot,
+      ) : null}
+      <section className="flex min-h-0 flex-col" aria-label={L.searchLabel}>
+        <div className="flex flex-wrap items-center gap-2 p-3 pb-2">
           <Select<SortKey> label={L.sortLabel} value={sort} options={SORT_OPTIONS} onChange={setSort} data-testid="vault-sort" />
           <Checkbox label={L.favorites} checked={favoritesOnly} onChange={setFavoritesOnly} />
         </div>
         <div className="flex items-center gap-2 px-3 pb-2">
           <Button variant="ghost" size="sm" data-testid="new-vault" onClick={askVault}>{T.newVault}</Button>
-          <Button variant="ghost" size="sm" data-testid="open-generator" onClick={() => setGenerator(true)}>{T.generator}</Button>
           <span className="rp-muted ml-auto text-xs" data-testid="item-count" role="status">{searched ? L.count(shown.length) : L.searching}</span>
         </div>
         {addFailed ? <div className="px-3 pb-2"><Notice tone="bad" data-testid="vault-notice">{L.addFailed}</Notice></div> : null}
@@ -90,7 +93,7 @@ export default function VaultView({ destination, items, collections, onChanged }
                     key={item.id}
                     type="button"
                     role="option"
-                    aria-selected={item.id === current?.id}
+                    aria-selected={item.id === selectedId}
                     tabIndex={index === list.tabStop ? 0 : -1}
                     aria-posinset={index + 1}
                     aria-setsize={shown.length}
@@ -114,7 +117,11 @@ export default function VaultView({ destination, items, collections, onChanged }
         )}
       </section>
 
-      <section className="min-h-0 overflow-y-auto p-6" aria-live="polite">
+      {open ? (
+      <aside className="rp-line flex min-h-0 flex-col overflow-y-auto border-l" aria-live="polite" data-testid="item-panel">
+        <div className="flex justify-end px-3 pt-3">
+          <Button variant="ghost" size="sm" data-testid="close-item" aria-label={T.cancel} onClick={() => { cancelEdit(); choose(""); }}>✕</Button>
+        </div>
         {editing ? (
           <ItemForm
             key={editing === "new" ? "new" : editing.id}
@@ -123,20 +130,18 @@ export default function VaultView({ destination, items, collections, onChanged }
             onCancel={cancelEdit}
             onSaved={saved}
           />
-        ) : !current ? (
-          <EmptyState title={T.select}>{detail === "searching" ? L.searching : detail === "no-items" ? T.emptyBody : L.detailEmpty}</EmptyState>
-        ) : (
+        ) : current ? (
           <ItemDetail
             item={current}
             collections={collections}
             onEdit={() => edit(current)}
             onChanged={onChanged}
           />
-        )}
-      </section>
+        ) : null}
+      </aside>
+      ) : null}
 
       {newVault ? <PromptDialog title={T.newVault} label={T.vaultName} confirmLabel={T.create} cancelLabel={T.cancel} validate={(v) => (vaultNameReady(v) ? null : T.vaultName)} onSubmit={(name) => void addVault(name)} onCancel={cancelVault} /> : null}
-      {generator ? <GeneratorDialog onClose={() => setGenerator(false)} /> : null}
     </div>
   );
 }

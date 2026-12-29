@@ -9,7 +9,8 @@ export const COPY = {
     agents: "Agents", approvals: "Approvals", principals: "Agents and grants", workloads: "Workloads", activity: "Activity",
     sync: "Sync", syncStatus: "Status and conflicts", devices: "Devices",
     recovery: "Recovery", recoveryBackup: "Recovery and backup",
-    tools: "Tools", health: "Vault health", migration: "Import and export", trash: "Trash", settings: "Settings",
+    vault: "Vault", folders: "Folders", agentsAndDevices: "Agents and devices", generator: "Generator", appGroup: "App", more: "More",
+    tools: "Tools", health: "Check-up", migration: "Import and export", trash: "Trash", settings: "Settings",
   },
   titlebar: { unlocked: "Unlocked", locked: "Locked", quickAccess: "Quick Access", quickAccessHint: "Quick Access (Ctrl or Cmd + Shift + K)", lock: "Lock" },
   quick: {

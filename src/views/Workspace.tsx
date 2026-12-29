@@ -5,10 +5,9 @@ import { defaults, vault } from "../lib/clients";
 import { COPY } from "../copy";
 import AgentsView, { type AgentsSection } from "./AgentsView";
 import HealthView from "./HealthView";
-import MigrationView from "./MigrationView";
+import GeneratorDialog from "./GeneratorDialog";
 import OwnerRequests from "./OwnerRequests";
 import QuickAccess from "./QuickAccess";
-import RecoveryView from "./RecoveryView";
 import SyncView, { type SyncSection } from "./SyncView";
 import TrashView from "./TrashView";
 import UnlockView from "./UnlockView";
@@ -26,6 +25,12 @@ export interface WorkspaceProps {
   items: readonly ItemSummary[];
   /** Every item, for Quick Access. */
   allItems: readonly ItemSummary[];
+  /** The row of tabs above the place's content, if it has one. */
+  tabs: ReactNode;
+  /** The title bar's place for the item search. */
+  searchSlot: HTMLElement | null;
+  generatorOpen: boolean;
+  onGenerator: (open: boolean) => void;
   /** The session's phase: error, loading, locked or open. */
   phase: VaultPhase;
   /** The browser-extension capture to confirm now, if any. */
@@ -59,11 +64,9 @@ export default function Workspace(p: WorkspaceProps) {
   else if (content.view === "locked") body = <UnlockView status={content.status} onUnlocked={p.onRefresh} />;
   else if (agentsSection) body = <AgentsView section={agentsSection} />;
   else if (syncSection) body = <SyncView section={syncSection} />;
-  else if (p.active === "recovery") body = <RecoveryView />;
   else if (p.active === "health") body = <HealthView items={p.allItems} />;
-  else if (p.active === "migration") body = <MigrationView collections={p.collections} onImported={p.onRefresh} />;
   else if (p.active === "trash") body = <TrashView onChanged={p.onRefresh} />;
-  else body = <VaultView key={p.active} destination={p.active} items={p.items} collections={p.collections} onChanged={p.onRefresh} />;
+  else body = <VaultView key={p.active} destination={p.active} items={p.items} collections={p.collections} searchSlot={p.searchSlot} onChanged={p.onRefresh} />;
 
   const { activeCapture } = p;
 
@@ -81,8 +84,10 @@ export default function Workspace(p: WorkspaceProps) {
           />
         ) : null}
         {unlocked ? <OwnerRequests /> : null}
+        {unlocked && content.view !== "settings" ? p.tabs : null}
         <div className="min-h-0 flex-1">{body}</div>
       </div>
+      {p.generatorOpen && unlocked ? <GeneratorDialog onClose={() => p.onGenerator(false)} /> : null}
       {p.quickOpen && unlocked ? <QuickAccess onClose={() => p.onQuickOpen(false)} /> : null}
     </VaultSessionProvider>
   );
