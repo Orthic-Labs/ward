@@ -8,7 +8,7 @@ Read-only work on Ward at `cc25e53` (branch `feat/cf-setup-relay-and-signin-apps
 |---|---|
 | [ward-flow.html](ward-flow.html) | Flowchart: the customer journey in nine stages and the data journey of one password, with the state of every step. Open in a browser |
 | [ward-mockups.html](ward-mockups.html) | Fourteen screens: web vault (4), desktop app in the RightKit shell (4), browser extension (1 figure), iPhone (5). Each caption says what exists today and which plan step adds the rest |
-| [00-ARCHITECTURE.md](00-ARCHITECTURE.md) | The final architecture, locked 29 December 2026 on Adrian's nine rulings. Wins over every other file here. Two points are raised and not locked |
+| [00-ARCHITECTURE.md](00-ARCHITECTURE.md) | The final architecture, locked 29 December 2026 on Adrian's nine rulings. Wins over every other file here. Nothing is open; two things are untested |
 | [01-REPO-AUDIT.md](01-REPO-AUDIT.md) | The repository audit: scanner results, eight findings that stop a real user, twenty-four security findings, the TypeScript-logic count, documents that disagree with the code, the regression replay |
 | [02-SUBSYSTEMS.md](02-SUBSYSTEMS.md) | Ward in fourteen subsystems, each compared with open-source products; the US cryptographic standards question; the gap against 1Password and NordPass; what else is missing |
 | [04-SOURCES.md](04-SOURCES.md) | A source link and a verdict for every outside claim in the comparison, the claims that were wrong and what changed, and the source tables for Dashlane, Keeper and Apple Passwords |
@@ -54,10 +54,10 @@ Read-only work on Ward at `cc25e53` (branch `feat/cf-setup-relay-and-signin-apps
 ## The five things to know
 
 1. **A real user cannot finish the journey on any platform but the first browser.** A web-only user has no way into a second browser, the iPhone cannot hold a vault, the desktop app stops serving the extension when its window closes, and no OS credential prompt is proven anywhere (01, A1 to A8).
-2. **One finding changes the threat model.** Any program running as the user can ask the browser host for a site's password while the vault is unlocked (S1). I confirmed it in source (the host treats its command line as an unproven claim, and the engine's reveal asks for no approval). The project's own QA journey does exactly this and asserts the password comes back, and a second outside scan found it independently. I have not run it; run it first.
+2. **One finding changes the threat model.** Any program running as the user can ask the browser host for a site's password while the vault is unlocked (S1). I confirmed it in source (the host treats its command line as an unproven claim, and the engine's reveal asks for no approval). The project's own QA journey does exactly this and asserts the password comes back, and a second outside scan found it independently. I then reproduced it on built binaries on 29 December (01 §7).
 3. **The TypeScript rule is broken by about 7,800 non-blank lines today**, 1,293 in Ward and 6,531 in RightKit's web package. Phase 1 deletes them and adds a lint rule so it stays fixed.
 4. **The US standards do not bind Ward, but there is one real gap.** Keys sent between devices are wrapped with X25519 alone and sit in the server log. Fix it before the format freezes; it cannot be fixed afterwards for data already recorded.
-5. **Your agent request contradicts a settled decision.** Muse can "use without seeing" today in design. Handing it a password's value needs you to overturn D9 and D10 (03, Q1).
+5. **Agents use a secret and never see it.** You ruled on 29 December that no agent is handed a value (00, R3). Muse fills or calls through Ward.
 
 ## Things to be straight about
 

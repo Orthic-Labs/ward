@@ -1,6 +1,6 @@
 # Ward: final architecture
 
-Locked 29 December 2026 on Adrian's nine rulings. This file wins over every other document in this folder and over the handover where they differ. Changing a ruling needs Adrian's word.
+Locked 29 December 2026 on Adrian's nine rulings, with three follow-up rulings the same day (R1 email route, R2 Worker proof, R8 where lanes build). This file wins over every other document in this folder and over the handover where they differ. Changing a ruling needs Adrian's word.
 
 Nothing here is built yet. The steps that build it are in [03-IMPLEMENTATION-PLAN.md](03-IMPLEMENTATION-PLAN.md); the lane orders are in [05-WORK-ORDERS.md](05-WORK-ORDERS.md).
 
@@ -15,13 +15,17 @@ A user signs in to a Ward account on ward.orthiclabs.com (level 1), which finds 
 - No user ever creates or pastes a Cloudflare token.
 - "Connect Cloudflare" is a same-tab redirect to Cloudflare's own consent page and back. No pop-up.
 - Cloudflare's API refuses calls from a web page on another site, so a stateless forwarder on ward.orthiclabs.com makes the provisioning calls. It keeps nothing. The Cloudflare permission is revoked as soon as setup ends.
-- The level-1 account lives on ward.orthiclabs.com: Google, Apple, or email with optional authenticator code.
+- The level-1 account lives on ward.orthiclabs.com: Google, Apple, Cloudflare, or email with an account password and an optional authenticator code.
 - It stores only `{account_id, login_identity, sync_worker_url}`. No vault data, no keys, no master password.
+- **Email route only:** it also stores a check value for the account password and the authenticator seed. The browser hashes the account password in Rust before sending it, so Orthic never receives the password itself. Sign-up refuses an account password that is the same as the master password. A forgotten account password is reset by proving the Cloudflare account (R9), so Orthic sends no email.
+- "Continue with Cloudflare" depends on Cloudflare's sign-in giving an identity to a third party. That is not yet tested.
 
 ### R2. Any-browser sign-in, no Secret Key
 
 - The mandatory Secret Key leaves the key ladder before the format is frozen.
-- **Level 1:** sign in to the Ward account. That resolves the user's Worker address and issues a short-lived access ticket. The user's Worker checks the ticket before it serves any sealed vault data.
+- **Level 1:** sign in to the Ward account. That resolves the user's Worker address and issues a short-lived access ticket.
+- **The ticket alone fetches only the key-derivation salt and a challenge.** The master password, through Argon2id, is split by HKDF-SHA-256 into two independent keys: the key that opens the vault, which never leaves the device, and a signing key (Ed25519) whose public half is registered on the user's Worker. The Worker serves sealed vault data only when it has both a valid ticket (or an enrolled device's session) and a valid signature over its challenge from that signing key (or from an enrolled device's key).
+- The Worker never hands out the registered public half, and it limits failed attempts. Otherwise the public half would let an attacker test guesses offline.
 - **Level 2:** the master password alone, through Argon2id at 64 MiB, with a strength floor at sign-up. Decryption happens on the device in Rust or WASM.
 - A printable recovery code is issued at sign-up. It is for a forgotten master password only, and is never needed to sign in on a new browser.
 - The same two levels apply on the web, the desktop and the phone.
@@ -59,6 +63,7 @@ A user signs in to a Ward account on ward.orthiclabs.com (level 1), which finds 
 - The Legion lens audit is skipped for now; Adrian runs it later.
 - The priority is Ward working end to end on real targets, so it can be published and contributors brought in.
 - No two parallel lanes edit files in the same Rust crate at the same time.
+- **Where lanes build:** Gate's one-folder rule (OD-21) stays and Gate is not changed. Cloud lanes build in their containers. The Windows lane is alone on the Dell and builds in `D:\claude\ward`. Mac lanes write in worktrees and take turns building through Gate in `/Volumes/D/claude/ward`. The three uncommitted files in `qa-e2e/go` are committed by their owner before anything is packaged; nothing is stashed.
 
 ### R9. Recovery is gated on the Cloudflare account
 
@@ -75,26 +80,13 @@ A user signs in to a Ward account on ward.orthiclabs.com (level 1), which finds 
 
 These follow from the rulings; they are stated so nobody is surprised later.
 
-- **The master password is the only thing between a copied vault and its contents.** An authenticator code protects who is handed the sealed vault. It does nothing against someone who already has a copy and guesses offline. The strength floor in R2 is therefore part of the security design, not a nicety.
-- **Orthic's service is trusted to gate access, not to keep secrets.** If it were broken into, the attacker could issue themselves tickets and fetch sealed vaults. They would still need each master password.
+- **The master password is the only thing between a copied vault and its contents.** The account sign-in and the Worker proof decide who is handed the sealed vault. They do nothing against someone who already has a copy and guesses offline. The strength floor in R2 is therefore part of the security design, not a nicety.
+- **A break-in at Orthic's service cannot fetch a sealed vault.** A ticket gets only the salt. Getting the vault also needs a signature that only the master password or an enrolled device can make, so the attacker is left guessing against the user's Worker, one limited attempt at a time.
+- **A break-in at the user's own Cloudflare account can.** It yields the sealed vault and the registered public half, and guessing is then offline. The master password is the defence there.
 - **A user who forgets the master password and has no enrolled device, no recovery passkey and no recovery code has lost the vault.** Nobody can reset it. Sign-up says so in plain words.
 - **Someone who takes over the user's Cloudflare account can rebind the level-1 login.** They already had the sealed vault at that point, and still need the master password.
 - **No claim of FIPS validation** while XChaCha20-Poly1305 and Argon2id are in use.
 
-## Raised with Adrian, not locked
+## Nothing is open
 
-### Open 1. What the email sign-in route stores
-
-R1 says the account stores only three fields. Email sign-in cannot work on those alone: it needs something to check the user against, and the authenticator option needs its seed.
-
-- **Recommended:** for the email route only, also store a password verifier (Argon2id) and the authenticator seed. Reset a forgotten account password through the Cloudflare proof in R9, so Orthic never has to send email and needs no mail provider.
-- **Alternative:** sign in by a code sent to the email address. Nothing extra is stored, but Orthic then runs or pays for mail delivery.
-- Google and Apple sign-in need neither.
-
-### Open 2. Where lanes build
-
-Adrian's working model: each lane in its own cloud container or worktree, on scratch copies of RightKit, building and testing locally, then opening pull requests, with no dependence on RightKit publishing while iterating.
-
-- **Works today:** cloud containers. A lane builds Ward against its own RightKit checkout and publishes nothing.
-- **Refused today:** on the Mac and the Dell, Gate builds only in the repository's own folder (rule OD-21) and refuses a clone or worktree. Lanes that need macOS or Windows (desktop packaging, Apple, Windows passkeys) cannot build in a Linux container.
-- **Recommended:** Adrian lifts OD-21 for lane worktrees for the length of this build, and the Gate owner makes the change. Until then those three lanes write in worktrees and take turns building in the main folder.
+Both points raised on 29 December were ruled the same day and are folded into R1 and R8 above. Two things remain untested, not undecided: that every call Cloudflare setup needs is allowed under the connect permission, and that Cloudflare's sign-in can serve as a level-1 login.

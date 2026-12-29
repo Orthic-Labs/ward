@@ -11,7 +11,8 @@ Nothing here has started. Wave 1 starts on Adrian's word, all ten lanes together
 - **One crate, one lane.** No lane edits a Rust crate another lane holds. The two shared crates are handled this way: `rightkit-password-vault` is L2's until L2's P2.3 is merged, then L9's. `rightkit-vault-engine` is L4's throughout; L8 and L9 keep logic in their own crates and send L4 the engine-side wiring they need.
 - **Hand back as pull requests.** One to RightKit, one to Ward where both change, each naming the other.
 - **Integration is the lead's.** Merge RightKit in lane order, publish once per round, repin Ward once, merge Ward, run Gate in the repository's own folder, run the journeys on real targets.
-- **macOS and Windows lanes (L4 packaging, L5, L6).** These cannot build in a Linux container, and Gate on the Mac and the Dell refuses a worktree today. Until Adrian rules on that (Open 2 in 00), they write in worktrees and take turns building in the main folder.
+- **Mac lanes (L4, L5, L7, L8, L10).** Write in a worktree. Build only through Gate in `/Volumes/D/claude/ward`, one lane at a time; the lead keeps the queue. Gate's one-folder rule stays and Gate is not changed (R8).
+- **Windows lane (L6).** Alone on the Dell: build in `D:\claude\ward`.
 
 ## Rules in every order
 
@@ -62,7 +63,7 @@ Nothing here has started. Wave 1 starts on Adrian's word, all ten lanes together
 - "ok about q4, 2 kinds is the way to go."
 - "now we cna't take responsibility for people's passwords"
 
-**What to know.** The Secret Key leaves the key derivation. The master password is then the only thing protecting a copied vault, so the strength floor in P2.0 is not optional. Hybrid wrapping (X25519 with ML-KEM-768) goes in the first format. The format is not frozen until the Daybreak review (P2.5): you do not freeze it.
+**What to know.** The Secret Key leaves the key derivation. The master password is then the only thing protecting a copied vault, so the strength floor in P2.0 is not optional. Argon2id's output is split by HKDF into the vault-opening key and a signing key the user's Worker checks before it serves sealed data (R2); the Worker must never reveal the registered public half. Hybrid wrapping (X25519 with ML-KEM-768) goes in the first format. The format is not frozen until the Daybreak review (P2.5): you do not freeze it.
 
 **The lead will run, on the merged build, before any step is called done:** Test vectors for the new derivation and each wrap, native and WASM; tamper tests for S5, S6, S8, S9 that fail closed; a weak master password refused.
 
@@ -74,7 +75,7 @@ Nothing here has started. Wave 1 starts on Adrian's word, all ten lanes together
 - **Owns in Ward:** `deploy/`
 - **Wave 1 steps, in order:** P1.0, P0.8, the Worker side of P1.2
 - **Wave 2 steps (after the format freeze, P2.5):** Server side of P5.6 and P6.4
-- **Waits on:** `legion:sage` for the access ticket (how a user's Worker checks a ticket issued by the account service) before P1.0 is written. Open 1 in 00 for the email sign-in route; Google and Apple sign-in do not wait on it.
+- **Waits on:** `legion:sage` for the access ticket and the Worker proof (R2) before P1.0 is written.
 
 **Adrian's words this lane answers to:**
 
@@ -82,9 +83,9 @@ Nothing here has started. Wave 1 starts on Adrian's word, all ten lanes together
 - "login to the web app first via email/pw or google/ apple oauth we will configure, then master pw to unlock the vault"
 - "we could offer 2fa like authenticator if needed"
 
-**What to know.** The account service stores `{account_id, login_identity, sync_worker_url}`. It never stores vault contents, the master password, any key, or a standing Cloudflare permission: the forwarder is stateless and the permission from the connect flow is revoked when setup ends. It also gates recovery on proving the Cloudflare account (R9, P1.10). It is Rust on a Worker; no logic in TypeScript. Deploying it to Orthic's Cloudflare, and making the connect flow public, are Adrian's to trigger.
+**What to know.** The account service stores `{account_id, login_identity, sync_worker_url}`, and for the email route only a check value for the account password (hashed in the browser before it is sent) and the authenticator seed. It sends no email. It never stores vault contents, the master password, any key, or a standing Cloudflare permission: the forwarder is stateless and the permission from the connect flow is revoked when setup ends. It also gates recovery on proving the Cloudflare account (R9, P1.10). It is Rust on a Worker; no logic in TypeScript. Deploying it to Orthic's Cloudflare, and making the connect flow public, are Adrian's to trigger.
 
-**The lead will run, on the merged build, before any step is called done:** On a scratch Cloudflare account: sign up, connect, a Worker and database exist in the user's account, the service's own store holds a login and an address and nothing else (dump it and show it). An unauthenticated fetch of the sealed vault is refused.
+**The lead will run, on the merged build, before any step is called done:** On a scratch Cloudflare account: sign up, connect, a Worker and database exist in the user's account, the service's own store holds a login and an address and nothing else (dump it and show it). A fetch with a valid ticket and no master-password signature gets the salt and nothing else.
 
 ## L4: Desktop, engine, extension
 
@@ -230,4 +231,4 @@ Nothing here has started. Wave 1 starts on Adrian's word, all ten lanes together
 - **Role:** Legion (the main agent).
 - **Steps:** P0.1 on the first day; P1.8 once L1 hands back; every merge, Gate run and journey.
 - **Merges** one lane at a time into `/Volumes/D/claude/ward` and the RightKit folder, runs Gate once per merge, removes the worktree, runs the lane's journeys, and stores the command, the commit and what was seen against what was expected. The next lane does not merge until those journeys have run.
-- **Asks Adrian** only for: the two open points in 00; the Daybreak run (P2.5); deploying the account service and making the Cloudflare connect flow public; P7.0 on the live server; names (P8.4).
+- **Asks Adrian** only for: the Daybreak run (P2.5); deploying the account service and making the Cloudflare connect flow public; P7.0 on the live server; names (P8.4).
