@@ -14,6 +14,23 @@ This is a plan. Nothing in it has been built, and no code was changed to write i
 
 Where a step contradicts a settled decision, it is marked **needs your ruling** and listed in the questions at the end. I have not assumed the answer.
 
+## Adrian's answers, 29 December 2026 (these override the table below and any step that disagrees)
+
+| # | Answer, in substance | Effect on the plan |
+|---|---|---|
+| Q1 | No. An agent never sees a secret. It asks, Ward fills or makes the call | Tier 3 (reveal: `ward read`, `ward run --env` for agents) is removed. A server program receiving its own key in memory (Phase 7) is not an agent and stays |
+| Q2 | If Adrian cannot get in without unlocking, an agent cannot either | No grant survives a lock on a personal vault. Unattended use on a server vault only: recommended, not yet answered |
+| Q3 | Withdrawn. The web app is the standalone way in; the extension is part of the desktop app (decision 16 stands). The extension also shows items in its pop-up | P3.8 is dropped |
+| Q4 | Not answered; explained (hybrid, outside reviewer) | Open |
+| Q5 | Emergency access doubted | P5.7 dropped unless Adrian asks for it; share links (P5.6) not answered |
+| Q6 | Not wanted. "Less work" means the OS shows its own passkey prompt in any app, and approving an agent request at the desktop | Push half of P6.4 is dropped; no Orthic-run service |
+| Q7 | Not answered; explained | Open |
+| Host hands passwords to any local program (S1) | A bug. The user enters it, or approves a CLI request with PIN or biometrics | P0 fix, no ruling needed |
+| Relay for Cloudflare setup | No relay. ward.orthiclabs.com only serves the web app | Paste-a-token path stays; whether sign-in with Cloudflare can work from the browser alone is untested |
+| Second browser (A4) | Not answered: keep the Secret Key and switch its entry screen on (recommended), or remove the Secret Key | Open |
+
+Steps and tables below have not yet been rewritten to match; where they differ, this table wins.
+
 ## Decisions I need from you
 
 Short yes or no. My recommendation is in the last column. Work that does not depend on these can start without them.
