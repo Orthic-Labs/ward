@@ -348,7 +348,6 @@ private struct WardRecoverySheet: View {
     private var recovery: VaultRecoveryController { assembly.recovery }
     @State private var headerJSON = Data()
     @State private var password = ""
-    @State private var secretKey = ""
     /// Enrolled, with its vault not yet installed: installing is retried, enrolment is not.
     @State private var enrolled: (completion: VaultRecoveryCompletion, rootKey: Data)?
     @State private var account = ""
@@ -411,8 +410,6 @@ private struct WardRecoverySheet: View {
                     Section("Open Your Vault") {
                         LabeledContent("Account", value: recoveredAccount)
                         SecureField("Master Password", text: $password)
-                        SecureField("Secret Key", text: $secretKey)
-                            .autocorrectionDisabled()
                         Button("Recover") {
                             isWorking = true
                             localError = nil
@@ -468,11 +465,10 @@ private struct WardRecoverySheet: View {
     private func enrol(account: String) async {
         do {
             let rootKey = try await assembly.phoneSync.rootKey(account: account, headerJSON: headerJSON,
-                                                               password: password, secretKey: secretKey)
+                                                               password: password)
             // No Emergency Kit root device: Rust anchors the signed list and checks this code's device is in it.
             let completion = try await recovery.completeEnrollment(rootKey: rootKey, rootDevice: "", kitGeneration: 0)
             password = ""
-            secretKey = ""
             enrolled = (completion, rootKey)
             await install()
         } catch {
@@ -543,10 +539,9 @@ private struct WardUnlockView: View {
 @available(iOS 17.0, macOS 14.0, *)
 private struct WardReenrolView: View {
     @Bindable var session: VaultSessionLockController
-    var reason = "Enter your master password and Secret Key once to turn Face ID and AutoFill back on."
+    var reason = "Enter your master password once to turn Face ID and AutoFill back on."
     let onUnlocked: () -> Void
     @State private var password = ""
-    @State private var secretKey = ""
 
     var body: some View {
         NavigationStack {
@@ -556,8 +551,6 @@ private struct WardReenrolView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     SecureField("Master Password", text: $password)
-                    TextField("Secret Key", text: $secretKey)
-                        .autocorrectionDisabled()
                 }
                 if let error = session.lastError {
                     Section { Text(error).foregroundStyle(.red) }
@@ -565,14 +558,13 @@ private struct WardReenrolView: View {
                 Section {
                     Button("Unlock") {
                         Task {
-                            if await session.enrolWithPassphrase(password: password, secretKey: secretKey) {
+                            if await session.enrolWithPassphrase(password: password) {
                                 password = ""
-                                secretKey = ""
-                                onUnlocked()
+                                                    onUnlocked()
                             }
                         }
                     }
-                    .disabled(password.isEmpty || secretKey.isEmpty)
+                    .disabled(password.isEmpty)
                 }
             }
             .navigationTitle(WardConstants.productName)

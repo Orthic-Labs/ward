@@ -11,8 +11,8 @@ app's next pass sends what it wrote. The root key opens with Face ID or Touch ID
 On macOS there is one product, the Tauri `Ward.app`. `scripts/embed-macos-extension.sh` puts the AutoFill extension into
 it. The extension reads a vault copy in the App Group, **which the desktop app does not write yet**, and never writes it.
 
-Not done: automatic passkey upgrade (it runs with no UI, and the root key needs the person), passkey rename signals,
-reading a site's password rules.
+Not done: automatic passkey upgrade (it runs with no UI, and the root key needs the person), reading a site's password
+rules.
 
 ## Layout
 
@@ -40,7 +40,7 @@ tens of megabytes. So:
   The extension reads the key (that read verifies the person, now, with a fresh `LAContext` that cannot reuse an earlier check),
   passes it to the Rust static library, which opens the file and answers. Every call opens the vault, does one thing and closes
   it. **No password KDF runs in the extension**: Argon2id would exceed the memory limit, which is why the key is the unwrapped
-  *root* key and not the password plus Secret Key; the app does the Argon2id once, at unlock.
+  *root* key and not the master password; the app does the Argon2id once, at unlock.
 * **macOS engine-first design (not wired).** The engine holds the unlocked vault and the keys; asking it means no second copy of
   the key is needed for that request, and a new passkey is written by the vault's one writer. The extension verifies the person
   (Touch ID or the account password), then calls the same `ward-passkey` service the Windows provider uses
@@ -236,7 +236,6 @@ In the order a first test should look at it.
 * No passkey picker for requests the identity store did not narrow.
 * The sync pass finds removal only from the signed device list; a recovery whose keys have not moved over is retried only
   while the app stays running (the recovery codes are not stored).
-* The Secret Key is still asked for by the current vault format; it goes when format 3 lands.
 * Internationalised domains are matched in punycode form only.
 * `userVerification: discouraged` is not honoured: verification is always required.
 * Passwords and codes pass through Swift `String` values the runtime does not zero; the Rust buffers are zeroed.
