@@ -129,6 +129,13 @@ export const securityCopy = {
     title: "Keep Ward ready",
     body: "Closing the window keeps Ward in the menu bar, so the browser extension and quick access go on working. Quit it from there.",
     atLogin: "Open Ward when I sign in to this computer",
+    shortcut: "Quick access shortcut, from any app",
+    shortcutSave: "Use this shortcut",
+    shortcutProblem: {
+      invalid: "Write it like Cmd+Shift+K: at least one of Cmd, Ctrl, Alt or Shift, and a key.",
+      in_use: "Another program uses that shortcut. The old one still works.",
+      unsupported: "This computer has no system-wide shortcut for Ward yet.",
+    } as Record<string, string>,
     failed: "That could not be changed.",
   },
   lockedNote: "Unlock your vault to manage biometric unlock or change your master password.",

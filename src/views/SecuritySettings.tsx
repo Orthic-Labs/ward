@@ -3,11 +3,17 @@ import { Button, Field, FormStack, Input, Notice, Select, SectionTitle } from "@
 import { securityCopy } from "../copy/recovery";
 import { useVaultGuard, deviceUnlockAction, unlockEligibility, useAccountDefaults, useDeviceUnlock, usePasswordChange, useViewGuard, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
+import { invoke } from "../lib/host";
 import { shell } from "../lib/shell";
 import EventsPanel from "./EventsPanel";
 import TravelPanel from "./TravelPanel";
 
 const T = securityCopy;
+
+interface ShortcutState {
+  chord: string;
+  problem: string | null;
+}
 
 const DEVICE_WORDS = { failed: T.failed, done: (enabled: boolean) => (enabled ? T.deviceEnabledDone : T.deviceDisabledDone) };
 const PASSWORD_WORDS = { failed: T.failed, mismatch: T.passwordMismatch, changed: T.passwordChanged };
@@ -130,7 +136,30 @@ function BackgroundPanel() {
         </label>
       ) : null}
       {failed ? <Notice tone="bad">{T.background.failed}</Notice> : null}
+      <ShortcutField />
     </section>
+  );
+}
+
+/** The quick access shortcut. The app process registers it and says whether it could. */
+function ShortcutField() {
+  const [state, setState] = useState<ShortcutState>();
+  const [typed, setTyped] = useState("");
+  const ask = (chord: string | null) =>
+    void invoke<ShortcutState>("ward_quick_access", { chord }).then((next) => {
+      setState(next);
+      setTyped(chord !== null && next.problem ? chord : next.chord);
+    }, () => undefined);
+  useEffect(() => ask(null), []);
+  if (!state) return null;
+  return (
+    <form className="flex flex-col gap-2" data-testid="quick-access-shortcut" onSubmit={(e) => { e.preventDefault(); ask(typed); }}>
+      <Field label={T.background.shortcut}>{(f) => <Input {...f} data-testid="shortcut-chord" value={typed} onChange={(e) => setTyped(e.target.value)} />}</Field>
+      {state.problem ? <Notice tone={state.problem === "unsupported" ? "info" : "bad"}>{T.background.shortcutProblem[state.problem]}</Notice> : null}
+      <div>
+        <Button variant="secondary" type="submit" disabled={!typed || state.problem === "unsupported"}>{T.background.shortcutSave}</Button>
+      </div>
+    </form>
   );
 }
 

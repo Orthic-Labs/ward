@@ -7,8 +7,11 @@
 //! can move it in a release build). `services` registers the settings, legal-receipt, licence and HTTP owners under
 //! the shell's host caller policy.
 
+pub mod quickaccess;
 pub mod quickfill;
 pub mod services;
+#[cfg(any(target_os = "macos", windows))]
+mod shortcut;
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -170,11 +173,13 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
             );
             logs.build = "release".into();
             logs_commands::install(app.handle(), logs)?;
+            app.manage(quickaccess::DataRoot(data_root.clone()));
+            quickaccess::install(app.handle(), &data_root);
             Ok(())
         })
         // The shell's handler! registers its own commands, the concealed clipboard pair among them, and, with the
         // `logs` feature, rightkit_logs_write/collect/clear.
-        .invoke_handler(rightkit_tauri_shell::handler![])
+        .invoke_handler(rightkit_tauri_shell::handler![quickaccess::ward_quick_access])
         .run(context)?;
     Ok(())
 }

@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { navLabel, type NavGroup } from "@rightkit/react-shell";
 import { AppShell, Button, StatusRow } from "@rightkit/react-shell/react";
 import { useStartupGate } from "@rightkit/onboarding";
@@ -69,6 +70,12 @@ export default function App() {
     onDrop: () => setQuickOpen(false),
   });
   const unlocked = status?.unlocked === true;
+  // The system-wide shortcut (the app process's) opens the same search as the titlebar button.
+  useEffect(() => {
+    if (!shell) return;
+    const stop = listen("ward://quick-access", () => setQuickOpen(true));
+    return () => void stop.then((unlisten) => unlisten());
+  }, []);
   // The list views search again when this changes identity, so it changes only with the items or the destination.
   const shownItems = useMemo(() => itemsIn(items, active), [items, active]);
 

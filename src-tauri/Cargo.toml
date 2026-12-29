@@ -21,6 +21,7 @@ rightkit-build-script = "=0.1.1"
 
 [dependencies]
 ward-protocol = { path = "../crates/protocol" }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = [] }
 
@@ -62,6 +63,10 @@ rightkit-http = { version = "=0.4.5", default-features = false }
 # Quick Access fill (Windows), the shell's `quick-fill` feature, takes the focus checks and typing from this owner.
 [target.'cfg(windows)'.dependencies]
 rightkit-automation = { version = "=0.7.18", default-features = false, features = ["desktop-context"] }
+
+# The system-wide quick access shortcut.
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+rightkit-hotkeys = "=0.1.11"
 
 [features]
 default = []
