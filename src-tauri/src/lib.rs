@@ -20,7 +20,8 @@ use rightkit_tauri_shell::engine::{EnginePolicy, EngineSpec, RestartMode, Restar
 use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
 use rightkit_tauri_shell::relaunch::{self, Protocol};
 use rightkit_tauri_shell::Shell;
-use rightkit_vault_engine::assembly::window_methods;
+use rightkit_child_process::OwnedCommand;
+use rightkit_vault_engine::assembly::{new_launch_secret, window_methods, LAUNCH_SECRET_ENV};
 use tauri::Manager;
 use ward_protocol::{app_data_root, identity};
 
@@ -36,7 +37,17 @@ fn engine(program: PathBuf) -> Result<(EngineSpec, EnginePolicy), String> {
         Duration::from_secs(2),
     )
     .map_err(|e| e.to_string())?;
-    let mut spec = EngineSpec::stdio(program, ward_protocol::identity().engine_args);
+    let args = ward_protocol::identity().engine_args;
+    let mut spec = EngineSpec::new(move || {
+        let mut command = OwnedCommand::new(&program);
+        command.command_mut().args(args).arg("--stdio");
+        // The engine serves only a parent that hands it a secret made for this start. With none it refuses.
+        if let Ok(secret) = new_launch_secret() {
+            command.command_mut().env(LAUNCH_SECRET_ENV, secret);
+        }
+        command.windows_hide();
+        command
+    });
     spec.shutdown_grace = Duration::from_secs(2);
     spec.call_timeout = Some(Duration::from_secs(30));
     // No drain: on exit the engine, which holds the keys, stops at once rather than after calls in flight.
