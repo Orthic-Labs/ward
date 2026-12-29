@@ -11,7 +11,6 @@ public enum WardConstants {
     public static let productName = "Ward"
     public static let urlScheme = "ward"
     public static let unlockPrompt = "Unlock your Ward vault"
-    public static let syncOriginDefaultsKey = "com.orthiclabs.ward.syncOrigin"
     public static let deviceKeyNamespace = "com.orthiclabs.ward.sync-device"
 }
 
@@ -26,19 +25,11 @@ public final class WardVaultAssembly {
     public let session: VaultSessionLockController
     public let browser: VaultBrowserViewModel<VaultCopyFFI>
     public let generator: VaultPasswordGeneratorViewModel<VaultCopyFFI>
-    public let pairing: VaultPairingController
-    public let recovery: VaultRecoveryController
     public let phoneSync: VaultPhoneSync
-    public var syncOrigin: String {
-        didSet {
-            UserDefaults.standard.set(syncOrigin, forKey: WardConstants.syncOriginDefaultsKey)
-        }
-    }
-
+    public let account: VaultPhoneAccount
     public init(configuration: ProviderConfiguration = .ward) {
         self.configuration = configuration
         let library = VaultCopyFFI()
-        let syncBridge = VaultSyncFFI()
         let deviceKeys = WardKeychainDeviceKeyPersistence(configuration: configuration)
         let vaultURL = configuration.vaultFileURL()
         let rootKeys: RootKeyStore = (try? RightKitRootKeyStore(configuration: configuration))
@@ -54,18 +45,17 @@ public final class WardVaultAssembly {
             vaultURL: vaultURL,
             rootKeys: rootKeys,
             syncHost: syncHost,
-            enrolLibrary: library
+            enrolLibrary: library,
+            mustLock: { VaultCopyFFI.mustLock(now: $0, lastActivity: $1, backgroundedAt: $2) }
         )
         let writer = vaultURL.map {
             VaultWriter(library: library, vaultURL: $0, rootKeys: rootKeys, reasons: .ward)
         }
         self.phoneSync = VaultPhoneSync(library: library, vaultURL: vaultURL, session: session, deviceKeys: deviceKeys)
+        self.account = VaultPhoneAccount(library: library, vaultURL: vaultURL, phone: phoneSync)
         self.session = session
         self.browser = VaultBrowserViewModel(library: library, vaultURL: vaultURL, session: session, writer: writer)
         self.generator = VaultPasswordGeneratorViewModel(library: library)
-        self.pairing = VaultPairingController(bridge: syncBridge, deviceKeys: deviceKeys)
-        self.recovery = VaultRecoveryController(bridge: syncBridge, deviceKeys: deviceKeys)
-        self.syncOrigin = UserDefaults.standard.string(forKey: WardConstants.syncOriginDefaultsKey) ?? ""
     }
 
 }

@@ -2,8 +2,10 @@
 
 macOS 14+ and iOS 17+ are the intended provider targets. This source is not proof of a working installed provider.
 
-The iOS app (`Ward-iOS`) pairs or recovers, installs its own vault from what that produced, and syncs it; every rule is in
-Rust (`rightkit-vault-provider`, module `phone`) behind the C ABI (version 7). Its AutoFill extension (`WardAutoFill-iOS`)
+The iOS app (`Ward-iOS`) signs in to the Ward account, then opens the vault with the master password or pairs with
+another device, installs its own vault and syncs it. The steps and rules are in Rust behind the C ABI (version 7); Swift
+draws and calls the platform. Recovery of a forgotten password is in Rust and has no screen yet: it needs the Cloudflare
+client id and redirect address. Its AutoFill extension (`WardAutoFill-iOS`)
 fills passwords, passkeys and one-time codes, inserts text, creates passkeys, saves and generates passwords (iOS 26.2) and
 notes down website signals. It writes to the same vault file under a cross-process lock and never touches the network; the
 app's next pass sends what it wrote. The root key opens with Face ID or Touch ID, with the device passcode as fallback.
@@ -234,8 +236,8 @@ In the order a first test should look at it.
 ## Known gaps
 
 * No passkey picker for requests the identity store did not narrow.
-* The sync pass finds removal only from the signed device list; a recovery whose keys have not moved over is retried only
-  while the app stays running (the recovery codes are not stored).
+* The sync pass finds removal only from the signed device list.
+* The sign-in and header routes are the ones in `rightkit-vault-sync`'s `account_device`; the Worker must serve them.
 * Internationalised domains are matched in punycode form only.
 * `userVerification: discouraged` is not honoured: verification is always required.
 * Passwords and codes pass through Swift `String` values the runtime does not zero; the Rust buffers are zeroed.
