@@ -135,13 +135,13 @@ async function main() {
     throw new Error("Root vault route / must not permit dash.cloudflare.com in Content-Security-Policy");
   }
 
-  // 1b. If setup/index.html is shipped, verify /setup carries the split CSP with dash.cloudflare.com.
+  // 1b. If setup/index.html is shipped, verify /setup/ carries the split CSP with dash.cloudflare.com.
   if (manifest.files.some((entry) => entry.path === "setup/index.html")) {
-    const setup = await fetchStrict(`${origin}/setup`);
+    const setup = await fetchStrict(`${origin}/setup/`);
     const setupCsp = setup.headers.get("content-security-policy") ?? "";
     assertTrustedTypesPolicy(setupCsp);
     if (!setupCsp.includes("frame-ancestors 'none'") || !setupCsp.includes("https://dash.cloudflare.com")) {
-      throw new Error(`Setup route /setup CSP mismatch: ${setupCsp}`);
+      throw new Error(`Setup route /setup/ CSP mismatch: ${setupCsp}`);
     }
   }
 
@@ -183,7 +183,12 @@ async function main() {
   let wasmChecked = 0;
   for (const entry of manifest.files) {
     if (entry.path === "_headers") continue;
-    const urlPath = entry.path === "index.html" ? "/" : `/${entry.path}`;
+    const urlPath =
+      entry.path === "index.html"
+        ? "/"
+        : entry.path.endsWith("/index.html")
+          ? `/${entry.path.slice(0, -"index.html".length)}`
+          : `/${entry.path}`;
     const { headers, bytes } = await fetchStrict(`${origin}${urlPath}`);
     const digest = sha256Hex(bytes);
     if (digest !== String(entry.sha256).toLowerCase() || bytes.byteLength !== entry.bytes) {
