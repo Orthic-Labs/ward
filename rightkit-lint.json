@@ -1,4 +1,30 @@
 {
-  "owners": { "crates/env": ["disallowed_methods"] },
-  "ffi": ["crates/apple-ffi", "crates/android-ffi", "qa-e2e/crates/contracts"]
+  "owners": {
+    "crates/env": [
+      "disallowed_methods"
+    ]
+  },
+  "ffi": [
+    "crates/apple-ffi",
+    "crates/android-ffi",
+    "qa-e2e/crates/contracts"
+  ],
+  "webLogic": {
+    "roots": [
+      "web/src",
+      "src",
+      "extension"
+    ],
+    "allow": {
+      "web/src/enroll/worker.ts": [
+        "indexedDB"
+      ],
+      "web/src/vault.worker.ts": [
+        "indexedDB"
+      ],
+      "web/src/lib/signup-store.ts": [
+        "localStorage"
+      ]
+    }
+  }
 }
