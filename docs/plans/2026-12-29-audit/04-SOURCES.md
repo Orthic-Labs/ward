@@ -344,3 +344,13 @@ Read by a researcher; the two marked rows I checked myself.
 | Token template links only pre-fill a form; the user still copies the token | https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/ | Researcher |
 
 Not established: the exact permission names the connect flow must ask for, and whether every call that setup makes accepts an OAuth permission. One run on a scratch account settles both.
+
+## Vault screen layouts, for the mockups
+
+Opened on 29 December 2026 to compare how other managers lay out the vault screen. The comparison is in `ward-mockups.html` under "The vault screen, compared".
+
+| Product | Source | What was read |
+|---|---|---|
+| 1Password, Mac app | https://support.1password.com/getting-started-mac/ and its overview picture | Sidebar rows, the "All Categories" menu, search across the top, three columns |
+| Bitwarden, desktop app | https://bitwarden.com/help/getting-started-desktop/ and its first picture (dated 9 November 2026) | Sidebar rows, the "Type" filter, the table and its columns. The third column for an open item is from the help text, not the picture |
+| NordPass, web vault | Two screenshots Adrian supplied | Sidebar rows, type tabs with "More", the table, the panel for an open item |
