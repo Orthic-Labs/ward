@@ -3,6 +3,8 @@
 // only the two rule objects below.
 declare module "rp-wasm" {
   export default function init(): Promise<unknown>;
+  export function sign_up_pending(checkpoint: string | undefined): boolean;
+  export function sign_up_takes_over(checkpoint: string | undefined, hasRedirect: boolean, query: string, unlocked: boolean): boolean;
   export class LockGuard {
     event(event: string, nowMs: number): string | undefined;
   }

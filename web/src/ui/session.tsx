@@ -16,6 +16,8 @@ type Session = SessionState &
     readonly syncAddress: string | null;
     /** What the last background sync meant. */
     readonly syncOutcome: string | undefined;
+    /** A removed device still holds the old root key. */
+    readonly rotationOwed: boolean;
   };
 
 const Ctx = createContext<Session | undefined>(undefined);
@@ -68,9 +70,9 @@ export function SessionProvider({ guard, timer, children }: { guard: LockGuardLi
       return;
     }
     let active = true;
-    void session.call("sync.get_origin", {}).then(({ origin }) => {
-      if (!active || origin === null) return;
-      setSyncAddress(origin);
+    void session.call("status", {}).then(({ syncAddress: address }) => {
+      if (!active || address === undefined) return;
+      setSyncAddress(address);
       background.start();
     }, () => {});
     return () => {
@@ -89,7 +91,7 @@ export function SessionProvider({ guard, timer, children }: { guard: LockGuardLi
       setRevision((r) => r + 1);
       background.changed();
     };
-    return { ...state, call, opened, lock, unlock, revision, changed, syncAddress, syncOutcome: synced.outcome };
-  }, [session, background, state, revision, syncAddress, synced.outcome]);
+    return { ...state, call, opened, lock, unlock, revision, changed, syncAddress, syncOutcome: synced.outcome, rotationOwed: synced.rotationOwed };
+  }, [session, background, state, revision, syncAddress, synced.outcome, synced.rotationOwed]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

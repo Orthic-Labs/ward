@@ -18,6 +18,7 @@ export const COPY = {
     devicesTitle: "Devices", devicesBody: "This browser and its sync. Add or remove a device in Ward on your computer.",
     places: "Places", folders: "Folders", tools: "Tools", vault: "Vault", allItems: "All items", columnTitle: "Title", columnFolder: "Folder",
     more: (n: number) => `${n} more items. Search to narrow the list.`, close: "Close", cloudflare: "Cloudflare", connected: "Connected", notConnected: "Not connected",
+    rotationOwed: "A removed device still holds the old key. Lock, then unlock with your master password to replace it.",
     thisBrowser: "This browser", accountId: "Account",
     search: "Search vault", results: "Results", newItem: "New item", noSelection: "Select an item or create one.",
     showing: (n: number) => (n === 1 ? "1 item" : `${n} items`),

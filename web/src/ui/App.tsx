@@ -32,7 +32,7 @@ function FrontDoor() {
 
 /** The unlocked vault: places in the sidebar, search and new item in the title bar. */
 function Vault() {
-  const { call, lock, syncAddress } = useSession();
+  const { call, lock, syncAddress, rotationOwed } = useSession();
   const [place, setPlace] = useState("vault");
   const [query, setQuery] = useState("");
   const [folders, setFolders] = useState<BrowsePage["folders"]>([]);
@@ -90,6 +90,7 @@ function Vault() {
         <>
           <StatusRow tone="idle" label={W.vault} value={COPY.titlebar.unlocked} />
           <StatusRow tone="idle" label={W.cloudflare} value={syncAddress === null ? W.notConnected : W.connected} />
+          {rotationOwed ? <p className="rp-notice" data-tone="bad" role="status">{W.rotationOwed}</p> : null}
         </>
       }
     >
@@ -110,7 +111,7 @@ function Vault() {
 function Screens() {
   const { phase } = useSession();
   // Sign-up outlives a lock and the trip to Cloudflare: it is taken up again where it was.
-  const [returning] = useState(() => signUpStore.redirect() !== undefined && window.location.search !== "");
+  const [returning] = useState(() => signUpStore.takesOver(signUpStore.redirect() !== undefined, false));
   const [settled, setSettled] = useState(false);
   const settle = useCallback(() => setSettled(true), []);
   if (phase === "loading") {
@@ -129,7 +130,7 @@ function Screens() {
     );
   }
   if (phase === "unenrolled") return <FrontDoor />;
-  if (!settled && (returning || (phase === "unlocked" && signUpStore.pending()))) return <SignUpFlow onDone={settle} />;
+  if (!settled && (returning || signUpStore.takesOver(false, phase === "unlocked"))) return <SignUpFlow onDone={settle} />;
   if (phase === "locked") return <UnlockScreen />;
   return <Vault />;
 }

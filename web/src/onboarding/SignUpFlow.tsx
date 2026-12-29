@@ -57,13 +57,20 @@ export default function SignUpFlow({ onDone, onBack, turnOnSync = false }: { onD
     }
   }, [send]);
 
-  // "Turn on sync" opens a finished, local-only sign-up again at its Cloudflare step.
-  const offering = turnOnSync && view?.stage === "done" && view.localOnly;
-  useEffect(() => {
-    if (view?.stage !== "done" || offering) return;
-    signUpStore.finish();
+  // Leaving is recorded by the core, so sign-up is not taken up again by itself.
+  const leave = useCallback(async () => {
+    await send({ kind: "leave" });
     onDone();
-  }, [view, offering, onDone]);
+  }, [send, onDone]);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (view?.stage !== "done") return;
+    // "Turn on sync" opens a device-only sign-up again, once.
+    if (turnOnSync && view.localOnly && !asked.current) {
+      asked.current = true;
+      void send({ kind: "turn_on_sync" });
+    } else void leave();
+  }, [view, turnOnSync, send, leave]);
 
   // The first sync needs the vault open; it runs once it is.
   const synced = useRef(false);
@@ -81,7 +88,7 @@ export default function SignUpFlow({ onDone, onBack, turnOnSync = false }: { onD
       </header>
       <main className="wd-start-main">
         {problem || view?.error ? <p className="rp-notice" data-tone="bad" role="alert" data-testid="signup-error">{problem || view?.error}</p> : null}
-        {view ? <Stage view={offering ? { ...view, stage: "connect" } : view} busy={busy} send={send} onBack={onBack} leave={() => { signUpStore.finish(); onDone(); }} /> : <p className="rp-muted" role="status">{S.working}</p>}
+        {view ? <Stage view={view} busy={busy} send={send} onBack={onBack} leave={() => void leave()} /> : <p className="rp-muted" role="status">{S.working}</p>}
       </main>
     </div>
   );
