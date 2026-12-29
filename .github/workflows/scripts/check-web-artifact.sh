@@ -12,6 +12,12 @@ expected_sha="$2"
 
 refuse() { echo "::error::$1" >&2; exit 1; }
 
+# web-dist-check.mjs lists regular files only and skips every name that starts with `build-manifest.json`, at any depth,
+# so a file so named, or a link, would be published unchecked. Only the manifest and its checksum may be left out.
+unchecked="$(cd "$dist" && find . \( ! -type f ! -type d -o -name 'build-manifest.json*' \) \
+  ! -path ./build-manifest.json ! -path ./build-manifest.json.sha256)"
+[ -z "$unchecked" ] || refuse "files the manifest cannot vouch for: $(tr '\n' ' ' <<<"$unchecked")"
+
 # The checksum that travelled with the artifact goes first: the dist check below writes this file again.
 (cd "$dist" && sha256sum --check --strict build-manifest.json.sha256) || refuse "build-manifest.json does not match its checksum"
 # A passing check prints the manifest's checksum line. A Node without `import.meta.main` runs nothing and exits 0, so

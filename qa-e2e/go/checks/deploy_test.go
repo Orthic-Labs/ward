@@ -51,7 +51,7 @@ func seal(t testing.TB, dist, manifest string) {
 // The script both deploy jobs run on the downloaded artifact, run as they run it: the artifact as built passes, and a
 // changed `_worker.js`, an added file, a changed manifest and another commit's artifact stop the job.
 func TestWebTheDeployJobRefusesAChangedArtifact(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS != "linux" {
 		t.Skip("the deploy job runs on Linux")
 	}
 	run := func(dist, commit string) (int, string) {
@@ -85,6 +85,17 @@ func TestWebTheDeployJobRefusesAChangedArtifact(t *testing.T) {
 	added := artifact(t)
 	write(t, filepath.Join(added, "extra.js"), "// not listed\n")
 	refused(added, deployCommit, "unlisted: extra.js")
+
+	// The dist check does not list these, so the script refuses them itself.
+	for _, name := range []string{"build-manifest.json.js", "sub/build-manifest.json"} {
+		hidden := artifact(t)
+		must(t, "make a folder of the copy", os.MkdirAll(filepath.Dir(filepath.Join(hidden, name)), 0o700))
+		write(t, filepath.Join(hidden, name), "// not listed\n")
+		refused(hidden, deployCommit, "cannot vouch for: ./"+name)
+	}
+	linked := artifact(t)
+	must(t, "link a file into the copy", os.Symlink("index.html", filepath.Join(linked, "link.html")))
+	refused(linked, deployCommit, "cannot vouch for: ./link.html")
 
 	resealed := artifact(t)
 	manifestPath := filepath.Join(resealed, "build-manifest.json")
