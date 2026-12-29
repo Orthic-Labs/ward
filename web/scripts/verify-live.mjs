@@ -179,10 +179,13 @@ async function main() {
   }
 
   // 2. Check every published asset in `build-manifest.json`.
+  // Skip `_headers` and `_worker.js`: Cloudflare Pages consumes them as deployment metadata/Worker code
+  // rather than serving them publicly (both are verified by SHA-256 against build-manifest.json before deploy,
+  // and `_worker.js` is exercised live by `--check-relay`).
   let checked = 0;
   let wasmChecked = 0;
   for (const entry of manifest.files) {
-    if (entry.path === "_headers") continue;
+    if (entry.path === "_headers" || entry.path === "_worker.js") continue;
     const urlPath =
       entry.path === "index.html"
         ? "/"

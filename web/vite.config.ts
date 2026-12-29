@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { cspPlugin, strictStaticPolicy } from "./scripts/web-csp.mjs";
+import { pagesFunctionPlugin } from "./scripts/pages-function-bundle.mjs";
 import { staticSitePlugin } from "./scripts/web-static-site.mjs";
 import { syncWorkerBundlePlugin } from "./scripts/sync-worker-bundle.mjs";
 import { requireSyncOrigin, WORKER_TRUSTED_TYPE_POLICY } from "@rightkit/vault-web";
@@ -66,6 +67,7 @@ export default defineConfig(({ mode }) => {
       react(),
       cspPlugin(vault.policies, { "setup/index.html": setup.policies }),
       syncWorkerBundlePlugin({ workerKey: "vault-sync" }),
+      pagesFunctionPlugin(),
       staticSitePlugin({
         app: "ward-web",
         version: pkg.version,

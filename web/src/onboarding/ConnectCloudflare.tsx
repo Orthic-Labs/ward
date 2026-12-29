@@ -45,7 +45,7 @@ export default function ConnectCloudflare({
           <Steps current="cloudflare" />
           <div className="rp-auth-head">
             <h1>{C.title}</h1>
-            <p className="rp-muted">Choose which Cloudflare account will hold your encrypted vault.</p>
+            <p className="rp-muted">{C.chooseAccount}</p>
           </div>
           <div className="rp-stack-sm">
             {accounts.map((acct) => (
