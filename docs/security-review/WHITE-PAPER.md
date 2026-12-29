@@ -33,7 +33,7 @@ The [malicious-server suite](MALICIOUS-SERVER-SUITE.md) plays these attacks agai
 
 ## 4. The vault file
 
-**Built.** Item content is sealed and bound to its vault, collection, item and revision. **Open:** the KDF settings are not authenticated, and there is no integrity value over the whole vault, so someone who can write the file can remove an item, restore a deleted one or change revision times (audit S5, S6). The suite holds a failing test for each. Contract C5 closes them before the format freeze.
+**Built.** Item content is sealed and bound to its vault, collection, item and revision. **Open:** the KDF settings are not authenticated, and there is no integrity value over the whole vault, so someone who can write the file can remove an item, restore a deleted one or change revision times (audit S5, S6). Format 3, on a development branch and in no published version, closes them, and the suite's tests for them pass there.
 
 ## 5. On the device
 

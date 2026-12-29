@@ -7,7 +7,7 @@ cargo test -p rightkit-vault-hostile-server
 cargo test -p rightkit-vault-hostile-server -- --ignored
 ```
 
-On 29 December 2026, on Linux: 22 tests pass, 7 are ignored, and all 7 fail when run. **It has not run in Gate.**
+On 29 December 2026, on Linux, on top of `lane/l2-format` at `1239e580a` (file format 3): 31 tests pass, 2 are ignored, and both fail when run. **It has not run in Gate. Format 3 is not in any published version Ward pins**, so findings S5 and S6 still apply to what Ward ships ([WHAT-SHIPS.md](WHAT-SHIPS.md)).
 
 ## Refused today
 
@@ -25,23 +25,31 @@ On 29 December 2026, on Linux: 22 tests pass, 7 are ignored, and all 7 fail when
 | Keys swapped in the device list, or during pairing | Refused |
 | A changed key wrap | Refused |
 | "You are revoked" with no signed revocation | `ServerContradictsRoster`; nothing is dropped |
-| Lowered KDF settings with a password unlock; settings below the file minimum; unknown format; substituted root key; a secret moved between items | Does not open |
+| Changed KDF settings or salt, on password and on device-key unlock; KDF memory below 64 MiB; unknown suite or older format | Does not open |
+| Another vault's root key or integrity value, or none; a secret moved between items; a deleted item restored from an old copy, manifest included; an item removed; a revision time changed | Does not open |
+| The revoked device's old root key, after rotation | Opens nothing written since |
+| A master password change without the current one | Refused; the change replaces the Worker proof key |
+| A challenge with KDF settings below the floor | No keys are derived |
+| A proof made with the wrong password, salt or account; a proof replayed for another account, origin, action, nonce or expiry | Does not verify |
+
+The C1 derivation and C2 transcript are also checked against `ward-v3.json` by a second implementation written from the contract text.
 
 ## Not refused today
 
 | Attack | Why | Closes with |
 |---|---|---|
-| Recent operations withheld while a newer checkpoint is served | The checkpoint is deferred on every pass and never becomes an error | Lane L2 (new finding) |
-| A revocation withheld while a newer checkpoint names it | Same | Lane L2 (new finding) |
-| Lowered KDF settings on a device unlock | That path never reads them (S5) | P0.5 |
-| KDF memory below 64 MiB | The file minimum is 19 MiB (contract C1) | P2.0 |
-| Deleted item restored from an old copy; item removed; revision time changed | No vault-wide integrity value (S6) | P0.5 |
+| Recent operations withheld while a newer checkpoint is served | The checkpoint is deferred on every pass and never becomes an error | Lane L2 |
+| A revocation withheld while a newer checkpoint names it | Same | Lane L2 |
 
-A possible fix for the first two, for L2 to judge: a checkpoint still ahead of the log after a further full read is a rollback. One honest race (another device pushing between the two reads) must stay allowed.
+A possible fix, for L2 to judge: a checkpoint still ahead of the log after a further full read is a rollback. One honest race (another device pushing between the two reads) must stay allowed.
+
+## Accepted limit
+
+The whole vault file replaced by an older copy of itself opens; the format says so (`vault/integrity.rs`). The sync checkpoints are what detect it.
 
 ## Not covered
 
-- **The Worker proof (contract C2)** and a **wrong proof key**: neither the client nor the Worker code exists yet. Add them when L2's and L3's branches do: a challenge with KDF settings below the floor; a signature made for another account, origin, action or nonce; a proof key the Worker substitutes.
-- **Format 3 and suite ids (C5)**: written against format 2. L2's change of the vault API will need `tests/vault_file.rs` updated, and the `#[ignore]` lines removed as each closes.
-- **Root key rotation on revocation (S8)**: not a server attack; it belongs in the vault and engine tests.
+- **The Worker's side of contract C2** (one use of a challenge, its lifetime, throttling, rotation, never returning the key): that is the server, L3's to test.
+- **The challenge over HTTP:** no client crate calls `/v2/auth/challenge` or `/v2/auth/prove` yet. When one does, test it against this hostile server: it must send the proof only to its configured origin and take nothing from the answer on trust.
+- **Hybrid X25519 with ML-KEM-768 (C5, P2.2):** not in `lane/l2-format`.
 - **Attachments** and the HTTP adapter's parsing of hostile responses.
