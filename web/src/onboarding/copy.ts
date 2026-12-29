@@ -71,7 +71,6 @@ export const O = {
     enterAfter: "Enter after level 1",
     unlock: "Unlock",
     never: "The master password never leaves this browser.",
-    unavailable: "Your master password was accepted. Fetching the vault to a new browser is not available in this build.",
     proving: "Checking.",
     lost: "Lost your sign-in or forgot your master password? Recovery is not available in this build.",
     continue: "Continue",

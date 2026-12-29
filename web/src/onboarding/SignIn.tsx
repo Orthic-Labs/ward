@@ -8,12 +8,12 @@ import { O } from "./copy";
 const T = O.signIn;
 // The account and proof refusals are fixed sentences of our own from the core; show them as they are.
 const said = (error: unknown): string =>
-  error instanceof VaultCallError && ["sign_in", "throttled", "sync", "invalid", "conflict"].includes(error.code) ? error.message : messageOf(error);
+  error instanceof VaultCallError && ["sign_in", "throttled", "sync", "invalid", "conflict", "format"].includes(error.code) ? error.message : messageOf(error);
 const S = O.signUp;
 
 /** W4: two levels. The account finds the vault; opening it on a new browser waits for the Worker proof client. */
 export default function SignIn({ onCreate }: { onCreate: () => void }) {
-  const { call } = useSession();
+  const { call, opened } = useSession();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [totp, setTotp] = useState("");
@@ -21,7 +21,6 @@ export default function SignIn({ onCreate }: { onCreate: () => void }) {
   const [error, setError] = useState("");
   const [found, setFound] = useState<{ syncAddress: string | null }>();
   const [master, setMaster] = useState("");
-  const [proven, setProven] = useState(false);
 
   const prove = async (e: FormEvent) => {
     e.preventDefault();
@@ -30,8 +29,8 @@ export default function SignIn({ onCreate }: { onCreate: () => void }) {
     setBusy(true);
     setError("");
     try {
-      await call("sign_in_prove", { password: typed });
-      setProven(true);
+      const joined = await call("sign_in_prove", { password: typed });
+      opened(joined.account);
     } catch (refused) {
       setError(said(refused));
     } finally {
@@ -86,7 +85,6 @@ export default function SignIn({ onCreate }: { onCreate: () => void }) {
             <button className="rp-btn" type="submit" disabled={busy || master === "" || !found?.syncAddress}>{busy && master === "" && found ? T.proving : T.unlock}</button>
             <span className="rp-faint rp-small">{T.never}</span>
           </div>
-          {proven ? <p className="rp-notice" role="status" data-testid="sign-in-proven">{T.unavailable}</p> : null}
           <p className="rp-faint rp-small">{T.lost}</p>
         </form>
       </main>
