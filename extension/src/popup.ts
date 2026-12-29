@@ -37,10 +37,12 @@ const header = box("header", search, button(TEXT.lock, () => void attempt(async 
 })));
 const footer = box(
   "footer",
+  button(TEXT.newLogin, () => drawCreate()),
   button(TEXT.generate, () => void attempt(async () => showGenerated(await vault.generate()))),
   el("span", TEXT.paired, { class: "muted" }),
 );
 let pageView: HTMLElement[] = [el("p", TEXT.checking)];
+let currentOrigin: string | undefined;
 
 function show(...nodes: HTMLElement[]): void {
   content.replaceChildren(...nodes);
@@ -66,9 +68,10 @@ async function attempt(work: () => Promise<void>): Promise<void> {
   }
 }
 
-function copy(value: () => string | Promise<string>): HTMLButtonElement {
+// Copies through the desktop app so secrets never touch the browser clipboard and clear after 30 s.
+function copyAction(action: () => Promise<void>): HTMLButtonElement {
   const node = button(TEXT.copy, () => void attempt(async () => {
-    await navigator.clipboard.writeText(await value());
+    await action();
     node.textContent = TEXT.copied;
   }));
   return node;
@@ -90,7 +93,7 @@ function showGenerated(value: string): void {
   show(
     el("h2", TEXT.generated),
     el("p", value, { class: "secret" }),
-    box("actions", copy(() => value), button(TEXT.back, () => show(...pageView))),
+    box("actions", copyAction(() => vault.copyGenerated(value)), button(TEXT.back, () => show(...pageView))),
   );
 }
 
@@ -100,14 +103,14 @@ async function openItem(id: string): Promise<void> {
 
 function drawItem(item: PopupItem): void {
   const nodes: HTMLElement[] = [el("h1", item.title || TEXT.unknownAccount)];
-  if (item.username) nodes.push(field(TEXT.username, el("span", item.username), copy(() => item.username)));
+  if (item.username) nodes.push(field(TEXT.username, el("span", item.username), copyAction(() => vault.copy(item.id, "username"))));
   for (const name of item.secret_fields.filter((one) => !item.hidden_fields.includes(one))) {
     const shown = el("span", "••••••••", { class: "secret" });
     const reveal = button(TEXT.show, () => void attempt(async () => {
       shown.textContent = await vault.reveal(item.id, name);
       reveal.hidden = true;
     }));
-    nodes.push(field(name === "password" ? TEXT.password : name, shown, reveal, copy(() => vault.reveal(item.id, name))));
+    nodes.push(field(name === "password" ? TEXT.password : name, shown, reveal, copyAction(() => vault.copy(item.id, name))));
   }
   if (item.codes.totp) {
     const code = el("span", "••••••", { class: "secret" });
@@ -120,6 +123,36 @@ function drawItem(item: PopupItem): void {
   if (site) nodes.push(field(TEXT.website, el("span", site)));
   nodes.push(box("actions", button(TEXT.edit, () => drawEdit(item), "primary"), button(TEXT.back, () => show(...pageView))));
   show(...nodes);
+}
+
+function drawCreate(): void {
+  const input = (label: string, value: string, type = "text"): [HTMLElement, HTMLInputElement] => {
+    const node = el("input", undefined, { type, autocomplete: "off" }) as HTMLInputElement;
+    node.value = value;
+    const wrap = el("label", label, { class: "edit" });
+    wrap.append(node);
+    return [wrap, node];
+  };
+  const host = currentOrigin ? new URL(currentOrigin).host : "";
+  const [titleRow, title] = input(TEXT.title, host);
+  const [userRow, username] = input(TEXT.username, "");
+  const [passwordRow, password] = input(TEXT.password, "", "password");
+  const [siteRow, website] = input(TEXT.website, currentOrigin ?? "");
+  const save = button(TEXT.save, () => void attempt(async () => {
+    const origins = website.value.trim() ? [website.value.trim()] : [];
+    const created = await vault.create({
+      title: title.value.trim() || host || TEXT.unknownAccount,
+      username: username.value,
+      ...(origins.length ? { origins } : {}),
+      ...(password.value ? { password: password.value } : {}),
+    }) as { id?: string };
+    if (created?.id) await openItem(created.id);
+    else show(...pageView);
+  }), "primary");
+  const gen = button(TEXT.generate, () => void attempt(async () => {
+    password.value = await vault.generate();
+  }));
+  show(el("h2", TEXT.newLogin), titleRow, userRow, passwordRow, siteRow, box("actions", save, gen, button(TEXT.back, () => show(...pageView))));
 }
 
 function drawEdit(item: PopupItem): void {
@@ -158,7 +191,7 @@ search.addEventListener("input", () => {
       item.title || TEXT.unknownAccount,
       item.username,
       () => void attempt(() => openItem(item.id)),
-      ...(item.username ? [copy(() => item.username)] : []),
+      ...(item.username ? [copyAction(() => vault.copy(item.id, "username"))] : []),
     )));
   });
 });
@@ -182,6 +215,7 @@ function draw(view: PopupView): void {
     // A refusal is shown with a way back to the list. The message is the words for the reason code, never the code itself.
     case "refused": return say(refusalText(view.code), button(TEXT.back, view.back));
   }
+  currentOrigin = view.origin ?? undefined;
   const site = view.origin ? new URL(view.origin).host : TEXT.unknownAccount;
   const nodes: HTMLElement[] = [];
   const offered = view.pending;
@@ -220,12 +254,27 @@ function draw(view: PopupView): void {
   for (const address of view.addresses) {
     nodes.push(row(address.title, address.label, address.fill, button(TEXT.fill, address.fill)));
   }
+  const recentSlot = box("recent");
+  nodes.push(recentSlot);
   pageView = nodes;
   if (!search.value.trim()) {
     show(...pageView);
     // The shortcut opens the popup; Enter then fills the first login.
     first?.focus();
   }
+  void vault.recent().then((reply) => {
+    const items = (reply as { items?: PopupItem[] } | null)?.items ?? [];
+    if (items.length === 0) return;
+    recentSlot.replaceChildren(
+      el("h2", TEXT.recent),
+      ...items.map((item) => row(
+        item.title || TEXT.unknownAccount,
+        item.username,
+        () => void attempt(() => openItem(item.id)),
+        ...(item.username ? [copyAction(() => vault.copy(item.id, "username"))] : []),
+      )),
+    );
+  }).catch(() => {});
 }
 
 frame(false);

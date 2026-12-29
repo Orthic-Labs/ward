@@ -50,8 +50,15 @@ open class WardProviderController: VaultProviderController {
     }
 
     open override func generatePassword(rules: String?) -> String? {
-        // The site's rules are not read yet: the core's defaults apply.
-        guard let json = try? VaultCopyFFI().generatePassword(optionsJSON: "{}"),
+        let optionsJSON: String
+        if let rules, !rules.isEmpty,
+           let encoded = try? JSONSerialization.data(withJSONObject: ["rules": rules]),
+           let text = String(data: encoded, encoding: .utf8) {
+            optionsJSON = text
+        } else {
+            optionsJSON = "{}"
+        }
+        guard let json = try? VaultCopyFFI().generatePassword(optionsJSON: optionsJSON),
               let reply = try? JSONDecoder().decode(Generated.self, from: json) else { return nil }
         return reply.password
     }

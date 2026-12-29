@@ -71,7 +71,7 @@ test("the extension check on a copy: the real build passes; inline script, a rem
     ["dist/popup.html", (text: string) => text.replace("</body>", "<script>go()</script></body>"), /inline script in popup\.html/],
     ["dist/popup.html", (text: string) => text.replace("</body>", '<script src="https://cdn.example.test/a.js"></script></body>'), /remote URL in popup\.html/],
     ["dist/background.js", (text: string) => `${text}\nnew Function("return 1")();\n`, /dynamic code in the build: background\.js/],
-    ["dist/manifest.json", addStaticScript, /gesture manifest must not auto-inject/],
+    ["dist/manifest.json", broadenCaptureScript, /content script/i],
   ] as const) {
     const refused = withChange(file, change, check);
     assert.equal(refused.status, 1, `${reason}: ${refused.output}`);
@@ -80,15 +80,19 @@ test("the extension check on a copy: the real build passes; inline script, a rem
   assert.equal(run(...check).status, 0, "the restored copy passes again");
 });
 
-function addStaticScript(text: string): string {
-  const manifest = JSON.parse(text) as object;
+function broadenCaptureScript(text: string): string {
+  const manifest = JSON.parse(text) as { content_scripts?: Record<string, unknown>[] };
+  const scripts = manifest.content_scripts ?? [];
   return JSON.stringify({
     ...manifest,
-    content_scripts: [{ matches: ["https://*/*"], js: ["content.js"], all_frames: false }],
+    content_scripts: [
+      ...scripts,
+      { matches: ["<all_urls>"], js: ["extra.js"], all_frames: true, world: "MAIN" },
+    ],
   });
 }
 
-test("the extension policy on a copy refuses broad permission or restored passive injection", () => {
+test("the extension policy on a copy refuses broad permission, weakened CSP, or unsafe content script", () => {
   const policy = ["../qa-e2e/extension/policy.test.ts"];
   const allowed = run(...policy);
   assert.equal(allowed.status, 0, allowed.output);
@@ -100,7 +104,19 @@ test("the extension policy on a copy refuses broad permission or restored passiv
     assert.notEqual(refused.status, 0, `${permission} was allowed`);
     assert.match(refused.output, /(?:✖|not ok).*exactly these permissions/);
   }
-  const passive = withChange("manifest.json", addStaticScript, policy);
-  assert.notEqual(passive.status, 0, "passive content script was allowed");
-  assert.match(passive.output, /(?:✖|not ok).*gesture only/);
+  const unsafeEval = withChange("manifest.json", (text) => {
+    const manifest = JSON.parse(text) as { content_security_policy: { extension_pages: string } };
+    return JSON.stringify({
+      ...manifest,
+      content_security_policy: {
+        extension_pages: manifest.content_security_policy.extension_pages.replace("'wasm-unsafe-eval'", "'unsafe-eval'"),
+      },
+    });
+  }, policy);
+  assert.notEqual(unsafeEval.status, 0, "unsafe-eval CSP was allowed");
+  assert.match(unsafeEval.output, /(?:✖|not ok).*strict extension CSP/);
+
+  const widened = withChange("manifest.json", broadenCaptureScript, policy);
+  assert.notEqual(widened.status, 0, "extra/MAIN-world content script was allowed");
+  assert.match(widened.output, /(?:✖|not ok).*gesture only, or one static script/);
 });

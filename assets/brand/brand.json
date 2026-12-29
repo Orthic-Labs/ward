@@ -2,11 +2,11 @@
   "code": "ward",
   "name": "Ward",
   "colors": {
-    "brand": "#2F6B57",
-    "brand-action": "#2F6B57",
-    "brand-action-hover": "#265846",
-    "brand-soft": "#DCEBE4",
-    "brand-ink": "#1F4A3C",
-    "brand-border": "#B5D2C6"
+    "brand": "#9A2463",
+    "brand-action": "#9A2463",
+    "brand-action-hover": "#7F1D51",
+    "brand-soft": "#F6E6EF",
+    "brand-ink": "#5C123B",
+    "brand-border": "#DFBDD0"
   }
 }

@@ -2,11 +2,16 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- The Secure Enclave key behind Touch ID unlock lives in this access group (finding S17). Not yet wired into
-	     right-package.json: macOS refuses to start a program carrying it unless a provisioning profile covers it. -->
+	<!-- Touch ID device unlock uses the app's Secure Enclave group (S17); macOS AutoFill extension
+	     root-key sync uses the shared Data Protection Keychain group and App Group container (ISS-14). -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>6KLGD3LLKF.group.com.orthiclabs.ward</string>
+	</array>
 	<key>keychain-access-groups</key>
 	<array>
 		<string>6KLGD3LLKF.com.orthiclabs.ward</string>
+		<string>6KLGD3LLKF.com.orthiclabs.ward.shared</string>
 	</array>
 </dict>
 </plist>
