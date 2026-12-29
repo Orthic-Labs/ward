@@ -50,7 +50,7 @@ pub fn credential_namespace() -> String {
     identity().namespace("com.orthiclabs")
 }
 
-/// The credential store namespace of one part of the app: `vault`, `sync` or `workload`.
+/// The credential store namespace of one part of the app: `vault`, `sync`, `workload` or `browser`.
 pub fn credential_namespace_of(part: &str) -> String {
     format!("{}.{part}", credential_namespace())
 }

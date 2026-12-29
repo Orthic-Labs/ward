@@ -17,10 +17,12 @@ function run(checkOnly) {
       assets: ["manifest.json", "src/popup.html", "src/popup.css", ...[16, 24, 32, 48, 128].map(size => `icon${size}.png`)],
       modules: ["background.js", "popup.js"],
       contentScript: "content.js",
+      // Named in the manifest and also injected on a fill, so it keeps its names to itself.
+      alsoInjected: true,
       files: ["popup.js", "popup.css"],
     });
   }
-  checkExtensionDist(join(root, "dist"), { serviceWorker: "background.js", popupPage: "popup.html", gestureContentScript: "content.js" });
+  checkExtensionDist(join(root, "dist"), { serviceWorker: "background.js", popupPage: "popup.html", gestureContentScript: "content.js", captureContentScript: "content.js" });
   console.log(checkOnly ? "extension check ok" : "extension build ok");
 }
 

@@ -21,6 +21,7 @@ rightkit-build-script = "=0.1.1"
 
 [dependencies]
 ward-protocol = { path = "../crates/protocol" }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = [] }
 
@@ -43,6 +44,10 @@ rightkit-vault-engine = { version = "=0.5.1", features = ["assembly"] }
 # M1 device identity (rightkit-device `credentials` keeps it in the OS credential store, M11).
 rightkit-device = { version = "=0.5.4", features = ["credentials", "license-client"] }
 rightkit-credentials = "=0.5.18"
+# The engine command the shell builds, with its launch secret.
+rightkit-child-process = "=0.5.23"
+# The system-wide quick access shortcut.
+rightkit-hotkeys = "=0.1.11"
 # M6 the release-or-test decision (rightkit_daemon::mode) is reached through ward-protocol; M8 safe file writes likewise.
 rightkit-daemon = "=0.9.14"
 rightkit-fs = { version = "=0.5.9", features = ["fs"] }

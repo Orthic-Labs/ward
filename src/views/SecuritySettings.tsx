@@ -1,11 +1,19 @@
+import { useEffect, useState } from "react";
+import { emit, listen } from "@tauri-apps/api/event";
 import { Button, Field, FormStack, Input, Notice, Select, SectionTitle } from "@rightkit/react-shell/react";
 import { securityCopy } from "../copy/recovery";
 import { useVaultGuard, deviceUnlockAction, unlockEligibility, useAccountDefaults, useDeviceUnlock, usePasswordChange, useViewGuard, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
+import { shell } from "../lib/shell";
 import EventsPanel from "./EventsPanel";
 import TravelPanel from "./TravelPanel";
 
 const T = securityCopy;
+
+interface ShortcutState {
+  chord: string;
+  problem: string | null;
+}
 
 const DEVICE_WORDS = { failed: T.failed, done: (enabled: boolean) => (enabled ? T.deviceEnabledDone : T.deviceDisabledDone) };
 const PASSWORD_WORDS = { failed: T.failed, mismatch: T.passwordMismatch, changed: T.passwordChanged };
@@ -28,7 +36,7 @@ export default function SecuritySettings({
 }) {
   const guard = useViewGuard(onLocked);
   const [{ busy: deviceBusy, notice: deviceNotice }, deviceUnlock] = useDeviceUnlock({ vault, guard, words: DEVICE_WORDS, onChanged });
-  const [{ password: newPassword, confirmation: confirmPassword, busy: pwdBusy, notice: pwdNotice }, passwordChange] = usePasswordChange({ vault, guard, words: PASSWORD_WORDS, onChanged });
+  const [{ current: currentPassword, password: newPassword, confirmation: confirmPassword, busy: pwdBusy, notice: pwdNotice }, passwordChange] = usePasswordChange({ vault, guard, words: PASSWORD_WORDS, onChanged });
 
   const unlocked = status?.unlocked === true;
   const device = status?.device_unlock;
@@ -84,6 +92,9 @@ export default function SecuritySettings({
         <SectionTitle>{T.passwordTitle}</SectionTitle>
         <p className="rp-muted m-0 text-sm">{T.passwordBody}</p>
         <FormStack>
+          <Field label={T.currentPassword}>{(f) => (
+            <Input {...f} data-testid="change-password-current" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => passwordChange.setCurrent(e.target.value)} />
+          )}</Field>
           <Field label={T.newPassword}>{(f) => (
             <Input {...f} data-testid="change-password-new" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => passwordChange.setPassword(e.target.value)} />
           )}</Field>
@@ -99,10 +110,64 @@ export default function SecuritySettings({
         </div>
       </form>
 
+      <BackgroundPanel />
       <DefaultsPanel />
       <TravelPanel />
       <EventsPanel />
     </div>
+  );
+}
+
+/** Open at login. The entry itself is the shell's; a login launch starts in the tray with no window. */
+function BackgroundPanel() {
+  const [state, setState] = useState<{ enabled: boolean; supported: boolean }>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { shell?.autostart.get().then(setState, () => setFailed(true)); }, []);
+  const change = (on: boolean) => {
+    setFailed(false);
+    shell?.autostart.set(on).then(setState, () => setFailed(true));
+  };
+
+  return (
+    <section className="flex flex-col gap-3" data-testid="background-settings">
+      <SectionTitle>{T.background.title}</SectionTitle>
+      <p className="rp-muted m-0 text-sm">{T.background.body}</p>
+      {state?.supported ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="open-at-login" checked={state.enabled} onChange={(e) => change(e.target.checked)} />
+          {T.background.atLogin}
+        </label>
+      ) : null}
+      {failed ? <Notice tone="bad">{T.background.failed}</Notice> : null}
+      <ShortcutField />
+    </section>
+  );
+}
+
+/** The quick access shortcut. The app process registers it and says whether it could. */
+function ShortcutField() {
+  const [state, setState] = useState<ShortcutState>();
+  const [typed, setTyped] = useState("");
+  // The app process answers each question with how things stand; a refused choice stays typed, to be corrected.
+  const ask = (chord: string | null) => void emit("ward://shortcut-ask", chord === null ? {} : { chord });
+  useEffect(() => {
+    if (!shell) return;
+    const stop = listen<ShortcutState>("ward://shortcut", ({ payload }) => {
+      setState(payload);
+      setTyped((typed) => (payload.problem && typed ? typed : payload.chord));
+    });
+    void stop.then(() => ask(null));
+    return () => void stop.then((unlisten) => unlisten());
+  }, []);
+  if (!state) return null;
+  return (
+    <form className="flex flex-col gap-2" data-testid="quick-access-shortcut" onSubmit={(e) => { e.preventDefault(); ask(typed); }}>
+      <Field label={T.background.shortcut}>{(f) => <Input {...f} data-testid="shortcut-chord" value={typed} onChange={(e) => setTyped(e.target.value)} />}</Field>
+      {state.problem ? <Notice tone={state.problem === "unsupported" ? "info" : "bad"}>{T.background.shortcutProblem[state.problem]}</Notice> : null}
+      <div>
+        <Button variant="secondary" type="submit" disabled={!typed || state.problem === "unsupported"}>{T.background.shortcutSave}</Button>
+      </div>
+    </form>
   );
 }
 

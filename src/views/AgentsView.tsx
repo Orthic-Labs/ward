@@ -4,6 +4,7 @@ import { Button, ConfirmDialog, DescriptionList, EmptyState, Notice, SectionTitl
 import { useVaultGuard, APPROVAL_DURATION_SECONDS, APPROVAL_USES, approvalLifetime, canRevokeAgent, isOneTimeApproval, isTruncatedExact, receiptOutcome, spanText, timeLeftText, useActivity, useApprovalCard, useApprovalQueue, useConfirm, useKillSwitch, usePrincipals, type AgentPrincipal, type AgentReceipt, type ApprovalRequest, type KillOutcome } from "@rightkit/vault-ui";
 import { agents } from "../lib/clients";
 import { AGENT_COPY as T } from "../copy/agents";
+import GrantsPanel from "./GrantsPanel";
 import PairAgent from "./PairAgent";
 import WorkloadsPanel from "./WorkloadsPanel";
 
@@ -27,7 +28,7 @@ export default function AgentsView({ section }: { section: AgentsSection }) {
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
         <KillSwitch />
         {section === "approvals" ? <Approvals /> : null}
-        {section === "principals" ? <Principals /> : null}
+        {section === "principals" ? <><Principals /><GrantsPanel /></> : null}
         {section === "workloads" ? <WorkloadsPanel /> : null}
         {section === "activity" ? <Activity /> : null}
       </div>

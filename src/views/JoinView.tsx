@@ -20,7 +20,7 @@ const REASON_TEXT: Partial<Record<PairingReason, string>> = {
  * Joining an existing account from a new device, before any vault exists here. Either the sync server carries the
  * messages (the other device shows an invitation) or the person carries them by hand, and the person compares a
  * six-digit code. The engine holds every key and does every check; this view carries public messages, the password and
- * the Secret Key, and drops the last two as soon as the call returns.
+ * drops it as soon as the call returns.
  */
 export default function JoinView({ onJoined, onCancel }: { onJoined: () => void; onCancel: () => void }) {
   const [state, join] = useJoin({
@@ -29,7 +29,7 @@ export default function JoinView({ onJoined, onCancel }: { onJoined: () => void;
     copyText,
     onJoined,
   });
-  const { step, relayed, invitation, account, host, token, input, typed, out, code, password, secretKey, busy, notice, copied } = state;
+  const { step, relayed, invitation, account, host, token, input, typed, out, code, password, busy, notice, copied } = state;
   const { reset } = join;
   const ready = join.ready();
   const setInvitation = (value: string) => join.type("invitation", value);
@@ -39,7 +39,6 @@ export default function JoinView({ onJoined, onCancel }: { onJoined: () => void;
   const setInput = (value: string) => join.type("input", value);
   const setTyped = (value: string) => join.type("typed", value);
   const setPassword = (value: string) => join.type("password", value);
-  const setSecretKey = (value: string) => join.type("secretKey", value);
   const begin = () => void join.begin();
   const offer = () => void join.offer();
   const confirm = () => void join.confirm();
@@ -165,7 +164,6 @@ export default function JoinView({ onJoined, onCancel }: { onJoined: () => void;
           <p className="m-0">{T.stepPassword}</p>
           <FormStack>
             <Field label={T.password}>{(f) => (<Input {...f} data-testid="join-password" type="password" autoFocus autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />)}</Field>
-            <Field label={T.secretKey}>{(f) => (<Input {...f} data-testid="join-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={secretKey} onChange={(e) => setSecretKey(e.target.value)} />)}</Field>
           </FormStack>
           <div className="flex gap-2">
             <Button variant="secondary" data-testid="join-cancel" onClick={reset}>{T.cancel}</Button>

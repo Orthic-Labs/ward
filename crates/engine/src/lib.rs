@@ -39,9 +39,10 @@ fn vault() -> Result<VaultConfig, String> {
         files: VaultFiles::STANDARD,
         credentials: VaultCredentials {
             vault: credential_namespace_of("vault"),
-            key_account: "secret-key",
+            key_account: "device-key",
             sync: credential_namespace_of("sync"),
             workload: credential_namespace_of("workload"),
+            browser: credential_namespace_of("browser"),
         },
         broker: BrokerNames {
             service: ward_protocol::vault_service(),
@@ -61,6 +62,14 @@ fn vault() -> Result<VaultConfig, String> {
             program: ward_protocol::PASSKEY_PROVIDER_NAME,
         },
         signers: owner::policy(),
+        // The installed app only: a tester copy must not write into the installed app's group. The names are the ones
+        // the AutoFill extension reads (`apple/Sources/WardProviderCore/ProviderConfiguration.swift`).
+        autofill_copy: (identity() == &ward_protocol::INSTALLED).then_some((
+            "6KLGD3LLKF.group.com.orthiclabs.ward",
+            "autofill-vault.rkpv",
+        )),
+        // Windows only: the provider beside the engine reads the passkey list into Windows' own.
+        passkey_sync: Some("ward-passkey-provider.exe"),
         ssh_pipe_prefix: "ward",
         exporter: "Ward",
         format_prefix: "ward",
