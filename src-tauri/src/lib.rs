@@ -67,6 +67,24 @@ fn credential_store() -> Result<Store, String> {
     Ok(Store::open(Config::new(namespace)))
 }
 
+/// The window of a development build that loads from the dev URL: it can be looked at and moved, and nothing else.
+/// No engine, no host service, no plugin and no command is registered, so whatever answered on that port is handed no
+/// part of this computer. Work that needs the vault runs a build with the pages packed in (`ward-dev`).
+fn open_without_commands(
+    context: tauri::Context<tauri::Wry>,
+    data_root: PathBuf,
+) -> Result<(), Box<dyn std::error::Error>> {
+    eprintln!("Ward: the pages come from the dev server, so the window has no commands and no vault");
+    let shell = Shell::builder(identity().name)
+        .app_name("Ward")
+        .frameless(true)
+        .state_dir(data_root.join("shell"))
+        .build()
+        .plugin();
+    tauri::Builder::default().plugin(shell).run(context)?;
+    Ok(())
+}
+
 /// What an entry point adds to the app before its window opens (`NoExtension`, the shipped one, adds nothing).
 pub use rightkit_tauri_shell::startup_extension::{Builder, NoExtension, StartupExtension};
 
@@ -91,6 +109,11 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
         CrashConfig::new("Ward", env!("CARGO_PKG_VERSION"), data_root.join("crashes")),
     );
     let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+    // A build without the `custom-protocol` feature loads its pages from the dev server's fixed local port, which any
+    // program on the machine may take first. That window is given nothing: see `open_without_commands`.
+    if tauri::is_dev() {
+        return open_without_commands(context, data_root);
+    }
     // The bundled engine, beside this executable or in the resource folder. There is one build, so QA launches the
     // installed app and its bundled engine; no environment variable names another engine.
     let engine_program = bundled_program_path(identity().engine, context.package_info())?;
