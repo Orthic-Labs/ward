@@ -84,9 +84,8 @@ same version.
 ## Creating the vault
 
 The launcher asks for a master password twice. `rightkit-android`'s `phone` module makes the file at the app's vault path,
-opens it, and the root key is sealed for device unlock in the same step. The vault package still pairs the password with a
-device Secret Key; it is kept in the Keystore-backed credential store and never shown, and goes when the vault package
-follows contract C1. The password floor is the vault package's own. Sync is not in this app.
+and the root key is sealed for device unlock in the same step. The key derivation, file format 3 (no Secret Key) and the
+password floor of contract C1 are the vault package's. Sync is not in this app, and no recovery code is issued here.
 
 ## The JNI surface (`export_vault_jni!`, invoked in `crates/android-ffi/src/jni_boundary.rs`)
 
@@ -100,6 +99,7 @@ the native side itself failed; none throws. Errors carry a code and a fixed deta
 | `nativeVaultStatus()` | no | Whether there is a vault file. |
 | `nativeCreateVault(password, confirmation)` | no | Create the vault. Refuses `missing`, `mismatch`, `weak_password`, `vault_exists`. |
 | `nativeEnrol(password)` | no | The root key once, as bytes, for the Keystore to seal; `null` for any refusal. |
+| `nativeListItems(rootKey)` | yes | The app's list: logins, cards and addresses, no secret. |
 | `nativeRelyingParty(purpose, requestJson)` | no | The relying party a WebAuthn request names, so Kotlin knows whose assetlinks to fetch. |
 | `nativeDecideAppBinding(assetLinksJson, package, certSha256Hex)` | no | Whether the assetlinks text binds that package and certificate (the matcher's `decide_app`). Used to refuse before a prompt. |
 | `nativeListPasskeys(rootKey, callerJson, requestJson)` | yes | The passkeys that may answer a get request (identities only: id, user name, display name). |
@@ -203,8 +203,7 @@ The release APK it assembles is unsigned.
 
 * **Enrolment of device unlock** follows creation. The same screen, with the master password alone, turns it on again after
   the Keystore key is retired (the screen lock was removed). "Turn device unlock off" is not built.
-* **The list.** Unlock reads `nativeFillItems`: cards and addresses only, no secret. The exports have no call that lists all
-  logins (`nativeListLogins` needs a caller target), so logins are not in the list and cannot be searched.
+* **The list** shows logins (title and username), cards and addresses, with no secret. It cannot open or edit an item.
 * **Two prompts per get.** The unlock that lists is a different `BiometricPrompt` from the one that signs, because a listing
   proves nothing about the choice made afterwards and UV must be per use. Accepting the first prompt as the proof for a
   signature within a short window would remove one prompt; that is a product tradeoff (D.7: "sensitive operations need fresh

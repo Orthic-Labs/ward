@@ -27,7 +27,7 @@ import com.orthiclabs.rightkit.android.unlock.UnlockPrompts
 
 /**
  * The launcher screen: creates the vault, turns device unlock on (enrolment), unlocks and locks it, shows a searchable list of
- * the cards and addresses in the vault, and opens the system screens where Ward is made the password and passkey provider.
+ * the logins, cards and addresses in the vault, and opens the system screens where Ward is made the password and passkey provider.
  *
  * The screen's lifecycle, its capture block, the state machine and the native vault calls are RightKit's
  * [VaultLauncherActivity]. This activity owns the views and the app's strings.
@@ -200,6 +200,7 @@ internal class MainActivity : VaultLauncherActivity() {
 
     private fun labelFor(item: ListItem): String =
         when (item.kind) {
+            RowKind.LOGIN -> getString(R.string.list_login_label, item.title, item.username)
             RowKind.CARD -> getString(R.string.list_card_label, item.title, item.cardholder, item.lastFour)
             RowKind.ADDRESS -> getString(R.string.list_address_label, item.title, item.lines.joinToString(", "))
         }

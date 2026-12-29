@@ -38,10 +38,11 @@
     <string name="unlock_unavailable">Your screen lock or biometrics are not available right now. Try again later.</string>
     <string name="unlock_failed">Ward could not unlock. Try again.</string>
     <string name="lock_button">Lock</string>
-    <string name="search_hint">Search cards and addresses</string>
+    <string name="search_hint">Search your vault</string>
     <string name="list_count">%1$d of %2$d shown</string>
-    <string name="list_empty">No cards or addresses to show.</string>
+    <string name="list_empty">Nothing in your vault yet. Ward offers to save a login when you sign in somewhere.</string>
     <string name="list_failed">Ward could not read its items. Unlock again to retry.</string>
+    <string name="list_login_label">%1$s: %2$s</string>
     <string name="list_card_label">%1$s: %2$s, ending %3$s</string>
     <string name="list_address_label">%1$s: %2$s</string>
     <string name="abi_mismatch">This build of Ward does not match its native library. Reinstall the app.</string>
@@ -51,7 +52,7 @@
     <string name="create_submit">Create vault</string>
     <string name="create_missing">Enter a master password.</string>
     <string name="create_mismatch">The two passwords are different.</string>
-    <string name="create_weak">That password is too weak. Use a longer one.</string>
+    <string name="create_weak">That password is too easy to guess. Use at least 12 characters; several unrelated words work well.</string>
     <string name="create_exists">There is already a vault on this device.</string>
     <string name="create_failed">The vault could not be created. Try again.</string>
     <string name="set_provider">Use Ward for passkeys and passwords</string>

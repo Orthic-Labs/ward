@@ -7,7 +7,7 @@
   services below and nothing else. `verifyNoAccessibilityService` in app/build.gradle.kts fails the build if that changes.
 
   The launcher (MainActivity) creates the vault, turns device unlock on, unlocks and locks it, and shows a searchable list of
-  cards and addresses. Until the vault is set up on the device the services answer "Ward is not set up". Sync is not in this
+  logins, cards and addresses. Until the vault is set up on the device the services answer "Ward is not set up". Sync is not in this
   app yet (android/README.md).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
