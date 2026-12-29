@@ -41,6 +41,7 @@ REQUIRED_SYMBOLS=(
   "_rkvp_one_time_code"
   "_rkvp_signal_queue"
   "_rkvp_signals_apply"
+  "_rkvp_login_entries"
   "_rkvp_pair_join_begin"
   "_rkvp_recovery_begin"
 )

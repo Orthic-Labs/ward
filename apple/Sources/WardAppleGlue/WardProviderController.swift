@@ -50,9 +50,10 @@ open class WardProviderController: VaultProviderController {
     }
 
     open override func generatePassword(rules: String?) -> String? {
-        // The site's rules are not read yet: the core's default is long and mixed.
-        try? VaultCopyFFI().generatePassword(PasswordGenerationOptions(
-            length: 20, lower: true, upper: true, digits: true, symbols: true, avoidAmbiguous: true))
+        // The site's rules are not read yet: the core's defaults apply.
+        guard let json = try? VaultCopyFFI().generatePassword(optionsJSON: "{}"),
+              let reply = try? JSONDecoder().decode(Generated.self, from: json) else { return nil }
+        return reply.password
     }
 
     open override func presentCandidates(_ candidates: [PasswordIdentityRecord],
@@ -83,6 +84,8 @@ open class WardProviderController: VaultProviderController {
         embed(content, macOSContentSize: CGSize(width: 360, height: 240))
     }
 }
+
+private struct Generated: Decodable { let password: String }
 
 struct ConfirmView: View {
     let title: String
