@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import type { SignUpAction, SignUpReply, SignUpView } from "@rightkit/vault-web";
 import { signUpStore } from "../lib/signup-store";
 import { COPY } from "../ui/copy";
+import { copySecret } from "../ui/clipboard";
 import { messageOf, useSession } from "../ui/session";
 import UnlockScreen from "../ui/UnlockScreen";
 import { WardMark } from "../ui/WardChrome";
@@ -242,7 +243,7 @@ function SheetStep({ view, busy, send }: StageProps) {
           <div className="rp-row-plain">
             <button className="rp-btn" data-variant="primary" disabled={!sheet} onClick={download}>{S.download}</button>
             <button className="rp-btn" disabled={!sheet} onClick={() => window.print()}>{S.print}</button>
-            <button className="rp-btn" disabled={!sheet} onClick={() => void navigator.clipboard.writeText(sheet?.text ?? "")}>{S.copy}</button>
+            <button className="rp-btn" disabled={!sheet} onClick={() => void copySecret(sheet?.text ?? "")}>{S.copy}</button>
           </div>
         </div>
         <label className="rp-row-plain"><input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />{S.saved}</label>
