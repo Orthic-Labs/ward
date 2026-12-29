@@ -5,6 +5,13 @@
 /** Setting up the sync service in the person's own Cloudflare account from this page (sign-in or a pasted token). */
 export const CLOUDFLARE_SETUP_WIRED = true;
 
+/**
+ * Cloudflare OAuth sign-in button ("Connect Cloudflare"). Stays false while the OAuth app is private so
+ * visitors see only the API token setup path instead of hitting a private-app OAuth refusal. Flipped to
+ * true only after explicit approval to promote the Cloudflare OAuth client to public.
+ */
+export const CLOUDFLARE_OAUTH_PUBLIC = false;
+
 /** Signing in on a new browser with the setup code or the sign-in address and Secret Key from the Emergency Kit. */
 export const SETUP_CODE_SIGN_IN_WIRED = false;
 

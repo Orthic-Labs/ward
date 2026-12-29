@@ -18,6 +18,7 @@ import {
   createPopupBridgeClient,
   openCloudflareOAuthPopup,
 } from "../src/onboarding/cf-popup-bridge.ts";
+import { CLOUDFLARE_OAUTH_PUBLIC } from "../src/onboarding/config.ts";
 
 const CLAIM = {
   ownerRootSignKey: "a".repeat(64),
@@ -262,6 +263,10 @@ test("OAuth popup BroadcastChannel bridge relays only public claim/origin and op
     { createChannel, openWindow: () => null },
   );
   assert.equal(blocked, null);
+});
+
+test("private OAuth client stays hidden (token path only) until explicitly promoted to public", () => {
+  assert.equal(CLOUDFLARE_OAUTH_PUBLIC, false);
 });
 
 test("boundary rule: Ward never opens RightKit IndexedDB stores directly", () => {
