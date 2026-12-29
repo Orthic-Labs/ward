@@ -116,6 +116,15 @@ L3 reported that a forged recovery ticket could read the vault header and replac
 
 An enrolled device that recovers with its biometrics signs with its own device key in steps 3 and 4. L2 owns the client and the bodies in `account_device.rs` and `worker_auth.rs`; L3 owns the Worker; L10 adds the attack.
 
+## Version 1.3: separate level-1 session token from vault-Worker access ticket
+
+L3 noted that sending the same `access_ticket` to the user's sync Worker (`POST /v2/auth/challenge`) and accepting it at `POST /login/bind` lets a compromised sync Worker replay the ticket against `ward.orthiclabs.com` to replace the level-1 login (since the sync Worker verifies tickets offline without marking Orthic's `v2_auth_once` table). This closes that hazard and fulfills C4 v1.1 ("current level-1 session"):
+
+1. `POST /login/email` and `POST /login/oauth` issue a `level1_session` ticket signed under domain `WARD-LEVEL1-SESSION-V1` with `worker_origin = "https://ward.orthiclabs.com"` (max lifetime 10 minutes), in addition to `access_ticket` (domain `WARD-ACCESS-TICKET-V1`, `worker_origin = sync_worker_url` when provisioned, or `""` before provisioning).
+2. `POST /login/bind` and `POST /cf/provision` accept **only** `level1_session` (or `recovery_ticket` on `/login/bind`), verifying domain `WARD-LEVEL1-SESSION-V1` and `worker_origin == "https://ward.orthiclabs.com"`, and spending its `ticket_id` once in Orthic's store. They refuse `WARD-ACCESS-TICKET-V1` tickets.
+3. Clients never send `level1_session` to a user's sync Worker, and the sync Worker refuses `WARD-LEVEL1-SESSION-V1` tickets.
+4. `POST /signup/email` and `rightkit-account-client::sign_up_request` accept optional `totp_seed` alongside `email` and `account_pw_verifier`.
+
 ## Line numbers
 
 Find code by symbol name. The line numbers in the earlier work pack are wrong.
