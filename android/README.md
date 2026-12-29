@@ -1,9 +1,9 @@
 # Ward for Android: Credential Manager provider and Autofill service (W2-05)
 
-Status: **written without a toolchain.** Nothing here has been compiled, linted, packaged, installed or run: no `cargo`, no
-Gradle, no emulator, no device. Every Android API name below is from the author's knowledge of androidx and the framework,
-and each Kotlin file marks the names it is least sure of with `API NAME TO CONFIRM`. The test matrix at the end is the work
-this order still owes before it can be called done.
+Status (29 December 2026, step P4.5): **builds and passes its unit tests on Linux; never run on a phone or an emulator.** The
+Rust library cross-builds for `arm64-v8a` and `x86_64`, the debug and release APKs assemble, the RightKit module's JVM tests
+pass and lint reports no error. Everything that depends on the OS calling Ward (Keystore, prompts, Credential Manager,
+Autofill, Chrome) is unproven. The test matrix at the end is what is still owed.
 
 Requirement (`docs/pack-v2/05_Implementation.md`, W2-05): "Credential Manager and Autofill service, verified calling app,
 physical-device and OEM tests."
@@ -34,8 +34,11 @@ physical-device and OEM tests."
   `rightkit-passkeys`. Kotlin collects what the OS verified and runs the prompts.
 * **No resident state.** Each native call opens the vault file, unlocks it with the root key it was handed, works, persists
   what changed, and drops everything. There is no unlocked singleton, no key cache and no handle across the boundary.
-* **Auth per use.** The root key is wrapped by an AES-GCM key in the Android Keystore that needs a strong biometric for
-  every use (RightKit's `DeviceUnlockKey`, configured in `WardApplication.kt`). A get request therefore prompts twice (once to list, once to sign); see "Decisions".
+* **Auth per use.** The root key is wrapped by an AES-GCM key in the Android Keystore that a strong biometric **or the
+  phone's screen lock** opens (RightKit's `DeviceUnlockKey`, configured in `WardApplication.kt`). From Android 11 every use
+  of the key needs its own authentication; on Android 9 and 10, where the Keystore cannot take a screen lock that way, the
+  key opens for 10 s after an authentication and the app still prompts before every use. A get request prompts twice (once
+  to list, once to sign); see "Decisions".
 * **No accessibility service** is declared or used (gate A6). `verifyNoAccessibilityService` in `app/build.gradle.kts`
   fails the build if the manifest ever declares one.
 
@@ -48,7 +51,7 @@ physical-device and OEM tests."
 | `app/src/main/AndroidManifest.xml` | The provider service (`BIND_CREDENTIAL_PROVIDER_SERVICE`), the Autofill service (`BIND_AUTOFILL_SERVICE`), five unexported activities, `INTERNET` and `USE_BIOMETRIC` only. |
 | `app/src/main/res/xml/provider.xml` | Provider capabilities: `androidx.credentials.TYPE_PUBLIC_KEY_CREDENTIAL`, `android.credentials.TYPE_PASSWORD_CREDENTIAL`. |
 | `app/src/main/res/xml/{backup_rules,data_extraction_rules}.xml` | Keeps everything of the app out of backup and device transfer. |
-| `app/src/main/assets/privileged_browsers.json` | **Placeholder** (`{"apps": []}`) for the privileged-browser allowlist. Fetch before a release (below). |
+| `app/src/main/assets/privileged_browsers.json` | Google's published privileged-browser list (below). `crates/android-ffi/src/shipped_assets.rs` checks that Rust trusts Chrome and Samsung Internet from it. |
 | `app/src/main/kotlin/.../provider/` | `WardCredentialProviderService`, `UnlockActivity`, `GetCredentialActivity`, `CreateCredentialActivity`: this app's text and classes over RightKit's `credentials` base classes. |
 | `app/src/main/kotlin/.../autofill/` | `WardAutofillService`, `AutofillAuthActivity`, `SaveLoginActivity`. |
 | `app/src/main/kotlin/.../` | `WardApplication` (library name; key alias, blob location, associated data, allowlist asset and shared resources as RightKit's `VaultBinding`), `MainActivity` (the launcher screen: views and strings over RightKit's `VaultLauncherActivity`). |
@@ -75,18 +78,28 @@ The app also uses these Kotlin packages of the module (`com.orthiclabs.rightkit.
 | `provider` | `AssetLinks` and `CallerPreparation`, behind the Credential Manager activities. |
 | `unlock` | `DeviceUnlockKey` and `UnlockController`, for the biometric key and the launcher's lock state. |
 
-Version note: `crates/android-ffi/Cargo.toml` pins `rightkit-android` `=0.3.10`, the version whose Android module carries the
-packages above. The Gradle module and the crate must be the same version.
+Version note: `crates/android-ffi/Cargo.toml` pins `rightkit-android` `=0.4.0`. The Gradle module and the crate must be the
+same version.
+
+## Creating the vault
+
+The launcher asks for a master password twice. `rightkit-android`'s `phone` module makes the file at the app's vault path,
+opens it, and the root key is sealed for device unlock in the same step. The vault package still pairs the password with a
+device Secret Key; it is kept in the Keystore-backed credential store and never shown, and goes when the vault package
+follows contract C1. The password floor is the vault package's own. Sync is not in this app.
 
 ## The JNI surface (`export_vault_jni!`, invoked in `crates/android-ffi/src/jni_boundary.rs`)
 
 Kotlin object `com.orthiclabs.rightkit.android.vault.NativeVault`, symbols
 `Java_com_orthiclabs_rightkit_android_vault_NativeVault_*`.
-Every function returns a JSON string (`{"ok":true,...}` or `{"ok":false,"error":<code>,"detail":<fixed text>}`) or `null` if
+Every function but `nativeEnrol` returns a JSON string (`{"ok":true,...}` or `{"ok":false,"error":<code>,"detail":<fixed text>}`) or `null` if
 the native side itself failed; none throws. Errors carry a code and a fixed detail naming a rule, never a value.
 
 | Function | Root key | Does |
 | --- | --- | --- |
+| `nativeVaultStatus()` | no | Whether there is a vault file. |
+| `nativeCreateVault(password, confirmation)` | no | Create the vault. Refuses `missing`, `mismatch`, `weak_password`, `vault_exists`. |
+| `nativeEnrol(password)` | no | The root key once, as bytes, for the Keystore to seal; `null` for any refusal. |
 | `nativeRelyingParty(purpose, requestJson)` | no | The relying party a WebAuthn request names, so Kotlin knows whose assetlinks to fetch. |
 | `nativeDecideAppBinding(assetLinksJson, package, certSha256Hex)` | no | Whether the assetlinks text binds that package and certificate (the matcher's `decide_app`). Used to refuse before a prompt. |
 | `nativeListPasskeys(rootKey, callerJson, requestJson)` | yes | The passkeys that may answer a get request (identities only: id, user name, display name). |
@@ -138,41 +151,31 @@ Rules that a wrong implementation would still pass ordinary tests under (each ha
 
 ## Build
 
-None of this has been run. Prerequisites a person installs once (the rightkit-android scripts check them):
-JDK 17, Android SDK platform 35 and build-tools 35.0.0, NDK `27.2.12479018`, `rustup target add aarch64-linux-android
-x86_64-linux-android`, `cargo install cargo-ndk --version 3.5.4 --locked`. `TOOLCHAIN.md` and `scripts/bootstrap-android.*` in
-the `rightkit-android` crate list the pins; they are the same pins used in `app/build.gradle.kts` and `settings.gradle.kts`.
+Prerequisites: JDK 17, Gradle 8.11.1 or newer (the wrapper is not committed), Android SDK platform 35 and build-tools 35.0.0,
+NDK `27.2.12479018`, `rustup target add aarch64-linux-android x86_64-linux-android`, `cargo install cargo-ndk --version 3.5.4
+--locked`.
 
-1. **Native libraries**, from the repository root (run `cargo` through the owner's gate wrapper where one applies). One
-   build output: the root `[profile.release]`.
+1. **Native libraries**, from the repository root (through `gate` where it applies):
 
    ```sh
    cargo ndk -t arm64-v8a -t x86_64 --platform 28 -o android/app/src/main/jniLibs build --release -p ward-android-ffi
    ```
 
-   This writes `android/app/src/main/jniLibs/<abi>/libward_android_ffi.so` (git-ignored). Add `Cargo.lock` entries first:
-   the new crate and `rightkit-android` are not in the lockfile yet (integration owner).
-2. **The rightkit-android Gradle module.** Settings need the crate's `android/` directory. From the pinned source:
+2. **The rightkit-android Gradle module** is the `android/` directory inside the pinned crate:
 
    ```sh
    RK_ANDROID_DIR="$(cargo metadata --format-version 1 --locked \
      | python -c "import json,sys,os;m=json.load(sys.stdin);print(os.path.join(os.path.dirname(next(p['manifest_path'] for p in m['packages'] if p['name']=='rightkit-android')),'android'))")"
    ```
-3. **Gradle** (the wrapper is not committed; AGP 8.7.3 needs Gradle 8.9 or newer):
+
+3. **Gradle:**
 
    ```sh
    cd android
-   gradle wrapper --gradle-version 8.9      # once
-   ./gradlew -Prightkit.android.dir="$RK_ANDROID_DIR" :app:assembleDebug
+   gradle -Prightkit.android.dir="$RK_ANDROID_DIR" :app:assembleDebug :rightkit-android:testDebugUnitTest :app:lintDebug
    ```
 
-   `gradle.properties` already sets `rightkit.skipNativeCheck=true` (the module would otherwise look for its own `.so`).
-
-### Pins that are guesses
-
-`androidx.credentials:credentials:1.5.0`, `androidx.appcompat:appcompat:1.7.0`, AGP
-8.7.3, Kotlin 2.0.21, compileSdk and targetSdk 35, minSdk 28. The provider guide's current artifact version may be newer;
-bump it and re-read each `API NAME TO CONFIRM`. minSdk 28 is the floor of the rightkit-android module, not a choice made here.
+The release APK it assembles is unsigned.
 
 ## Signing
 
@@ -182,30 +185,24 @@ bump it and re-read each `API NAME TO CONFIRM`. minSdk 28 is the floor of the ri
 * **Release**: signed by the release pipeline (W5-02), never in this repository (`*.jks`, `*.keystore` and
   `keystore.properties` are git-ignored). Use Play App Signing with an upload key, or the pipeline's own key; either way the
   **signing certificate** (not the upload key) is what third parties pin, and rotation must be planned with them.
-* **The privileged-browser allowlist is a release input.** `verifyPrivilegedAllowlist` fails every release build while
-  `privileged_browsers.json` is still the placeholder. Fetch Google's published list (the URL below is from the Credential
-  Manager provider guide, from memory: confirm it), pin the SHA-256 of what was fetched in the release record, and commit it:
+* **The privileged-browser allowlist is a release input.** The committed copy was fetched on 29 December 2026
+  (SHA-256 `700e3b9f574d12b354022b6424f8a5c2f0c45f8abdbdc3a135e39e8988a0f503`).
+  Refresh it at each release and read the diff:
 
   ```sh
   curl --fail --proto '=https' --tlsv1.2 -o android/app/src/main/assets/privileged_browsers.json \
     https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json
-  sha256sum android/app/src/main/assets/privileged_browsers.json
   ```
 
-  Rust reads `{"apps":[{"type":"android","info":{"package_name":...,"signatures":[{"build":"release",
-  "cert_fingerprint_sha256":"AA:BB:..."}]}}]}` for Autofill and only believes `build = "release"` signatures. The same text is
-  passed unchanged to `CallingAppInfo.getOrigin`. The format is from memory; if the published file differs, `assetlinks.rs`
-  (`privileged_browsers`) is the one place to change, with a test.
+  Rust reads it for Autofill and believes only `build = "release"` signatures. The same text is passed unchanged to
+  `CallingAppInfo.getOrigin`.
 * **Digital Asset Links for Ward's own relying parties** are a server matter (the Worker origin and the web vault), not
   an app one: no Ward site needs to list this app unless the web vault ever hands credentials to it by origin.
 
 ## Decisions and seams this order leaves open
 
-* **Enrolment of device unlock.** `MainActivity` (the launcher) takes the password and Secret Key and calls `nativeEnrol` for the
-  root key; RightKit's `UnlockController` seals it with `DeviceUnlockKey.enroll` and wipes it in both callbacks. The same screen serves re-enrolment
-  after `INVALIDATED` (a biometric change retires the blob). It works only where a vault file already exists at the app's
-  vault path: vault creation is not in this app, so a fresh install refuses with "could not check those details".
-  "Turn device unlock off" is not built. Until enrolment succeeds the services answer "not set up".
+* **Enrolment of device unlock** follows creation. The same screen, with the master password alone, turns it on again after
+  the Keystore key is retired (the screen lock was removed). "Turn device unlock off" is not built.
 * **The list.** Unlock reads `nativeFillItems`: cards and addresses only, no secret. The exports have no call that lists all
   logins (`nativeListLogins` needs a caller target), so logins are not in the list and cannot be searched.
 * **Two prompts per get.** The unlock that lists is a different `BiometricPrompt` from the one that signs, because a listing
@@ -236,15 +233,8 @@ dropdown and dataset authentication in Chrome and in native apps, OEM behaviour 
 Needs signing: a release-signed build for the real certificate digest; a test app signed with a known key and a test relying
 party serving its assetlinks, for the app-binding tests.
 
-Needs a build: all of it. Specific risks, most likely first:
-
-1. Kotlin API names for the provider (`PendingIntentHandler.*`, entry builders, `CallingAppInfo.getOrigin` and `signingInfo`).
-2. jni 0.22.4 call shapes in rightkit-android's `vault_exports.rs` (`EnvUnowned::with_env`, `JByteArray` as a native argument, `JObject::from(JString)`,
-   returning `JObject`), read from the crate source, never compiled; and the `pub use` of the bridge's `nativeInit` keeping its
-   symbol in this `.so` (rightkit-android's README lists the same doubt).
-3. The `rightkit-passkeys`, `rightkit-password-vault` and `rightkit-android` APIs as read from source, with the `root-key`
-   feature of the vault crate enabled together with `rightkit-android`'s `rightkit-credentials`.
-4. Gradle: plugin pins, the dependency lock of the included module, and `-Prightkit.android.dir`.
+Built but never executed: every Kotlin call into the framework and every JNI call, including `RightKit.init`, the
+credential store the device secret is kept in, and the Credential Manager and Autofill entry points.
 
 ## Test matrix
 
@@ -277,8 +267,8 @@ relying party that serves an assetlinks file listing that app's certificate.
 5. Password: save from a web form through Autofill and through Credential Manager, fill it back, choose among several logins.
 6. Locked at cold start; vault not enrolled (clean message, no crash); cancel at every prompt (the relying party sees a
    cancellation, not a hang).
-7. Enrolment reset: add a fingerprint or face, then try again (the key is invalidated, the blob retired, password and Secret Key
-   are the way back); remove all biometrics; change the screen lock; reinstall the app (the Keystore key does not survive, the
+7. Enrolment reset: add a fingerprint or face, then try again (the screen lock still opens the key); remove all biometrics;
+   unlock with the PIN alone; remove the screen lock (the key is invalidated and the master password is the way back); reinstall the app (the Keystore key does not survive, the
    blob must not be restored: check backup exclusion with `adb shell bmgr`); device-to-device transfer; work profile.
 8. Process death between the unlock and the signature (kill the app at each step); two requests at once; the screen turned off at
    the prompt.

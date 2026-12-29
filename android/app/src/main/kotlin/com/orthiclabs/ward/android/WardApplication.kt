@@ -22,10 +22,12 @@ class WardApplication : RightKitApplication(), VaultBound {
 
     override val vaultBinding: VaultBinding = VaultBinding(
         deviceUnlock = DeviceUnlockConfig(
-            keyAlias = "ward.device-unlock.v1",
+            keyAlias = "ward.device-unlock.v2",
             directory = "vault",
             blobName = "device-unlock.bin",
             aad = "ward/device-unlock/1".toByteArray(Charsets.US_ASCII),
+            // The phone's PIN, pattern or password unlocks too, not only a fingerprint or face.
+            allowDeviceCredential = true,
         ),
         // The privileged-browser allowlist: Google's published list, shipped as an asset and refreshed at release time.
         allowlistAsset = "privileged_browsers.json",

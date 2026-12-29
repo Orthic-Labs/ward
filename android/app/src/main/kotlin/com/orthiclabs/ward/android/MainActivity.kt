@@ -1,6 +1,7 @@
 package com.orthiclabs.ward.android
 
 import android.graphics.Typeface
+import android.os.Build
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -14,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import com.orthiclabs.rightkit.android.items.ItemIndex
 import com.orthiclabs.rightkit.android.items.ListItem
 import com.orthiclabs.rightkit.android.items.RowKind
@@ -24,17 +26,17 @@ import com.orthiclabs.rightkit.android.unlock.UnlockNotice
 import com.orthiclabs.rightkit.android.unlock.UnlockPrompts
 
 /**
- * The launcher screen: turns device unlock on (enrolment), unlocks it, locks it, turns it back on after a biometric change, and
- * shows a searchable list of the cards and addresses in the vault.
+ * The launcher screen: creates the vault, turns device unlock on (enrolment), unlocks and locks it, shows a searchable list of
+ * the cards and addresses in the vault, and opens the system screens where Ward is made the password and passkey provider.
  *
  * The screen's lifecycle, its capture block, the state machine and the native vault calls are RightKit's
  * [VaultLauncherActivity]. This activity owns the views and the app's strings.
  *
- * Password and Secret Key are Java Strings: they cannot be wiped, a limit of the platform, said in the README.
+ * Passwords are Java Strings: they cannot be wiped, a limit of the platform, said in the README.
  */
 internal class MainActivity : VaultLauncherActivity() {
     private var passwordField: EditText? = null
-    private var secretField: EditText? = null
+    private var confirmField: EditText? = null
     private var submitButton: Button? = null
     private var searchField: EditText? = null
     private var countView: TextView? = null
@@ -55,6 +57,7 @@ internal class MainActivity : VaultLauncherActivity() {
     override fun screen(): View =
         when (controller.mode) {
             UnlockMode.BROKEN -> brokenView()
+            UnlockMode.CREATE -> createView()
             UnlockMode.ENROL, UnlockMode.REENROL -> enrolView()
             UnlockMode.LOCKED -> lockedView()
             UnlockMode.UNLOCKED -> unlockedView()
@@ -78,8 +81,29 @@ internal class MainActivity : VaultLauncherActivity() {
             setOnClickListener { controller.startUnlock() }
         }
         col.addRow(button)
-        if (!button.isEnabled) col.addRow(bodyView(R.string.unlock_no_biometric))
+        if (!button.isEnabled) col.addRow(bodyView(R.string.unlock_no_screen_lock))
+        col.addProviderRows()
         return col
+    }
+
+    private fun createView(): View {
+        val col = column()
+        col.addView(titleView(R.string.create_title), matchWrap())
+        col.addRow(bodyView(R.string.create_intro))
+        controller.notice?.let { col.addRow(bodyView(it.textRes())) }
+        val password = secretEdit(R.string.password_hint)
+        val confirm = secretEdit(R.string.confirm_hint)
+        passwordField = password
+        confirmField = confirm
+        col.addRow(password)
+        col.addRow(confirm)
+        val button = Button(this).apply {
+            setText(R.string.create_submit)
+            setOnClickListener { submitCreate(passwordField, confirmField, submitButton) }
+        }
+        submitButton = button
+        col.addRow(button)
+        return scrolling(col)
     }
 
     private fun enrolView(): View {
@@ -88,25 +112,41 @@ internal class MainActivity : VaultLauncherActivity() {
         col.addView(titleView(if (reenrol) R.string.reenrol_title else R.string.enrol_title), matchWrap())
         col.addRow(bodyView(if (reenrol) R.string.reenrol_intro else R.string.enrol_intro))
         controller.notice?.let { col.addRow(bodyView(it.textRes())) }
-        val password = secretEdit(R.string.enrol_password_hint)
-        val secret = secretEdit(R.string.enrol_secret_hint)
+        val password = secretEdit(R.string.password_hint)
         passwordField = password
-        secretField = secret
         col.addRow(password)
-        col.addRow(secret)
         val button = Button(this).apply {
             setText(R.string.enrol_submit)
-            setOnClickListener { submitEnrol(passwordField, secretField, submitButton) }
+            setOnClickListener { submitEnrol(passwordField, submitButton) }
         }
         submitButton = button
         col.addRow(button)
-        return ScrollView(this).apply {
+        return scrolling(col)
+    }
+
+    private fun scrolling(col: LinearLayout): View =
+        ScrollView(this).apply {
             addView(
                 col,
                 FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
             )
         }
+
+    /** The two system settings the person turns on so the phone offers Ward wherever it asks. */
+    private fun LinearLayout.addProviderRows() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            addRow(settingsButton(R.string.set_provider) { openProviderSettings() })
+        }
+        addRow(settingsButton(R.string.set_autofill) { openAutofillSettings() })
     }
+
+    private fun settingsButton(label: Int, open: () -> Boolean): Button =
+        Button(this).apply {
+            setText(label)
+            setOnClickListener {
+                if (!open()) Toast.makeText(context, R.string.settings_missing, Toast.LENGTH_LONG).show()
+            }
+        }
 
     private fun unlockedView(): View {
         val col = column()
@@ -177,6 +217,11 @@ internal class MainActivity : VaultLauncherActivity() {
             UnlockNotice.ENROL_CANCELLED -> R.string.enrol_cancelled
             UnlockNotice.ENROL_UNAVAILABLE -> R.string.enrol_unavailable
             UnlockNotice.ENROL_FAILED -> R.string.enrol_failed
+            UnlockNotice.CREATE_MISSING -> R.string.create_missing
+            UnlockNotice.CREATE_MISMATCH -> R.string.create_mismatch
+            UnlockNotice.CREATE_WEAK -> R.string.create_weak
+            UnlockNotice.CREATE_EXISTS -> R.string.create_exists
+            UnlockNotice.CREATE_FAILED -> R.string.create_failed
         }
 
     private fun column(): LinearLayout = LinearLayout(this).apply {
