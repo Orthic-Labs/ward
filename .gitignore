@@ -23,3 +23,6 @@ apple/.build/
 /*.app.tar.gz.sig
 /*-setup.exe
 /*-setup.exe.sig
+
+# Legion regression replay evidence (local only)
+.legion/regression/
