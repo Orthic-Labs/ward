@@ -72,34 +72,38 @@ The app also uses these Kotlin packages of the module (`com.orthiclabs.rightkit.
 | --- | --- |
 | `autofill` | The Autofill service, fill activity and save confirmation base classes. |
 | `credentials` | The Credential Manager service and activity base classes (`rightkit.credentials=true`). |
-| `items` | `ItemIndex`, `ListItem`, `RowKind`, for the searchable list. |
 | `launcher` | `VaultLauncherActivity`, under `MainActivity` (`rightkit.launcher=true`). |
 | `vault` | `NativeVault` (the JNI object) and `NativeVaultEngine`. |
 | `provider` | `AssetLinks` and `CallerPreparation`, behind the Credential Manager activities. |
-| `unlock` | `DeviceUnlockKey` and `UnlockController`, for the biometric key and the launcher's lock state. |
+| `unlock` | `DeviceUnlockKey` and for the device key. |
 
 Version note: `crates/android-ffi/Cargo.toml` pins `rightkit-android` `=0.4.0`. The Gradle module and the crate must be the
 same version.
 
 ## Creating the vault
 
-The launcher asks for a master password twice. `rightkit-android`'s `phone` module makes the file at the app's vault path,
-and the root key is sealed for device unlock in the same step. The key derivation, file format 3 (no Secret Key) and the
-password floor of contract C1 are the vault package's. Sync is not in this app, and no recovery code is issued here.
+The create screen takes an email address, an account password, and the master password twice. `rightkit-android` refuses a
+weak or repeated master password, then signs up (or in, for an account without a vault) and makes the vault under the
+account's id (contract C1). It shows an `RPR1-` recovery code once, after device unlock is set up, and stores that code's
+wrap of the root key beside the vault (`vault.rkpv.recovery`). **Sign-up does not work yet:** the account service's client
+module is not linked, so the screen says the service cannot be reached and no vault is made. Using the code to recover,
+and sync, are not in this app.
+
+The screen's state, its list and its search are Rust; `MainActivity` draws them.
 
 ## The JNI surface (`export_vault_jni!`, invoked in `crates/android-ffi/src/jni_boundary.rs`)
 
 Kotlin object `com.orthiclabs.rightkit.android.vault.NativeVault`, symbols
 `Java_com_orthiclabs_rightkit_android_vault_NativeVault_*`.
-Every function but `nativeEnrol` returns a JSON string (`{"ok":true,...}` or `{"ok":false,"error":<code>,"detail":<fixed text>}`) or `null` if
+Every function but `nativeLauncherEnrol` returns a JSON string (`{"ok":true,...}` or `{"ok":false,"error":<code>,"detail":<fixed text>}`) or `null` if
 the native side itself failed; none throws. Errors carry a code and a fixed detail naming a rule, never a value.
 
 | Function | Root key | Does |
 | --- | --- | --- |
-| `nativeVaultStatus()` | no | Whether there is a vault file. |
-| `nativeCreateVault(password, confirmation)` | no | Create the vault. Refuses `missing`, `mismatch`, `weak_password`, `vault_exists`. |
-| `nativeEnrol(password)` | no | The root key once, as bytes, for the Keystore to seal; `null` for any refusal. |
-| `nativeListItems(rootKey)` | yes | The app's list: logins, cards and addresses, no secret. |
+| `nativeLauncher(eventJson)` | no | One launcher screen event; the view to draw. |
+| `nativeLauncherSubmit(formJson, accountPassword, password, confirmation)` | no | Sign up or in, then create the vault; the view. |
+| `nativeLauncherOpen(rootKey, contextJson)` | yes | List the vault for the screen; the view. |
+| `nativeLauncherEnrol(password, contextJson)` | no | The root key once, as bytes, for the Keystore to seal; `null` for any refusal. |
 | `nativeRelyingParty(purpose, requestJson)` | no | The relying party a WebAuthn request names, so Kotlin knows whose assetlinks to fetch. |
 | `nativeDecideAppBinding(assetLinksJson, package, certSha256Hex)` | no | Whether the assetlinks text binds that package and certificate (the matcher's `decide_app`). Used to refuse before a prompt. |
 | `nativeListPasskeys(rootKey, callerJson, requestJson)` | yes | The passkeys that may answer a get request (identities only: id, user name, display name). |
