@@ -28,14 +28,12 @@ public final class WardVaultAssembly {
     public let generator: VaultPasswordGeneratorViewModel<VaultCopyFFI>
     public let pairing: VaultPairingController
     public let recovery: VaultRecoveryController
+    public let phoneSync: VaultPhoneSync
     public var syncOrigin: String {
         didSet {
             UserDefaults.standard.set(syncOrigin, forKey: WardConstants.syncOriginDefaultsKey)
         }
     }
-
-    @ObservationIgnored private let syncBridge: VaultSyncFFI
-    @ObservationIgnored private let deviceKeys: WardKeychainDeviceKeyPersistence
 
     public init(configuration: ProviderConfiguration = .ward) {
         self.configuration = configuration
@@ -61,8 +59,7 @@ public final class WardVaultAssembly {
         let writer = vaultURL.map {
             VaultWriter(library: library, vaultURL: $0, rootKeys: rootKeys, reasons: .ward)
         }
-        self.syncBridge = syncBridge
-        self.deviceKeys = deviceKeys
+        self.phoneSync = VaultPhoneSync(library: library, vaultURL: vaultURL, session: session, deviceKeys: deviceKeys)
         self.session = session
         self.browser = VaultBrowserViewModel(library: library, vaultURL: vaultURL, session: session, writer: writer)
         self.generator = VaultPasswordGeneratorViewModel(library: library)
@@ -71,16 +68,6 @@ public final class WardVaultAssembly {
         self.syncOrigin = UserDefaults.standard.string(forKey: WardConstants.syncOriginDefaultsKey) ?? ""
     }
 
-    public func makeSyncCoordinator() -> VaultSyncCoordinator? {
-        let trimmed = syncOrigin.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        return VaultSyncCoordinator(
-            bridge: syncBridge,
-            deviceKeys: deviceKeys,
-            sessionLock: session,
-            serverOrigin: trimmed
-        )
-    }
 }
 
 /// Thin Keychain persistence adapter for `VaultDeviceKeyPersistence` over `RightKitCredentials.SecretsStore`.

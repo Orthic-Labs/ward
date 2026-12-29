@@ -4,10 +4,10 @@
 # Targets:
 #   Ward-iOS             iPhone and iPad host app (App/iOS: Info.plist, entitlements)
 #   WardAutoFill-iOS     iOS credential provider extension (Extension/Shared, Extension/iOS)
-#   WardAutoFill-macOS   macOS credential provider build target, not embedded by the current release
+#   WardAutoFill-macOS   macOS credential provider, embedded into the Tauri Ward.app by scripts/embed-macos-extension.sh
 #
 # The Tauri app is the only macOS Ward application. This project does not make a replacement Mac app with the
-# same bundle ID. Do not stage the macOS extension until the Tauri host, release and signed-device checks are ready.
+# same bundle ID. Ship the macOS extension only after the signed-app checks in README.md pass.
 #
 # Produce Artifacts/WardFFI.xcframework using the same RightKit candidate as the Swift package.
 # The iOS app and its embedded extension are one signed distribution unit.
@@ -53,6 +53,8 @@ targets:
     dependencies:
       - framework: Artifacts/WardFFI.xcframework
         embed: false
+      # The Rust library verifies the sync server's certificate through the system.
+      - sdk: Security.framework
       - target: WardAutoFill-iOS
       - package: WardApple
         product: WardAppleGlue
@@ -71,6 +73,8 @@ targets:
     dependencies:
       - framework: Artifacts/WardFFI.xcframework
         embed: false
+      # The Rust library verifies the sync server's certificate through the system.
+      - sdk: Security.framework
       - package: WardApple
         product: WardAppleGlue
       - package: WardApple
@@ -90,6 +94,8 @@ targets:
     dependencies:
       - framework: Artifacts/WardFFI.xcframework
         embed: false
+      # The Rust library verifies the sync server's certificate through the system.
+      - sdk: Security.framework
       - package: WardApple
         product: WardAppleGlue
       - package: WardApple

@@ -9,6 +9,8 @@ public extension ProviderConfiguration {
         keychainAccessGroup: "6KLGD3LLKF.com.orthiclabs.ward.shared",
         rootKeyNamespace: "com.orthiclabs.ward.autofill",
         rootKeyAccount: "vault-root-key",
-        vaultFileName: "autofill-vault.rkpv"
+        vaultFileName: "autofill-vault.rkpv",
+        // Face ID or Touch ID, with the device passcode as the fallback.
+        rootKeyProtection: .userPresenceWithBiometricGate
     )
 }
