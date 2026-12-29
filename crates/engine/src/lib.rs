@@ -42,6 +42,7 @@ fn vault() -> Result<VaultConfig, String> {
             key_account: "secret-key",
             sync: credential_namespace_of("sync"),
             workload: credential_namespace_of("workload"),
+            browser: credential_namespace_of("browser"),
         },
         broker: BrokerNames {
             service: ward_protocol::vault_service(),

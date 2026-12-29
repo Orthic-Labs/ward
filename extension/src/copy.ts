@@ -27,6 +27,8 @@ export const ADDRESS_LABELS: AddressLabels = {
 
 export const TEXT = {
   noPage: "No page to fill.",
+  pair: "Connect this browser to Ward. In the Ward app, open Browser extension and approve the request with this code:",
+  pairDone: "I approved it",
   noVault: "No vault yet. Create one in the Ward app.",
   appLocked: "Ward is locked. Unlock it in the app.",
   noLogins: "No saved login for this site.",
@@ -71,6 +73,9 @@ const REFUSALS: Record<string, string> = {
   submit_not_https: "This form sends your details without https. Not filled.",
   cross_origin_frame: "This page is not served from one site. Not filled.",
   no_match: "That item is not for this site.",
+  unpaired: "This browser is not connected to Ward. Open this pop-up again to connect it.",
+  no_gesture: "That click took too long. Try again.",
+  signature_required: "The Ward browser link is out of date. Update the extension.",
   frame_refused: "Only the top page is filled.",
   not_card_form: "This page has no card form.",
   not_address_form: "This page has no address form.",

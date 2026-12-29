@@ -5,6 +5,13 @@ export const browsersCopy = {
   disconnect: "Disconnect",
   working: "Working…",
   failed: "The browsers could not be changed. Nothing else was affected.",
+  asking: "A browser extension asks to connect. Approve it only if its pop-up shows the same code.",
+  approve: "Approve",
+  refuse: "Refuse",
+  paired: "Connected extensions",
+  extension: (code: string) => `Extension ${code}`,
+  unpair: "Remove",
+  pairingFailed: "That did not work. Unlock Ward and try again.",
   name: { chrome: "Chrome", chromium: "Chromium", brave: "Brave", edge: "Edge", firefox: "Firefox" } as Record<string, string>,
   state: {
     present: "Connected",

@@ -41,6 +41,12 @@ function draw(view: PopupView): void {
   switch (view.kind) {
     case "locked": return say(LOCK_TEXT.locked);
     case "unconfirmed": return say(LOCK_TEXT.unconfirmed);
+    case "unpaired":
+      return root?.replaceChildren(
+        el("p", TEXT.pair),
+        el("p", view.code, { class: "code" }),
+        button(TEXT.pairDone, view.retry),
+      );
     case "noVault": return say(TEXT.noVault);
     case "appLocked": return say(TEXT.appLocked);
     case "noPage": return say(TEXT.noPage);
