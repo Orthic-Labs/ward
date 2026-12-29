@@ -21,13 +21,15 @@ Where a step contradicts a settled decision, it is marked **needs your ruling** 
 | Q1 | No. An agent never sees a secret. It asks, Ward fills or makes the call | Tier 3 (reveal: `ward read`, `ward run --env` for agents) is removed. A server program receiving its own key in memory (Phase 7) is not an agent and stays |
 | Q2 | If Adrian cannot get in without unlocking, an agent cannot either | No grant survives a lock on a personal vault. Unattended use on a server vault only: recommended, not yet answered |
 | Q3 | Withdrawn. The web app is the standalone way in; the extension is part of the desktop app (decision 16 stands). The extension also shows items in its pop-up | P3.8 is dropped |
-| Q4 | Not answered; explained (hybrid, outside reviewer) | Open |
-| Q5 | Emergency access doubted | P5.7 dropped unless Adrian asks for it; share links (P5.6) not answered |
+| Q4 | Yes, both kinds together. Review is by Daybreak, which Adrian uses; he cannot pay an outside firm and will apply to a security programme | Hybrid wrapping goes in the first format. "Outside review" in this plan now means the Daybreak review unless Adrian says otherwise |
+| Q5 | Share links yes, for parity with 1Password. Emergency access dropped | P5.6 stays; P5.7 is dropped |
 | Q6 | Not wanted. "Less work" means the OS shows its own passkey prompt in any app, and approving an agent request at the desktop | Push half of P6.4 is dropped; no Orthic-run service |
-| Q7 | Not answered; explained | Open |
+| Q7 | Not now. Adrian will run the Legion audit later; the priority is a working Ward he can post for contributors | P0.10 does not run the lens reviews |
 | Host hands passwords to any local program (S1) | A bug. The user enters it, or approves a CLI request with PIN or biometrics | P0 fix, no ruling needed |
-| Relay for Cloudflare setup | No relay. ward.orthiclabs.com only serves the web app | Paste-a-token path stays; whether sign-in with Cloudflare can work from the browser alone is untested |
-| Second browser (A4) | Not answered: keep the Secret Key and switch its entry screen on (recommended), or remove the Secret Key | Open |
+| Cloudflare setup | No pasting of tokens. Orthic may host a service on its own Cloudflare that stores user logins and the link from a login to that user's vault on their Cloudflare, nothing else | Supersedes the earlier "no relay". An Orthic account service is in scope: sign-in, and one-click Cloudflare setup through it. It must never hold vault contents or keys. Whether Cloudflare permits the sign-in flow for a third party is untested |
+| Second browser (A4) | Two levels, as NordPass does: sign in to the account (email and password, or Google or Apple), then the master password unlocks the vault. Any browser. No Secret Key; an authenticator code may be offered. Orthic takes no responsibility for the master password | The Secret Key leaves the key derivation before the format is frozen. A4 is fixed by the account sign-in |
+| Per-program access on a server | One server vault; each program has its own token that reads only the keys named for it | Phase 7 as designed; confirms unattended use on the server |
+| Approving an agent's request from the phone when away | Wanted, like a bank app's confirm step. Whether the phone must be woken was left open | Phone approval stays in P6.4; the wake-up notification is recommended, pending his yes |
 
 Steps and tables below have not yet been rewritten to match; where they differ, this table wins.
 
