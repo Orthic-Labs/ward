@@ -98,7 +98,11 @@ internal class MainActivity : VaultLauncherActivity() {
             setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
         }
         val account = secretEdit(R.string.account_password_hint)
-        val existing = CheckBox(this).apply { setText(R.string.have_account) }
+        val existing = CheckBox(this).apply {
+            setText(R.string.have_account)
+            isChecked = driver.view.existingAccount
+        }
+        email.setText(driver.view.email)
         val totp = EditText(this).apply {
             setHint(R.string.totp_hint)
             isSingleLine = true
@@ -107,6 +111,7 @@ internal class MainActivity : VaultLauncherActivity() {
         }
         val password = secretEdit(R.string.password_hint)
         val confirm = secretEdit(R.string.confirm_hint)
+        totp.visibility = if (driver.view.totpNeeded) View.VISIBLE else View.GONE
         for (field in listOf(email, account, existing, totp, password, confirm)) col.addRow(field)
         val button = Button(this).apply {
             setText(R.string.create_submit)
@@ -253,7 +258,12 @@ internal class MainActivity : VaultLauncherActivity() {
             "create_same_password" -> R.string.create_same_password
             "create_exists" -> R.string.create_exists
             "create_failed" -> R.string.create_failed
-            "account_unavailable" -> R.string.account_unavailable
+            "account_exists" -> R.string.account_exists
+            "totp_required" -> R.string.totp_required
+            "rate_limited" -> R.string.rate_limited
+            "offline" -> R.string.offline
+            "account_invalid" -> R.string.account_invalid
+            "service_error" -> R.string.service_error
             "account_refused" -> R.string.account_refused
             "vault_elsewhere" -> R.string.vault_elsewhere
             else -> R.string.unlock_failed

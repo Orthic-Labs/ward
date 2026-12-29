@@ -85,9 +85,10 @@ same version.
 The create screen takes an email address, an account password, and the master password twice. `rightkit-android` refuses a
 weak or repeated master password, then signs up (or in, for an account without a vault) and makes the vault under the
 account's id (contract C1). It shows an `RPR1-` recovery code once, after device unlock is set up, and stores that code's
-wrap of the root key beside the vault (`vault.rkpv.recovery`). **Sign-up does not work yet:** the account service's client
-module is not linked, so the screen says the service cannot be reached and no vault is made. Using the code to recover,
-and sync, are not in this app.
+wrap of the root key beside the vault (`vault.rkpv.recovery`). Until you confirm you wrote the code down, a copy sealed
+under the root key stays on disk (`vault.rkpv.recovery-code`) and reappears after the next unlock. Sign-up goes to
+`https://ward.orthiclabs.com/api/account/v1` with no redirect followed; **it has not been run against the real service.**
+Using the code to recover, and sync, are not in this app.
 
 The screen's state, its list and its search are Rust; `MainActivity` draws them.
 

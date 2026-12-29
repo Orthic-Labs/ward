@@ -63,10 +63,15 @@
     <string name="have_account">I already have a Ward account</string>
     <string name="totp_hint">Authenticator code, if you use one</string>
     <string name="create_same_password">The account password and the master password must be different.</string>
-    <string name="account_unavailable">This version of Ward cannot reach the account service yet.</string>
+    <string name="account_exists">That address already has a Ward account. Tick \"I already have a Ward account\".</string>
+    <string name="totp_required">Enter your authenticator code, then your passwords again.</string>
+    <string name="rate_limited">Too many attempts. Wait a little and try again.</string>
+    <string name="offline">Ward could not reach the account service. Check your connection and try again.</string>
+    <string name="account_invalid">Check the email address.</string>
+    <string name="service_error">The account service gave an unexpected answer. Try again later.</string>
     <string name="account_refused">The account service refused those details.</string>
     <string name="vault_elsewhere">This account already has a vault. This version of Ward cannot bring it to this phone yet.</string>
     <string name="recovery_title">Your recovery code</string>
-    <string name="recovery_intro">Write this down and keep it away from your phone. It is for a forgotten master password, and it is not shown again.</string>
+    <string name="recovery_intro">Write this down and keep it away from your phone. It is for a forgotten master password. Once you confirm, it is not shown again.</string>
     <string name="recovery_kept">I have written it down</string>
 </resources>
