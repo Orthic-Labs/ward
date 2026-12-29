@@ -192,8 +192,8 @@ importers:
         specifier: 0.3.0
         version: 0.3.0(react@19.3.1)
       '@rightkit/vault-web':
-        specifier: 0.5.1
-        version: 0.5.1
+        specifier: 0.6.0
+        version: 0.6.0
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -201,6 +201,9 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@rightkit/cloudflare-workers':
+        specifier: 0.1.0
+        version: 0.1.0
       '@rightkit/theme':
         specifier: 0.4.0
         version: 0.4.0
@@ -228,6 +231,9 @@ packages:
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
 
+  '@rightkit/cloudflare-workers@0.1.0':
+    resolution: {integrity: sha512-lVH5I5Cl44oxdCM8O6k3KC8/RTzsq1NrhhMWfBQQHQWM3/qzY6ATaBxl9yygmdjSCUyWRuiaD2NROBiIas8csQ==}
+
   '@rightkit/platform-ui@0.4.9':
     resolution: {integrity: sha512-Xx+ycBbLkA+HfOZo5UvUfPgUhbrdx/cQYknJDSF3XlbCl7cWho1tIqaPoJybc2JQ3k5um9XYbU1fozlgKz6h3g==}
     peerDependencies:
@@ -246,8 +252,8 @@ packages:
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/vault-web@0.5.1':
-    resolution: {integrity: sha512-mvRQXLQl4kmMMdyJu2QnYUGc0vV+Cx7xwu5XVHFjA/6/DMj4/25EvOoM349wDb4H68jq34jBKeHa1AUK++tNgg==}
+  '@rightkit/vault-web@0.6.0':
+    resolution: {integrity: sha512-Z3i2PEdN66ZvxuC7B++CbcOm4+qvFVBe2EE5qH6uW/E5mP3N4O9fsXi3P6zElx4qLq02NR23iCkTYsQ44XjFkg==}
     hasBin: true
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
@@ -698,6 +704,8 @@ snapshots:
 
   '@oxc-project/types@0.160.0': {}
 
+  '@rightkit/cloudflare-workers@0.1.0': {}
+
   '@rightkit/platform-ui@0.4.9(react@19.3.1)':
     dependencies:
       react: 19.3.1
@@ -708,7 +716,7 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@rightkit/vault-web@0.5.1': {}
+  '@rightkit/vault-web@0.6.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     optional: true

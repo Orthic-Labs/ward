@@ -25,7 +25,9 @@ export type {
 import { EXPECTED_SYNC_WORKER_HASHES } from "virtual:sync-worker-hashes";
 
 const WEB_ORIGIN = "https://ward.orthiclabs.com";
-const OAUTH_CLIENT_ID = (import.meta.env["VITE_CF_OAUTH_CLIENT_ID"] as string | undefined) ?? "";
+// Public PKCE OAuth client ID for Ward (private until explicitly promoted to public).
+const DEFAULT_WARD_OAUTH_CLIENT_ID = "3263a35d60a3f79480a79b8ad79e90bf";
+const OAUTH_CLIENT_ID = (import.meta.env["VITE_CF_OAUTH_CLIENT_ID"] as string | undefined) || DEFAULT_WARD_OAUTH_CLIENT_ID;
 
 async function loadWardSyncWorkerBundle(): Promise<CloudflareWorkerBundle> {
   // Fetch the same-origin packaged Rust sync Worker manifest and parts; RightKit verifies each part's SHA-256

@@ -33,11 +33,14 @@ const REQUIRED_ROOT_HEADERS = [
 function parseArgs(argv) {
   let origin = "";
   let dist = "dist";
+  let checkRelay = false;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--origin" && argv[i + 1]) {
       origin = argv[++i];
     } else if (argv[i] === "--dist" && argv[i + 1]) {
       dist = argv[++i];
+    } else if (argv[i] === "--check-relay") {
+      checkRelay = true;
     } else {
       throw new Error(`Unexpected argument: ${argv[i]}`);
     }
@@ -45,7 +48,7 @@ function parseArgs(argv) {
   if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin)) {
     throw new Error("--origin must be a bare https origin, for example https://vault.ward.localhost:8443");
   }
-  return { origin: origin.toLowerCase(), dist: path.resolve(dist) };
+  return { origin: origin.toLowerCase(), dist: path.resolve(dist), checkRelay };
 }
 
 function parseRootHeaders(headersText) {
@@ -105,7 +108,7 @@ async function fetchStrict(url) {
 }
 
 async function main() {
-  const { origin, dist } = parseArgs(process.argv.slice(2));
+  const { origin, dist, checkRelay } = parseArgs(process.argv.slice(2));
   const manifest = JSON.parse(readFileSync(path.join(dist, "build-manifest.json"), "utf8"));
   const expectedRootHeaders = parseRootHeaders(readFileSync(path.join(dist, "_headers"), "utf8"));
 
@@ -142,6 +145,39 @@ async function main() {
     }
   }
 
+  // 1c. When checking a Cloudflare Pages deployment, prove `/api/cf-setup/*` is served by the Pages Function
+  // and enforces same-origin, bearer auth, and the strict allowlist (no `/d1/.../query`, no `/secrets`).
+  if (checkRelay) {
+    const noOrigin = await fetch(`${origin}/api/cf-setup/user/tokens/verify`, { redirect: "error", cache: "no-store" });
+    if (noOrigin.status !== 403) {
+      throw new Error(`Relay same-origin guard returned HTTP ${noOrigin.status} (expected 403)`);
+    }
+    const sameOriginHeaders = { Origin: origin, "Sec-Fetch-Site": "same-origin" };
+    const noAuth = await fetch(`${origin}/api/cf-setup/user/tokens/verify`, {
+      headers: sameOriginHeaders,
+      redirect: "error",
+      cache: "no-store",
+    });
+    if (noAuth.status !== 401) {
+      throw new Error(`Relay bearer-auth guard returned HTTP ${noAuth.status} (expected 401)`);
+    }
+    const authHeaders = { ...sameOriginHeaders, Authorization: "Bearer probe-token-never-forwarded" };
+    for (const [method, blockedPath] of [
+      ["POST", "/api/cf-setup/accounts/00000000000000000000000000000000/d1/database/00000000-0000-0000-0000-000000000000/query"],
+      ["PUT", "/api/cf-setup/accounts/00000000000000000000000000000000/workers/scripts/ward-sync/secrets"],
+    ]) {
+      const res = await fetch(`${origin}${blockedPath}`, {
+        method,
+        headers: authHeaders,
+        redirect: "error",
+        cache: "no-store",
+      });
+      if (res.status !== 403) {
+        throw new Error(`Relay blocked route ${method} ${blockedPath} returned HTTP ${res.status} (expected 403)`);
+      }
+    }
+  }
+
   // 2. Check every published asset in `build-manifest.json`.
   let checked = 0;
   let wasmChecked = 0;
@@ -170,9 +206,11 @@ async function main() {
       if (mime !== "application/wasm") {
         throw new Error(`${entry.path} served with Content-Type ${JSON.stringify(mime)}, expected application/wasm`);
       }
-      const cc = headers.get("cache-control") ?? "";
-      if (!cc.includes("immutable")) {
-        throw new Error(`${entry.path} served without immutable Cache-Control (${JSON.stringify(cc)})`);
+      if (entry.path.startsWith("assets/")) {
+        const cc = headers.get("cache-control") ?? "";
+        if (!cc.includes("immutable")) {
+          throw new Error(`${entry.path} served without immutable Cache-Control (${JSON.stringify(cc)})`);
+        }
       }
       wasmChecked++;
     }

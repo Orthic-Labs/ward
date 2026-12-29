@@ -65,7 +65,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       cspPlugin(vault.policies, { "setup/index.html": setup.policies }),
-      syncWorkerBundlePlugin({ dir: fileURLToPath(new URL("./sync-worker", import.meta.url)) }),
+      syncWorkerBundlePlugin({ workerKey: "vault-sync" }),
       staticSitePlugin({
         app: "ward-web",
         version: pkg.version,

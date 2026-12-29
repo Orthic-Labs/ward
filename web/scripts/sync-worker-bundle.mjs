@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// Packages a compiled Rust `rightkit-vault-sync-worker` build directory into `web/sync-worker/`
-// with SHA-256 integrity hashes for every module part, and exposes a Vite build plugin that emits
-// those files into `dist/sync-worker/` so `sealStaticBundle` includes them in `build-manifest.json`.
+// Packages the published `@rightkit/cloudflare-workers` `vault-sync` Worker bundle (or an explicit local
+// directory override) into `dist/sync-worker/` with build-time SHA-256 integrity verification, and exposes
+// `virtual:sync-worker-hashes` so expected part SHA-256 digests are baked directly into the SRI-protected
+// page bundle (not trusted solely from the fetched `bundle.json`).
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 
 const HEX_64 = /^[0-9a-f]{64}$/;
@@ -19,7 +21,7 @@ function contentTypeFor(fileName) {
  * Copies every `.js`/`.mjs`/`.wasm` module part from `buildDir` into `outDir` and writes a deterministic
  * `bundle.json` containing each part's content type, URL path, and lowercase hex SHA-256 digest.
  */
-export function packageSyncWorkerBuild({ buildDir, outDir, mainModule = "index.js", compatibilityDate = "2026-01-01" }) {
+export function packageSyncWorkerBuild({ buildDir, outDir, mainModule = "index.js", compatibilityDate = "2026-04-01" }) {
   const entries = readdirSync(buildDir, { withFileTypes: true })
     .filter((entry) => entry.isFile() && contentTypeFor(entry.name) !== null)
     .map((entry) => entry.name)
@@ -52,7 +54,7 @@ export function packageSyncWorkerBuild({ buildDir, outDir, mainModule = "index.j
 const VIRTUAL_ID = "virtual:sync-worker-hashes";
 const RESOLVED_VIRTUAL_ID = "\0virtual:sync-worker-hashes";
 
-function readVerifiedManifest(dir) {
+function readVerifiedLocalDir(dir) {
   const manifestPath = path.join(dir, "bundle.json");
   if (!existsSync(manifestPath)) return null;
   const rawManifest = readFileSync(manifestPath, "utf8");
@@ -78,6 +80,63 @@ function readVerifiedManifest(dir) {
   return { rawManifest, files, hashes };
 }
 
+function readVerifiedPackageWorker(workerKey) {
+  const require = createRequire(import.meta.url);
+  const manifestPath = require.resolve("@rightkit/cloudflare-workers/manifest.json");
+  const distDir = path.dirname(manifestPath);
+  const pkgManifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const worker = pkgManifest?.workers?.[workerKey];
+  if (!worker || !worker.main_module || !worker.compatibility_date || !Array.isArray(worker.files) || worker.files.length === 0) {
+    throw new Error(`sync-worker: @rightkit/cloudflare-workers manifest is missing worker ${JSON.stringify(workerKey)}`);
+  }
+  const workerDir = path.join(distDir, workerKey);
+  const files = [];
+  const hashes = {};
+  const parts = [];
+  for (const entry of worker.files) {
+    const relPath = String(entry.path ?? "").replace(/\\/g, "/");
+    if (!relPath || relPath.startsWith("/") || relPath.includes("..")) {
+      throw new Error(`sync-worker: unsafe module path ${JSON.stringify(entry.path)}`);
+    }
+    if (!HEX_64.test(String(entry.sha256 ?? ""))) {
+      throw new Error(`sync-worker: invalid sha256 for ${relPath}`);
+    }
+    const bytes = readFileSync(path.join(workerDir, relPath));
+    const actual = sha256Hex(bytes);
+    if (actual !== entry.sha256) {
+      throw new Error(`sync-worker: sha256 mismatch for ${relPath} (expected ${entry.sha256}, got ${actual})`);
+    }
+    files.push({ name: relPath, bytes });
+    hashes[relPath] = actual;
+    parts.push({
+      name: relPath,
+      contentType: entry.content_type,
+      path: `/sync-worker/${relPath}`,
+      sha256: actual,
+    });
+  }
+  const bundleManifest = {
+    schema: 1,
+    package: pkgManifest.name,
+    version: pkgManifest.version,
+    mainModule: worker.main_module,
+    compatibilityDate: worker.compatibility_date,
+    parts,
+  };
+  return {
+    rawManifest: `${JSON.stringify(bundleManifest, null, 2)}\n`,
+    files,
+    hashes,
+  };
+}
+
+function loadVerifiedBundle({ dir, workerKey = "vault-sync" } = {}) {
+  if (dir && existsSync(path.join(dir, "bundle.json"))) {
+    return readVerifiedLocalDir(dir);
+  }
+  return readVerifiedPackageWorker(workerKey);
+}
+
 /**
  * Vite plugin that:
  * 1. Exposes `virtual:sync-worker-hashes` so expected part SHA-256 hashes are baked directly into the
@@ -85,7 +144,7 @@ function readVerifiedManifest(dir) {
  * 2. Emits `sync-worker/*` and `sync-worker/bundle.json` into `dist/` during build so `sealStaticBundle`
  *    seals them into `build-manifest.json`.
  */
-export function syncWorkerBundlePlugin({ dir }) {
+export function syncWorkerBundlePlugin(options = {}) {
   return {
     name: "ward-sync-worker-bundle",
     resolveId(id) {
@@ -94,13 +153,11 @@ export function syncWorkerBundlePlugin({ dir }) {
     },
     load(id) {
       if (id !== RESOLVED_VIRTUAL_ID) return null;
-      const verified = readVerifiedManifest(dir);
-      const map = verified ? verified.hashes : null;
-      return `export const EXPECTED_SYNC_WORKER_HASHES = Object.freeze(${JSON.stringify(map)});\n`;
+      const verified = loadVerifiedBundle(options);
+      return `export const EXPECTED_SYNC_WORKER_HASHES = Object.freeze(${JSON.stringify(verified.hashes)});\n`;
     },
     generateBundle() {
-      const verified = readVerifiedManifest(dir);
-      if (!verified) return;
+      const verified = loadVerifiedBundle(options);
       for (const file of verified.files) {
         this.emitFile({ type: "asset", fileName: `sync-worker/${file.name}`, source: file.bytes });
       }
@@ -113,7 +170,7 @@ if (import.meta.main) {
   const args = process.argv.slice(2);
   let from = "";
   let out = "";
-  let compat = "2026-01-01";
+  let compat = "2026-04-01";
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--from" && args[i + 1]) from = args[++i];
     else if (args[i] === "--out" && args[i + 1]) out = args[++i];
