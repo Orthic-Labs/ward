@@ -1,13 +1,15 @@
 //! Quick access from anywhere: the shortcut brings the window forward and asks it to open its search. The shortcut is
 //! the person's choice, kept in the data root. macOS and Windows only.
-use std::path::PathBuf;
 
 use serde::Serialize;
-use tauri::{AppHandle, WebviewWindow, Wry};
+use tauri::{AppHandle, Emitter, Listener, Wry};
 
 /// The event the window opens its search on.
 #[cfg(any(target_os = "macos", windows))]
 const EVENT: &str = "ward://quick-access";
+/// What the settings screen sends, and what it is answered with.
+const ASK: &str = "ward://shortcut-ask";
+const ANSWER: &str = "ward://shortcut";
 /// The file the chosen shortcut is kept in, under the data root.
 const FILE: &str = "quick-access-shortcut";
 
@@ -134,24 +136,28 @@ mod imp {
     }
 }
 
-/// Where the choice is kept, for the command.
-pub struct DataRoot(pub PathBuf);
-
-/// Registers the shortcut. Call on the main thread.
+/// Registers the shortcut and answers the settings screen. Call on the main thread.
+///
+/// The screen asks and is answered by events, not by a command: the app registers no command of its own, so the shell's
+/// trusted-window guard stays over every one. Only the `main` window exists and holds the event capability.
 pub fn install(app: &AppHandle<Wry>, data_root: &std::path::Path) {
     imp::install(app, data_root);
-}
-
-/// Reads the shortcut, or with `chord` moves it. A command without `async` runs on the main thread, where the
-/// registration lives. Only the main window may ask.
-#[tauri::command]
-pub fn ward_quick_access(
-    window: WebviewWindow,
-    data_root: tauri::State<'_, DataRoot>,
-    chord: Option<String>,
-) -> Result<ShortcutState, String> {
-    if window.label() != "main" {
-        return Err("forbidden".to_string());
-    }
-    Ok(imp::state(&data_root.0, chord))
+    let (handle, root) = (app.clone(), data_root.to_path_buf());
+    app.listen(ASK, move |event| {
+        // `{"chord": "..."}` moves the shortcut; anything else only reads it.
+        let change = serde_json::from_str::<serde_json::Value>(event.payload())
+            .ok()
+            .and_then(|asked| Some(asked.get("chord")?.as_str()?.to_string()));
+        let (app, root) = (handle.clone(), root.clone());
+        // The registration lives on the main thread.
+        let queued = handle.run_on_main_thread(move || {
+            let state = imp::state(&root, change);
+            if let Err(error) = app.emit_to("main", ANSWER, state) {
+                eprintln!("Ward: the shortcut state could not be sent: {error}");
+            }
+        });
+        if let Err(error) = queued {
+            eprintln!("Ward: the shortcut could not be changed: {error}");
+        }
+    });
 }

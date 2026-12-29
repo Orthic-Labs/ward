@@ -173,13 +173,12 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
             );
             logs.build = "release".into();
             logs_commands::install(app.handle(), logs)?;
-            app.manage(quickaccess::DataRoot(data_root.clone()));
             quickaccess::install(app.handle(), &data_root);
             Ok(())
         })
         // The shell's handler! registers its own commands, the concealed clipboard pair among them, and, with the
         // `logs` feature, rightkit_logs_write/collect/clear.
-        .invoke_handler(rightkit_tauri_shell::handler![quickaccess::ward_quick_access])
+        .invoke_handler(rightkit_tauri_shell::handler![])
         .run(context)?;
     Ok(())
 }
