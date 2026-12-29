@@ -46,3 +46,7 @@ unimplemented = "deny"
 dbg_macro = "deny"
 disallowed_methods = "deny"
 indexing_slicing = "deny"
+
+[dev-dependencies]
+# Reads the shipped allowlist in `src/shipped_assets.rs`.
+serde_json = "1"
