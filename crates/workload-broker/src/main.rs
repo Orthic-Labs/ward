@@ -1,14 +1,19 @@
-//! `ward-broker`: the Ward broker for an unattended workload machine (W4-08). It runs under a dedicated, unprivileged
-//! operating system user, holds only a key generated on this machine and the credentials the owner chose to share with it,
-//! and serves the same agent methods the desktop's local broker serves, to agents on this machine.
+//! `ward-broker`: the Ward server daemon (the plan's `wardd`) for an unattended machine. It runs under a dedicated,
+//! unprivileged operating system user of its own, holds only a key generated on this machine and the credentials the owner
+//! chose to share with it, and hands each server program the keys named for it, in memory (Linux).
 //!
 //!   ward-broker enroll --state-dir <dir> --label <name> [--key-file <path>]
 //!   ward-broker run --state-dir <dir> [--key-file <path>] [--revocation-url <https url>]
+//!                   [--programs-socket <path>] [--systemd-socket stdin]
+//!   ward-broker token --state-dir <dir> --program <name>
+//!   ward-broker get --key <name> --token-file <path|-> [--socket <path>]
+//!   ward-broker protect-key --state-dir <dir> --out <path> [--key-file <path>]
 //!   ward-broker status --state-dir <dir>
 //!   ward-broker apply-revocations --state-dir <dir> [--file <path>]
 //!
 //! The program is `rightkit_vault_workload::broker::cli::run`; these are Ward's names and words. See
-//! `docs/WORKLOAD_BROKER.md` for the threat model, the per-system setup and the offline behaviour.
+//! `docs/WORKLOAD_BROKER.md` for the threat model, the per-system setup and the offline behaviour, and `packaging/linux`
+//! for the systemd units.
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -49,6 +54,16 @@ fn status(standing: &Standing) -> String {
             None => "revocation list held: none".to_string(),
         },
     ];
+    for program in &body.programs {
+        let keys: Vec<&str> = program.keys.iter().map(|k| k.name.as_str()).collect();
+        lines.push(format!(
+            "program \"{}\": user {}, unit {}, keys {}",
+            program.name,
+            program.user,
+            program.unit.as_deref().unwrap_or("none"),
+            keys.join(", ")
+        ));
+    }
     for principal in &body.principals {
         lines.push(format!(
             "agent \"{}\": {} service(s), {} standing grant(s), program {}",
@@ -68,6 +83,10 @@ fn tell(event: Event) {
             println!("agent \"{name}\" runs as principal {principal_id}");
         }
         Event::SignedIn { name, subject } => println!("agent \"{name}\" signed in as {subject}"),
+        Event::Delivered { program, key } => println!("program \"{program}\" was given {key}"),
+        Event::Refused { uid, reason } => {
+            eprintln!("ward-broker: refused user {uid}: {reason}");
+        }
         Event::RenewalFailed { name, reason } => {
             eprintln!("ward-broker: a grant of agent \"{name}\" could not be renewed: {reason}");
         }

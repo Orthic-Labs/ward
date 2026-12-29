@@ -1,0 +1,56 @@
+# /etc/systemd/system/wardd.service : the Ward server daemon (binary `ward-broker`). See README.md beside this file.
+[Unit]
+Description=Ward server daemon
+Requires=wardd-creds.socket
+After=wardd-creds.socket network-online.target
+Wants=network-online.target
+
+[Service]
+User=wardd
+Group=wardd
+StateDirectory=wardd
+StateDirectoryMode=0700
+RuntimeDirectory=wardd-programs
+RuntimeDirectoryMode=0755
+UMask=0077
+# The machine key, sealed by `ward-broker protect-key`. Where that reported RootFile, use LoadCredential= instead.
+LoadCredentialEncrypted=wardd-machine-key:/etc/wardd/machine.key.cred
+# The listening credential socket arrives as standard input; output must then be named, or it would go to the socket.
+Sockets=wardd-creds.socket
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+ExecStart=/usr/local/bin/ward-broker run --state-dir /var/lib/wardd --key-file %d/wardd-machine-key --programs-socket /run/wardd-programs/programs.sock --systemd-socket stdin
+# Recommended: add --revocation-url https://revocations.example.com/wardd/this-server.json
+Restart=on-failure
+RestartSec=5
+# Exit status 3: revoked, expired, or unsafe to run as set up. Starting again cannot cure it.
+RestartPreventExitStatus=3
+LimitCORE=0
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target
