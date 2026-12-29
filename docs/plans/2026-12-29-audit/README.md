@@ -10,6 +10,7 @@ Read-only work on Ward at `cc25e53` (branch `feat/cf-setup-relay-and-signin-apps
 | [ward-mockups.html](ward-mockups.html) | Fourteen screens: web vault (4), desktop app in the RightKit shell (4), browser extension (1 figure), iPhone (5). Each caption says what exists today and which plan step adds the rest |
 | [01-REPO-AUDIT.md](01-REPO-AUDIT.md) | The repository audit: scanner results, eight findings that stop a real user, twenty-four security findings, the TypeScript-logic count, documents that disagree with the code, the regression replay |
 | [02-SUBSYSTEMS.md](02-SUBSYSTEMS.md) | Ward in fourteen subsystems, each compared with open-source products; the US cryptographic standards question; the gap against 1Password and NordPass; what else is missing |
+| [04-SOURCES.md](04-SOURCES.md) | A source link and a verdict for every outside claim in the comparison, the claims that were wrong and what changed, and the source tables for Dashlane, Keeper and Apple Passwords |
 | [03-IMPLEMENTATION-PLAN.md](03-IMPLEMENTATION-PLAN.md) | The plan: 71 steps in nine phases, executed as ten parallel lanes with named sub-agents and no shared files. Every step names its RightKit crate and the TypeScript it deletes. Includes the agent CLI design, the server design, and seven yes-or-no questions for you |
 
 ## What you asked for, and where it is
@@ -44,6 +45,7 @@ Read-only work on Ward at `cc25e53` (branch `feat/cf-setup-relay-and-signin-apps
 | Any device, browser journey or live Cloudflare run | Not run |
 | Flowchart rendered | Pass at 1280 px and 375 px, light theme: no horizontal overflow, all sections inspected at 1280 px. Dark theme not inspected |
 | Mockups rendered | Pass at 1280 px, light theme: fourteen frames inspected, no clipped panel. Dark theme and narrow widths not inspected |
+| Sources for the competitor comparison | Checked by two research readers on 29 December; I opened two sources myself. Two claims were wrong and are corrected, about a dozen are marked unconfirmed, and Dashlane, Keeper and Apple Passwords are added. See 04-SOURCES.md |
 | Outside reads of this audit | Three, none run by Legion: a Codex static scan of this branch (0 findings, one hardening gap), a GPT validation, and a second Codex scan of `main` (7 findings, 4 high). All checked against source; what held is applied and listed in 01 §6 |
 
 ## The five things to know

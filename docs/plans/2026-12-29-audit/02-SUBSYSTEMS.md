@@ -40,7 +40,7 @@
 | Bitwarden | New accounts since November 2026: Argon2id, XAES-GCM, ML-DSA-44 signing keys. Sharing still RSA; hybrid ML-KEM planned for 2027 | Many published audits. ETH Zurich published 12 attacks on its older design, which drove the rewrite |
 | KeePassXC | KDBX4 file: Argon2, AES or ChaCha20, one file key. No server | ANSSI security visa |
 | Proton Pass | OpenPGP-derived keys per vault and item | Recurity audit, 2026 |
-| AliasVault | Argon2id, passkey PRF unlock. States it has no rollback protection | Audit due January 2027 |
+| AliasVault | Argon2id. Passkey unlock, a stated lack of rollback protection and a January 2027 audit were in the first research pass and could not be confirmed on its repository page | Unconfirmed |
 | gopass | age or GPG recipients; age has a native ML-KEM-768 hybrid | No formal audit found |
 | 1Password (closed) | Secret Key plus password (the model Ward follows), hybrid post-quantum TLS, ML-DSA passkeys | White paper, repeated audits |
 
@@ -90,7 +90,7 @@
 
 **What Ward does.** The website creates a D1 database, an R2 bucket and the sync Worker in the user's own Cloudflare account, then shows a sign-in address. Two routes: paste an API token (works), or sign in with Cloudflare in one click (hidden; the sign-in window never answers under the site's isolation headers). Cloudflare's API does not allow browser calls, so requests pass through a relay on Orthic's site.
 
-**What others do.** Nobody. Bitwarden, Passbolt and Psono self-hosting means running containers. This is Ward's most distinctive piece and the least finished.
+**What others do.** None found. Bitwarden, Passbolt and Psono self-hosting means running containers. This is Ward's most distinctive piece and the least finished.
 
 **Gaps.**
 
@@ -114,7 +114,7 @@
 
 **What Ward does.** A Tauri window in the RightKit shell, a `ward-engine` process that holds the unlocked vault, quick access, clipboard clearing after 30 seconds. "Sign in" is device pairing or restore.
 
-**What others do.** Bitwarden, Proton Pass and KeePassXC all stay in the tray, start at login and serve the browser while the window is closed. KeePassXC adds auto-type into any window and a system SSH agent. Bitwarden uses Windows Hello and Touch ID and now requires the master password on first unlock after restart.
+**What others do.** Bitwarden, Proton Pass and KeePassXC all stay in the tray, start at login and serve the browser while the window is closed. KeePassXC adds auto-type into any window and a system SSH agent. Bitwarden uses Windows Hello and Touch ID and offers, as a setting, to require the master password on first unlock after a restart (mandatory from August 2025, optional again since release 2025.11).
 
 **Behind.**
 
@@ -133,7 +133,7 @@
 
 **What Ward does.** A Chromium MV3 extension. Click the Ward mark in a field, the extension asks a native host, the host asks the engine, the engine matches the exact site and returns the password. Nothing else.
 
-**What others do.** Bitwarden and Proton Pass extensions are complete clients: unlock, search, save and update prompts, one-time-code fill, card and identity fill, passkey create and use by overriding the page's credentials API, Firefox and Safari. KeePassXC-Browser is thin like Ward's and talks to the desktop app, but still saves, updates and fills codes. In January 2026 a researcher showed pages could trick in-page extension menus into clicks; Bitwarden, Proton Pass, NordPass, Dashlane and KeePassXC-Browser shipped fixes.
+**What others do.** Bitwarden and Proton Pass extensions are complete clients: unlock, search, save and update prompts, one-time-code fill, card and identity fill, passkey create and use by overriding the page's credentials API, Firefox and Safari. KeePassXC-Browser is thin like Ward's and talks to the desktop app, but still saves, updates and fills codes. In August 2025 a researcher showed at DEF CON that pages could trick in-page extension menus into clicks (write-up updated January 2026); Bitwarden, Proton Pass, NordPass, Dashlane and KeePassXC-Browser shipped fixes.
 
 **Behind.**
 
@@ -159,7 +159,7 @@ Your rule: every time the OS asks for a credential, Ward must be able to answer,
 | Android | Credential Manager provider (14+) and Autofill service (8+); Chrome uses third-party autofill natively since 135 | Source only. Nothing creates the vault. Browser allowlist empty (A8) | Proton Pass, Bitwarden, 1Password | P4.5 |
 | Linux | No system passkey provider exists yet | Nothing | Nobody; 1Password uses its extension | P4.7 |
 
-Details that matter when building: the iOS extension has about 120 MB of memory, so Argon2id at 64 MiB fits only with care; unlock there should use the hardware key, not the password. `.biometryCurrentSet` alone gives no passcode fallback; `.userPresence` does. On Windows, a Hello `KeyCredential` signs but does not decrypt, so "Hello-gated key" needs checking against another process using it without Hello.
+Details that matter when building: the iOS extension has a tight memory limit (about 120 MB by a third-party measurement; Apple publishes no figure), so Argon2id at 64 MiB fits only with care; unlock there should use the hardware key, not the password. `.biometryCurrentSet` alone gives no passcode fallback; `.userPresence` does. On Windows, a Hello `KeyCredential` has no decrypt call (it signs, and can derive a shared secret), so "Hello-gated key" needs checking against another process using it without Hello.
 
 ## 9. Passkeys
 
@@ -202,7 +202,7 @@ Details that matter when building: the iOS extension has about 120 MB of memory,
 | Infisical Agent Vault | An HTTPS proxy swaps in the real credential | Agent token and egress rules |
 | GitHub Apps, HashiCorp Vault | Mint a short-lived, narrow token | Policy |
 
-**Ahead.** Ward's default, "use, never see", is the strictest in the market. Only Infisical's proxy and 1Password's fill match it.
+**Ahead.** Ward's default, "use, never see", is the strictest in the market. Infisical's proxy and 1Password's fill match it; fnox also describes a credential proxy.
 
 **Behind.**
 
@@ -259,7 +259,7 @@ Two limits no design removes. A wrapper cannot hide an environment variable from
 
 | Instrument | Requirement | Applies to |
 |---|---|---|
-| EO 14412 and OMB M-26-15 | Post-quantum key exchange by end of 2030, signatures by end of 2031, on high-value federal systems | Federal agencies; contractors through a rule not yet proposed |
+| EO 14412 and OMB M-26-15 | Post-quantum key exchange by end of 2030, signatures by end of 2031, on high value assets and high impact federal systems | Federal agencies; contractors through a rule not yet proposed |
 | NIST IR 8547 | RSA, ECDSA, EdDSA and elliptic-curve Diffie-Hellman deprecated after 2030, disallowed after 2035. ML-KEM-768 is the default replacement | Federal use; everyone else treats it as the reference |
 | FIPS 203, 204, 205 (August 2024) | ML-KEM, ML-DSA, SLH-DSA | The approved post-quantum algorithms |
 | CNSA 2.0 | Post-quantum for national security systems from 2027 | Defence and intelligence |
@@ -276,7 +276,7 @@ Two limits no design removes. A wrapper cannot hide an environment variable from
 | Ed25519 signatures, ES256 passkeys | Not urgent. Forging needs a quantum computer at the moment of use. The format must still allow a new algorithm |
 | TLS | Not checked. Hybrid TLS protects only the wire, not a stored log |
 
-**What peers have done.** 1Password: hybrid TLS in all clients (September 2026), ML-DSA passkeys (October 2026), full migration aimed at 2027. Bitwarden: ML-DSA signing keys for new accounts; hybrid ML-KEM sharing planned for 2027. Signal, OpenSSH and age already ship ML-KEM-768 hybrids. No password manager has confirmed post-quantum vault sharing yet, so doing it before the freeze puts Ward ahead.
+**What peers have done.** 1Password: hybrid TLS in all clients (September 2026), post-quantum passkeys (October 2026; its post does not name the algorithm), full migration aimed at 2027. Bitwarden: ML-DSA signing keys for new accounts; hybrid ML-KEM sharing planned for 2027. Signal, OpenSSH and age already ship ML-KEM-768 hybrids. No password manager has confirmed post-quantum vault sharing yet, so doing it before the freeze puts Ward ahead.
 
 **What to do** (P2.1, P2.2): put a suite identifier in every wrap, roster entry, signature and KDF header; move the three wraps to HPKE with the X25519 plus ML-KEM-768 hybrid in the first frozen format, because a later upgrade cannot protect what was already recorded. The Rust crates for this are unaudited, so the outside reviewer signs off the choice or Ward ships HPKE with suite identifiers only and says the gap remains.
 
@@ -288,7 +288,7 @@ Two limits no design removes. A wrapper cannot hide an environment variable from
 
 ## Closed products: what they have that Ward lacks
 
-Sources for NordPass are partly unconfirmed (its site refused the fetch).
+Sources for every outside claim are in [04-SOURCES.md](04-SOURCES.md). NordPass rows remain unconfirmed: its sites refuse automated readers, though search results agree with them.
 
 | Feature | 1Password | NordPass | Ward today | Bridge that keeps Ward local-first | Plan |
 |---|---|---|---|---|---|
@@ -297,7 +297,7 @@ Sources for NordPass are partly unconfirmed (its site refused the fetch).
 | One-time-code storage and fill | Yes | Yes | Stored; not filled | Engine releases the code with the password | P3.3, P4.2 |
 | Cards and addresses fill | Yes | Yes | Templates only | Same match rules, new field maps | P5.5 |
 | Item types | 22 | Passwords, passkeys, notes, cards, personal info, documents | 20 in core; 1 editable | Generate forms from the Rust templates | P5.1 |
-| Documents with expiry reminders | Yes | Yes | No | Attachment plus a date field; reminder computed on device | P5.11 |
+| Documents with expiry reminders | Expiry fields; a reminder is unconfirmed | Yes (unconfirmed) | No | Attachment plus a date field; reminder computed on device | P5.11 |
 | Share one item by link | Yes | Yes, 1 hour to 30 days | No | Item sealed to a key in the link's fragment; stored on the user's Worker; expires there | P5.6 |
 | Emergency access | Via family recovery | Yes, 7-day wait | No | Key sealed to the contact; the user's Worker enforces a cancellable delay | P5.7 |
 | Family or team vaults | Yes | Yes | No | Collection keys wrapped to other accounts; needs the frozen format | P5.8 |
@@ -313,6 +313,41 @@ Sources for NordPass are partly unconfirmed (its site refused the fetch).
 | Apple Watch unlock | Yes | No | No | OS companion policy | P5.9 |
 | Independent audits, bounty | Yes | Yes | No | Nothing to bridge; do it | P2.5, P8.2 |
 | Price | $47.88 a year | Paid tiers | Free; the user pays Cloudflare nothing on the free plan if CPU fits | | |
+
+### Dashlane, Keeper and Apple Passwords
+
+Added 29 December 2026. "?" means the vendor page could not be opened or did not say. Dashlane's help centre refused the reader, so its column is the weakest. Links are in [04-SOURCES.md](04-SOURCES.md).
+
+| Feature | Dashlane | Keeper | Apple Passwords | Ward today |
+|---|---|---|---|---|
+| Save and update prompts | ? | Yes, with a password-change wizard | Saves; update prompt ? | No |
+| Fill trigger | ? | Click by default; on page load is opt-in per record | Tap | Click only |
+| One-time codes | Generates; fill ? | Stores and fills | Stores and fills | Stored; not filled |
+| Cards and addresses fill | Yes | Yes | Yes, in Safari | Templates only |
+| Item types | Logins, passkeys, notes, IDs, cards, personal info, Wi-Fi | About 20, including SSH key, server, database, licence | Passwords, passkeys, codes, Wi-Fi | 20 in core; 1 editable |
+| Share one item by link | Yes, one view or 24 hours | Yes, 1 hour to 90 days, locked to the first device | No | No |
+| Emergency access | ? | Yes, up to 5 contacts, delay up to 3 months | No | No |
+| Shared vaults | Family, 10 members | Shared folders; family, 5 users | Shared groups | No |
+| Password health | Yes | Yes | Weak and reused alerts | Core has it; no screen |
+| Breach monitoring | Yes, up to 5 addresses | Paid add-on | Known leaks of saved passwords | Opt-in password check |
+| Email masking | ? | ? | Hide My Email, with paid iCloud+ | Crate exists, unpinned |
+| Password history | Generated passwords, 30 days | Yes, paid plans | Yes | Revisions kept; no screen |
+| Autofill in native desktop apps | No; desktop apps retired | Yes, Windows and Mac hotkeys | ? | Windows quick fill only |
+| OS passkey provider | iPhone and Android; desktop through the browser | iPhone 17+ and Android 14+; desktop ? | iPhone and Mac | Nowhere proven |
+| Agent and developer tools | CLI; an MCP that reads audit logs only | CLIs, Secrets Manager, MCP server, SSH agent (business plans) | None found | MCP built, not proven |
+| Watch | App exists; unlock ? | Apple Watch codes; Wear OS approval | Watch unlocks the Mac | No |
+| Audits, bounty, paper | SOC 2, ISO 27001, pen-test summary, bounty, white paper | SOC 2, ISO 27001, FIPS 140-3, quarterly pen tests, bounty | Bounty; platform security guide | None |
+| Encryption | Argon2d, AES-256-CBC with HMAC; ML-DSA passkey option | PBKDF2 at 1,000,000 rounds, AES-256-GCM; ML-KEM on the transmission key, rolling out | End to end, AES-256-GCM; no post-quantum statement for Keychain | Argon2id plus Secret Key, XChaCha20-Poly1305; no post-quantum wrap yet |
+| Price a year | $64.99 (family $97.90) | $39.99 (family $84.99) | Free | Free |
+| Linux and browsers | Linux listed, detail ? | Linux, and six browsers | No Linux, no Android; Windows through browser extensions | Chrome on Mac and Windows |
+
+What these three add to the picture:
+
+- **Keeper is the closest closed rival to Ward's agent plans.** It already ships a secrets manager, an MCP server and an SSH agent, on business plans. Ward's "use, never see" default is still stricter than what its page describes.
+- **Keeper's share links are locked to the first device that opens them.** Worth copying into P5.6.
+- **Apple is the free baseline every Mac and iPhone user already has.** It has no share links, no emergency access, no Linux or Android and no developer tools. Those are the reasons someone would pick Ward over it.
+- **Ward's key derivation is stronger on paper than all three**, and it is the only one of the four with no outside audit.
+- **None of the three changes the plan's order.** Each gap in the table is already a step in Phase 3, 4, 5 or 6.
 
 **Skip on purpose:** a bundled VPN, virtual payment cards, enterprise directory sync, automatic password change on sites, and matching all 22 of 1Password's item types.
 
