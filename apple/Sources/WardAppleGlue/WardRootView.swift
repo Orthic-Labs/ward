@@ -53,6 +53,10 @@ public struct WardRootView: View {
                 if ticks % 12 == 0, scenePhase == .active { await assembly.phoneSync.sync() }
             }
         }
+        // What a pass brought in is listed at once.
+        .onChange(of: assembly.phoneSync.state) { _, next in
+            if case .synced = next { Task { await assembly.browser.reload() } }
+        }
         // A pass runs each time the vault opens.
         .task(id: assembly.session.isUnlocked) {
             guard assembly.session.isUnlocked else { return }
@@ -479,10 +483,11 @@ private struct WardRecoverySheet: View {
     private func install() async {
         guard let done = enrolled else { return }
         localError = nil
+        // Set before installing: installing opens the vault, which starts the first pass.
+        assembly.phoneSync.finishRecovery(oldCode: recoveryCode, newCode: done.completion.newRecoveryCode)
         do {
             try await assembly.phoneSync.install(account: done.completion.account, origin: assembly.syncOrigin,
                                                  headerJSON: headerJSON, rootKey: done.rootKey)
-            assembly.phoneSync.finishRecovery(oldCode: recoveryCode, newCode: done.completion.newRecoveryCode)
             enrolled = nil
             await assembly.phoneSync.sync(manual: true)
         } catch {
