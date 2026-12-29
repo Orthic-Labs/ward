@@ -28,7 +28,7 @@ const PROMPTS: EnrollPrompts<'static> = EnrollPrompts {
     confirm: "Type the six digits Ward shows:",
     mismatch: "Those digits do not match.",
     refused: "the digits did not match three times: nothing was enrolled, start again",
-    package: "Paste the enrollment package Ward produced:",
+    package: "Save the enrollment package Ward produced to a file and type @ then its full path:",
 };
 
 fn enrolled(enrolled: &Enrolled) -> String {
