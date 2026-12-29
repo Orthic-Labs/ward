@@ -31,27 +31,13 @@ function errorWords(error: UnlockError): string {
 /** Create or unlock. The password goes straight to the engine; @rightkit/vault-ui decides how long the field keeps it. */
 export default function UnlockView({ status, onUnlocked }: { status: VaultStatus; onUnlocked: () => void }) {
   const {
-    password, confirm, secretKey, needKey, error, busy, deviceBusy, kit,
+    password, confirm, error, busy, deviceBusy,
     creating, deviceOffered: canDeviceUnlock, mechanism, canSubmit, deviceInvalidated, joinOffered, restoreOffered,
-    setPassword, setConfirm, setSecretKey, submit, unlockWithDevice, acknowledgeKit,
+    setPassword, setConfirm, submit, unlockWithDevice,
   } = useUnlock({ vault, status, keepTypedOnFailure: true, onUnlocked });
   const [joining, setJoining] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const deviceUnlock = status.device_unlock;
-
-  if (kit) {
-    return (
-      <div className="mx-auto flex max-w-xl flex-col gap-4 p-8" data-testid="emergency-kit">
-        <h1 className="m-0 text-xl font-semibold">{T.kitTitle}</h1>
-        <p className="rp-muted m-0">{T.kitBody}</p>
-        <div className="rp-panel flex flex-col gap-3 p-4">
-          <div><div className="rp-muted text-xs">{T.kitAccount}</div><div className="rp-mono">{kit.account}</div></div>
-          <div><div className="rp-muted text-xs">{T.secretKey}</div><div className="rp-mono break-all" data-testid="secret-key">{kit.secret_key}</div></div>
-        </div>
-        <div><Button variant="primary" data-testid="kit-done" onClick={acknowledgeKit}>{T.kitDone}</Button></div>
-      </div>
-    );
-  }
 
   if (joining) return <JoinView onJoined={onUnlocked} onCancel={() => setJoining(false)} />;
 
@@ -116,9 +102,6 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
         <Field label={T.password}>{(f) => (<Input {...f} data-testid="unlock-password" type="password" autoFocus={!canDeviceUnlock} autoComplete={creating ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />)}</Field>
         {creating ? (
           <Field label={T.confirm}>{(f) => (<Input {...f} data-testid="unlock-confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />)}</Field>
-        ) : null}
-        {needKey ? (
-          <Field label={T.secretKey} note={T.secretKeyNote}>{(f) => (<Input {...f} data-testid="unlock-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={secretKey} onChange={(e) => setSecretKey(e.target.value)} />)}</Field>
         ) : null}
       </FormStack>
       {error ? <Notice tone="bad" data-testid="unlock-error">{errorWords(error)}</Notice> : null}

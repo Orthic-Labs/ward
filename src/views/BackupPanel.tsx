@@ -26,12 +26,12 @@ const pickBackupFile = () => pickFile({ title: A.drillFile, filters: [{ name: T.
 /**
  * Automatic backups and the restore check. The engine makes every backup, reads it back, opens it with the vault's own
  * key and removes an older one; this panel only sets the folder and schedule, asks for a backup or a check, and shows
- * what the engine answers. The master password and Secret Key for a check are dropped as soon as the call returns.
+ * what the engine answers. The master password for a check is dropped as soon as the call returns.
  */
 export default function BackupPanel() {
   const guard = useVaultGuard();
   const [state, panel] = useBackupPanel({ backup, guard, pickFolder: pickBackupFolder, pickFile: pickBackupFile, words: WORDS });
-  const { status, folder, everyHours, keep, busy, notice, ran, drillPath, drillPassword, drillSecretKey, drillBusy, drillNotice, drillResult } = state;
+  const { status, folder, everyHours, keep, busy, notice, ran, drillPath, drillPassword, drillBusy, drillNotice, drillResult } = state;
 
   const rows = status?.configured ? [
     { label: A.folderLabel, value: <span className="rp-mono break-all" data-testid="backup-status-folder">{status.folder}</span> },
@@ -96,7 +96,6 @@ export default function BackupPanel() {
               <Button variant="secondary" data-testid="backup-drill-browse" disabled={drillBusy} onClick={() => void panel.browseDrill()}>{T.restoreBrowse}</Button>
             </div>
             <Field label={A.drillPassword}>{(f) => (<Input {...f} data-testid="backup-drill-password" type="password" autoComplete="off" value={drillPassword} onChange={(e) => panel.setDrillPassword(e.target.value)} />)}</Field>
-            <Field label={A.drillSecretKey}>{(f) => (<Input {...f} data-testid="backup-drill-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={drillSecretKey} onChange={(e) => panel.setDrillSecretKey(e.target.value)} />)}</Field>
           </FormStack>
           <div>
             <Button variant="primary" data-testid="backup-drill-run" disabled={drillBusy || !panel.drillReady()} onClick={() => void panel.drill()}>{drillBusy ? A.drillRunning : A.drillRun}</Button>

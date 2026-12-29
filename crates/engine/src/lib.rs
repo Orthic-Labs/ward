@@ -39,7 +39,7 @@ fn vault() -> Result<VaultConfig, String> {
         files: VaultFiles::STANDARD,
         credentials: VaultCredentials {
             vault: credential_namespace_of("vault"),
-            key_account: "secret-key",
+            key_account: "device-key",
             sync: credential_namespace_of("sync"),
             workload: credential_namespace_of("workload"),
             browser: credential_namespace_of("browser"),

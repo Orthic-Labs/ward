@@ -36,7 +36,7 @@ export default function SecuritySettings({
 }) {
   const guard = useViewGuard(onLocked);
   const [{ busy: deviceBusy, notice: deviceNotice }, deviceUnlock] = useDeviceUnlock({ vault, guard, words: DEVICE_WORDS, onChanged });
-  const [{ password: newPassword, confirmation: confirmPassword, busy: pwdBusy, notice: pwdNotice }, passwordChange] = usePasswordChange({ vault, guard, words: PASSWORD_WORDS, onChanged });
+  const [{ current: currentPassword, password: newPassword, confirmation: confirmPassword, busy: pwdBusy, notice: pwdNotice }, passwordChange] = usePasswordChange({ vault, guard, words: PASSWORD_WORDS, onChanged });
 
   const unlocked = status?.unlocked === true;
   const device = status?.device_unlock;
@@ -92,6 +92,9 @@ export default function SecuritySettings({
         <SectionTitle>{T.passwordTitle}</SectionTitle>
         <p className="rp-muted m-0 text-sm">{T.passwordBody}</p>
         <FormStack>
+          <Field label={T.currentPassword}>{(f) => (
+            <Input {...f} data-testid="change-password-current" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => passwordChange.setCurrent(e.target.value)} />
+          )}</Field>
           <Field label={T.newPassword}>{(f) => (
             <Input {...f} data-testid="change-password-new" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => passwordChange.setPassword(e.target.value)} />
           )}</Field>

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, ConfirmDialog, DescriptionList, EmptyState, Field, FormStack, Input, Notice, SectionTitle, Textarea } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
@@ -153,7 +154,12 @@ function Conflicts() {
 function Devices() {
   const guard = useVaultGuard();
   const [{ list, loaded, off, notice, rotated }, devices] = useSyncDevices({ sync, guard, words: T });
-  const [{ pending: confirm }, revoking] = useConfirm<SyncDevice>((d) => void devices.revoke(d));
+  // The master password, typed in the removal question. Kept no longer than the question is open.
+  const [password, setPassword] = useState("");
+  const [{ pending: confirm }, revoking] = useConfirm<SyncDevice>((d) => {
+    void devices.revoke(d, password || undefined);
+    setPassword("");
+  });
   const info = rotated === undefined ? "" : T.revokeDone(rotated);
 
   return (
@@ -182,7 +188,15 @@ function Devices() {
           ))}
         </div>
       ) : null}
-      {confirm ? <ConfirmDialog danger title={T.revokeTitle} description={`${shortId(confirm.id)}. ${T.revokeBody}`} confirmLabel={T.revoke} cancelLabel={T.cancel} onConfirm={revoking.confirm} onCancel={revoking.cancel} /> : null}
+      {confirm ? <ConfirmDialog danger title={T.revokeTitle} description={
+        <span className="flex flex-col gap-3">
+          <span>{`${shortId(confirm.id)}. ${T.revokeBody}`}</span>
+          <label className="flex flex-col gap-1">
+            {T.revokePassword}
+            <Input data-testid="device-revoke-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+        </span>
+      } confirmLabel={T.revoke} cancelLabel={T.cancel} onConfirm={revoking.confirm} onCancel={() => { setPassword(""); revoking.cancel(); }} /> : null}
     </>
   );
 }

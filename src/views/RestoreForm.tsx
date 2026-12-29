@@ -19,12 +19,12 @@ const WORDS: RecoveryWords = {
 const pickBackup = () => pickFile({ title: T.restoreTitle, filters: [{ name: T.backupFileType, extensions: [BACKUP_EXTENSION] }] });
 
 /**
- * Restore a backup file into an empty vault slot. The engine opens the backup in memory with the password and Secret
- * Key first and writes nothing unless they open it. A restore turns sync off and gives this device a new identity, and
- * the notice says so. The password and Secret Key are dropped here as soon as the call returns, whatever it answers.
+ * Restore a backup file into an empty vault slot. The engine opens the backup in memory with the password
+ * and writes nothing unless it opens the backup. A restore turns sync off and gives this device a new identity, and
+ * the notice says so. The password is dropped here as soon as the call returns, whatever it answers.
  */
 export default function RestoreForm({ onRestored }: { onRestored?: () => void }) {
-  const [{ path, password, secretKey, busy, notice, done }, restore] = useRestore({ recovery, pickPath: pickBackup, words: WORDS, onRestored });
+  const [{ path, password, busy, notice, done }, restore] = useRestore({ recovery, pickPath: pickBackup, words: WORDS, onRestored });
 
   return (
     <section className="rp-panel flex flex-col gap-4 p-5" data-testid="restore-form" aria-label={T.restoreTitle}>
@@ -43,7 +43,6 @@ export default function RestoreForm({ onRestored }: { onRestored?: () => void })
           <Button variant="secondary" data-testid="restore-browse" disabled={busy} onClick={() => void restore.browse()}>{T.restoreBrowse}</Button>
         </div>
         <Field label={T.restorePassword}>{(f) => (<Input {...f} data-testid="restore-password" type="password" autoComplete="off" value={password} onChange={(e) => restore.setPassword(e.target.value)} />)}</Field>
-        <Field label={T.restoreSecretKey}>{(f) => (<Input {...f} data-testid="restore-secret-key" className="rp-mono" autoComplete="off" spellCheck={false} value={secretKey} onChange={(e) => restore.setSecretKey(e.target.value)} />)}</Field>
       </FormStack>
       <div className="flex items-center gap-3">
         <Button variant="primary" data-testid="restore-run" disabled={busy || !restore.ready()} onClick={() => void restore.run()}>{busy ? T.restoreBusy : T.restoreRun}</Button>
