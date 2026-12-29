@@ -109,8 +109,10 @@ L3 reported that a forged recovery ticket could read the vault header and replac
 
 1. A recovery ticket alone gets the `recovery_wraps` and a fresh 16-byte nonce with its expiry. It gets no header, roster, key wraps or record. A recovery wrap opens only with the printed code or the recovery passkey.
 2. The client opens a wrap, which gives the root key, and derives the sign-in device from it (`sign_in_device_keys`).
-3. It signs with that device's Ed25519 key: the C2 transcript with action `recover`. With the ticket and that signature the Worker answers the full `GET /v2/auth/header` state. The Worker checks the signature against the active sign-in device in the roster it holds.
+3. It signs with that device's Ed25519 key: the C2 transcript with action `recover`. It sends `POST /v2/auth/recover` with body `{nonce, signature}` behind the recovery ticket; a signature never travels in a URL. The Worker answers the same state as `GET /v2/auth/header`, plus a second `{nonce, expires_at}` for the rotate. No device id is sent: the Worker tries each active roster key except recovery devices. The Worker checks the signature against the active sign-in device in the roster it holds.
 4. Rotate during recovery needs the ticket and a signature by the same key over the 1.1 rotate transcript, with a second fresh nonce. The Worker refuses a rotate that carries only a ticket.
+
+5. The older `/v2/recovery/*` routes follow the same rule, or are removed if no client uses them.
 
 An enrolled device that recovers with its biometrics signs with its own device key in steps 3 and 4. L2 owns the client and the bodies in `account_device.rs` and `worker_auth.rs`; L3 owns the Worker; L10 adds the attack.
 
