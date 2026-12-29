@@ -14,6 +14,7 @@ export const COPY = {
   },
   titlebar: { unlocked: "Unlocked", locked: "Locked", quickAccess: "Quick Access", quickAccessHint: "Quick Access (Ctrl or Cmd + Shift + K)", lock: "Lock" },
   quick: {
+    returnHint: "Return to copy", keyPassword: "Password", keyUsername: "User name", keyCode: "One-time code", keyClose: "Close",
     title: "Quick Access", placeholder: "Search to copy a password or user name", empty: "No matching items.", results: "Items",
     copyPassword: "Copy password", copyUsername: "Copy user name", copied: "Copied. The clipboard clears in 30 seconds if unchanged.", copiedPlain: "Copied.",
   },

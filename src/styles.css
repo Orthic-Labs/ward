@@ -39,3 +39,13 @@ body { margin: 0; font-family: Inter, system-ui, sans-serif; }
 .rp-tag[data-tone="bad"] { background: var(--rk-bad-soft); color: var(--rk-bad); }
 .rp-tag[data-tone="idle"] { background: var(--rk-fill-2); color: var(--rk-ink-2); }
 .rp-panel { border: 1px solid var(--rk-line); border-radius: 14px; background: var(--rk-elevated); }
+
+/* Quick access (mockup D2): a panel over the window, the list first and the keys along the foot. */
+.qa-veil { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; background: rgb(0 0 0 / 0.28); }
+.qa-panel { width: min(640px, calc(100vw - 48px)); border-radius: 14px; overflow: hidden; background: var(--rk-elevated); border: 1px solid var(--rk-line); box-shadow: 0 24px 60px rgb(0 0 0 / 0.24); }
+.qa-input { width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--rk-line); background: transparent; color: inherit; font: inherit; font-size: 17px; padding: 16px 20px; outline: none; }
+.qa-list { padding: 8px; max-height: 50vh; overflow-y: auto; }
+.qa-heading { padding: 4px 14px; font-size: 12px; color: var(--rk-ink-3); }
+.qa-hint { margin-left: auto; font-size: 12px; color: var(--rk-ink-2); }
+.qa-keys { display: flex; flex-wrap: wrap; gap: 20px; padding: 10px 20px; border-top: 1px solid var(--rk-line); font-size: 13px; color: var(--rk-ink-2); }
+.qa-keys kbd { font: 12px var(--rp-mono); padding: 1px 6px; border: 1px solid var(--rk-line); border-radius: 6px; }
