@@ -21,7 +21,7 @@
     },
     {
       "id": "R14",
-      "cause": "Nothing calls makeSyncCoordinator(), so the iPhone app never starts sync",
+      "cause": "Nothing in the Apple app starts sync (makeSyncCoordinator() had no caller)",
       "platform": "ios",
       "entry": "apple/Sources/WardAppleGlue/WardVaultAssembly.swift",
       "expected": "A paired iPhone syncs without any further step",

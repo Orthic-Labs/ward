@@ -120,8 +120,11 @@ test("R7: Web Vault ItemView excludes attachment.* encryption keys from reveal/c
 });
 
 test("R8: Web Vault search input calls pane.clearError() when typing a new search", () => {
-  const vaultScreen = read("web/src/ui/VaultScreen.tsx");
-  const line = vaultScreen.split("\n").find((l) => l.includes('data-testid="vault-search"')) ?? "";
+  // Whichever screen holds the search box: the check follows the box, not a file name.
+  const screens = readdirSync(join(ROOT, "web/src/ui")).filter((name) => name.endsWith(".tsx"));
+  const line = screens
+    .flatMap((name) => read(`web/src/ui/${name}`).split("\n"))
+    .find((l) => l.includes('data-testid="vault-search"')) ?? "";
   assert.ok(
     line.includes("pane.clearError()"),
     "R8: vault-search onChange does not call pane.clearError()",

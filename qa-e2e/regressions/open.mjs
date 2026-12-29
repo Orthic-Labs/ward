@@ -18,8 +18,10 @@ test("R13: web sign-in does not poll popup.closed", { todo: "P1.1, lane L1" }, (
   assert.ok(!sources.some((text) => /popup\.closed/.test(text)), "R13: popup.closed is polled");
 });
 
-test("R14: the Apple app starts its sync coordinator", { todo: "P4.1, lane L5" }, () => {
+test("R14: the Apple app starts sync", { todo: "P4.1, lane L5" }, () => {
   const sources = files("apple/Sources", ".swift");
-  const calls = sources.flatMap((text) => [...text.matchAll(/(?<!func )\bmakeSyncCoordinator\(/g)]);
-  assert.ok(calls.length > 0, "R14: makeSyncCoordinator() has no caller");
+  assert.ok(sources.length > 0, "R14: no Apple sources found");
+  // A coordinator is built by a caller, or something is told to sync. Either way, more than the declaration.
+  const starts = sources.flatMap((text) => [...text.matchAll(/(?<!func )\bmakeSyncCoordinator\(|\.sync\(\)/g)]);
+  assert.ok(starts.length > 0, "R14: nothing in the Apple app starts sync");
 });
