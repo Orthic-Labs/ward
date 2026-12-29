@@ -7,7 +7,7 @@ cargo test -p rightkit-vault-hostile-server
 cargo test -p rightkit-vault-hostile-server -- --ignored
 ```
 
-On 29 December 2026, on Linux, on top of `lane/l2-format` at `3d08b1e8f` (file format 3): 41 tests pass, 2 are ignored, and both fail when run. **It has not run in Gate. Format 3 is not in any published version Ward pins**, so findings S5 and S6 still apply to what Ward ships ([WHAT-SHIPS.md](WHAT-SHIPS.md)).
+On 29 December 2026, on Linux, on top of `lane/l2-format` at `114427439` (file format 3): 47 tests pass, 1 is ignored, and it fails when run. L2 raised its crate versions there, so the other lanes' version requirements had to be raised temporarily for Cargo to resolve. **It has not run in Gate. Format 3 is not in any published version Ward pins**, so findings S5 and S6 still apply to what Ward ships ([WHAT-SHIPS.md](WHAT-SHIPS.md)).
 
 ## Refused today
 
@@ -29,10 +29,12 @@ On 29 December 2026, on Linux, on top of `lane/l2-format` at `3d08b1e8f` (file f
 | Another vault's root key or integrity value, or none; a secret moved between items; a deleted item restored from an old copy, manifest included; an item removed; a revision time changed | Does not open |
 | The revoked device's old root key, after rotation | Opens nothing written since |
 | A foreign, altered or stale recovery wrap, or a wrong recovery secret | Does not open |
-| Recent operations or a revocation withheld while a checkpoint covering them is served | `Rollback` on the next pass of the same run (see below) |
+| Recent operations or a revocation withheld while a checkpoint covering them is served | `Rollback` on the next pass, also after a restart |
 | Another suite id on a key wrap or a device entry | The wrap is not accepted; the device list is refused |
 | A planted sign-in device, or a member relabelled as one | Refused |
 | A whole made-up device list handed to a new browser | The browser does not enrol into it |
+| A `rotate` request whose new key, salt or costs are replaced on the way | The signature covers all of them |
+| A vault header that is older (at a device that has taken one), altered, or signed by a non-member or revoked device | Not taken |
 | A hostile challenge (KDF out of bounds, bad salt, not JSON) or an answer that is no session | Refused before the password is used |
 | A challenge carrying another origin or account | Ignored: the proof names the client's own |
 | A master password change without the current one | Refused; the change replaces the Worker proof key |
@@ -45,8 +47,7 @@ The C1 derivation and C2 transcript are also checked against `ward-v3.json` by a
 
 | Attack | Why | Closes with |
 |---|---|---|
-| Recent operations or a revocation withheld, against a client that restarts between passes | The checkpoint set aside is held in memory only; `Snapshot` does not carry it, so every run starts again | Lane L2: keep the set-aside checkpoint in the `Snapshot` |
-| A `rotate` request whose new key is replaced on the way | L2's `rotate_body` does not yet sign the new key and settings (contracts 1.1) | Lane L2 and lane L3 |
+| An older, genuinely signed header offered to a device that has taken none yet, such as a newly joined one: it goes back to the previous password | With no record there is no version to compare against | Lane L2: for example, give a new device the current header version when it joins or signs in |
 
 ## Accepted limit
 
@@ -55,6 +56,6 @@ The whole vault file replaced by an older copy of itself opens; the format says 
 ## Not covered
 
 - **The Worker's side of contract C2** (one use of a challenge, its lifetime, throttling, rotation, never returning the key): that is the server, L3's to test.
-- **The proof over HTTP:** not written. L3's `/v2/auth` routes are on `lane/l3-server` (`8c1ad637e`), but merged with format 3 the server does not compile (three errors against the new device keys), it still answers `prove` with `{token, expires_in}` where contracts 1.1 fix `{session, expires_at}`, and it does not yet check the longer `rotate` signature.
+- **The proof over HTTP:** not written. L3's `/v2/auth` routes are on `lane/l3-server` (`8c1ad637e`), but merged with format 3 the server does not compile (three errors against the new device keys), it still answers `prove` with `{token, expires_in}` where contracts 1.1 fix `{session, expires_at}`, and its check of the longer `rotate` signature has not been run against the client.
 - **Hybrid X25519 with ML-KEM-768 itself:** the suite checks that another suite id is refused. The primitives are checked by L2's published-vector tests, not here.
 - **Attachments** and the HTTP adapter's parsing of hostile responses.
