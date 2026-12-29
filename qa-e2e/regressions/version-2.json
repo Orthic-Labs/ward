@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "project": "ward",
+  "version": "2-draft",
+  "base": "regressions.json (version 1, 12 cases, unchanged and still the frozen register)",
+  "note": "Version 2 is version 1 plus the cases below. A case moves into regressions.json, and the register is frozen as version 2, when it has a fixed revision whose check fails on the broken one. Colon-delimited scopes is fixed in RightKit and is RK2 in rightkit.json.",
+  "retired": [
+    { "cause": "Secret Key lost when Cloudflare setup fails", "reason": "The Secret Key leaves the key derivation (plan P2.0, contract C1)" },
+    { "cause": "Secret Key lost again on reload", "reason": "Same" }
+  ],
+  "open": [
+    {
+      "id": "R13",
+      "cause": "The page polls popup.closed, which reads true under Cross-Origin-Opener-Policy: same-origin, so the sign-in window never gets an answer",
+      "platform": "web",
+      "entry": "web/src/onboarding/cf-popup-bridge.ts",
+      "expected": "Connect Cloudflare is a same-tab redirect and comes back to a working vault",
+      "observed": "The returning window reports that the main Ward tab did not respond",
+      "fix": { "step": "P1.1", "lane": "L1" },
+      "journey": "Browser, built site served with its real _headers: start setup, leave for the consent page, return; setup continues in the same tab. docs/handover/browser-check-oauth-popup.py reproduces today's failure."
+    },
+    {
+      "id": "R14",
+      "cause": "Nothing in the Apple app starts sync (makeSyncCoordinator() had no caller)",
+      "platform": "ios",
+      "entry": "apple/Sources/WardAppleGlue/WardVaultAssembly.swift",
+      "expected": "A paired iPhone syncs without any further step",
+      "observed": "No sync starts",
+      "fix": { "step": "P4.1", "lane": "L5" },
+      "journey": "Simulator then a real iPhone: pair, change an item on the Mac tester, see it on the phone."
+    },
+    {
+      "id": "R15",
+      "cause": "After sign-up the worker holds keys while the session says unenrolled, so no automatic lock runs during the Cloudflare step",
+      "platform": "web",
+      "entry": "@rightkit/vault-web session state (moves to Rust in P0.4)",
+      "expected": "Idle, hidden tab and lock from another tab all lock during setup",
+      "observed": "None of them does",
+      "fix": { "step": "P0.4", "lane": "L1" },
+      "journey": "Browser: stop on the Cloudflare step, stay idle past the timeout; the tab locks."
+    },
+    {
+      "id": "R16",
+      "cause": "No production code attaches the chooser index",
+      "platform": "ios, macos, android, windows",
+      "entry": "rightkit-password-vault attach_web_chooser_index",
+      "expected": "A vault the app creates has an index the provider reads",
+      "observed": "Only tests attach it",
+      "fix": { "step": "P0.5", "lane": "L2" },
+      "journey": "Rust test in RightKit at the engine layer: create and unlock through the engine, then an indexed lookup finds the saved login."
+    },
+    {
+      "id": "R17",
+      "cause": "Web setup never schedules the Worker's cron",
+      "platform": "web",
+      "entry": "Cloudflare setup (@rightkit/vault-web cloudflare-setup, moving to rightkit-cloudflare-setup)",
+      "expected": "A Worker set up from the web has the schedule its manifest lists",
+      "observed": "No schedules call is made",
+      "fix": { "step": "P1.2", "lane": "L1 with L3" },
+      "journey": "Rust test on rightkit-cloudflare-setup against a recording transport: setup ends with a schedules call. Then a scratch account: the Worker shows the trigger."
+    }
+  ]
+}

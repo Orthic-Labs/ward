@@ -4,6 +4,8 @@
 
 No Rust builds, compilations, or test runs were executed to produce this packet; verification in this lane is source-and-lockfile inspection only, while builds and Gate checks are serialized separately on primary checkouts. Every statement cites pinned source files, published package versions, or lockfile records so a reviewer can verify each claim independently.
 
+**Note, 29 December.** Citations below (file and line) name the versions at `9a72746`. The versions Ward pins now are listed in [WHAT-SHIPS.md](WHAT-SHIPS.md); the cited lines were not all re-read at them.
+
 ## 1. Pinned Identity, Licence, and Baseline Versions
 
 * **Product & repository:** Ward — `https://github.com/Orthic-Labs/ward` (formerly named RightPass prior to the December 2026 rename).
@@ -18,12 +20,12 @@ No Rust builds, compilations, or test runs were executed to produce this packet;
 |---|---|---|---|
 | Core vault, KDF, AEAD, SQLite record store, chooser index | `rightkit-password-vault` | `0.3.7` | Published on crates.io (`MIT OR Apache-2.0`); native SQLite record store is the sole default storage backend (`WARD_DEV_NATIVE_RECORD_STORE` removed); ships `kat.rs` |
 | Desktop engine assembly & local services | `rightkit-vault-engine` | `0.5.1` | Feature `assembly` (enables native SQLite record store as the sole default; `WARD_DEV_NATIVE_RECORD_STORE` removed) |
-| Sync protocol client, recovery, roster, candidate authority | `rightkit-vault-sync` | `0.2.0` | Wire contract `rightkit-sync-v2/1`; ships `kat.rs` |
+| Sync protocol client, recovery, roster, candidate authority | `rightkit-vault-sync` | `0.2.1` | Wire contract `rightkit-sync-v2/1`; ships `kat.rs` |
 | Shared mobile/desktop provider core | `rightkit-vault-provider` | `0.1.3` | Safe Rust (`#![forbid(unsafe_code)]`) |
 | Apple C ABI shim over provider | `rightkit-vault-provider-ffi` | `0.3.1` | C ABI version **6** (`rkvp_abi_version() == 6`) |
-| Apple Swift package (Keychain, App Group, provider client) | `RightKitSwift` (`Orthic-Labs/rightkit`) | `0.16.0` | Locked at `1df8e6c28fbec7804ed0a9a1aa0a23399dbb06a7` in `apple/Package.resolved` |
-| WebAssembly vault core (browser client) | `rightkit-vault-wasm` | `0.3.2` | Pinned in `web/wasm/Cargo.toml` |
-| Web vault TypeScript controller | `@rightkit/vault-web` | `0.5.1` | Pinned in `web/package.json` |
+| Apple Swift package (Keychain, App Group, provider client) | `RightKitSwift` (`Orthic-Labs/rightkit`) | `0.17.0` | Locked at `56a5df599cf1b445a4626ac4d93137370e7edc1d` in `apple/Package.resolved` |
+| WebAssembly vault core (browser client) | `rightkit-vault-wasm` | `0.4.0` | Pinned in `web/wasm/Cargo.toml` |
+| Web vault TypeScript controller | `@rightkit/vault-web` | `0.6.2` | Pinned in `web/package.json` |
 | Desktop UI controllers & hooks | `@rightkit/vault-ui` | `0.3.0` | Pinned in `package.json` and `web/package.json` |
 | MV3 browser extension core (explicit fill only) | `@rightkit/vault-extension-core` | `0.3.2` | Pinned in `extension/package.json` |
 | Browser native-messaging host | `rightkit-vault-native-host` | `0.2.0` | Six-method surface (`hello`, `status`, `matches`, `lockdown`, `fill`, `capture`) |
