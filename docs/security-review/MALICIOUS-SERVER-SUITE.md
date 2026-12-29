@@ -7,7 +7,7 @@ cargo test -p rightkit-vault-hostile-server
 cargo test -p rightkit-vault-hostile-server -- --ignored
 ```
 
-On 29 December 2026, on Linux, on top of `lane/l2-format` at `1239e580a` (file format 3): 31 tests pass, 2 are ignored, and both fail when run. **It has not run in Gate. Format 3 is not in any published version Ward pins**, so findings S5 and S6 still apply to what Ward ships ([WHAT-SHIPS.md](WHAT-SHIPS.md)).
+On 29 December 2026, on Linux, on top of `lane/l2-format` at `3d08b1e8f` (file format 3): 39 tests pass, 1 is ignored, and it fails when run. **It has not run in Gate. Format 3 is not in any published version Ward pins**, so findings S5 and S6 still apply to what Ward ships ([WHAT-SHIPS.md](WHAT-SHIPS.md)).
 
 ## Refused today
 
@@ -25,9 +25,15 @@ On 29 December 2026, on Linux, on top of `lane/l2-format` at `1239e580a` (file f
 | Keys swapped in the device list, or during pairing | Refused |
 | A changed key wrap | Refused |
 | "You are revoked" with no signed revocation | `ServerContradictsRoster`; nothing is dropped |
-| Changed KDF settings or salt, on password and on device-key unlock; KDF memory below 64 MiB; unknown suite or older format | Does not open |
+| Changed KDF settings or salt, on password, device-key, recovery-code and recovery-passkey unlock; KDF memory below 64 MiB; unknown suite or older format | Does not open |
 | Another vault's root key or integrity value, or none; a secret moved between items; a deleted item restored from an old copy, manifest included; an item removed; a revision time changed | Does not open |
 | The revoked device's old root key, after rotation | Opens nothing written since |
+| A foreign, altered or stale recovery wrap, or a wrong recovery secret | Does not open |
+| Recent operations or a revocation withheld while a checkpoint covering them is served | `Rollback` on the next pass of the same run (see below) |
+| Another suite id on a key wrap or a device entry | The wrap is not accepted; the device list is refused |
+| A planted sign-in device, or a member relabelled as one | Refused |
+| A hostile challenge (KDF out of bounds, bad salt, not JSON) or an answer that is no session | Refused before the password is used |
+| A challenge carrying another origin or account | Ignored: the proof names the client's own |
 | A master password change without the current one | Refused; the change replaces the Worker proof key |
 | A challenge with KDF settings below the floor | No keys are derived |
 | A proof made with the wrong password, salt or account; a proof replayed for another account, origin, action, nonce or expiry | Does not verify |
@@ -38,10 +44,7 @@ The C1 derivation and C2 transcript are also checked against `ward-v3.json` by a
 
 | Attack | Why | Closes with |
 |---|---|---|
-| Recent operations withheld while a newer checkpoint is served | The checkpoint is deferred on every pass and never becomes an error | Lane L2 |
-| A revocation withheld while a newer checkpoint names it | Same | Lane L2 |
-
-A possible fix, for L2 to judge: a checkpoint still ahead of the log after a further full read is a rollback. One honest race (another device pushing between the two reads) must stay allowed.
+| Recent operations or a revocation withheld, against a client that restarts between passes | The checkpoint set aside is held in memory only; `Snapshot` does not carry it, so every run starts again | Lane L2: keep the set-aside checkpoint in the `Snapshot` |
 
 ## Accepted limit
 
@@ -50,6 +53,6 @@ The whole vault file replaced by an older copy of itself opens; the format says 
 ## Not covered
 
 - **The Worker's side of contract C2** (one use of a challenge, its lifetime, throttling, rotation, never returning the key): that is the server, L3's to test.
-- **The challenge over HTTP:** no client crate calls `/v2/auth/challenge` or `/v2/auth/prove` yet. When one does, test it against this hostile server: it must send the proof only to its configured origin and take nothing from the answer on trust.
-- **Hybrid X25519 with ML-KEM-768 (C5, P2.2):** not in `lane/l2-format`.
+- **The challenge over HTTP:** `worker_auth` does no I/O and no transport calls it yet. L3's Worker answers `prove` with `{token, expires_in}` and L2's `parse_session` requires `{session, expires_at}`: as the two branches stand, sign-in would fail.
+- **Hybrid X25519 with ML-KEM-768 itself:** the suite checks that another suite id is refused. The primitives are checked by L2's published-vector tests, not here.
 - **Attachments** and the HTTP adapter's parsing of hostile responses.

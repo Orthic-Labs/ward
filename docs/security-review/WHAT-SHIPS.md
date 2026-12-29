@@ -64,7 +64,33 @@ Two builds from two different folders on one machine gave the same bytes. A seco
 
 The sync Worker inside `cloudflare-workers` 0.1.0 is `rightkit-vault-sync-worker` 0.2.0, built from RightKit `c429d754`.
 
-The other npm pins (shell, theme, settings, legal and tooling packages) are in `package.json`, `web/package.json` and `extension/package.json`.
+Every `@rightkit` pin in the three manifests:
+
+| Package | Version | Manifest |
+|---|---|---|
+| `@rightkit/app-update` | 0.4.14 | `package.json` |
+| `@rightkit/legal` | 0.6.6 | `package.json` |
+| `@rightkit/legal-ui` | 0.5.0 | `package.json` |
+| `@rightkit/license` | 0.3.8 | `package.json` |
+| `@rightkit/logs` | 0.1.11 | `package.json` |
+| `@rightkit/onboarding` | 0.6.18 | `package.json` |
+| `@rightkit/platform-ui` | 0.4.9 | `package.json` |
+| `@rightkit/react-shell` | 0.9.6 | `package.json` |
+| `@rightkit/settings-ui` | 0.9.2 | `package.json` |
+| `@rightkit/tauri` | 0.4.10 | `package.json` |
+| `@rightkit/tauri-shell` | 0.1.6 | `package.json` |
+| `@rightkit/theme` | 0.4.0 | `package.json` |
+| `@rightkit/vault-ui` | 0.3.0 | `package.json` |
+| `@rightkit/ci` | 0.5.7 | `package.json` |
+| `@rightkit/lint` | 0.2.4 | `package.json` |
+| `@rightkit/qa` | 0.8.0 | `package.json` |
+| `@rightkit/qa-chrome` | 0.2.0 | `package.json` |
+| `@rightkit/platform-ui` | 0.4.9 | `web/package.json` |
+| `@rightkit/vault-ui` | 0.3.0 | `web/package.json` |
+| `@rightkit/vault-web` | 0.6.2 | `web/package.json` |
+| `@rightkit/cloudflare-workers` | 0.1.0 | `web/package.json` |
+| `@rightkit/theme` | 0.4.0 | `web/package.json` |
+| `@rightkit/vault-extension-core` | 0.3.2 | `extension/package.json` |
 
 ### Swift
 
@@ -137,7 +163,7 @@ The other npm pins (shell, theme, settings, legal and tooling packages) are in `
 | `rightkit-vault-sync` | 0.2.1 | `65c7a4ce32f04b97dc88aac4e2e8f25e1e40ff50a4e003812916f9a084acf9f7` |
 | `rightkit-vault-wasm` | 0.4.0 | `7517b032386e55f8e1658000aee9d9e64551dcd7118edf975e9d93b5d73e7fd4` |
 
-The web pin list at the live commit differs: `rightkit-vault-wasm` 0.3.2.
+The web lock at the live commit (`26cbed82`) differs in `rightkit-vault-wasm` 0.3.2, `rightkit-vault-sync` 0.2.0, `rightkit-fs` 0.5.3 and `rightkit-identity` 0.1.3; `rightkit-password-vault` is 0.3.7 in both. The older versions were not re-read, so "Live" below is only as good as that.
 
 ## RightKit findings at the pinned versions
 
@@ -153,7 +179,7 @@ The web pin list at the live commit differs: `rightkit-vault-wasm` 0.3.2.
 | S5 KDF settings not authenticated | `rightkit-password-vault` 0.3.7 | Yes | `root_aad` binds account and purpose only | Through the WASM's vault crate |
 | S6 revision flags outside the seal | `rightkit-password-vault` 0.3.7 | Yes | `RevAad` leaves out parents, `updated_at`, `tombstone`, `purge_after`; no vault-wide integrity value | Yes |
 | S7 password change needs no current password | `rightkit-password-vault` 0.3.7 | Yes | `vault.change_password` takes `new_password` only | n/a |
-| S8 revoking a device keeps the root key | `rightkit-password-vault` 0.3.7, `rightkit-vault-sync` 0.2.1 | Yes | `mirror.rs` rotates collection keys; nothing calls `rotate_root` outside the vault's own tests | Yes |
+| S8 revoking a device keeps the root key | `rightkit-password-vault` 0.3.7, `rightkit-vault-sync` 0.2.1 | Yes | `mirror.rs` rotates collection keys; nothing calls `rotate_root` outside the vault's own tests | Not re-read (live has sync 0.2.0) |
 | S9 lookup index never attached | `rightkit-password-vault` 0.3.7, `rightkit-vault-engine` 0.5.1 | Yes | `attach_web_chooser_index` has test callers only | n/a |
 | S11 no cron; claimed Worker never upgraded | `vault-web` 0.6.2 | Yes | No schedules call, although the Worker manifest lists `17 3 * * *`; a claimed Worker is never overwritten | No setup served |
 | S12 storage cap counts the whole log | `rightkit-vault-sync-worker` 0.2.0 at `c429d754` | Yes | `head.bytes_cum` against the cap (setup sets 262,144,000 bytes); compaction omitted by design comment | Users' Workers, if set up |
@@ -165,6 +191,7 @@ The web pin list at the live commit differs: `rightkit-vault-wasm` 0.3.2.
 | S19 iPhone never runs the inactivity check | RightKitSwift 0.17.0 | Yes | `checkInactivityTimeout` has no caller; Ward calls only `didBecomeActive` | n/a |
 | S20 open format questions | `rightkit-password-vault` 0.3.7 | Yes | Attachment data binds only the attachment id; password bytes used unnormalised; bodies not padded | Yes |
 | S22 broker key readable by its agents | `rightkit-vault-workload` 0.1.2 | Yes | Both seeds written as hex to an owner-only file | n/a (not shipped) |
+| S23 the dev window trusts whatever answers on port 5190 | `rightkit-tauri-shell` 0.10.0 | Yes | `tauri.conf.json` loads `http://127.0.0.1:5190`; Ward trusts its host services by the window label `main` (`services.rs`, `ServiceTrust::for_labels`) | No: development builds only |
 
 ## Findings in Ward's own files
 

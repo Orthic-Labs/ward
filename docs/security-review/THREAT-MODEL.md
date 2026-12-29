@@ -4,6 +4,8 @@
 
 ---
 
+**Note, 29 December.** Citations below (file and line) name the versions at `9a72746`. The versions Ward pins now are listed in [WHAT-SHIPS.md](WHAT-SHIPS.md); the cited lines were not all re-read at them.
+
 ## 1. Protected Assets
 
 | Asset | Custody & Representation | Source Citation |

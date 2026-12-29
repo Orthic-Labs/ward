@@ -25,7 +25,7 @@ This paper says what Ward is meant to protect, how, and against whom. Each part 
 
 The [malicious-server suite](MALICIOUS-SERVER-SUITE.md) plays these attacks against the real client. It also records what is **not** refused today:
 
-- A server can keep a device from seeing recent operations, or a recent revocation, even while handing it another device's checkpoint that covers them. The checkpoint is set aside to be checked later, with no error. The device notices once it writes into the gap.
+- In what Ward ships today, a server can keep a device from seeing recent operations, or a recent revocation, even while handing it another device's checkpoint that covers them; the device notices once it writes into the gap. A development branch refuses this on the second pass of one run, but not if the app restarts between passes.
 - A device with no memory and no checkpoint cannot tell a consistent old copy from the present.
 - A server can always refuse to answer.
 
