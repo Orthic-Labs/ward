@@ -6393,6 +6393,7 @@ version = "0.1.0"
 dependencies = [
  "rightkit-passkeys",
  "rightkit-vault-engine",
+ "serde_json",
  "ward-protocol",
 ]
 

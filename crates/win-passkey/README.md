@@ -7,8 +7,8 @@ then activates the provider's COM server for passkey requests from browsers and 
 `GetAssertion` and `CancelOperation` with the CTAP2 request. This crate builds that COM server's program. The server
 itself is `rightkit_passkeys::plugin`; this crate supplies the class id, names, engine values, framing and wording.
 
-Build status: compiles cleanly and passed 16/16 Gate workspaces on macOS and Windows (`7a40eab4`). It has not yet been
-packaged in a signed MSIX or run on a Windows 11 (`>= 10.0.26100.6725`) device; the API surface was written against
+Build status: an earlier version passed 16/16 Gate workspaces on macOS and Windows (`7a40eab4`). The current one is
+tested on Linux and type-checked for Windows only. It has not been linked on Windows, packaged, signed or run on a Windows 11 (`>= 10.0.26100.6725`) device; the API surface was written against
 Windows SDK 10.0.26100.0 headers and Microsoft's PasskeyManager sample.
 
 ## How it fits
@@ -49,24 +49,26 @@ is the `ward-passkey-provider` executable installed beside the engine.
 | `vault.passkey.list` | `rp_id`, `allow` | names and credential ids, no key and no user handle |
 | `vault.passkey.create` | `user_proof = "verification"` | `{credential_id, authenticator_data}`, after the passkey is stored |
 | `vault.passkey.get` | `user_proof = "verification"` | `{credential_id, authenticator_data, signature, user_handle}` |
+| `vault.passkey.unlock` | (engine 0.6.0) | `{unlocked}`, after the engine's own Windows Hello check |
+
+A sign-in that finds the vault locked calls `unlock` once, on a connection that waits up to 120 seconds for the person,
+and then lists again (`engine::Unlocking`). Nothing else raises that prompt.
 
 ## Register the provider in Windows Settings
 
-Needs Windows 11 24H2 or 25H2 at build 26100.6725 or 26200.6725 or later (the Microsoft sample's requirement), and the
-signed MSIX of Ward built from `packaging/windows/AppxManifest.passkey-provider.fragment.xml`. A loose copy of the
-program cannot register: the registration call needs the package identity.
+Needs Windows 11 24H2 or 25H2 at build 26100.6725 or 26200.6725 or later, and Ward installed with its identity package
+(see `packaging/windows/README.md`). A loose copy of the program cannot register: the call needs the package identity.
 
-1. Install the MSIX. It puts `ward-engine.exe` and `ward-passkey-provider.exe` in the same folder.
-2. Open a terminal and run `ward-passkey-provider` (the package's app execution alias; `--register` is the same).
-   A message box says Ward is registered and whether it is switched on. Running it twice fails the second time:
-   run `ward-passkey-provider --unregister` first.
-3. Open **Settings > Accounts > Passkeys > Advanced options**, switch **Ward** on, and pass the Windows Hello check.
+1. Install Ward. The installer registers the identity package and runs `ward-passkey-provider.exe --register`.
+2. Open **Settings > Accounts > Passkeys > Advanced options**, switch **Ward** on, and pass the Windows Hello check.
    No program can do this step for the person.
-4. Start Ward and unlock the vault. A locked vault makes the provider decline every request.
-5. Try it on a test site such as webauthn.io: create a passkey, choose Ward, pass Windows Hello; then sign in.
-   `ward-passkey-provider --status` says whether the provider is switched on.
+3. Start Ward and unlock the vault. With the vault locked, the provider asks Windows Hello to unlock it (for creating a
+   passkey this needs `rightkit-passkeys` 0.2.7).
+4. Try it on a test site such as webauthn.io: create a passkey, choose Ward, pass Windows Hello; then sign in.
+   `ward-passkey-provider.exe --status`, run from the install folder, says whether the provider is switched on.
 
-To remove it: `ward-passkey-provider --unregister`, then uninstall the package.
+To stop using it, switch Ward off in the same Settings page, or uninstall Ward. `--unregister` is refused: the program
+cannot tell its owner from any other program that starts it (finding S24).
 
 ## The Windows API surface, and how each name was confirmed
 
@@ -85,7 +87,6 @@ sample's source where noted.
 | COM server registration, `runFullTrust`, `-PluginActivated` | sample's `Package.appxmanifest` |
 | `BCrypt*` verification, RSA PSS with SHA-256 and a 32-byte salt | sample's `VerifySignatureHelper`; `windows` 0.62.2 source for the Rust signatures |
 | HRESULT to DOM error mapping | `WebAuthNGetErrorName` comment in webauthn.h |
-| `windows.appExecutionAlias` in the manifest | documented schema, not in the sample; not verified |
 
 Not used: the `_2` functions (`WebAuthNPluginAddAuthenticator2` and others) need OS build 26100.8524 or later
 (microsoft/webauthn README); `EXPERIMENTAL_` names (a different, older interface IID); `WebAuthNPluginAuthenticator*Credentials`
@@ -109,15 +110,15 @@ None of this can be checked here. In the order a first device test should look a
 * The provider and the engine finding each other: the engine admits only the signed, sibling provider
   (`crates/engine/src/owner.rs` enforces `rightkit_daemon::suite_peer_policy()`, currently macOS team `6KLGD3LLKF` and
   Windows Authenticode signer `Damned Ventures LLC`), so live testing requires an Authenticode-signed build.
-* Packaging: the manifest template, the app execution alias, signing, and install.
+* Packaging: the identity package, the embedded program manifest, signing, install, update and uninstall. Whether
+  removing the package also removes the plugin registration is not documented; check that Settings no longer lists Ward.
 * `CoInitializeSecurity` with a restrictive access list is not called (U10).
 
 ## Known gaps
 
 * **R1** a cancel that arrives after the engine stored a new passkey leaves an unused passkey in the vault.
-* No credential metadata is pushed to Windows (`WebAuthNPluginAuthenticatorAddCredentials`), so browser passkey autofill
-  does not list Ward passkeys. Sign-in through the account chooser works.
-* A request with more than one matching passkey is declined (`NTE_NOT_FOUND`), because the provider has no chooser yet.
+* The passkey list and the chooser come with `rightkit-passkeys` 0.2.7; see `packaging/windows/README.md` for what
+  still keeps the list empty and for the chooser not closing on a cancel.
 * Extensions (PRF, hmac-secret, credProtect) are not supported and not claimed. Attestation is `none`.
 * A new passkey reaches sync on the next pass, not at once; calls do not reset the vault's idle lock clock (both in
   `rightkit-vault-engine`, `src/passkey.rs`).

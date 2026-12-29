@@ -2,11 +2,12 @@
 //!
 //!   ward-passkey-provider -PluginActivated   what the OS runs to activate the COM server (see the MSIX manifest)
 //!   ward-passkey-provider --register         register with Windows (needs the package identity)
-//!   ward-passkey-provider --unregister       remove the registration
+//!   ward-passkey-provider --unregister       refused: any program could ask (finding S24)
+//!   ward-passkey-provider --sync             give Windows the vault's passkey list again; silent, exit code only
 //!   ward-passkey-provider --status           say whether the person switched the provider on in Settings
 //!
 //! On Windows the binary is a GUI-subsystem program: the OS starts it as a COM server and must not open a console, so
-//! the three commands report in a message box and in the exit code (0 done, 1 refused or failed, 2 usage, 3 not
+//! the commands report in a message box and in the exit code (0 done, 1 refused or failed, 2 usage, 3 not
 //! supported by this Windows build). Anywhere else it builds as a stub that does nothing and exits 2.
 
 #![forbid(unsafe_code)]
@@ -19,9 +20,16 @@ mod windows_main {
 
     use rightkit_passkeys::plugin::engine::Engine;
     use rightkit_passkeys::plugin::host::{PluginState, RegisterError};
-    use rightkit_passkeys::plugin::win::{run_provider, Provider, ServerOptions};
+    use rightkit_passkeys::plugin::win::{
+        run_provider, show_notice, sync_passkeys, Provider, ServerOptions,
+    };
     use ward_win_passkey::engine::{engine, METHODS};
-    use ward_win_passkey::{CLSID_U128, DISPLAY_NAME, FRAMING, IDLE_EXIT, MIN_WINDOWS_BUILD_TEXT};
+    use ward_win_passkey::{
+        asks_to_sync, asks_to_unregister, CLSID_U128, DISPLAY_NAME, FRAMING, IDLE_EXIT,
+        MIN_WINDOWS_BUILD_TEXT, UNREGISTER_REFUSED,
+    };
+
+    const TITLE: &str = "Ward passkey provider";
 
     const SETTINGS_PATH: &str = "Settings > Accounts > Passkeys > Advanced options";
 
@@ -31,7 +39,7 @@ mod windows_main {
                 "This version of Windows does not offer the passkey plugin API. It needs Windows 11 24H2 or 25H2 (build {MIN_WINDOWS_BUILD_TEXT} or later)."
             ),
             RegisterError::Refused(hr) => format!(
-                "Windows refused the request (0x{:08X}). Start this command from the installed Ward MSIX package, and unregister first if Ward is already registered.",
+                "Windows refused the request (0x{:08X}). Run this command from the folder Ward is installed in. It also fails when Ward is already registered.",
                 hr as u32
             ),
             RegisterError::BadResult => {
@@ -49,7 +57,39 @@ mod windows_main {
         }
     }
 
+    /// Says why nothing was removed, the way the caller asked to be told.
+    fn refuse_unregister(args: &[&str]) -> ExitCode {
+        if args.contains(&"--json") {
+            println!("{{\"ok\":false,\"exit_code\":1,\"error\":\"unregister_refused\"}}");
+        } else if args.contains(&"--quiet") {
+            eprintln!("{UNREGISTER_REFUSED}");
+        } else {
+            show_notice(TITLE, UNREGISTER_REFUSED, true);
+        }
+        ExitCode::from(1)
+    }
+
+    /// The server does this itself when it starts and before it leaves; this is for changes made while it is not running.
+    fn sync() -> ExitCode {
+        match engine().map(|engine| sync_passkeys(CLSID_U128, &engine)) {
+            Ok(Ok(_)) => ExitCode::SUCCESS,
+            _ => ExitCode::from(1),
+        }
+    }
+
     pub fn run() -> ExitCode {
+        let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+        // A word that is not Unicode matches no command; it parses as unknown, as it does in `run_provider`.
+        let words: Vec<&str> = args
+            .iter()
+            .map(|arg| arg.to_str().unwrap_or("\0"))
+            .collect();
+        if asks_to_unregister(words.iter().copied()) {
+            return refuse_unregister(&words);
+        }
+        if asks_to_sync(words.iter().copied()) {
+            return sync();
+        }
         let provider = Provider {
             server: ServerOptions {
                 clsid: CLSID_U128,
@@ -59,13 +99,14 @@ mod windows_main {
             },
             display_name: DISPLAY_NAME,
             engine: &|| engine().map(|engine| Box::new(engine) as Box<dyn Engine>),
-            title: "Ward passkey provider",
+            title: TITLE,
             failed: &failure_text,
             state: &state_text,
-            unregistered: "Ward is no longer registered as a passkey provider.",
-            usage: "Usage: ward-passkey-provider [--register | --unregister | --status]",
+            // Never shown: the command that would is refused above.
+            unregistered: "",
+            usage: "Usage: ward-passkey-provider [--register | --status]",
         };
-        run_provider(&provider, std::env::args_os().skip(1))
+        run_provider(&provider, args)
     }
 }
 
