@@ -62,6 +62,10 @@ fn vault() -> Result<VaultConfig, String> {
             program: ward_protocol::PASSKEY_PROVIDER_NAME,
         },
         signers: owner::policy(),
+        // The installed app only: a tester copy must not write into the installed app's group. The names are the ones
+        // the AutoFill extension reads (`apple/Sources/WardProviderCore/ProviderConfiguration.swift`).
+        autofill_copy: (identity() == &ward_protocol::INSTALLED)
+            .then_some(("6KLGD3LLKF.group.com.orthiclabs.ward", "autofill-vault.rkpv")),
         ssh_pipe_prefix: "ward",
         exporter: "Ward",
         format_prefix: "ward",
