@@ -1,21 +1,17 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { cspPlugin, strictStaticPolicy } from "./scripts/web-csp.mjs";
-import { pagesFunctionPlugin } from "./scripts/pages-function-bundle.mjs";
 import { staticSitePlugin } from "./scripts/web-static-site.mjs";
 import { syncWorkerBundlePlugin } from "./scripts/sync-worker-bundle.mjs";
 import { requireSyncOrigin, WORKER_TRUSTED_TYPE_POLICY } from "@rightkit/vault-web";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 
-// Production CSP (03_Web_Vault.md section 8, W3-09) with split route isolation:
-// - Vault route (`/`): `connect-src 'self' https://*.workers.dev` (plus optional build-time `VITE_SYNC_ORIGIN`),
-//   paired with runtime exact-origin pinning in `@rightkit/vault-web` (`sync-fetch.ts`). Never allows `dash.cloudflare.com`.
-// - Setup route (`/setup`): adds `https://dash.cloudflare.com` ONLY for Cloudflare OAuth PKCE token exchange,
-//   replacing the root CSP header via Cloudflare Pages `! Content-Security-Policy` detach syntax.
+// Production CSP (03_Web_Vault.md section 8, W3-09): `connect-src 'self' https://*.workers.dev` (plus optional
+// build-time `VITE_SYNC_ORIGIN`). The sync address is pinned in Rust; Cloudflare is left and returned to in this tab, so
+// no route allows dash.cloudflare.com.
 
 const CF_WORKERS_ORIGIN = "https://*.workers.dev";
-const CF_OAUTH_ORIGIN = "https://dash.cloudflare.com";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
@@ -36,38 +32,15 @@ export default defineConfig(({ mode }) => {
     ...sharedPolicy,
   });
 
-  const setup = strictStaticPolicy({
-    // Setup route only: adds https://dash.cloudflare.com for Cloudflare OAuth PKCE token exchange.
-    connect: ["'self'", CF_OAUTH_ORIGIN, CF_WORKERS_ORIGIN, syncOrigin],
-    ...sharedPolicy,
-  });
-
-  const headers = {
-    comment: vault.headers.comment,
-    rules: [
-      vault.headers.rules[0]!,
-      {
-        path: "/setup",
-        detach: ["Content-Security-Policy"],
-        headers: { "Content-Security-Policy": setup.policies.header },
-      },
-      {
-        path: "/setup/*",
-        detach: ["Content-Security-Policy"],
-        headers: { "Content-Security-Policy": setup.policies.header },
-      },
-      ...vault.headers.rules.slice(1),
-    ],
-  };
+  const headers = vault.headers;
 
   return {
     // W3-09 integrity: SHA-384 on every script and stylesheet tag, `_headers`, and build-manifest.json (every output file
     // but itself, with SHA-256 and size). No timestamp, so the same inputs give the same file.
     plugins: [
       react(),
-      cspPlugin(vault.policies, { "setup/index.html": setup.policies }),
+      cspPlugin(vault.policies),
       syncWorkerBundlePlugin({ workerKey: "vault-sync" }),
-      pagesFunctionPlugin(),
       staticSitePlugin({
         app: "ward-web",
         version: pkg.version,
@@ -91,7 +64,8 @@ export default defineConfig(({ mode }) => {
       // The desktop copy file sits one level up.
       fs: { allow: [fileURLToPath(new URL("..", import.meta.url))] },
     },
-    worker: { format: "es" },
+    // The vault worker imports the build's Worker hashes; its own build resolves them and emits no file.
+    worker: { format: "es", plugins: () => [{ ...syncWorkerBundlePlugin({ workerKey: "vault-sync" }), generateBundle() {} }] },
     build: {
       target: "es2022",
       sourcemap: false,
@@ -102,7 +76,6 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         input: {
           main: fileURLToPath(new URL("./index.html", import.meta.url)),
-          setup: fileURLToPath(new URL("./setup/index.html", import.meta.url)),
         },
       },
     },

@@ -1,13 +1,24 @@
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { createVaultSession, DEFAULT_AUTO_LOCK_MS, describeVaultError, type SessionState, type VaultSession } from "@rightkit/vault-web";
+import { createBackgroundSync, createSyncPass, createVaultSession, describeVaultError, type LockGuardLike, type SessionState, type SyncTimerLike, type VaultSession } from "@rightkit/vault-web";
 import { enrollClient } from "../enroll/client";
 import { ENROLL_MESSAGES } from "../enroll/messages";
+import { revocation } from "../enroll/revocation";
 import { LOCK_CHANNEL, newVaultClient } from "../lib/vault-web";
 import { COPY } from "./copy";
 import { clearIfOurs } from "./clipboard";
 
 type Session = SessionState &
-  Pick<VaultSession, "call" | "opened" | "hold" | "lock" | "unlock" | "unlockPrf" | "resumed" | "resetEmptyVault">;
+  Pick<VaultSession, "call" | "opened" | "lock" | "unlock"> & {
+    /** Moves when the list may have changed: a save here, or a background sync. */
+    readonly revision: number;
+    readonly changed: () => void;
+    /** The sync address this vault is set up with, or null. */
+    readonly syncAddress: string | null;
+    /** What the last background sync meant. */
+    readonly syncOutcome: string | undefined;
+    /** A removed device still holds the old root key. */
+    readonly rotationOwed: boolean;
+  };
 
 const Ctx = createContext<Session | undefined>(undefined);
 
@@ -28,25 +39,59 @@ export const messageOf = describeVaultError({
   locked: COPY.vault.lockedNote,
 });
 
-export function SessionProvider({ children }: { children: ReactNode }) {
-  // The state machine and idle timeout policy are the package's. This names the worker, the tab channel and the wording.
+export function SessionProvider({ guard, timer, children }: { guard: LockGuardLike; timer: SyncTimerLike; children: ReactNode }) {
+  // When to lock and when to sync are the wasm package's rules. This names the worker, the tab channel and the wording.
   const [session] = useState(() =>
     createVaultSession({
       client: newVaultClient(),
-      idleMs: DEFAULT_AUTO_LOCK_MS,
+      guard,
       channel: LOCK_CHANNEL,
       idleReason: COPY.web.lockedIdle,
       beforeLock: clearIfOurs,
-      // A lock ends any passkey or pairing session held in the enroll worker, and an unfinished recovery is read from it.
       enroll: enrollClient,
     }),
   );
+  const [pass] = useState(() => createSyncPass({ call: session.call, revocation, lock: () => session.lock(), describe: messageOf }));
+  const [background] = useState(() =>
+    createBackgroundSync(timer, async () => {
+      await pass.run();
+      return pass.getState().outcome ?? "failed";
+    }),
+  );
   const state = useSyncExternalStore(session.subscribe, session.getState);
+  const synced = useSyncExternalStore(pass.subscribe, pass.getState);
+  const [revision, setRevision] = useState(0);
+  const [syncAddress, setSyncAddress] = useState<string | null>(null);
   useEffect(() => session.start(), [session]);
 
+  useEffect(() => {
+    if (state.phase !== "unlocked") {
+      setSyncAddress(null);
+      return;
+    }
+    let active = true;
+    void session.call("status", {}).then(({ syncAddress: address }) => {
+      if (!active || address === undefined) return;
+      setSyncAddress(address);
+      background.start();
+    }, () => {});
+    return () => {
+      active = false;
+      background.stop();
+    };
+  }, [state.phase, session, background]);
+
+  useEffect(() => {
+    if (synced.outcome === "done") setRevision((r) => r + 1);
+  }, [synced]);
+
   const value = useMemo<Session>(() => {
-    const { call, opened, hold, lock, unlock, unlockPrf, resumed, resetEmptyVault } = session;
-    return { ...state, call, opened, hold, lock, unlock, unlockPrf, resumed, resetEmptyVault };
-  }, [session, state]);
+    const { call, opened, lock, unlock } = session;
+    const changed = () => {
+      setRevision((r) => r + 1);
+      background.changed();
+    };
+    return { ...state, call, opened, lock, unlock, revision, changed, syncAddress, syncOutcome: synced.outcome, rotationOwed: synced.rotationOwed };
+  }, [session, background, state, revision, syncAddress, synced.outcome, synced.rotationOwed]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

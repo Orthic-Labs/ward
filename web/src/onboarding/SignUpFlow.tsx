@@ -1,364 +1,278 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import type { SignUpAction, SignUpReply, SignUpView } from "@rightkit/vault-web";
+import { signUpStore } from "../lib/signup-store";
 import { COPY } from "../ui/copy";
 import { messageOf, useSession } from "../ui/session";
-import { AuthStage, IconShieldCheck } from "../ui/WardChrome";
-import { openCloudflareOAuthPopup } from "./cf-popup-bridge";
-import { cloudflareSetup, registerOriginPinHandler, registerOwnershipVerifier } from "./cloudflare";
-import { CLOUDFLARE_SETUP_WIRED } from "./config";
-import ConnectCloudflare from "./ConnectCloudflare";
+import UnlockScreen from "../ui/UnlockScreen";
+import { WardMark } from "../ui/WardChrome";
 import { O } from "./copy";
-import {
-  acknowledgeKitAndContinue,
-  completePopupProvision,
-  continueWithoutSync,
-  failPopupProvision,
-  initialSignUpFlowState,
-  provisionExistingVault,
-  startProvisionRetry,
-  submitEnrollment,
-  type SetupFlowDeps,
-  type SetupFlowState,
-} from "./setup-flow-logic";
-import Steps from "./Steps";
 
-const T = COPY.unlock;
-const C = O.cloudflare;
+const S = O.signUp;
 
 /**
- * In-page sign-up and "Turn on sync" flow running on `/` (strict vault CSP, no `dash.cloudflare.com`):
- * 1. New vault: Master password (`enroll`) -> Emergency Kit (Secret Key shown immediately; user MUST click
- *    "I have saved it") -> optional Cloudflare step (Token path runs directly via same-origin relay; OAuth
- *    path runs in an isolated `/setup/` popup so `/` never widens its CSP and never reloads) -> `sync_done`
- *    (shows Sign-in address) -> opens the unlocked vault directly on `/` with `session.opened(account)`.
- * 2. Existing unlocked vault ("Turn on sync"): runs Step 3 directly and returns to the unlocked vault.
+ * Sign-up (frames W1 and W2). `view.stage` is the Rust machine's answer and picks the screen; each button sends one
+ * action. Nothing here orders the steps or judges a value. Coming back from Cloudflare sends the query it came back with.
  */
-export default function SignUpFlow({
-  existingVault = false,
-  onBack,
-  onDone,
-}: {
-  existingVault?: boolean;
-  onBack?: () => void;
-  onDone?: () => void;
-}) {
-  const session = useSession();
-  const [flow, setFlow] = useState<SetupFlowState>(() => initialSignUpFlowState(CLOUDFLARE_SETUP_WIRED, existingVault));
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
+export default function SignUpFlow({ onDone, onBack, turnOnSync = false }: { onDone: () => void; onBack?: () => void; turnOnSync?: boolean }) {
+  const { call, phase } = useSession();
+  const [view, setView] = useState<SignUpView>();
   const [busy, setBusy] = useState(false);
-  const [oauthWaiting, setOauthWaiting] = useState(false);
-  const [oauthError, setOauthError] = useState("");
-  const popupRef = useRef<{ readonly cancel: () => void } | null>(null);
-  const provisionRunning = useRef(false);
+  const [problem, setProblem] = useState("");
+  const started = useRef(false);
 
-  useEffect(() => {
-    registerOriginPinHandler(async (origin) => {
-      await session.call("sync.set_origin", { origin });
-    });
-    registerOwnershipVerifier(async (origin) => {
-      const res = await session.call("sync.verify_ownership", { origin });
-      return res.verified;
-    });
-  }, [session]);
-
-  useEffect(() => {
-    return () => {
-      popupRef.current?.cancel();
-      popupRef.current = null;
-    };
-  }, []);
-
-  const finishIntoVault = useCallback(
-    (account: string | undefined) => {
-      popupRef.current?.cancel();
-      popupRef.current = null;
-      cloudflareSetup.reset();
-      if (existingVault) {
-        onDone?.();
-      } else {
-        session.opened(account);
+  const send = useCallback(
+    async (action: SignUpAction) => {
+      setBusy(true);
+      setProblem("");
+      try {
+        const checkpoint = signUpStore.checkpoint();
+        const reply: SignUpReply = await call("signup", { action, ...(checkpoint === undefined ? {} : { checkpoint }) });
+        signUpStore.keepCheckpoint(reply.checkpoint);
+        if (reply.forgetRedirect) signUpStore.forgetRedirect();
+        setView(reply.view);
+        if (reply.redirect) {
+          signUpStore.keepRedirect(reply.redirect.tabKey, reply.redirect.sealed);
+          window.location.assign(reply.redirect.url);
+        }
+      } catch (error) {
+        setProblem(messageOf(error));
+      } finally {
+        setBusy(false);
       }
     },
-    [existingVault, onDone, session],
+    [call],
   );
 
-  const makeDeps = useCallback((): SetupFlowDeps => ({
-    enroll: (pw) => session.call("enroll", { password: pw }),
-    prepareOwnerClaim: () => session.call("sync.prepare_owner_claim", {}),
-    provisionAndClaim: (claim) => cloudflareSetup.provisionAndClaim(claim),
-    resetCloudflare: () => cloudflareSetup.reset(),
-    isCloudflareWired: () => CLOUDFLARE_SETUP_WIRED,
-    isCloudflareConnected: () => cloudflareSetup.getState().step === "connected",
-    isTokenPath: () => cloudflareSetup.getState().authMethod === "token",
-    formatError: (err) => (err instanceof Error ? err.message : messageOf(err)),
-  }), [session]);
-
-  // Runs when the Token path finishes verifying/selecting an account inside ConnectCloudflare.
-  const onTokenConnected = useCallback(() => {
-    if (provisionRunning.current) return;
-    provisionRunning.current = true;
-    setBusy(true);
-    void provisionExistingVault({ ...flow, skippedCloudflare: false, error: "" }, makeDeps(), setFlow).finally(() => {
-      setBusy(false);
-      provisionRunning.current = false;
-    });
-  }, [flow, makeDeps]);
-
-  // Launches the isolated `/setup/` popup for Cloudflare OAuth so `/` never adds dash.cloudflare.com to its CSP
-  // and never reloads or loses the unlocked vault worker.
-  const onStartOAuthPopup = useCallback(() => {
-    popupRef.current?.cancel();
-    setOauthError("");
-    const handle = openCloudflareOAuthPopup({
-      prepareOwnerClaim: () => session.call("sync.prepare_owner_claim", {}),
-      pinOrigin: async (origin) => {
-        await session.call("sync.set_origin", { origin });
-      },
-      verifyOwnership: async (origin) => {
-        const res = await session.call("sync.verify_ownership", { origin });
-        return res.verified;
-      },
-      onDone: (signInAddress) => {
-        popupRef.current = null;
-        setOauthWaiting(false);
-        setOauthError("");
-        setFlow((cur) => completePopupProvision(cur, signInAddress));
-      },
-      onError: (message) => {
-        popupRef.current = null;
-        setOauthWaiting(false);
-        setOauthError("");
-        setFlow((cur) => failPopupProvision(cur, message));
-      },
-      onCancelled: () => {
-        popupRef.current = null;
-        setOauthWaiting(false);
-      },
-    });
-    if (!handle) {
-      setOauthWaiting(false);
-      setOauthError(C.popupBlocked);
-      return;
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const redirect = signUpStore.redirect();
+    const query = window.location.search;
+    if (redirect && query !== "") {
+      // The code leaves the address bar before anything else happens to it.
+      window.history.replaceState(null, "", window.location.pathname);
+      void send({ kind: "returned", query, ...redirect });
+    } else {
+      void send({ kind: "view" });
     }
-    popupRef.current = handle;
-    setOauthWaiting(true);
-  }, [session]);
+  }, [send]);
 
-  const onCloudflareLater = useCallback(() => {
-    popupRef.current?.cancel();
-    popupRef.current = null;
-    setOauthWaiting(false);
-    setOauthError("");
-    const next = continueWithoutSync(flow, () => cloudflareSetup.reset());
-    setFlow(next);
-    finishIntoVault(next.account);
-  }, [finishIntoVault, flow]);
+  // Leaving is recorded by the core, so sign-up is not taken up again by itself.
+  const leave = useCallback(async () => {
+    await send({ kind: "leave" });
+    onDone();
+  }, [send, onDone]);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (view?.stage !== "done") return;
+    // "Turn on sync" opens a device-only sign-up again, once.
+    if (turnOnSync && view.localOnly && !asked.current) {
+      asked.current = true;
+      void send({ kind: "turn_on_sync" });
+    } else void leave();
+  }, [view, turnOnSync, send, leave]);
 
-  if (flow.phase === "kit" && flow.kit) {
-    const onConfirmSaved = () => {
-      const next = acknowledgeKitAndContinue(flow, CLOUDFLARE_SETUP_WIRED);
-      setFlow(next);
-      if (next.phase === "open_vault") {
-        finishIntoVault(next.account);
-      }
-    };
-    return (
-      <AuthStage
-        footer={
-          <>
-            <IconShieldCheck />
-            <span>{COPY.web.sessionNote}</span>
-          </>
-        }
-      >
-        <div className="rp-stack" data-testid="emergency-kit">
-          <Steps current="kit" />
-          <div className="rp-auth-head">
-            <h1>{T.kitTitle}</h1>
-            <p className="rp-muted">{T.kitBody}</p>
+  // The first sync needs the vault open; it runs once it is.
+  const synced = useRef(false);
+  useEffect(() => {
+    if (view?.stage !== "first_sync" || phase !== "unlocked" || synced.current) return;
+    synced.current = true;
+    void send({ kind: "first_sync" });
+  }, [view, phase, send]);
+
+  return (
+    <div className="wd-start">
+      <header className="wd-start-bar">
+        <span className="rp-bar-brand"><WardMark /><span>{COPY.app}</span></span>
+        {view ? <span className="rp-faint">{S.stepOf(view.step)}</span> : null}
+      </header>
+      <main className="wd-start-main">
+        {problem || view?.error ? <p className="rp-notice" data-tone="bad" role="alert" data-testid="signup-error">{problem || view?.error}</p> : null}
+        {view ? <Stage view={view} busy={busy} send={send} onBack={onBack} leave={() => void leave()} /> : <p className="rp-muted" role="status">{S.working}</p>}
+      </main>
+    </div>
+  );
+}
+
+type StageProps = { view: SignUpView; busy: boolean; send: (action: SignUpAction) => Promise<void>; onBack: (() => void) | undefined; leave: () => void };
+
+function Stage(props: StageProps) {
+  const { view, busy, send } = props;
+  switch (view.stage) {
+    case "account":
+      return <AccountStep {...props} />;
+    case "master_password":
+    case "creating_account":
+      return <MasterStep {...props} />;
+    case "recovery_sheet":
+      return <SheetStep {...props} />;
+    case "connect":
+      return (
+        <section className="rp-stack" data-testid="signup-connect">
+          <h1>{S.connectTitle}</h1>
+          <p>{S.connectBody}</p>
+          <p className="rp-panel rp-muted">{S.revokeNote}</p>
+          <div className="rp-row-plain">
+            <button className="rp-btn" data-variant="primary" data-testid="connect-cloudflare" disabled={busy} onClick={() => void send({ kind: "connect" })}>{S.connect}</button>
+            <button className="rp-btn" data-variant="ghost" disabled={busy} onClick={() => void send({ kind: "later" })}>{S.later}</button>
           </div>
-          <div className="rp-kit-box">
-            <div className="rp-kit-row">
-              <div className="rp-muted rp-small">{T.kitAccount}</div>
-              <div className="rp-kit-value">{flow.kit.account}</div>
-            </div>
-            <hr className="rp-divider" />
-            <div className="rp-kit-row">
-              <div className="rp-muted rp-small">{T.secretKey}</div>
-              <div className="rp-kit-value" data-testid="secret-key">{flow.kit.secretKey}</div>
-            </div>
+        </section>
+      );
+    case "sign_in_again":
+      return <AgainStep {...props} />;
+    case "provisioning":
+      return <p className="rp-notice" role="status" data-testid="setup-provisioning">{S.provisioning}</p>;
+    case "provision_failed":
+      return (
+        <section className="rp-stack" data-testid="setup-provision-failed">
+          <h1>{S.failedTitle}</h1>
+          <p className="rp-muted">{S.revokeNote}</p>
+          <div className="rp-row-plain">
+            <button className="rp-btn" data-variant="primary" data-testid="provision-retry" disabled={busy} onClick={() => void send({ kind: "connect" })}>{S.retry}</button>
+            <button className="rp-btn" data-variant="ghost" disabled={busy} onClick={() => void send({ kind: "later" })}>{S.later}</button>
           </div>
-          {CLOUDFLARE_SETUP_WIRED ? <p className="rp-muted rp-small">{C.kitNextCloudflare}</p> : null}
-          <button
-            className="rp-btn rp-btn-full"
-            data-variant="primary"
-            data-testid="kit-done"
-            onClick={onConfirmSaved}
-          >
-            {T.kitDone}
-          </button>
+        </section>
+      );
+    case "first_sync":
+      return <FirstSyncStep {...props} />;
+    case "done":
+      return null;
+  }
+}
+
+/** The vault's home is made. After the trip to Cloudflare the vault is opened again first; then it syncs. */
+function FirstSyncStep({ view, busy, send, leave }: StageProps) {
+  const { phase } = useSession();
+  return (
+    <section className="rp-stack" data-testid="setup-sync-done">
+      <h1>{S.firstSyncTitle}</h1>
+      <div className="rp-kit-box"><div className="rp-muted rp-small">{S.address}</div><div className="rp-kit-value rp-break">{view.syncAddress}</div></div>
+      {phase === "unlocked" ? (
+        <div className="rp-row-plain">
+          <button className="rp-btn" data-variant="primary" data-testid="first-sync-retry" disabled={busy} onClick={() => void send({ kind: "first_sync" })}>{busy ? S.syncing : S.retry}</button>
+          {/* The address is stored, so the background sync keeps trying. */}
+          <button className="rp-btn" data-testid="open-vault" disabled={busy} onClick={leave}>{S.open}</button>
         </div>
-      </AuthStage>
-    );
-  }
+      ) : (
+        <UnlockScreen />
+      )}
+    </section>
+  );
+}
 
-  if ((flow.phase === "cloudflare" || flow.phase === "reconnect_cloudflare") && CLOUDFLARE_SETUP_WIRED) {
-    return (
-      <ConnectCloudflare
-        setup={cloudflareSetup}
-        onConnected={onTokenConnected}
-        onLater={onCloudflareLater}
-        onStartOAuth={onStartOAuthPopup}
-        externalBusy={oauthWaiting}
-        externalError={oauthError}
-        showSteps={!existingVault}
-      />
-    );
-  }
-
-  if (flow.phase === "provisioning") {
-    return (
-      <AuthStage
-        footer={
-          <>
-            <IconShieldCheck />
-            <span>{C.sealed}</span>
-          </>
-        }
-      >
-        <div className="rp-stack" data-testid="setup-provisioning">
-          {!existingVault ? <Steps current="cloudflare" /> : null}
-          <div className="rp-auth-head">
-            <h1>{C.creating}</h1>
-            <p className="rp-muted">{C.sealed}</p>
-          </div>
-          <p className="rp-notice" role="status">{C.creating}</p>
-        </div>
-      </AuthStage>
-    );
-  }
-
-  if (flow.phase === "provision_failed") {
-    return (
-      <AuthStage
-        footer={
-          <>
-            <IconShieldCheck />
-            <span>{COPY.web.sessionNote}</span>
-          </>
-        }
-      >
-        <div className="rp-stack" data-testid="setup-provision-failed">
-          {!existingVault ? <Steps current="cloudflare" /> : null}
-          <div className="rp-auth-head">
-            <h1>{C.provisionFailedTitle}</h1>
-            <p className="rp-muted">{C.provisionFailedBody}</p>
-          </div>
-          {flow.error ? <p className="rp-notice" data-tone="bad" role="alert" data-testid="provision-error">{flow.error}</p> : null}
-          <div className="rp-stack-sm">
-            <button
-              className="rp-btn rp-btn-full"
-              data-variant="primary"
-              data-testid="provision-retry"
-              disabled={busy}
-              onClick={() => setFlow((cur) => startProvisionRetry(cur, () => cloudflareSetup.reset()))}
-            >
-              {C.provisionRetry}
-            </button>
-            <button
-              className="rp-btn rp-btn-full"
-              data-variant="ghost"
-              data-testid="provision-continue-without-sync"
-              disabled={busy}
-              onClick={onCloudflareLater}
-            >
-              {C.continueWithoutSync}
-            </button>
-          </div>
-        </div>
-      </AuthStage>
-    );
-  }
-
-  if (flow.phase === "sync_done") {
-    return (
-      <AuthStage footer={<><IconShieldCheck /><span>{C.sealed}</span></>}>
-        <div className="rp-stack" data-testid="setup-sync-done">
-          <div className="rp-auth-head">
-            <h1>{C.done}</h1>
-            <p className="rp-muted">{flow.signInAddress ? C.syncDoneAddressNote : C.sealed}</p>
-          </div>
-          {flow.signInAddress ? (
-            <div className="rp-kit-box">
-              <div className="rp-kit-row">
-                <div className="rp-muted rp-small">{C.address}</div>
-                <div className="rp-kit-value rp-break" data-testid="sync-done-address">{flow.signInAddress}</div>
-              </div>
-            </div>
-          ) : null}
-          {flow.usedTokenPath ? (
-            <p className="rp-notice" role="status" data-testid="token-delete-reminder">{C.tokenDeleteReminder}</p>
-          ) : null}
-          <button
-            className="rp-btn rp-btn-full"
-            data-variant="primary"
-            data-testid="sync-done-back"
-            onClick={() => finishIntoVault(flow.account)}
-          >
-            {C.syncReadyDone}
-          </button>
-        </div>
-      </AuthStage>
-    );
-  }
-
-  const canSubmit = !busy && password.length > 0 && confirm.length > 0;
-  const submit = async (e: FormEvent) => {
+function AccountStep({ busy, send, onBack }: StageProps) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (password !== confirm) {
-      setFlow((cur) => ({ ...cur, error: T.mismatch }));
-      return;
-    }
-    setBusy(true);
-    const pw = password;
     setPassword("");
     setConfirm("");
-    try {
-      await submitEnrollment({ ...flow, error: "" }, pw, makeDeps(), setFlow);
-    } finally {
-      setBusy(false);
-    }
+    void send({ kind: "account", email, password });
+  };
+  return (
+    <form className="rp-stack wd-narrow" data-testid="signup-account" onSubmit={submit}>
+      <h1>{S.accountTitle}</h1>
+      <p className="rp-muted">{S.accountBody}</p>
+      <label className="rp-field">{S.email}<input type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+      <label className="rp-field">{S.accountPassword}<input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+      <label className="rp-field">{S.confirm}<input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
+      {confirm !== "" && confirm !== password ? <p className="rp-faint rp-small">{S.mismatch}</p> : null}
+      <div className="rp-row-plain">
+        <button className="rp-btn" data-variant="primary" type="submit" disabled={busy || email === "" || password === "" || password !== confirm}>{S.next}</button>
+        {onBack ? <button className="rp-btn" data-variant="ghost" type="button" onClick={onBack}>{S.back}</button> : null}
+      </div>
+    </form>
+  );
+}
+
+function MasterStep({ busy, send }: StageProps) {
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setPassword("");
+    setConfirm("");
+    void send({ kind: "master_password", password });
+  };
+  return (
+    <form className="rp-stack wd-narrow" data-testid="signup-master" onSubmit={submit}>
+      <h1>{S.masterTitle}</h1>
+      <p className="rp-muted">{S.masterBody}</p>
+      <label className="rp-field">{S.masterPassword}<input type="password" autoComplete="new-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+      <label className="rp-field">{S.confirm}<input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
+      {confirm !== "" && confirm !== password ? <p className="rp-faint rp-small">{S.mismatch}</p> : null}
+      <button className="rp-btn" data-variant="primary" type="submit" disabled={busy || password === "" || password !== confirm}>{busy ? S.working : S.create}</button>
+    </form>
+  );
+}
+
+/** W1. The code comes from the open vault; the screen, the copy button and the download are fed by the same Rust sheet. */
+function SheetStep({ view, busy, send }: StageProps) {
+  const { call } = useSession();
+  const [sheet, setSheet] = useState<{ code: string; text: string; pdf: Uint8Array<ArrayBuffer> }>();
+  const [saved, setSaved] = useState(false);
+  const [problem, setProblem] = useState("");
+
+  useEffect(() => {
+    call("recovery_sheet", {}).then(setSheet, (e: unknown) => setProblem(messageOf(e)));
+  }, [call]);
+
+  const download = () => {
+    if (!sheet) return;
+    const url = URL.createObjectURL(new Blob([sheet.pdf], { type: "application/pdf" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "ward-recovery-sheet.pdf";
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
-    <AuthStage
-      footer={
-        <>
-          <IconShieldCheck />
-          <span>{COPY.web.sessionNote}</span>
-        </>
-      }
-    >
-      <form className="rp-stack" data-testid="unlock-view" onSubmit={(e) => void submit(e)}>
-        <Steps current="password" />
-        <div className="rp-auth-head">
-          <h1>{COPY.web.enrollTitle}</h1>
-          <p className="rp-muted">{`${COPY.web.enrollBody} ${T.createBody}`}</p>
+    <div className="wd-split-start" data-testid="signup-sheet">
+      <section className="rp-stack">
+        <h1>{S.sheetTitle}</h1>
+        {sheet ? <pre className="wd-sheet-text">{sheet.text}</pre> : null}
+      </section>
+      <section className="rp-stack">
+        <div className="rp-panel rp-stack">
+          <div className="rp-muted rp-small">{S.sheetCardTitle(view.email)}</div>
+          <div className="rp-mono rp-break wd-code" data-testid="recovery-code">{sheet?.code}</div>
+          {problem ? <p className="rp-notice" data-tone="bad" role="alert">{problem}</p> : null}
+          <div className="rp-row-plain">
+            <button className="rp-btn" data-variant="primary" disabled={!sheet} onClick={download}>{S.download}</button>
+            <button className="rp-btn" disabled={!sheet} onClick={() => window.print()}>{S.print}</button>
+            <button className="rp-btn" disabled={!sheet} onClick={() => void navigator.clipboard.writeText(sheet?.text ?? "")}>{S.copy}</button>
+          </div>
         </div>
-        {flow.error ? <p className="rp-notice" data-tone="bad" role="alert" data-testid="unlock-error">{flow.error}</p> : null}
-        <label className="rp-field">{T.password}
-          <input data-testid="unlock-password" type="password" autoFocus autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        <label className="rp-field">{T.confirm}
-          <input data-testid="unlock-confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-        </label>
+        <label className="rp-row-plain"><input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />{S.saved}</label>
         <div className="rp-row-plain">
-          <button className="rp-btn rp-grow" data-variant="primary" type="submit" data-testid="unlock-submit" disabled={!canSubmit}>{T.create}</button>
-          {onBack ? <button className="rp-btn" data-variant="ghost" type="button" onClick={onBack}>{C.back}</button> : null}
+          <button className="rp-btn" disabled={busy || !saved} onClick={() => void send({ kind: "sheet_saved" })}>{S.toCloudflare}</button>
+          <span className="rp-faint rp-small">{S.stays}</span>
         </div>
-        <p className="rp-faint rp-small">{COPY.web.recoverHint}</p>
-        <p className="rp-faint rp-small">{T.review}</p>
-      </form>
-    </AuthStage>
+      </section>
+    </div>
+  );
+}
+
+function AgainStep({ busy, send }: StageProps) {
+  const [password, setPassword] = useState("");
+  const [totp, setTotp] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setPassword("");
+    void send({ kind: "sign_in_again", password, totp });
+  };
+  return (
+    <form className="rp-stack wd-narrow" onSubmit={submit}>
+      <h1>{S.againTitle}</h1>
+      <p className="rp-muted">{S.againBody}</p>
+      <label className="rp-field">{S.accountPassword}<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+      <label className="rp-field">{S.totp}<input inputMode="numeric" autoComplete="one-time-code" value={totp} onChange={(e) => setTotp(e.target.value)} /></label>
+      <div className="rp-row-plain">
+        <button className="rp-btn" data-variant="primary" type="submit" disabled={busy || password === ""}>{S.next}</button>
+        <button className="rp-btn" data-variant="ghost" type="button" onClick={() => void send({ kind: "later" })}>{S.later}</button>
+      </div>
+    </form>
   );
 }

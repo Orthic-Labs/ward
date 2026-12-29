@@ -12,7 +12,8 @@ function filesUnder(root, dir = "") {
   return readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
     const name = dir + entry.name;
     if (entry.isDirectory()) return filesUnder(root, `${name}/`);
-    return entry.isFile() && !entry.name.startsWith("build-manifest.json") ? [name] : [];
+    // Only the manifest and the sidecar this check writes, both at the root, go unlisted.
+    return entry.isFile() && name !== "build-manifest.json" && name !== "build-manifest.json.sha256" ? [name] : [];
   });
 }
 

@@ -1,16 +1,33 @@
 import { useState } from "react";
-import { WEB_IMPORT_WIRED } from "./config";
+import { messageOf, useSession } from "../ui/session";
 import { O } from "./copy";
 
 const I = O.importer;
 
-/**
- * Choosing where passwords come from, and what will and will not come across. Reading and saving an export is
- * @rightkit/vault-web's; until this build has it, the page says so and offers no file picker. Nothing here opens a file.
- */
-export default function ImportPage({ onBack, onFile }: { onBack: () => void; onFile?: (source: string, file: File) => void }) {
-  const [source, setSource] = useState<string>(I.sources[0]);
-  const ready = WEB_IMPORT_WIRED && onFile !== undefined;
+/** Choose where passwords come from and give the export file to the vault core, which reads it and saves. */
+export default function ImportPage({ onBack }: { onBack: () => void }) {
+  const { call, changed } = useSession();
+  const [source, setSource] = useState<(typeof I.sources)[number]>(I.sources[0]);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState("");
+  const [error, setError] = useState("");
+
+  const take = async (file: File) => {
+    setBusy(true);
+    setResult("");
+    setError("");
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const report = await call("import_file", { source: source.id, bytes }, [bytes]);
+      setResult(I.done(report.saved, report.skipped, report.failed.length + report.rejected));
+      changed();
+    } catch (refused) {
+      setError(messageOf(refused));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <section className="rp-page" data-testid="import-page">
       <div className="rp-auth-head">
@@ -21,31 +38,31 @@ export default function ImportPage({ onBack, onFile }: { onBack: () => void; onF
         <div className="rp-stack">
           <fieldset className="rp-sources">
             <legend className="rp-muted rp-small">{I.sourcesLabel}</legend>
-            {I.sources.map((name) => (
-              <label className="rp-source" key={name}>
-                <input type="radio" name="import-source" value={name} checked={source === name} onChange={() => setSource(name)} />
-                <span>{name}</span>
+            {I.sources.map((s) => (
+              <label className="rp-source" key={s.id}>
+                <input type="radio" name="import-source" value={s.id} checked={source.id === s.id} onChange={() => setSource(s)} />
+                <span>{s.label}</span>
               </label>
             ))}
           </fieldset>
-          {ready ? (
-            <label className="rp-drop">
-              <strong>{I.drop(source)}</strong>
-              <span className="rp-btn">{I.choose}</span>
-              <input
-                className="rp-visually-hidden"
-                type="file"
-                data-testid="import-file"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) onFile(source, file);
-                }}
-              />
-            </label>
-          ) : (
-            <p className="rp-notice" role="status" data-testid="import-unavailable">{I.notWired}</p>
-          )}
+          <label className="rp-drop">
+            <strong>{I.drop(source.label)}</strong>
+            <span className="rp-btn">{I.choose}</span>
+            <input
+              className="rp-visually-hidden"
+              type="file"
+              data-testid="import-file"
+              disabled={busy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void take(file);
+              }}
+            />
+          </label>
+          {busy ? <p className="rp-muted" role="status">{I.working}</p> : null}
+          {result ? <p className="rp-notice" role="status" data-testid="import-result">{result}</p> : null}
+          {error ? <p className="rp-notice" data-tone="bad" role="alert">{error}</p> : null}
           <p className="rp-notice" data-tone="warn">{I.warning}</p>
           <div><button className="rp-btn" data-variant="ghost" onClick={onBack}>{I.back}</button></div>
         </div>
@@ -58,7 +75,6 @@ export default function ImportPage({ onBack, onFile }: { onBack: () => void; onF
             <div className="rp-fact" data-tone="warn"><dt>{I.passkeys}</dt><dd>{I.depends}</dd></div>
           </dl>
           <p className="rp-muted rp-small">{I.passkeysNote}</p>
-          <p className="rp-muted rp-small">{I.batchNote}</p>
         </aside>
       </div>
     </section>
