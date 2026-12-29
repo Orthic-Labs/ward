@@ -1,0 +1,348 @@
+# Ward: implementation plan
+
+29 December 2026. Built on [01-REPO-AUDIT.md](01-REPO-AUDIT.md) and [02-SUBSYSTEMS.md](02-SUBSYSTEMS.md). Screens are in [ward-mockups.html](ward-mockups.html); the journeys are in [ward-flow.html](ward-flow.html).
+
+This is a plan. Nothing in it has been built, and no code was changed to write it.
+
+## Rules every step follows
+
+1. **Logic lives in RightKit.** Each step names the RightKit crate that owns it. Ward holds screens, copy, configuration and thin binaries.
+2. **No logic in TypeScript.** TypeScript draws React screens and loads the Rust (WASM in the browser, the engine on desktop). It does not decide, validate, store, fetch on its own account, or do cryptography. Each step lists the TypeScript it deletes. Step P1.9 adds a lint rule so this stops coming back.
+3. **Settled decisions stand** (handover, decisions 1 to 19): the website is the front door, apps only sign in, the vault lives in the user's own Cloudflare account, fill is a deliberate click, QA uses the tester `ward-dev`, nothing is published without your word.
+4. **A step is done when a recorded run on the real target shows it**, and a regression check at the lowest layer that reproduces the bug is in the register. Unit tests alone do not count.
+5. **The work runs as parallel lanes with sub-agents**, set out below. The handover's priority holds: the web release is the critical path, and the safety fixes run beside it from the first day.
+
+Where a step contradicts a settled decision, it is marked **needs your ruling** and listed in the questions at the end. I have not assumed the answer.
+
+## Decisions I need from you
+
+Short yes or no. My recommendation is in the last column. Work that does not depend on these can start without them.
+
+| # | Question | Why it is yours | Recommend |
+|---|---|---|---|
+| Q1 | May an agent be handed a secret's value (a "reveal" grant, or `ward run` putting it in a program's environment) when you approve it for that item? | Decision D9 and D10, `WARD-FINAL-SHAPE.md:107` and `README.md:17` say no plaintext to agents and no general agent access. Your brief asks for Muse to "pull a password" | Yes: off by default, per item, biometric to enable, never for passkeys, one-time-code seeds or recovery keys |
+| Q2 | May a grant keep working while Ward is locked, for servers and unattended agents? | Without it, Muse stops when your laptop locks | Yes for servers and for a separate agent vault only; no for the main vault on a laptop |
+| Q3 | May the browser extension work with no desktop app, talking to the Cloudflare vault directly? | Decision 16 says the extension is thin and needs the app. Your brief says the vault is "accessible via a browser extension" before any device exists | Yes, as a second mode. With the app present it stays thin |
+| Q4 | Hybrid post-quantum key wrapping (X25519 with ML-KEM-768) in the first frozen format, if the outside reviewer accepts the Rust crates? | Changes the format and adds unaudited dependencies | Yes |
+| Q5 | Share links and emergency access, running on the user's own Worker, in scope before the first public release? | Scope. NordPass has both | Yes, after the format freeze |
+| Q6 | A small Orthic-run push service that carries only "wake up", never content? | Apple and Google deliver notifications only for the app's publisher, so a user's own Worker cannot wake their phone. It is the first thing Orthic would run for users | Yes. Without it, phone approvals work only while the app is open |
+| Q7 | Run the full 258-review lens audit to turn the audit's UNKNOWN into a verdict? | Cost | Yes for the four security lenses (61 reviews); the rest later |
+
+Two things only you can do, from the handover and unchanged: choose and pay the outside cryptography reviewer, and say yes on the day the Cloudflare sign-in app is made public.
+
+## How the work runs: ten lanes at once
+
+The phases below are the catalogue of steps. This section is how they are executed. Lanes run in parallel, each with its own agent, and no two lanes write the same file. Nothing here is a menu: every lane in wave 1 starts on the same go.
+
+### Roles
+
+| Role | Who | Does |
+|---|---|---|
+| Lead | Legion (the main agent) | Briefs each lane, merges one lane at a time, runs Gate once per merge, runs the journeys, reports to you |
+| Lane writer | `legion:alchemist` | Writes one lane's code in its own worktree and returns evidence |
+| Lane writer, high risk | `legion:alchemist-specialist` | Same, for lanes where a mistake would look right and be unsafe (L2, L4's host work, L8's grants) |
+| Reviewer | `legion:oracle` | Reads each lane's branch against this plan before the lead merges it. Never the agent that wrote it |
+| Design ruling | `legion:sage` | Settles the three open design choices below, once, before a lane reaches them |
+
+### Lanes and what each one owns
+
+A lane owns its files outright. Where a crate is shared, ownership is by file: any file of `rightkit-password-vault` not listed belongs to L2, and any file of `rightkit-vault-engine` not listed belongs to L4, manifests included. The lead settles lockfiles at merge. A lane that needs a change in another lane's file asks that lane; it does not make the edit.
+
+Suite crates that other apps also use (`rightkit-tauri-shell`, `rightkit-autostart`, `rightkit-sidecar`, `rightkit-hotkeys`, `rightkit-app-lock`, `rightkit-credentials`, `rightkit-oauth`, `rightkit-notifications`, `rightkit-identity`, `rightkit-daemon`, `rightkit-pdf`, `rightkit-env`) are changed by the lane whose step names them, one lane at a time, and each change names and checks the other apps that consume the crate.
+
+| Lane | Owns in RightKit | Owns in Ward | Machine |
+|---|---|---|---|
+| L1 Web | `rightkit-cloudflare-setup`, `rightkit-vault-wasm`, `packages/vault-web` | `web/` | Mac |
+| L2 Core format and sync client | `rightkit-password-vault`: `keys.rs`, `vault.rs`, `vault/`, `attachment.rs`, `device.rs`, `recovery_codes.rs`; `rightkit-vault-sync` | none | Mac |
+| L3 Sync server | `rightkit-vault-sync-server`, `rightkit-vault-sync-worker` | `deploy/` | Mac; Linux in a cloud session |
+| L4 Desktop, engine, extension | `rightkit-password-vault`: `engine.rs`, `engine/`, `broker.rs`, `matcher.rs`, `origin.rs`; `rightkit-vault-engine` except the files L8 and L9 own; `rightkit-vault-native-host`; `packages/vault-extension-core`, `packages/vault-ui` | `src/`, `src-tauri/`, `extension/`, `crates/browser-host`, `crates/engine`, `crates/protocol` | Mac |
+| L5 Apple | `rightkit-vault-provider`, `rightkit-vault-provider-ffi`, RightKitSwift | `apple/`, `crates/apple-ffi` | Mac, then a real iPhone |
+| L6 Windows | none | `crates/win-passkey`, `packaging/windows` | Dell |
+| L7 Android | `rightkit-android` | `android/`, `crates/android-ffi` | Mac, then a real phone |
+| L8 Agents and servers | `rightkit-vault-agent`, `rightkit-vault-mcp`, `rightkit-vault-connectors`, `rightkit-vault-cli`, `rightkit-vault-ssh`, `rightkit-vault-workload`, `rightkit-owner-approvals`; `rightkit-vault-engine`: `agent_ssh.rs`, `ssh.rs` | `crates/cli`, `crates/mcp`, `crates/workload-broker`, `packaging/linux` | Mac; Linux in a cloud session |
+| L9 Items and passkeys | `rightkit-password-vault`: `template.rs`, `generator.rs`, `passphrase.rs`, `totp.rs`, `travel.rs`, `search.rs`; `rightkit-vault-engine`: `passkey.rs`, `health.rs`, `import.rs`; `rightkit-vault-health`, `rightkit-vault-import`, `rightkit-email-alias`, `rightkit-passkeys` | none | Mac |
+| L10 Assurance | A new test crate for the malicious-server suite | `qa-e2e/`, `docs/`, `.github/workflows/` | Mac |
+
+### Wave 1: all ten start together
+
+| Lane | Steps, in the lane's own order | Waits on another lane for |
+|---|---|---|
+| L1 | P1.1, P1.3, P1.4, P0.4, P1.6, P1.7, P1.9, then P1.5 and P1.2 | L2 for the sign-in piece of P1.5; L3 for the Worker upgrade in P1.2 |
+| L2 | P0.5, P2.1, P2.3, the sync side of P1.5, then P2.2 | Q4 for P2.2 |
+| L3 | P0.8, the Worker side of P1.2 | Nothing |
+| L4 | P0.3, P0.6 (S7, S14), P0.12, P3.1, P3.2, P3.3, P3.5, P3.6, then P3.4 and the Mac half of P3.7 | Q3 for P3.8 |
+| L5 | P4.1, P4.2, P4.3 | L2 for the lookup index (P0.5) before P4.2 is proven |
+| L6 | The Windows half of P3.7, then P4.4 | Nothing |
+| L7 | P4.5 | Nothing |
+| L8 | P0.6 (S13), P6.1, P6.2, P6.3, P6.6, P6.7, tiers 1 and 2 of P6.5, P7.1, P7.2 | Q1 for tier 3; Q2 for grants that survive a lock |
+| L9 | P5.1 (types and the form description the screens draw from), P5.3, P5.4, P4.6 | L1, L4 and L5 draw the forms on their own surfaces |
+| L10 | P0.11, P0.2, P0.7, P0.9, P0.10, P2.4, P8.1, P8.3, and a run of finding S1 on the tester build with the synthetic `ward-dev` vault | Nothing |
+| Lead | P0.1 on the first day; P1.8 once L1 hands back | L1, for P1.8 |
+
+### Wave 2: after the format is frozen (P2.5)
+
+These write new kinds of wrapped keys, so they wait for the freeze and nothing else.
+
+| Lane | Steps |
+|---|---|
+| L2 | P5.8 |
+| L3 | Server side of P5.6, P5.7 and P6.4 |
+| L4 | P5.2, P5.5, P3.8, P4.7 |
+| L5, L7 | Phone side of P6.4; P5.9 |
+| L8 | P6.4, tier 3 of P6.5, P7.3, P7.4, P7.5 |
+| L9 | P5.6, P5.7, P5.10, P5.11 |
+| L10 | P8.2, P8.5 |
+| You | P2.5 (choose the reviewer), P8.4, P8.6 |
+
+### Three design choices for `legion:sage`, settled before the lanes reach them
+
+| Choice | Lane it unblocks |
+|---|---|
+| How the web page is held to one sync address when its page policy is a static file (S10) | L1, P0.4 |
+| What the wake-up service is, if Q6 is yes | L3 and L8, P6.4 |
+| How the extension reaches the vault with no desktop app, if Q3 is yes | L4, P3.8 |
+
+### How lanes come back together
+
+1. Each lane works in its own worktree, on its own branch. This is the one case the workspace rules allow worktrees for.
+2. A lane hands back when a step is done: the diff, the test at the lowest layer that reproduces the bug, and what it could not check. A lane's own "pass" is a claim. It cannot run the real target from a worktree, so it never marks a step done.
+3. `legion:oracle` reviews the branch against this plan.
+4. The lead merges one lane at a time into the repository's own folder, runs Gate there once, and removes the worktree. Writing is parallel; builds queue on each machine.
+5. RightKit lanes publish only the crates they own. If a RightKit coordinator is serialising `main` on Pulse, merges go through it.
+6. Journeys run on the merged build with `ward-dev`, never on a lane's branch. Journeys keep Ward's current `right-ctl` and `rightkit-qa-host` pair until the suite QA migration (`/Volumes/D/claude/.legion/plans/2026-12-29-suite-qa.md`, run by the qaboss chat) moves Ward. No lane adds a new use of `@rightkit/qa`, `rightkit-qa` or `qa-native`, and a problem with a QA change from that migration is raised with qaboss with evidence, not reverted.
+7. A step is marked done only by the lead, after the lead has run its journey on the merged build and stored the output: the command, the commit, and what was seen against what was expected. No stored run, not done, whatever the lane or the reviewer reported. Commits, versions and green builds show that code exists; they are not evidence that it works.
+8. The next lane does not merge until the journeys of the lane before it have run. Fifty minutes of writing followed by no runs is the failure this rule exists to stop.
+
+### What your seven answers hold up
+
+Only the steps named. Every other step in wave 1 runs without them.
+
+| Question | Holds up |
+|---|---|
+| Q1 | Tier 3 of P6.5; P7.3 |
+| Q2 | The "survives lock" setting in P6.2 |
+| Q3 | P3.8 |
+| Q4 | P2.2 |
+| Q5 | P5.6, P5.7 |
+| Q6 | The push half of P6.4 |
+| Q7 | How much of P0.10 runs |
+
+### Critical path
+
+Two lanes decide the dates: L1 (the web release) and L2 through the outside reviewer to the freeze. Everything else has slack behind them.
+
+**Time.** Unmeasured. No comparable run exists. The first number comes from L1's first slice of P1.1.
+
+---
+
+## Phase 0: make what exists safe
+
+No new features. Each row closes an audit finding.
+
+| Step | What | RightKit home | TypeScript | Closes | Done when |
+|---|---|---|---|---|---|
+| P0.1 | Clear each advisory where it is: Ward's root `Cargo.lock` (`curve25519-dalek`, `serde_json`, `url`, `cookie`), and `web/wasm/Cargo.lock` and `qa-e2e/Cargo.lock` (`serde_json`). RightKit's own lock is already past all of them, so this is a lock update in Ward through Gate, not a RightKit release, unless a pinned crate holds a version back. Rebuild the WASM and record the versions inside each shipped artifact. Move Vite to 8.3.7 or later | Ward's three locks; RightKit only if a pin blocks | None | Scanner highs | Scanner pass shows no high advisory on any of the three locks; artifact versions recorded |
+| P0.2 | Regression register version 2: add the eight missing cases (Secret Key lost on failure, lost on reload, sign-in window never answers, colon-delimited scopes, iPhone sync never started, session unlocked during setup, index never attached, no clean-up schedule). Merge the register to main. Start a RightKit register for the two RightKit bugs | Ward `qa-e2e/regressions`; RightKit register | None | Audit §3 | `legion regression replay` on main; browser and simulator journeys for the wiring bugs |
+| P0.3 | Browser host: refuse a caller that is not a browser the user approved. Bind each extension install to the engine with a key made at pairing. Require a fresh user gesture token from the extension for every password release | `rightkit-vault-native-host`, `rightkit-vault-engine` | `packages/vault-extension-core/background.ts` passes the token; no rule in it | S1 | A test starts the host as a plain process with the extension's origin on its command line and is refused. The QA journeys that launch the host this way today are rebuilt to go through a real browser in the same change |
+| P0.4 | Web session: lock rules apply from the moment keys exist (S3). Ask the browser for persistent storage (S18). Pin the sync address inside the Rust transport so a call to any other host is refused (S10). Locking during setup ships together with P1.4: today's code leaves setup unlocked on purpose so the only copy of the Secret Key is not lost, so the kit is made durable first | `rightkit-vault-wasm`, `rightkit-vault-sync` | Deletes the lock and phase logic in `packages/vault-web/src/session.ts` | S3, S10, S18 | Browser journey: idle during setup locks the tab; a forged sync address is refused |
+| P0.5 | Format fixes that must land before the freeze: authenticate the KDF settings (S5); put revision flags inside the seal and add a vault-wide integrity value (S6); rotate the root key when a device is revoked (S8); attach the lookup index in production (S9) | `rightkit-password-vault`, `rightkit-vault-sync` | None | S5, S6, S8, S9 | Tests that tamper with each field fail closed; a revoked device's old root key opens nothing new |
+| P0.6 | Owner checks: changing the master password asks for the current one (S7); approving an agent needs Touch ID, Hello or the password (S13); the engine accepts owner commands only after a one-use launch secret from the app that started it, checked inside the engine (S14) | `rightkit-password-vault`, `rightkit-vault-agent`, `rightkit-credentials` (`os_auth`), `rightkit-vault-engine` | None | S7, S13, S14 | Headless journeys for each refusal, including a direct `ward-engine --stdio` launch that can call nothing. QA reaches the engine through the dev entry point instead |
+| P0.7 | Deploy job: install Wrangler from the reviewed lockfile and run it with `pnpm exec`; give the Cloudflare token to the publish step only, so it is absent during installs; re-run `web-dist-check.mjs` on the downloaded artifact before publishing, so every file, `_worker.js` included, is checked against the manifest. Run the live check in a separate job that holds no credentials and downloads the artifact afresh, so the publishing step cannot rewrite what the check expects. L1 corrects the comment in `verify-live.mjs` | Ward `.github/workflows/deploy-web.yml` | None | S15, S21 | Workflow diff; a run on a branch; a changed `_worker.js` in a test artifact stops the deploy |
+| P0.8 | Server: compact the log so the 250 MB cap counts live data (S12) | `rightkit-vault-sync-server` | None | S12 | Integration test fills, compacts and continues |
+| P0.9 | Correct the eleven documents that disagree with the code (audit §2, last table) | Ward `docs/` | None | Doc drift | Each row re-read against source |
+| P0.10 | Store a Gate preflight and build result for the commit; run the four security lenses if Q7 is yes | Gate; Legion audit | None | Verdict UNKNOWN | Audit report with a verdict |
+| P0.11 | Record what ships: the exact RightKit versions Ward pins, the hash of the built WASM, and the live site's headers. Re-confirm every RightKit finding in the audit at those versions, since the audit read the newer local checkout | Ward `docs/security-review/` | None | Audit read the checkout, not the pins | A table: finding, pinned version, present or not |
+| P0.12 | Development build: stop handing the privileged window to whatever answers on the fixed local port. Load the dev screens from a per-launch address with a one-use secret, or give the dev window a reduced set of commands | `rightkit-tauri-shell`; Ward `src-tauri/` | None | S23 | A hostile listener on port 5190 gets no host command |
+
+## Phase 1: web release, all logic in Rust
+
+This is the handover's first job. The branch `feat/cf-setup-relay-and-signin-apps` is the reference for screens and behaviour and is not merged.
+
+| Step | What | RightKit home | TypeScript deleted | Closes | Done when |
+|---|---|---|---|---|---|
+| P1.1 | Cloudflare setup rebuilt on the crate Prana already uses. OAuth with PKCE in Rust. Sign-in by same-tab redirect, so no pop-up and no dependence on `window.opener`. State kept across the redirect by Rust, sealed | `rightkit-cloudflare-setup`, exposed through `rightkit-vault-wasm`; `rightkit-oauth` | Ward `web/src/onboarding/cf-popup-bridge.ts`, `setup-flow-logic.ts`, `cloudflare.ts`; the orchestration in `SetupFlow.tsx` and `SignUpFlow.tsx`. RightKit `packages/vault-web/src/cloudflare-setup.ts` | Handover 3.1; pop-up bug | The handover's three browser check scripts pass with the real `_headers` |
+| P1.2 | Finish provisioning: set the clean-up schedule; upgrade a claimed Worker and run its migrations; measure CPU against the free limit and either trim or say plainly that the paid plan is needed. Make the token route honest: narrowest scopes Cloudflare allows, copy that matches, relay that logs nothing and is in the build manifest | `rightkit-cloudflare-setup`, `rightkit-vault-sync-worker` | RightKit `packages/vault-web/src/cloudflare-setup-relay.ts` reduced to the fixed forwarder | S2, S11 | A scratch account shows the schedule; an old Worker upgrades; copy reviewed against the token's real scopes |
+| P1.3 | Sign-up as one Rust state machine: password, Secret Key, kit, setup, first sync. The page asks "what state are we in" and draws it | `rightkit-vault-wasm` | RightKit `packages/vault-web/src/session.ts`, the logic in `store.ts`, `worker.ts` and `wasm.ts` down to loaders | The rule | Line count of logic in TypeScript for sign-up is zero by P1.9's lint |
+| P1.4 | Emergency Kit: Secret Key, recovery code and sign-in address, with copy, print and a downloadable document. The kit survives a reload and a failed setup. Recovery code issued at web sign-up | `rightkit-password-vault` for content; `rightkit-pdf` composes the document (it can add text to a PDF; a from-scratch page needs checking), with a print layout fed by the same Rust data as the fallback | None new | A4; both Secret Key bugs | Browser journey: fail setup, reload, the kit is still there |
+| P1.5 | Sign in on a second browser by address, Secret Key and password; by approval from another device; by recovery code | `rightkit-vault-sync`, `rightkit-vault-wasm` | RightKit `packages/vault-web/src/enroll/worker.ts`, `enroll/recovery-flow.ts`, `enroll/transport.ts` | A4 | Two browser profiles, one vault |
+| P1.6 | Web import switched on | `rightkit-vault-import` in WASM | None new | Import gap | Import a NordPass and a Bitwarden export as `ward-dev` |
+| P1.7 | Background sync in the web vault on the Rust timer, with the 60-second poll | `rightkit-vault-sync` | Manual sync button logic | Sync gap | Edit on desktop appears in the browser without a click |
+| P1.8 | The handover's merge gates, run and recorded | Gate | None | Handover §4 | Each gate pass, fail, blocked or not run, with evidence |
+| P1.9 | Lint rule: in Ward `web/`, `src/` and `extension/`, and RightKit `packages/vault-*`, fail the build on `crypto.subtle`, `fetch`, `indexedDB`, `localStorage` or a state machine outside a short allowlist of loader files | RightKit lint (`packages/lint`), configured in Ward's `rightkit-lint.json` | Enforces all of the above | "This keeps coming back" | The rule fails on today's branch and passes after P1.1 to P1.5. It is a ratchet that stops logic coming back; the proof that logic moved is the journeys in P1.4, P1.5 and P1.8 |
+
+## Phase 2: freeze the format and get it reviewed
+
+Nothing that writes a new kind of wrapped key ships before this (sharing, emergency access, phone approvals, servers).
+
+| Step | What | RightKit home | Closes | Done when |
+|---|---|---|---|---|
+| P2.1 | A suite identifier in every wrap, roster entry, signature and KDF header, bound into the authenticated data. Unknown identifiers are refused. No fallback | `rightkit-password-vault`, `rightkit-vault-sync` | Standards gap | Test vectors; a downgrade test |
+| P2.2 | Replace the three bespoke wraps (collection key, enrolment, workload share) with one HPKE profile using X25519 with ML-KEM-768. Pin exact crate versions. Run the published test vectors natively and in WASM. If the reviewer rejects the crates, ship HPKE with X25519 and state the gap (Q4) | `rightkit-password-vault`, `rightkit-vault-sync`, `rightkit-vault-workload` | Harvest-now gap | Vectors pass on Mac, Windows, WASM, iOS, Android |
+| P2.3 | Settle the other three reviewer questions: Unicode normalisation of passwords, attachment chunk binding, padding of item bodies | `rightkit-password-vault` | S20 | Reviewer's written answer; tests |
+| P2.4 | Write the white paper. Build a malicious-server test suite: rollback, fork, key substitution, KDF downgrade, metadata tamper, replayed enrolment | `rightkit-vault-sync` tests; Ward `docs/security-review/` | Assurance gap | Suite runs in Gate; each attack is refused |
+| P2.5 | Outside review; fix what it finds; freeze version 1 | All of the above | Decision on freeze | Reviewer's report; four yes or no answers recorded. **Yours:** choose and pay the reviewer |
+
+## Phase 3: desktop and extension
+
+| Step | What | RightKit home | TypeScript | Closes | Done when |
+|---|---|---|---|---|---|
+| P3.1 | Background mode: menu-bar and tray presence, start at login, the engine outlives the window, lock on sleep | `rightkit-tauri-shell`, `rightkit-autostart`, `rightkit-sidecar`, `rightkit-app-lock` | None | A5; decision 16 | Journey: close the window, fill in the browser still works |
+| P3.2 | Popup that unlocks (Touch ID or Hello through the app), searches, shows, reveals, copies, edits and generates | `rightkit-vault-engine` for every decision; screens in `packages/vault-ui` | `packages/vault-extension-core/background.ts` reduced to message passing | A6; decision 17 | Installed-extension journey on Chrome with signed binaries |
+| P3.3 | Save and update prompts after sign-in; one-time-code fill; a keyboard shortcut for fill. Match, save and "never for this site" rules in Rust | `rightkit-vault-engine` | `extension/src/content.ts` keeps DOM reading only | A6; parity item one | Journeys: new login saved; changed password offered as update |
+| P3.4 | In-page prompts drawn so a page cannot cover, restyle or click them. Firefox and Safari builds | `packages/vault-extension-core` (drawing only) | Kept thin | Clickjacking class; reach | The published attack pages fail against Ward; journeys on Firefox and Safari |
+| P3.5 | Quick access system-wide on Mac and Windows with a shortcut the user picks; later, auto-type into the front window | `rightkit-hotkeys`, `rightkit-vault-engine` | None | Desktop gap | Journey on both |
+| P3.6 | Desktop sign-in with address, Secret Key and password, beside pairing and restore | `rightkit-vault-sync` | None | Desktop gap | Fresh Mac, no other device, signs in |
+| P3.7 | Packaging: signed and notarised Mac build with the Touch ID entitlement checked; Windows MSIX (needed for P4.4) beside the installer; Linux package | RightKit release tools | None | S17 | Installed builds unlock with Touch ID and Hello |
+| P3.8 | Extension without the app: the extension loads the same WASM vault as the website and talks to the user's Worker. **Needs your ruling (Q3)** | `rightkit-vault-wasm` | Loader only | Your brief | Chrome with no Ward app fills from a Cloudflare vault |
+
+## Phase 4: OS integration
+
+Goal: whenever an operating system asks for a credential, Ward can unlock, fill, create, save and update inside that prompt.
+
+| Step | What | RightKit home | Closes | Done when |
+|---|---|---|---|---|
+| P4.1 | iPhone base: keep the root key received at pairing; finish recovery; start sync; run the idle check | `rightkit-vault-provider-ffi`, `rightkit-vault-sync`, RightKitSwift | A1, A2, S19 | A real iPhone pairs, syncs and locks |
+| P4.2 | iOS and macOS AutoFill extension that writes: passkey creation, password save and generate (iOS 26.2), one-time codes and text insert (iOS 18), automatic passkey upgrade, signals, identity store kept current. Unlock with Face ID or Touch ID and a passcode fallback. Stay inside the extension's memory limit by unlocking with the hardware key | `rightkit-vault-provider`, `rightkit-passkeys`, RightKitSwift | A3, S16 | On a phone: create a passkey on a test site, save a password, fill a code, all without opening the app |
+| P4.3 | macOS: embed the extension in the shipped app with its entitlement and profiles | RightKit release tools; Ward `apple/project.yml` | A7 | Safari on a Mac offers Ward |
+| P4.4 | Windows: package the passkey provider, register it, verify with Hello, sync the credential list to the OS, add PRF where the OS allows. Confirm another process cannot use the Hello-gated key. Take `--unregister` off the public command alias, or require Windows Hello for it | Ward `crates/win-passkey`, `rightkit-passkeys`, `rightkit-credentials` | Windows gap; S24 | Windows 11: create and use a passkey through the system prompt |
+| P4.5 | Android: create the vault; Credential Manager provider and Autofill service; fill the privileged-browser list; unlock with biometrics or the device credential | `rightkit-android`, `rightkit-vault-provider-ffi` | A8 | A real phone: password and passkey in Chrome and in an app |
+| P4.6 | Passkey depth: PRF and largeBlob through every provider; correct backup flags; a registered AAGUID; room for ML-DSA keys; credential exchange in both directions | `rightkit-passkeys`, `rightkit-vault-import` | Passkey gaps | A conformance run; a transfer to and from another manager |
+| P4.7 | Linux: extension and desktop app; unlock through the system's own prompt. No OS passkey provider exists to plug into, so none is claimed | `rightkit-credentials` | Reach | Journey on one distribution |
+
+## Phase 5: item types and parity features
+
+| Step | What | RightKit home | Closes | Done when |
+|---|---|---|---|---|
+| P5.1 | Editors for every item type on web, desktop and phone, generated from the Rust templates. Cards. Identities with several addresses. Custom fields. New types: crypto wallet, medical record, user-defined. Enpass importer; keep 1PUX attachments | `rightkit-password-vault` (`template.rs`), `rightkit-vault-import` | Item gap | Each type created, edited and synced as `ward-dev` |
+| P5.2 | Organisation: type, tag and folder filters; favourites; archive; bulk actions; password history; conflict screen; encrypted export and restore; adjustable trash period | `rightkit-password-vault`, `rightkit-vault-engine` | Screens gap | Journeys |
+| P5.3 | Generator: PINs, per-site rules, usernames. Email aliases through the user's own SimpleLogin, Addy.io or Fastmail key | `rightkit-password-vault`, `rightkit-email-alias` | Parity | Alias made and saved with a login |
+| P5.4 | Check-up screen: weak, reused, old, two-factor available. Breach check by hash prefix. Optional email breach watch | `rightkit-vault-health` | Parity | Known-breached test password flagged |
+| P5.5 | Card and address fill in the extension and the OS providers | `rightkit-vault-engine`, `rightkit-vault-provider` | Parity | Checkout form filled on a test page |
+| P5.6 | Share one item by link: sealed to a key carried in the link's fragment, stored on the user's Worker, expiry from one hour to thirty days, view limit. **Q5** | `rightkit-vault-sync`, `rightkit-vault-sync-server` | Parity | Link opens once in a clean browser, then expires |
+| P5.7 | Emergency access: a key sealed to a trusted contact; the user's Worker enforces a waiting period the owner can cancel. **Q5** | `rightkit-password-vault`, `rightkit-vault-sync-server` | Parity | Request, wait, cancel; request, wait, release |
+| P5.8 | Shared vaults for a family: collection keys wrapped to other accounts | `rightkit-password-vault`, `rightkit-vault-sync` | Parity | Two accounts, one shared collection |
+| P5.9 | Unlock choices: PIN, adjustable auto-lock, Apple Watch | `rightkit-app-lock`, `rightkit-credentials` | Parity | Journeys |
+| P5.10 | Travel mode screen | `rightkit-password-vault` | Parity | Marked collections vanish and return |
+| P5.11 | Documents with an expiry date and a reminder worked out on the device | `rightkit-password-vault`, `rightkit-notifications` | Parity | Reminder fires for a test passport |
+
+## Phase 6: agents
+
+The answer to "how does Muse pull a password without me stepping in every time". Muse does not hold a key to the vault. It has its own registered identity and asks for a **grant**: one item, one kind of use, one destination, a time limit and a use count. You approve the grant once, with Touch ID, Hello or your phone. Muse then works without prompts until the grant runs out or you revoke it.
+
+### Three tiers, set per item. The default is "not visible to agents"
+
+| Tier | What the agent gets | Fits | What a hijacked agent could do |
+|---|---|---|---|
+| 1. Use, never see | Ward makes the call. Typed connectors (today), a local proxy that adds the credential to requests for one host, SSH signing, browser fill in a separate agent profile, or an owner-registered command that the engine launches | APIs, SSH, sites | Misuse the allowed action until the grant ends |
+| 2. Short-lived token | Ward mints a narrow token from the stored credential (GitHub App installation token, AWS STS, OAuth refresh, database lease) | Cloud and developer services | Use that token until it expires, at most an hour |
+| 3. Reveal | The value itself, by `ward read` or in a program's environment by `ward run`. **Needs your ruling (Q1)** | Any legacy password with no connector | Keep the secret for good. Revoking does not erase it; offer "rotate after use" |
+
+Never revealable: passkeys, one-time-code seeds (codes only), recovery codes, vault keys.
+
+### Commands
+
+```text
+ward agent register muse [--os-user muse-svc]     key pair made; you approve once
+ward agent list | revoke muse
+ward request --agent muse --needs ITEM:USE@HOST ... --reason "..." [--wait]
+ward grant list | show ID | revoke ID | revoke --all
+ward proxy --grant ID                             prints a local address (tier 1)
+ward token ITEM --grant ID                        tier 2
+ward run PROFILE --grant ID                       tier 1, pinned command
+ward run --grant ID --env VAR=ward://item/field -- CMD     tier 3
+ward read ward://item/field --grant ID            tier 3
+ward log [--verify]
+```
+
+An agent can ask. Only the Ward app or the paired phone can approve. There is no `--yes`. There is no search: an item the agent may not see answers the same as one that does not exist.
+
+### Defaults
+
+| Setting | Tier 1 | Tier 2 | Tier 3 |
+|---|---|---|---|
+| Grant length | 8 hours | 8 hours; each token 1 hour or less | 15 minutes |
+| Uses | 200 | 50 | 1 |
+| Prompt | Once; writes prompt again | Once | Every time unless you widen it |
+| When Ward locks | Paused | Paused | Ended |
+| Survives lock (Q2) | Only on a separate agent vault | Only on a separate agent vault | Never |
+
+Five denials or unexpected destinations suspend the agent.
+
+### Steps
+
+| Step | What | RightKit home | Closes | Done when |
+|---|---|---|---|---|
+| P6.1 | Agent registration: a key pair per agent; each request signed; checked against the caller's code signature and OS user (Mac audit token, Windows pipe client, Linux socket peer). Option to run the agent as its own OS user, which is the only strong boundary | `rightkit-vault-agent`, `rightkit-identity` | S4 | Two agents under one user cannot use each other's grants |
+| P6.2 | Grants version 2: item, field, tier, actions, host, method, path, command hash, start, end, idle limit, uses, reason, approval signature. Revoke one grant. Changing the item's destination voids its grants. Approval prompt shows checked facts apart from the agent's stated reason, with a matching code and Deny as the default | `rightkit-vault-agent`, `rightkit-owner-approvals`, `rightkit-approvals` | S13; 24-hour ceiling | Mockups D3 and D4 running; journeys for approve, deny, revoke, expire |
+| P6.3 | The `ward` commands above for tier 1 and tier 2. RightKit's CLI already has `read`, `run` and `inject`; the engine's owner-only gate becomes a grant check | `rightkit-vault-cli`, `rightkit-vault-engine`; Ward `crates/cli` | No shell entry | Muse, as `ward-dev`, opens a pull request through a grant with no prompt after the first |
+| P6.4 | Approve from the phone: the engine posts a sealed request to the user's Worker; the phone shows it, checks Face ID, signs the grant with its hardware key. Expires in ten minutes; silence is a no. Needs the wake-up service (Q6) or it works only while the app is open | `rightkit-owner-approvals`, `rightkit-vault-sync-server`, `rightkit-notifications`; check whether `rightkit-relay-worker` already fits | Away-from-desk gap | Mockup I5 on a real phone |
+| P6.5 | Tier 1 proxy (loopback, one host, never follows a redirect to another host, strips echoed credentials). Tier 2 minting, starting with GitHub. Tier 3 `read` and `run` if Q1 is yes | `rightkit-vault-connectors`, `rightkit-vault-agent`, `rightkit-vault-cli` | Legacy-password gap | A proxy test with a redirect to another host is refused |
+| P6.6 | MCP server brought to the July 2026 specification: tool descriptions pinned by hash, secrets never asked for through a form, the two stub tools finished or removed | `rightkit-vault-mcp` | Stubs | Conformance run |
+| P6.7 | A system SSH agent, signature-only and owner-approved, as decision D9 already allows | `rightkit-vault-ssh` | KeePassXC parity | `ssh -T` to a test host signs through Ward |
+
+**What I cannot promise.** A wrapper cannot hide a variable from an agent that picks the command. No local check reliably stops other software running as you. Where that matters, run the agent as its own OS user (P6.1).
+
+## Phase 7: servers
+
+For the Headspace `.env` files.
+
+### This week, with no Ward (P7.0)
+
+1. For each service, move its secrets out of `.env` into systemd credentials: `systemd-creds encrypt` seals each value to the machine (to its TPM if it has one), and `LoadCredentialEncrypted=` in the unit hands the service a file only that unit can read, in memory, for as long as it runs.
+2. Run each service as its own user.
+3. Delete the `.env` files, then rotate every key that was in them. They have been on disk in the clear and in backups.
+
+This removes the plain file at rest. It does not give you rotation from your phone, an audit trail, or one place to manage keys. Ward adds those.
+
+### Ward on a server
+
+| Step | What | RightKit home | Done when |
+|---|---|---|---|
+| P7.1 | `wardd`: the workload broker packaged for Linux. `wardd enroll` pairs the server as a device of its own with a narrow set of items. Its machine key lives in the TPM, else in systemd's host key, else in a root-only file; on Mac and Windows, in the Keychain or DPAPI. The broker runs as its own OS user, apart from the agents and services it serves, and refuses to start if they can read its state folder | `rightkit-vault-workload`, `rightkit-daemon` (to admit a second user on the socket); Ward `crates/workload-broker` | A fresh server enrols from the desktop app; an agent running as another user cannot read the key or the vault (S22) |
+| P7.2 | Delivery through systemd: `LoadCredential=stripe_key:/run/ward/creds.sock`. The socket is root-only and `wardd` answers only systemd. The service reads a file in memory; no secret is written to disk | `rightkit-vault-workload` | A unit starts with its secret and no `.env` exists |
+| P7.3 | `.env.ward`: the same file shape with references instead of values (`STRIPE_KEY=ward://prod/stripe/secret_key`). Safe to commit. `ward run --env-file .env.ward -- node server.js` resolves it at start for programs that only read the environment. This is tier 3 and falls under Q1 | `rightkit-vault-cli`, `rightkit-env` | Headspace runs from `.env.ward` |
+| P7.4 | Containers: secrets as files on a memory disk for Compose and Kubernetes | `rightkit-vault-workload` | A Compose service reads its secret from `/run/secrets` |
+| P7.5 | Rotation: `wardd` polls, and when a secret changes it restarts the units that use it. A log of every fetch kept off the box, in the vault's own signed log | `rightkit-vault-workload`, `rightkit-vault-sync` | Change a key on the phone; the service restarts with it; the log shows the fetch |
+
+**The limit.** Root on the server, and the program that uses the secret, can always read it. Ward removes the file at rest, the long-lived copy and silent use. It does not make a compromised server safe.
+
+## Phase 8: assurance and release
+
+| Step | What | Home | Done when |
+|---|---|---|---|
+| P8.1 | Reproducible builds, a software bill of materials and build provenance for every shipped binary | Gate, RightKit release tools | A second machine rebuilds the same bytes |
+| P8.2 | An application security audit after the cryptography review; publish both reports; a disclosure address and a bounty | Outside party. **Yours:** money and outsiders | Reports public |
+| P8.3 | A public page of exact claims: what the server sees, what is and is not post-quantum, what has and has not been audited | Ward `docs/`, website copy | Page reviewed against the code |
+| P8.4 | Name check. Several projects ship a `ward` binary; `ward` and `ward-cli` are taken on crates.io and npm; `ward-mcp` is free. Decide the binary and package names and run a trademark search | **Yours:** outsiders | Names reserved |
+| P8.5 | Device journeys on every platform with `ward-dev` before any release | RightKit QA | Each journey pass, fail, blocked or not run, with evidence |
+| P8.6 | If Ward is ever sold, review the EU Cyber Resilience Act duties that start 11 December 2027 | You | Decision recorded |
+
+---
+
+## TypeScript that goes, and where its job moves
+
+| File | Non-blank lines, whole file | Moves to | Step |
+|---|---|---|---|
+| Ward `web/src/onboarding/SetupFlow.tsx` (orchestration) | 353 | `rightkit-cloudflare-setup` through WASM; the screen stays | P1.1 |
+| Ward `web/src/onboarding/SignUpFlow.tsx` (sequencing) | 348 | `rightkit-vault-wasm` state machine; the screen stays | P1.3 |
+| Ward `web/src/onboarding/cf-popup-bridge.ts` | 266 | Deleted. Same-tab redirect needs no bridge | P1.1 |
+| Ward `web/src/onboarding/setup-flow-logic.ts` | 223 | `rightkit-cloudflare-setup` | P1.1 |
+| Ward `web/src/onboarding/cloudflare.ts` | 103 | `rightkit-cloudflare-setup` | P1.1 |
+| RightKit `packages/vault-web/src/cloudflare-setup.ts` | 1,029 | `rightkit-cloudflare-setup` | P1.1 |
+| RightKit `packages/vault-web/src/cloudflare-setup-relay.ts` | 181 | A fixed forwarder only | P1.2 |
+| RightKit `packages/vault-web/src/enroll/worker.ts` | 494 | `rightkit-vault-sync`, `rightkit-vault-wasm` | P1.5 |
+| RightKit `packages/vault-web/src/enroll/recovery-flow.ts` | 213 | `rightkit-vault-sync` | P1.5 |
+| RightKit `packages/vault-web/src/session.ts` | 240 | `rightkit-vault-wasm` | P0.4, P1.3 |
+| RightKit `packages/vault-web/src/store.ts` | 388 | `rightkit-vault-wasm`; a thin IndexedDB adapter stays | P1.3 |
+| RightKit `packages/vault-web/src/enroll/transport.ts` | 180 | `rightkit-vault-sync` | P1.5 |
+| RightKit `packages/vault-web/src/worker.ts`, `wasm.ts` | 932 | Loaders only | P1.3 |
+| RightKit `packages/vault-extension-core/background.ts` | not counted | `rightkit-vault-engine`; message passing stays | P0.3, P3.2 |
+
+After Phase 1, P1.9's lint rule holds the line. The counts are whole files, so they are an upper bound where a file also holds screen code. Thin adapters for browser APIs that Rust cannot call directly stay, and are named in the lint allowlist.
+
+## What this plan does not do
+
+- It does not reopen decisions 1 to 19, except where Q1 to Q3 ask you to.
+- It does not add a bundled VPN, virtual cards, enterprise directory sync, or automatic password change on sites.
+- It does not claim FIPS validation, now or later, while XChaCha20-Poly1305 and Argon2id are in use.
+- It gives no dates. The first measured slice of P1.1 will give the first one.
