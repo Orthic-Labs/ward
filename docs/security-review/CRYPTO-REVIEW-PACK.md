@@ -4,15 +4,17 @@
 
 No Rust builds, compilations, or test executions were run to produce this pack. Every file path, version, schema, constant, and AAD layout below was verified directly against the published crate source in the Cargo registry cache and the pinned Ward and RightKit trees.
 
+**Corrections, 29 December 2026.** Version pins, the sync Worker's migrations, the chooser index (section 2.2) and the KDF question (section 6.1) were re-read against the versions `feat/cf-setup-relay-and-signin-apps` pins (`docs/security-review/WHAT-SHIPS.md`). Line citations elsewhere were not re-read. The known-answer rows in section 4 name the versions their vectors were made with. This packet describes format 2 with a Secret Key; the locked architecture (`docs/plans/2026-12-29-audit/06-CONTRACTS.md`, C1 and C5) replaces it with format 3, which has none.
+
 ## Roots, Versions, and Encoding Conventions
 
 * **`WARD`** = `Orthic-Labs/ward` at `main @ 9a72746` (28 December 2026); **`RIGHTKIT`** sync server/worker baseline = `bogusyogi/rightkit` at `main @ 24877c619a`.
 * **Published RightKit crates cited below (crates.io, `MIT OR Apache-2.0`):**
   * `rightkit-password-vault 0.3.7` (`keys.rs`, `vault.rs`, `vault/record_store.rs`, `vault/chooser_index.rs`, `vault/selected_read.rs`, `vault/rotation.rs`, `secret.rs`, `device.rs`, `attachment.rs`, `engine.rs`, `revealable.rs`, `hotp.rs`, `totp.rs`, `kat.rs`).
-  * `rightkit-vault-sync 0.2.0` (`codec.rs`, `identity.rs`, `keydist.rs`, `enroll.rs`, `session.rs`, `checkpoint.rs`, `recovery.rs`, `recovery_device.rs`, `native_authority.rs`, `http.rs`, `driver/backup.rs`, `driver/recovery.rs`, `kat.rs`).
-  * `rightkit-vault-engine 0.5.1` (feature `assembly`: native SQLite record store is the sole default storage backend; `WARD_DEV_NATIVE_RECORD_STORE` removed), `rightkit-vault-provider 0.1.3`, `rightkit-vault-provider-ffi 0.3.1` (ABI 6), `rightkit-vault-wasm 0.3.2`, `rightkit-vault-workload 0.1.2`, `rightkit-passkeys 0.2.6`, `rightkit-vault-import 0.2.1`, `rightkit-vault-health 0.2.0`, `rightkit-vault-ssh 0.2.0`, `rightkit-vault-native-host 0.2.0`, `@rightkit/vault-web 0.5.1`.
-  * `rightkit-vault-sync-server` (`0.1.0`, RightKit `main @ 24877c619a`: portable Rust `rightkit-sync-v2/1` server core with `MemorySyncStore`, `SqliteSyncStore`, and native `selfhost` HTTP binary) and `rightkit-vault-sync-worker` (`0.1.0`, Cloudflare Workers Rust WASM host on `worker 0.10.0`, D1 `DB_0` + R2 `BLOBS`, WebCrypto Ed25519 with pure-Rust `check_strict_ed25519_inputs` pre-check, migrations `0001..0005.sql` in `crates/rightkit-vault-sync-worker/migrations/`).
-  * `RightKitSwift 0.16.0` (pinned in `apple/Package.resolved` at `1df8e6c28fbec7804ed0a9a1aa0a23399dbb06a7`).
+  * `rightkit-vault-sync 0.2.1` (`codec.rs`, `identity.rs`, `keydist.rs`, `enroll.rs`, `session.rs`, `checkpoint.rs`, `recovery.rs`, `recovery_device.rs`, `native_authority.rs`, `http.rs`, `driver/backup.rs`, `driver/recovery.rs`, `kat.rs`).
+  * `rightkit-vault-engine 0.5.1` (feature `assembly`: native SQLite record store is the sole default storage backend; `WARD_DEV_NATIVE_RECORD_STORE` removed), `rightkit-vault-provider 0.1.3`, `rightkit-vault-provider-ffi 0.3.1` (ABI 6), `rightkit-vault-wasm 0.4.0`, `rightkit-vault-workload 0.1.2`, `rightkit-passkeys 0.2.6`, `rightkit-vault-import 0.2.2`, `rightkit-vault-health 0.2.0`, `rightkit-vault-ssh 0.2.0`, `rightkit-vault-native-host 0.2.0`, `@rightkit/vault-web 0.6.2`.
+  * The sync Worker Ward deploys is `rightkit-vault-sync-worker 0.2.0` with `rightkit-vault-sync-server 0.2.0`, built from RightKit `c429d754` and shipped in `@rightkit/cloudflare-workers 0.1.0` (D1 `DB_0` + R2 `BLOBS`, migrations `0001..0007.sql` in `crates/rightkit-vault-sync-worker/migrations/`). Later RightKit source adds `0008_file_tombstones.sql`, which Ward does not ship.
+  * `RightKitSwift 0.17.0` (pinned in `apple/Package.resolved` at `56a5df599cf1b445a4626ac4d93137370e7edc1d`).
 * **Length-prefixed encodings:**
   * **Vault `Aad` / `RevAad` framing (`rightkit-password-vault 0.3.7`, `keys.rs:250-267, 295-311`):** Each string field is encoded as a **4-byte big-endian `u32` byte length** followed by raw UTF-8 bytes, followed by a final **8-byte big-endian `u64`** (`revision` or `epoch`).
   * **Sync / Workload / Web PRF `Enc` framing (`rightkit-vault-sync 0.2.0`, `codec.rs`; `rightkit-vault-workload 0.1.2`, `text.rs`; `rightkit-vault-wasm 0.3.2`, `crypt.rs`):** Domain string first, then each string/byte field as an **8-byte big-endian `u64` byte length** followed by its bytes; integer fields are **8-byte big-endian `u64`**.
@@ -94,6 +96,7 @@ Chooser Index Key (256-bit random, local OS keystore ONLY, never synced, indepen
 
 ### 2.2 Separately Keyed Encrypted Chooser Index (`vault/chooser_index.rs`)
 
+* **Not attached in production (29 December):** `attach_web_chooser_index` is called only by tests, in `rightkit-password-vault 0.3.7` and `rightkit-vault-engine 0.5.1`. No shipping build writes this index, so what follows is the design and the library code, not behaviour a user has.
 * **Purpose:** Allows constrained native providers (e.g., `WardAutoFill-iOS`, desktop quick chooser) to shortlist candidate logins by exact normalized origin without opening the full vault or decrypting unrelated item bodies.
 * **Key separation:** Encrypted from page 1 using SQLCipher (`rightkit-db` `DbOptions::with_raw_key`) with an owner-generated random 32-byte key stored in the local OS keystore, **strictly independent** of the Account Root Key and never synced (`chooser_index.rs:1-2, 20-36`). Uses `journal_mode = DELETE` and `temp_store = MEMORY`.
 * **Schema (`chooser_index.rs:57-60`):**
@@ -157,7 +160,7 @@ All vault envelopes serialize as `{ "n": "<48-hex-char 24-byte nonce>", "c": "<h
 
 ### 3.4 Sync Trust Model (`rightkit-sync-v2/1`) and Portable Rust Sync Server / Workers WASM Host
 
-* **Wire contract:** `rightkit-sync-v2/1`, implemented by `rightkit-vault-sync 0.2.0` (client) and the merged portable Rust sync server `rightkit-vault-sync-server` (`MemorySyncStore`, `SqliteSyncStore`, native `selfhost` HTTP binary) together with the Cloudflare Workers Rust WASM host `rightkit-vault-sync-worker` (`worker 0.10.0`, D1 `DB_0` + R2 `BLOBS`, migrations `0001..0005.sql` in `crates/rightkit-vault-sync-worker/migrations/`).
+* **Wire contract:** `rightkit-sync-v2/1`, implemented by `rightkit-vault-sync 0.2.1` (client) and the merged portable Rust sync server `rightkit-vault-sync-server` (`MemorySyncStore`, `SqliteSyncStore`, native `selfhost` HTTP binary) together with the Cloudflare Workers Rust WASM host `rightkit-vault-sync-worker` (`worker 0.10.0`, D1 `DB_0` + R2 `BLOBS`, migrations `0001..0007.sql` in `crates/rightkit-vault-sync-worker/migrations/`).
 * **Unified Rust sync server (RightKit `main @ 24877c619a`):** The retired TypeScript sync carrier has been removed. Both user-owned Cloudflare Workers deployments (`rightkit-vault-sync-worker` over `D1SyncStore` + `R2BlobStore`) and native self-host deployments (`rightkit-vault-sync-server` with `SqliteSyncStore` + `FsBlobStore` via the `selfhost` HTTP binary) run the same portable Rust `SyncService` core. Orthic hosts zero user vaults or sync services.
 * **Integrity & anti-tampering controls:**
   * **Signed append-only roster (`v2_roster`):** Gap-free sequence (`seq = 1..`), hash-chained (`prev_hash` -> `hash`), signed by an active roster device (`Enroll` / `Revoke`).
@@ -169,7 +172,7 @@ All vault envelopes serialize as `{ "n": "<48-hex-char 24-byte nonce>", "c": "<h
 
 ### 3.5 Protocol Metadata Visible to the Sync Server
 
-Grounded directly in `crates/rightkit-vault-sync-worker/migrations/0001_init.sql` through `0005_single_owner_claim.sql` (RightKit `main @ 24877c619a`), `crates/rightkit-vault-sync-server/src/service.rs`, and `crates/rightkit-vault-sync-worker/src/r2_store.rs`:
+Grounded directly in `crates/rightkit-vault-sync-worker/migrations/0001_init.sql` through `0007_deployment_secrets.sql` (RightKit `c429d754`, the commit the shipped Worker was built from), `crates/rightkit-vault-sync-server/src/service.rs`, and `crates/rightkit-vault-sync-worker/src/r2_store.rs`:
 
 | Storage Table / Bucket | Plaintext Metadata Visible to Sync Server / Cloudflare Account | Explicitly NOT Visible (Encrypted or Never Sent) |
 |---|---|---|
@@ -179,6 +182,8 @@ Grounded directly in `crates/rightkit-vault-sync-worker/migrations/0001_init.sql
 | `v2_log` | `app`, `account_id`, `seq`, `op_id` (envelope hash), `link`, `prev_link`, `device` ID, **`size_bytes`** (ciphertext length), `bytes_cum`, `op` (SignedOp outer JSON), `created_at`, tombstone vs. non-null ciphertext | Item titles, origins/URLs, usernames, passwords, notes, cards, TOTP/HOTP seeds, passkey private keys, collection names (sealed under `collection-meta/1`) |
 | `v2_pair_slots` & `v2_pair_messages` | `slot` ID, `app`, `account_id`, `secret_hash` (SHA-256 of 16B invitation secret), `created_at`, `expires_at`, message count `next_n`, `sender` (`new`\|`approver`), `kind` (`request`\|`offer`\|`reveal`\|`draft`\|`countersignature`\|`bundle`), message sizes/timestamps | Invitation secret plaintext, Account Root Key inside sealed enrollment bundle |
 | `v2_recovery` & `v2_recovery_tokens` | `app`, `account_id`, Ed25519 `verifier`, `generation`, `state` (`active`\|`claimed`), `claimed_at`, `meta` (vault header JSON containing `kdf`, `salt`, wrapped `root_key`, wrapped `collections`), `statements`, `webauthn` public key descriptors, hashed session tokens (`SHA-256`), `lookup` ID, timestamps | Recovery code plaintext, password, Secret Key, unwrapped Root Key |
+| `v2_files` & `v2_file_usage` | `app`, `account_id`, file `id`, `size`, ciphertext `sha256`, reserved or committed state, timestamps, per-account file count and bytes (`0006_file_ledger.sql`) | File names, types, keys, plaintext |
+| `v2_deployment_secrets` | A server-generated token-signing secret for a single-owner Worker (`0007_deployment_secrets.sql`). Anyone who can read the database can read it | Vault keys, passwords |
 | `v2_throttle` | `scope`, `app\|account_id` or truncated address hash, window counters, lockout strikes & `until` timestamp | Raw client IP (stored only as truncated hash in throttle table; Cloudflare edge logs remain under the user's Cloudflare account settings) |
 | R2 Bucket `BLOBS` (`<app>/<account_id>/v2-files/<id>`) | Random 32-hex attachment `id`, sealed byte length (`size`), `uploaded` Unix ms timestamp, `x-rightkit-sha256` of ciphertext | Attachment filename, MIME type, attachment key, STREAM nonce prefix, plaintext bytes |
 
@@ -272,7 +277,7 @@ Per `docs/WARD-FINAL-SHAPE.md` §6, **Ward will not freeze its shipping storage 
 
 These are open technical questions raised from source inspection (not confirmed defects):
 
-1. **Unauthenticated KDF parameters (`keys.rs:72-113`):** `kdf` (`memory_kib`, `iterations`, `lanes`) and `salt` are read from the vault file/header and are not included in `root_aad`. An attacker who modifies the file can downgrade `kdf` to `KdfParams::minimum()` (19 MiB, 2 passes, 1 lane). While the 256-bit Secret Key prevents offline password guessing without the Emergency Kit, binding `(kdf, salt)` into `root_aad` (or the vault header AAD) is inexpensive and prevents silent KDF downgrade if the Secret Key is ever exposed. Confirm whether to bind KDF params before freeze.
+1. **Unauthenticated KDF parameters (`keys.rs`, `vault.rs`):** `kdf` (`memory_kib`, `iterations`, `lanes`) and `salt` are read from the vault file and are not included in `root_aad`. Lowering `kdf` in the file does not by itself weaken a password unlock: the derived key then differs from the one that wrapped the root key, so the unlock fails. Device (biometric) unlock never uses `kdf`, so a tampered file opens normally that way, and the next `change_password` derives the new wrapping key with the lowered settings. Confirm that binding `(kdf, salt)` into the authenticated data, checked on every unlock path, closes this before freeze (contract C5 requires it).
 2. **Minimum password rule (`vault.rs:2387-2392`):** Enforces only `password.chars().count() >= 8`. Given the mandatory 256-bit Secret Key, confirm whether an 8-character floor (plus UI strength guidance) is sufficient or should be raised (e.g., 10–12 chars) alongside NFC normalization.
 3. **Legacy Format 1 reader retirement (`vault.rs:718-767`; `selected_read.rs:257-260`):** `WARD-FINAL-SHAPE.md` §2A specifies zero customer legacy vaults exist and obsolete on-device format readers should be removed before pre-launch freeze. Confirm removing format 1 (`Aad` counter-bound revisions) from the shipping path while keeping explicit external importers and portable backups.
 4. **Recovery code minimum entropy (`recovery.rs:29-31`):** Generated codes have 32 symbols (160 bits); the parser accepts down to 26 symbols (130 bits). Confirm whether the parser floor should be raised to 32 symbols (160 bits) before freeze.
@@ -284,21 +289,21 @@ These are open technical questions raised from source inspection (not confirmed 
 
 ---
 
-## 7. Published RightKit Vault Package Inventory (Pinned at `9a72746`)
+## 7. Published RightKit Vault Package Inventory (Baseline `9a72746`, pins re-read at `9a39ad9`)
 
 | Crate / Package | Version | Role & Cryptographic Boundary |
 |---|---|---|
 | `rightkit-password-vault` | `0.3.7` | Master KDF, key hierarchy, format 2 revisions, SQLite per-revision record store (`vault/record_store.rs`, sole default storage backend; `WARD_DEV_NATIVE_RECORD_STORE` removed), encrypted SQLCipher chooser index (`vault/chooser_index.rs`), bounded selected reads (`vault/selected_read.rs`), STREAM attachments (`attachment.rs`), OS device unlock (`device.rs`), unified reveal refusal (`revealable.rs`), HOTP/TOTP, `kat.rs`. |
 | `rightkit-vault-engine` | `0.5.1` | Engine sidecar assembly (feature `assembly` enables native SQLite record store as the sole default), local broker/window/sibling services, import/health/passkey/SSH integration. |
-| `rightkit-vault-sync` | `0.2.0` | `rightkit-sync-v2/1` client, signed roster/log/checkpoints, collection key distribution, pairing enrollment bundle, recovery code & recovery device derivation, backup/restore driver, `kat.rs`. |
+| `rightkit-vault-sync` | `0.2.1` | `rightkit-sync-v2/1` client, signed roster/log/checkpoints, collection key distribution, pairing enrollment bundle, recovery code & recovery device derivation, backup/restore driver, `kat.rs`. |
 | `rightkit-vault-provider` | `0.1.3` | Safe-Rust (`#![forbid(unsafe_code)]`) platform provider core: opens vault with host-released 32-byte Root Key, exact-origin/alias login matching, Android/Apple caller & `assetlinks.json` validation (`caller.rs`), passkey ceremony dispatch. |
 | `rightkit-vault-provider-ffi` | `0.3.1` | C ABI version **6** (`rkvp_*`) over `rightkit-vault-provider` and `rightkit-vault-sync` for Apple targets; zeroes output buffers in `rkvp_buffer_free`, catches panics at FFI boundary, caps inputs at 1 MiB. |
-| `rightkit-vault-wasm` | `0.3.2` | WebAssembly vault core for browser client: vault unlock/edit, sync v2 client, pairing, recovery, WebAuthn PRF root-key wrapping (`prf.rs`), device-key sealing (`crypt.rs`). |
-| `@rightkit/vault-web` | `0.5.1` | Web vault TypeScript controller over `rightkit-vault-wasm 0.3.2` (no-key account plane + opt-in local WASM vault plane). |
+| `rightkit-vault-wasm` | `0.4.0` | WebAssembly vault core for browser client: vault unlock/edit, sync v2 client, pairing, recovery, WebAuthn PRF root-key wrapping (`prf.rs`), device-key sealing (`crypt.rs`). |
+| `@rightkit/vault-web` | `0.6.2` | Web vault TypeScript controller over `rightkit-vault-wasm 0.4.0` (no-key account plane + opt-in local WASM vault plane). |
 | `rightkit-passkeys` | `0.2.6` | Platform-neutral ES256 P-256 passkey authenticator core + Windows 11 `IPluginAuthenticator` plugin ceremony logic. |
 | `rightkit-vault-native-host` | `0.2.0` | Browser native-messaging host: 64 KiB frame cap (`frame.rs`), fail-closed manifest caller allowlist (`identity.rs`), 6-method protocol (`hello`, `status`, `matches`, `lockdown`, `fill`, `capture`), release-signer verified upstream broker connection. |
 | `rightkit-vault-import` | `0.2.1` | External password manager importers (1Password, Bitwarden including encrypted JSON PBKDF2/Argon2id + AES-256-CBC + HMAC-SHA256, NordPass, KeePass/KDBX, Chrome/Firefox/Apple, FIDO CXF) and `rightkit-vault-export/1` sealed export. |
 | `rightkit-vault-health` | `0.2.0` | Local strength/reuse/age/2FA analysis; opt-in breach check sending only first 5 hex chars of password SHA-1 (`DisabledBreachChecker` disables network by default). |
 | `rightkit-vault-cli`, `rightkit-vault-mcp`, `rightkit-vault-agent`, `rightkit-vault-connectors`, `rightkit-vault-ssh`, `rightkit-vault-workload` | `0.2.1` / `0.3.0` / `0.2.1` / `0.2.0` / `0.2.0` / `0.1.2` | Non-disclosing 4-verb CLI (`status`, `lock`, `generate`, `completions`), typed agent/MCP grants & receipts (600 s approval expiry, no raw credential read), signature-only SSH agent, and unattended workload broker (all agent/SSH/workload features parked for v1). |
-| `rightkit-vault-sync-server` & `rightkit-vault-sync-worker` | `0.1.0` (RightKit `main @ 24877c619a`) | Portable Rust `rightkit-sync-v2/1` server (`MemorySyncStore`, `SqliteSyncStore`, native `selfhost` HTTP binary) and Cloudflare Workers Rust WASM host (`worker 0.10.0`, D1 `DB_0` + R2 `BLOBS`, WebCrypto Ed25519 with pure-Rust `check_strict_ed25519_inputs` pre-check, migrations `0001..0005.sql` in `crates/rightkit-vault-sync-worker/migrations/`). |
-| `RightKitSwift` | `0.16.0` | SwiftPM package locked at `1df8e6c28fbec7804ed0a9a1aa0a23399dbb06a7`, providing `RightKitVaultProvider`, `RightKitVaultProviderFFI`, `RightKitCredentials` (Keychain/Secure Enclave), `RightKitStore` (App Group), and `RightKitEngineClient`. |
+| `rightkit-vault-sync-server` & `rightkit-vault-sync-worker` | `0.2.0` (RightKit `c429d754`, via `@rightkit/cloudflare-workers 0.1.0`) | Portable Rust `rightkit-sync-v2/1` server (`MemorySyncStore`, `SqliteSyncStore`, native `selfhost` HTTP binary) and Cloudflare Workers Rust WASM host (`worker 0.10.0`, D1 `DB_0` + R2 `BLOBS`, WebCrypto Ed25519 with pure-Rust `check_strict_ed25519_inputs` pre-check, migrations `0001..0007.sql` in `crates/rightkit-vault-sync-worker/migrations/`). |
+| `RightKitSwift` | `0.17.0` | SwiftPM package locked at `56a5df599cf1b445a4626ac4d93137370e7edc1d`, providing `RightKitVaultProvider`, `RightKitVaultProviderFFI`, `RightKitCredentials` (Keychain/Secure Enclave), `RightKitStore` (App Group), and `RightKitEngineClient`. |
