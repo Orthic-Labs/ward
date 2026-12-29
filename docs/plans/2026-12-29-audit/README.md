@@ -8,6 +8,7 @@ Read-only work on Ward at `cc25e53` (branch `feat/cf-setup-relay-and-signin-apps
 |---|---|
 | [ward-flow.html](ward-flow.html) | Flowchart: the customer journey in nine stages and the data journey of one password, with the state of every step. Open in a browser |
 | [ward-mockups.html](ward-mockups.html) | Fourteen screens: web vault (4), desktop app in the RightKit shell (4), browser extension (1 figure), iPhone (5). Each caption says what exists today and which plan step adds the rest |
+| [ward-identity.html](ward-identity.html) | Proposed identity: the mechanism, the accent with two alternates and measured contrast, type, and the desktop vault in both shell forms (with sidebar, and rail with no sidebar). A proposal: nothing in it is approved or shipped |
 | [00-ARCHITECTURE.md](00-ARCHITECTURE.md) | The final architecture, locked 29 December 2026 on Adrian's nine rulings. Wins over every other file here. Nothing is open; two things are untested |
 | [01-REPO-AUDIT.md](01-REPO-AUDIT.md) | The repository audit: scanner results, eight findings that stop a real user, twenty-four security findings, the TypeScript-logic count, documents that disagree with the code, the regression replay |
 | [02-SUBSYSTEMS.md](02-SUBSYSTEMS.md) | Ward in fourteen subsystems, each compared with open-source products; the US cryptographic standards question; the gap against 1Password and NordPass; what else is missing |
