@@ -2,7 +2,27 @@
 
 Checked 29 December 2026 by two research readers; neither was me. I opened two of their sources myself (the clickjacking write-up and Keeper's share-link page) and both matched. The rest is their reading, mostly through a tool that summarises pages, so check the wording at the link before quoting any of it.
 
-"Line" is the line in `02-SUBSYSTEMS.md` as it stood before the corrections below were applied.
+"Line" is the line in `02-SUBSYSTEMS.md` as it stood before the corrections below were applied. Line numbers in the big table are therefore stale, and its verdicts are superseded where the next section says so.
+
+## Second check, by Gemini, and what it overturned
+
+Adrian ran a Gemini review of this folder against primary vendor documents. It found the first readers had often opened only a repository front page or an index. I opened the sources marked "opened by me"; the rest is Gemini's reading.
+
+| Claim | First readers said | Gemini found | Opened by me | Change |
+|---|---|---|---|---|
+| AliasVault: passkey PRF unlock, no rollback protection, audit due January 2027 | Not found | All three are in its Security Whitepaper v0.6 (https://docs.aliasvault.com/security-whitepaper/) | Yes: §13.2 "Vault freshness is not verified ... By design"; audit "expected before the end of January 2027"; passkey PRF key for quick unlock | Restored as fact. My downgrade was wrong |
+| 1Password document expiry reminders | Not found | Watchtower flags expiring items (https://support.1password.com/watchtower/) | Yes: cards, memberships and licences expiring within 2 months | Restored to Yes |
+| 1Password post-quantum passkeys use ML-DSA | Post does not name the algorithm | Its 20 October 2026 launch post names ML-DSA | No: I could not find the post | Wording restored, marked as not opened by me |
+| Bitwarden new accounts use XAES-GCM | Confirmed | Vault items are still AES-256-CBC with HMAC; XAES-256-GCM is the next step | Yes: its 7 December post says it "is moving from AES-256-CBC with HMAC-SHA256 to XAES-256-GCM" | Corrected |
+| Proton Pass keys are "OpenPGP-derived" | Partly | Random AES-256-GCM keys, wrapped with OpenPGP for sharing; Recurity audit May 2026; credential exchange on its roadmap | No | Corrected |
+| 1Password Agentic Autofill approval lasts until the app locks | Partly | Up to 30 days per approved item | No | Corrected |
+| NordPass rows | Not opened | 19 of 20 right; native desktop autofill is No, not Limited | No | Corrected |
+| Dashlane: password history, price, emergency access, aliases, prompts | Partly or unknown | Per-item history on all plans; $59.88 direct; emergency access retired; no aliases; prompts yes | No | Cells replaced |
+| Keeper share links | 1 hour to 90 days | Custom up to 180 days | Seen in the first reader's own notes | Corrected |
+| Apple cards and addresses | "Yes, in Safari" | Held by Safari, Wallet and Contacts, not the Passwords app; Mac app autofill yes | No | Corrected |
+| EU CRA guidance C(2026) 6013 dated 17 November 2026 | From a search result | Published 27 July 2026 | No | Date below is wrong; use 27 July 2026, unopened |
+
+Gemini also found, correctly, that my first correction pass was incomplete: I changed one mention of a claim and left the same claim stated as fact elsewhere in the file, and I left the index saying nothing had been run or committed. Both are fixed in this revision.
 
 ## What the check changed in the comparison
 

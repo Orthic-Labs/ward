@@ -76,7 +76,7 @@ Suite crates that other apps also use (`rightkit-tauri-shell`, `rightkit-autosta
 | L7 | P4.5 | Nothing |
 | L8 | P0.6 (S13), P6.1, P6.2, P6.3, P6.6, P6.7, tiers 1 and 2 of P6.5, P7.1, P7.2 | Q1 for tier 3; Q2 for grants that survive a lock |
 | L9 | P5.1 (types and the form description the screens draw from), P5.3, P5.4, P4.6 | L1, L4 and L5 draw the forms on their own surfaces |
-| L10 | P0.11, P0.2, P0.7, P0.9, P0.10, P2.4, P8.1, P8.3, and a run of finding S1 on the tester build with the synthetic `ward-dev` vault | Nothing |
+| L10 | P7.0, P0.11, P0.2, P0.7, P0.9, P0.10, P2.4, P8.1, P8.3, and a run of finding S1 on the tester build with the synthetic `ward-dev` vault | Nothing |
 | Lead | P0.1 on the first day; P1.8 once L1 hands back | L1, for P1.8 |
 
 ### Wave 2: after the format is frozen (P2.5)

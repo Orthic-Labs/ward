@@ -1,6 +1,6 @@
 # Ward audit and plan, 29 December 2026
 
-Read-only work on Ward at `cc25e53` (branch `feat/cf-setup-relay-and-signin-apps`) and the RightKit checkout at `0c4b9919e2`. No code in either repository was changed, built or installed. Nothing here is committed.
+Read-only work on Ward at `cc25e53` (branch `feat/cf-setup-relay-and-signin-apps`) and the RightKit checkout at `0c4b9919e2`. It began read-only. From 15:23 IST on 29 December it was not: this folder is committed on the working branch, the other session's RightKit repin and a Tauri version fix are committed with it, Gate was run, and one finding was reproduced on built binaries. 01 §7 is the record.
 
 ## Files
 
@@ -11,7 +11,7 @@ Read-only work on Ward at `cc25e53` (branch `feat/cf-setup-relay-and-signin-apps
 | [01-REPO-AUDIT.md](01-REPO-AUDIT.md) | The repository audit: scanner results, eight findings that stop a real user, twenty-four security findings, the TypeScript-logic count, documents that disagree with the code, the regression replay |
 | [02-SUBSYSTEMS.md](02-SUBSYSTEMS.md) | Ward in fourteen subsystems, each compared with open-source products; the US cryptographic standards question; the gap against 1Password and NordPass; what else is missing |
 | [04-SOURCES.md](04-SOURCES.md) | A source link and a verdict for every outside claim in the comparison, the claims that were wrong and what changed, and the source tables for Dashlane, Keeper and Apple Passwords |
-| [03-IMPLEMENTATION-PLAN.md](03-IMPLEMENTATION-PLAN.md) | The plan: 71 steps in nine phases, executed as ten parallel lanes with named sub-agents and no shared files. Every step names its RightKit crate and the TypeScript it deletes. Includes the agent CLI design, the server design, and seven yes-or-no questions for you |
+| [03-IMPLEMENTATION-PLAN.md](03-IMPLEMENTATION-PLAN.md) | The plan: 70 steps in tables plus P7.0 (a step for this week), in nine phases, executed as ten parallel lanes with named sub-agents and no shared files. Every step names its RightKit crate and the TypeScript it deletes. Includes the agent CLI design, the server design, and seven yes-or-no questions for you |
 
 ## What you asked for, and where it is
 
@@ -41,8 +41,9 @@ Read-only work on Ward at `cc25e53` (branch `feat/cf-setup-relay-and-signin-apps
 | `legion regression replay` at `33ee7fd` | Pass. 12 of 12 direct |
 | Same 12 checks by hand on this branch | Pass, unrecorded (the check file is not on this branch) |
 | Regression replay on `main` | Not run (the check file is not on main) |
-| Gate preflight, build, tests | Not run (read-only) |
-| Any device, browser journey or live Cloudflare run | Not run |
+| Gate preflight, build, tests | Run from 15:23 IST. Fail on `cc25e53` (stale pins); pass with the repin and the Tauri fix. See 01 §7 |
+| Browser-host journey on built binaries | Run: finding S1 reproduced; a later step fails, cause not established |
+| Any device, real browser journey or live Cloudflare run | Not run |
 | Flowchart rendered | Pass at 1280 px and 375 px, light theme: no horizontal overflow, all sections inspected at 1280 px. Dark theme not inspected |
 | Mockups rendered | Pass at 1280 px, light theme: fourteen frames inspected, no clipped panel. Dark theme and narrow widths not inspected |
 | Sources for the competitor comparison | Checked by two research readers on 29 December; I opened two sources myself. Two claims were wrong and are corrected, about a dozen are marked unconfirmed, and Dashlane, Keeper and Apple Passwords are added. See 04-SOURCES.md |
@@ -58,11 +59,11 @@ Read-only work on Ward at `cc25e53` (branch `feat/cf-setup-relay-and-signin-apps
 
 ## Things to be straight about
 
-- **The other agent was not stopped.** The handover said to stop it first. I only read, and wrote this untracked folder, so nothing can collide; it should still be stopped before anyone builds on this plan.
+- **Other sessions write in this folder.** The handover said to stop the other agent first; I did not. Its uncommitted repin was found at 15:23, kept and committed. The suite QA migration (the qaboss chat) also edits `qa-e2e/go` here; its uncommitted edits are its own and are left alone.
 - **One researcher's web search included the word "Headspace"** alongside a generic query about server secrets. No address, key or personal detail was sent. The rule is to keep project names out of outside requests, so you should know.
 - **Competitor facts were not re-checked by me.** They come from the research pass. NordPass's own site refused to load, so some NordPass rows rest on secondary sources.
 - **Three research pages carried text addressed to AI agents.** The researchers reported it and followed none of it.
-- **No finding was reproduced by running the product.**
+- **One finding has been reproduced by a run (S1). The rest are from reading source.**
 - **RightKit was read at the local checkout, not at the versions Ward pins.** Each RightKit finding needs confirming at the pinned version (P0.11).
 - **`docs/plans/2026-12-29-audit.zip` is older than these files.** It was made before the lanes, the corrections in 01 §6 and findings S21 to S24.
 - **No dates are given.** There is no measured run to base one on.

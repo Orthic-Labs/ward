@@ -4,8 +4,8 @@
 
 ## How to read this
 
-- **Ward facts** come from reading Ward at `cc25e53` and the RightKit checkout. Nothing was run.
-- **Competitor facts** come from a research pass on 29 December 2026 (13 read-only researchers, public sources). I did not re-open their sources. Where a researcher saw only a search summary, or a site refused the fetch (nordpass.com returned 403), the claim is marked "unconfirmed".
+- **Ward facts** come from reading Ward at `cc25e53` and the RightKit checkout. What has since been run is in 01 §7.
+- **Competitor facts** come from a research pass on 29 December 2026 (13 read-only researchers, public sources). A second pass added links (04-SOURCES.md), and a Gemini review then corrected that pass against primary vendor documents; its corrections are applied here and listed in 04. I opened a handful of sources myself; the rest is other readers' work. Where a researcher saw only a search summary, or a site refused the fetch (nordpass.com returned 403), the claim is marked "unconfirmed".
 - **Rule applied to every plan line:** the logic lives in a RightKit crate. Ward holds screens, copy and configuration. TypeScript draws screens and loads the Rust; it does not decide, validate, store or encrypt.
 
 ## The fourteen subsystems
@@ -15,7 +15,7 @@
 | 1 | Cryptography and keys | `rightkit-password-vault` | Built, unreviewed, format not frozen | Design ahead; assurance behind |
 | 2 | Local storage | `rightkit-password-vault`, `rightkit-vault-provider` | Built; lookup index never attached (S9) | Level |
 | 3 | Sync protocol and server | `rightkit-vault-sync`, `rightkit-vault-sync-server`, `rightkit-vault-sync-worker` | Ran live once | Ahead on tamper detection; behind on push and log growth |
-| 4 | Cloudflare setup | TypeScript today; `rightkit-cloudflare-setup` exists unused | Token path ran once; one-click broken | No one else does this; it is Ward's own idea |
+| 4 | Cloudflare setup | TypeScript today; `rightkit-cloudflare-setup` exists unused | Token path ran once; one-click broken | None found doing this; it is Ward's own idea |
 | 5 | Web vault | `rightkit-vault-wasm` plus 6,531 lines of TypeScript | Sign-up works; second browser impossible (A4) | Behind |
 | 6 | Desktop app and engine | `rightkit-vault-engine`, `rightkit-tauri-shell` | Built; no background mode (A5) | Behind |
 | 7 | Browser extension and host | `rightkit-vault-native-host`, `packages/vault-extension-core` | Click-to-fill only; host open to any local program (S1) | Well behind |
@@ -37,14 +37,14 @@
 
 | Product | Approach | Assurance |
 |---|---|---|
-| Bitwarden | New accounts since November 2026: Argon2id, XAES-GCM, ML-DSA-44 signing keys. Sharing still RSA; hybrid ML-KEM planned for 2027 | Many published audits. ETH Zurich published 12 attacks on its older design, which drove the rewrite |
+| Bitwarden | New accounts since November 2026: Argon2id by default and ML-DSA signing keys. Vault items are still AES-256-CBC with HMAC; XAES-256-GCM is announced as the next step. Sharing still RSA; hybrid ML-KEM planned for 2027 | Many published audits. ETH Zurich published 12 attacks on its older design, which drove the rewrite |
 | KeePassXC | KDBX4 file: Argon2, AES or ChaCha20, one file key. No server | ANSSI security visa |
-| Proton Pass | OpenPGP-derived keys per vault and item | Recurity audit, 2026 |
-| AliasVault | Argon2id. Passkey unlock, a stated lack of rollback protection and a January 2027 audit were in the first research pass and could not be confirmed on its repository page | Unconfirmed |
+| Proton Pass | Random AES-256-GCM keys per vault and item, wrapped with OpenPGP keys for sharing | Recurity audit, May 2026 (second reader) |
+| AliasVault | Argon2id, AES-256-GCM, passkey PRF quick unlock. Its whitepaper (v0.6, November 2026, §13.2) states that vault freshness is not verified, by design | Independent audit expected before the end of January 2027 |
 | gopass | age or GPG recipients; age has a native ML-KEM-768 hybrid | No formal audit found |
-| 1Password (closed) | Secret Key plus password (the model Ward follows), hybrid post-quantum TLS, ML-DSA passkeys | White paper, repeated audits |
+| 1Password (closed) | Secret Key plus password (the model Ward follows), hybrid post-quantum TLS, post-quantum (ML-DSA) passkeys | White paper, repeated audits |
 
-**Ahead.** A mandatory Secret Key, which the open-source field does not have. A key per revision. Metadata sealed with the item.
+**Ahead.** A mandatory Secret Key; none was found in the open-source products compared. A key per revision. Metadata sealed with the item.
 
 **Behind.**
 
@@ -64,7 +64,7 @@
 
 **What Ward does.** SQLite on desktop and phones, one row per revision, sealed. A separate SQLCipher index lets the OS credential providers look up a site without opening the whole vault. In the browser, sealed rows live in IndexedDB and keys live only in a WASM worker's memory.
 
-**What others do.** Bitwarden keeps a sealed JSON cache per client. KeePassXC is one sealed file. Proton Pass and AliasVault keep a sealed local database. None keeps full revision history locally the way Ward does.
+**What others do.** Bitwarden keeps a sealed JSON cache per client. KeePassXC is one sealed file. Proton Pass and AliasVault keep a sealed local database. None was found keeping full revision history locally the way Ward does.
 
 **Gaps.** The provider index is never attached outside tests (S9, P0.5). The browser never asks for persistent storage, so the only copy of an unsynced vault can be evicted (S18, P0.4). Trash is fixed at 30 days and revisions are never pruned (P5.2).
 
@@ -157,7 +157,7 @@ Your rule: every time the OS asks for a credential, Ward must be able to answer,
 | macOS | Same provider framework (14+ for passkeys); Developer ID distribution works with the right entitlement and profiles | Extension is built and not embedded in the app (A7) | 1Password (2026) | P4.3 |
 | Windows 11 | Plug-in passkey provider (since the November 2025 update); must be packaged; Hello for user verification | Provider compiles. A package manifest fragment exists; no MSIX is built and it has never run. No PRF. Any local program can unregister it through its public command alias (S24) | 1Password, Bitwarden | P4.4 |
 | Android | Credential Manager provider (14+) and Autofill service (8+); Chrome uses third-party autofill natively since 135 | Source only. Nothing creates the vault. Browser allowlist empty (A8) | Proton Pass, Bitwarden, 1Password | P4.5 |
-| Linux | No system passkey provider exists yet | Nothing | Nobody; 1Password uses its extension | P4.7 |
+| Linux | No system passkey provider exists yet | Nothing | None found; 1Password uses its extension | P4.7 |
 
 Details that matter when building: the iOS extension has a tight memory limit (about 120 MB by a third-party measurement; Apple publishes no figure), so Argon2id at 64 MiB fits only with care; unlock there should use the hardware key, not the password. `.biometryCurrentSet` alone gives no passcode fallback; `.userPresence` does. On Windows, a Hello `KeyCredential` has no decrypt call (it signs, and can derive a shared secret), so "Hello-gated key" needs checking against another process using it without Hello.
 
@@ -165,7 +165,7 @@ Details that matter when building: the iOS extension has a tight memory limit (a
 
 **What Ward does.** ES256 only, discoverable, user verification required, attestation "none" with an all-zero AAGUID, counter 0. PRF and largeBlob exist in the core; the providers pass empty extensions. Flags say backup-eligible but not backed up, which is wrong for a synced key.
 
-**What others do.** Bitwarden, Proton Pass and 1Password store and sync passkeys on every platform. AliasVault uses PRF to unlock. WebAuthn Level 3 (a W3C Recommendation since August 2026) adds conditional create, the signal API and related origins. 1Password has started offering ML-DSA passkeys.
+**What others do.** Bitwarden, Proton Pass and 1Password store and sync passkeys on every platform. AliasVault uses PRF to unlock. WebAuthn Level 3 (a W3C Recommendation since August 2026) adds conditional create, the signal API and related origins. 1Password has started offering post-quantum (ML-DSA) passkeys.
 
 **Behind.** PRF and largeBlob through the providers; correct backup flags; a registered AAGUID; signals (unknown credential, all accepted, name change); automatic upgrade; room for ML-DSA key sizes. All P4.6.
 
@@ -183,7 +183,7 @@ Details that matter when building: the iOS extension has a tight memory limit (a
 
 **What Ward does.** Importers in Rust for NordPass, 1Password (CSV and 1PUX), Bitwarden (CSV, JSON, encrypted), KeePass (XML, KDBX), Chrome, Edge, Brave, Opera, Firefox, Apple, LastPass, Dashlane, Keeper, RoboForm, Proton and the FIDO exchange format. Web import is switched off. 1PUX attachments are dropped.
 
-**What others do.** The FIDO Credential Exchange Format became a Proposed Standard in August 2025. Apple (iOS 26) and Android now move credentials, including passkeys, directly between apps. Google Password Manager, 1Password, Bitwarden and Dashlane support the Android transfer; Proton lists it as planned.
+**What others do.** The FIDO Credential Exchange Format became a Proposed Standard in August 2025. Apple (iOS 26) and Android now move credentials, including passkeys, directly between apps. Google Password Manager, 1Password, Bitwarden and Dashlane support the Android transfer; Proton lists it as planned in its roadmap (second reader).
 
 **Gaps.** Turn web import on (P1.6). Live app-to-app transfer in both directions, which is the only way to move passkeys (P4.2, P4.5). Enpass importer and 1PUX attachments (P5.1). An encrypted export a user can restore from without any server (P5.2).
 
@@ -196,7 +196,7 @@ Details that matter when building: the iOS extension has a tight memory limit (a
 | Product | How an agent gets a credential | Approval |
 |---|---|---|
 | 1Password CLI and service accounts | Reads the value (`op read`, `op run`, `op inject`) | Per terminal session, 10 minutes idle, 12 hours at most; service accounts need none |
-| 1Password Environments MCP and Agentic Autofill | Names only; 1Password fills the page | Per client until the app locks |
+| 1Password Environments MCP and Agentic Autofill | Names only; 1Password fills the page | Environments: per client until the app locks. Agentic Autofill: once approved, an item can be reused for up to 30 days (second reader) |
 | Bitwarden Agent Access (preview) | Returns fields or injects into the environment | Blog says per credential; the README shows no step |
 | Proton Pass | Scoped, expiring agent token; the agent reads the value | Two-hour sessions, a written reason, monitoring |
 | Infisical Agent Vault | An HTTPS proxy swaps in the real credential | Agent token and egress rules |
@@ -276,7 +276,7 @@ Two limits no design removes. A wrapper cannot hide an environment variable from
 | Ed25519 signatures, ES256 passkeys | Not urgent. Forging needs a quantum computer at the moment of use. The format must still allow a new algorithm |
 | TLS | Not checked. Hybrid TLS protects only the wire, not a stored log |
 
-**What peers have done.** 1Password: hybrid TLS in all clients (September 2026), post-quantum passkeys (October 2026; its post does not name the algorithm), full migration aimed at 2027. Bitwarden: ML-DSA signing keys for new accounts; hybrid ML-KEM sharing planned for 2027. Signal, OpenSSH and age already ship ML-KEM-768 hybrids. No password manager has confirmed post-quantum vault sharing yet, so doing it before the freeze puts Ward ahead.
+**What peers have done.** 1Password: hybrid TLS in all clients (September 2026), post-quantum passkeys (October 2026; ML-DSA, per its launch post, which I could not open), full migration aimed at 2027. Bitwarden: ML-DSA signing keys for new accounts; hybrid ML-KEM sharing planned for 2027. Signal, OpenSSH and age already ship ML-KEM-768 hybrids. No password manager was found to have confirmed post-quantum vault sharing yet, so doing it before the freeze puts Ward ahead.
 
 **What to do** (P2.1, P2.2): put a suite identifier in every wrap, roster entry, signature and KDF header; move the three wraps to HPKE with the X25519 plus ML-KEM-768 hybrid in the first frozen format, because a later upgrade cannot protect what was already recorded. The Rust crates for this are unaudited, so the outside reviewer signs off the choice or Ward ships HPKE with suite identifiers only and says the gap remains.
 
@@ -288,7 +288,7 @@ Two limits no design removes. A wrapper cannot hide an environment variable from
 
 ## Closed products: what they have that Ward lacks
 
-Sources for every outside claim are in [04-SOURCES.md](04-SOURCES.md). NordPass rows remain unconfirmed: its sites refuse automated readers, though search results agree with them.
+Sources for every outside claim are in [04-SOURCES.md](04-SOURCES.md). NordPass's sites refuse automated readers; a second reader checked its support articles and found the rows right except native desktop autofill, now corrected to No.
 
 | Feature | 1Password | NordPass | Ward today | Bridge that keeps Ward local-first | Plan |
 |---|---|---|---|---|---|
@@ -297,7 +297,7 @@ Sources for every outside claim are in [04-SOURCES.md](04-SOURCES.md). NordPass 
 | One-time-code storage and fill | Yes | Yes | Stored; not filled | Engine releases the code with the password | P3.3, P4.2 |
 | Cards and addresses fill | Yes | Yes | Templates only | Same match rules, new field maps | P5.5 |
 | Item types | 22 | Passwords, passkeys, notes, cards, personal info, documents | 20 in core; 1 editable | Generate forms from the Rust templates | P5.1 |
-| Documents with expiry reminders | Expiry fields; a reminder is unconfirmed | Yes (unconfirmed) | No | Attachment plus a date field; reminder computed on device | P5.11 |
+| Documents with expiry reminders | Yes: Watchtower flags cards, memberships and licences expiring within 2 months | Yes | No | Attachment plus a date field; reminder computed on device | P5.11 |
 | Share one item by link | Yes | Yes, 1 hour to 30 days | No | Item sealed to a key in the link's fragment; stored on the user's Worker; expires there | P5.6 |
 | Emergency access | Via family recovery | Yes, 7-day wait | No | Key sealed to the contact; the user's Worker enforces a cancellable delay | P5.7 |
 | Family or team vaults | Yes | Yes | No | Collection keys wrapped to other accounts; needs the frozen format | P5.8 |
@@ -306,7 +306,7 @@ Sources for every outside claim are in [04-SOURCES.md](04-SOURCES.md). NordPass 
 | Email masking | Fastmail tie-in | Yes | Crate exists, unpinned | The user's own SimpleLogin or Addy.io key | P5.3 |
 | Password history | Yes | Last 10 | Revisions kept; no screen | Already in the store | P5.2 |
 | Travel mode | Yes | No | In core | Screen only | P5.10 |
-| Autofill in native desktop apps | Universal Autofill | Limited | Windows quick fill only | Quick access plus auto-type | P3.5 |
+| Autofill in native desktop apps | Universal Autofill | No | Windows quick fill only | Quick access plus auto-type | P3.5 |
 | OS passkey provider everywhere | Yes | Mostly | Nowhere proven | See subsystem 8 | P4 |
 | Agent and developer tools | `op run`, service accounts, Environments, local MCP, "for Agents" | A CLI | MCP built, not proven | See subsystems 12 and 13 | P6, P7 |
 | SSH agent | Yes | No | Per-agent socket only | System agent, signature-only | P6.7 |
@@ -316,29 +316,29 @@ Sources for every outside claim are in [04-SOURCES.md](04-SOURCES.md). NordPass 
 
 ### Dashlane, Keeper and Apple Passwords
 
-Added 29 December 2026. "?" means the vendor page could not be opened or did not say. Dashlane's help centre refused the reader, so its column is the weakest. Links are in [04-SOURCES.md](04-SOURCES.md).
+Added 29 December 2026. The first reader could not open Dashlane's help centre; a second reader (Gemini) filled the gaps from vendor pages, and those cells are its reading, not mine. Links are in [04-SOURCES.md](04-SOURCES.md).
 
 | Feature | Dashlane | Keeper | Apple Passwords | Ward today |
 |---|---|---|---|---|
-| Save and update prompts | ? | Yes, with a password-change wizard | Saves; update prompt ? | No |
-| Fill trigger | ? | Click by default; on page load is opt-in per record | Tap | Click only |
+| Save and update prompts | Yes | Yes, with a password-change wizard | Yes | No |
+| Fill trigger | Click | Click by default; on page load is opt-in per record | Tap | Click only |
 | One-time codes | Generates; fill ? | Stores and fills | Stores and fills | Stored; not filled |
-| Cards and addresses fill | Yes | Yes | Yes, in Safari | Templates only |
-| Item types | Logins, passkeys, notes, IDs, cards, personal info, Wi-Fi | About 20, including SSH key, server, database, licence | Passwords, passkeys, codes, Wi-Fi | 20 in core; 1 editable |
-| Share one item by link | Yes, one view or 24 hours | Yes, 1 hour to 90 days, locked to the first device | No | No |
-| Emergency access | ? | Yes, up to 5 contacts, delay up to 3 months | No | No |
+| Cards and addresses fill | Yes | Yes | Through Safari, Wallet and Contacts, not the Passwords app | Templates only |
+| Item types | Logins, passkeys, notes, IDs, cards, bank accounts, personal info, Wi-Fi, secrets | About 20, including SSH key, server, database, licence | Passwords, passkeys, codes, Wi-Fi | 20 in core; 1 editable |
+| Share one item by link | Yes, one view or 24 hours | Yes, 1 hour to 90 days (custom up to 180), locked to the first device | No | No |
+| Emergency access | No; retired, replaced by a manual export | Yes, up to 5 contacts, delay up to 3 months | No | No |
 | Shared vaults | Family, 10 members | Shared folders; family, 5 users | Shared groups | No |
 | Password health | Yes | Yes | Weak and reused alerts | Core has it; no screen |
 | Breach monitoring | Yes, up to 5 addresses | Paid add-on | Known leaks of saved passwords | Opt-in password check |
-| Email masking | ? | ? | Hide My Email, with paid iCloud+ | Crate exists, unpinned |
-| Password history | Generated passwords, 30 days | Yes, paid plans | Yes | Revisions kept; no screen |
-| Autofill in native desktop apps | No; desktop apps retired | Yes, Windows and Mac hotkeys | ? | Windows quick fill only |
+| Email masking | No | ? | Hide My Email, with paid iCloud+ | Crate exists, unpinned |
+| Password history | Yes, per item, all plans | Yes, paid plans | Yes | Revisions kept; no screen |
+| Autofill in native desktop apps | No; desktop apps retired | Yes, Windows and Mac hotkeys | Yes, in Mac apps that support it | Windows quick fill only |
 | OS passkey provider | iPhone and Android; desktop through the browser | iPhone 17+ and Android 14+; desktop ? | iPhone and Mac | Nowhere proven |
 | Agent and developer tools | CLI; an MCP that reads audit logs only | CLIs, Secrets Manager, MCP server, SSH agent (business plans) | None found | MCP built, not proven |
-| Watch | App exists; unlock ? | Apple Watch codes; Wear OS approval | Watch unlocks the Mac | No |
+| Watch | Codes only; no vault unlock | Apple Watch codes; Wear OS approval | Watch unlocks the Mac | No |
 | Audits, bounty, paper | SOC 2, ISO 27001, pen-test summary, bounty, white paper | SOC 2, ISO 27001, FIPS 140-3, quarterly pen tests, bounty | Bounty; platform security guide | None |
 | Encryption | Argon2d, AES-256-CBC with HMAC; ML-DSA passkey option | PBKDF2 at 1,000,000 rounds, AES-256-GCM; ML-KEM on the transmission key, rolling out | End to end, AES-256-GCM; no post-quantum statement for Keychain | Argon2id plus Secret Key, XChaCha20-Poly1305; no post-quantum wrap yet |
-| Price a year | $64.99 (family $97.90) | $39.99 (family $84.99) | Free | Free |
+| Price a year | $59.88 direct (family $89.88); more through the App Store | $39.99 (family $84.99); other trackers show $42.99 | Free | Free |
 | Linux and browsers | Linux listed, detail ? | Linux, and six browsers | No Linux, no Android; Windows through browser extensions | Chrome on Mac and Windows |
 
 What these three add to the picture:

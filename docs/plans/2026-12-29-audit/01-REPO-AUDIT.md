@@ -2,7 +2,7 @@
 
 29 December 2026. Ward `feat/cf-setup-relay-and-signin-apps` at `cc25e53` (main is `b1b120c`), with the RightKit checkout at `/Volumes/D/claude/rightkit` read alongside it because the logic lives there.
 
-Nothing in either repository was edited, built or installed. The only writes are this folder and the audit's own evidence under `.audit/` and `.legion/regression/`.
+Sections 1 to 5 were written read-only: nothing was edited, built or installed. That stopped being true at 15:23 IST on 29 December; §7 records every run, commit and fix since.
 
 ## Verdict
 
@@ -12,11 +12,11 @@ Nothing in either repository was edited, built or installed. The only writes are
 |---|---|---|
 | Scanners and scripted checks | Run | 47 checked, 48 gaps, 14 not applicable. 256 findings. Run folder `.audit/20261229T071252Z-0780d044` |
 | Lens reviewers (258 unit reviews over 110 units) | Not run | Would take 258 reviewer agents plus challenge passes. Replaced here by seven subsystem readers over Ward and RightKit. Their findings are below and are not counted in the formal verdict |
-| Gate preflight, build, tests | Not run | No stored Gate result for this commit. Read-only brief |
+| Gate preflight, build, tests | Run later | Not run during the audit. Since run: fail on `cc25e53`, pass with the repin and Tauri fix (§7) |
 | Regression replay | Run | 12 of 12 direct at the register branch tip. See section 3 |
 | Device, browser, live Cloudflare | Not run | Nothing was launched |
 
-What that means in plain words: the code was read widely and the scanners ran, but no finding below was reproduced by running the product. Each finding says whether I checked it myself in source or am relaying a reader's citation.
+What that means in plain words: the code was read widely and the scanners ran, and, at the time of writing, no finding below had been reproduced by running the product. Since then S1 has been (§7). Each finding says whether I checked it myself in source or am relaying a reader's citation.
 
 RightKit was read at the local checkout `0c4b9919e2`. During the afternoon another session moved that checkout to `b7fbf58064` (branch `qa/suite-cutover-1229`, one commit ahead of `origin/main` at `8ab06f0f98`); the checks in §6 and §7 were read there. Ward ships pinned published versions, some of them older. Every RightKit finding below must be confirmed at the version Ward pins before it is treated as a fact about the shipped product (plan step P0.11).
 
