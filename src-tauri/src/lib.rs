@@ -16,6 +16,7 @@ mod shortcut;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use rightkit_child_process::OwnedCommand;
 use rightkit_crash::{install_process_hook, CrashConfig, ProcessKind};
 use rightkit_credentials::{Config, Namespace, Store};
 use rightkit_tauri_shell::bundled_program::bundled_program_path;
@@ -24,7 +25,6 @@ use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
 use rightkit_tauri_shell::relaunch::{self, Protocol};
 use rightkit_tauri_shell::tray::TraySpec;
 use rightkit_tauri_shell::Shell;
-use rightkit_child_process::OwnedCommand;
 use rightkit_vault_engine::assembly::{new_launch_secret, window_methods, LAUNCH_SECRET_ENV};
 use tauri::Manager;
 use ward_protocol::{app_data_root, identity};
@@ -88,7 +88,9 @@ fn open_without_commands(
     context: tauri::Context<tauri::Wry>,
     data_root: PathBuf,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    eprintln!("Ward: the pages come from the dev server, so the window has no commands and no vault");
+    eprintln!(
+        "Ward: the pages come from the dev server, so the window has no commands and no vault"
+    );
     let shell = Shell::builder(identity().name)
         .app_name("Ward")
         .frameless(true)
