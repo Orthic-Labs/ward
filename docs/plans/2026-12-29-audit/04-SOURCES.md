@@ -327,3 +327,20 @@ Apple:
 - **Apple:** update prompt, Mac native-app autofill, Windows passkeys, travel mode, developer tools, sync KDF.
 
 Confidence: medium. The two PDFs (Dashlane white paper, Apple iOS 26 feature list) could not be read as text.
+
+
+## Cloudflare connect without pasting a token (checked 29 December 2026)
+
+Read by a researcher; the two marked rows I checked myself.
+
+| Claim | Source | Status |
+|---|---|---|
+| Cloudflare offers self-serve OAuth clients to third-party apps, announced 3 June 2026 | https://developers.cloudflare.com/changelog/post/2026-06-03-public-oauth-clients/ | Researcher opened the page |
+| Clients start private; going public is permanent and needs a name, logo, URL, scopes and a DNS record proving the domain | https://developers.cloudflare.com/fundamentals/oauth/create-an-oauth-client/ | Researcher opened it; I opened it and saw the PKCE, public-client and domain-verification sections |
+| Browser apps use authorization code with PKCE and no secret | Same page | Researcher |
+| The Cloudflare API cannot be called from a page on another site | Preflight to `https://api.cloudflare.com/client/v4/accounts` returned HTTP 400 with no CORS headers | Run by me |
+| The token endpoint allows listed origins per client | `allowed_cors_origins` in the create-client API; a preflight from an unlisted origin returned 204 with no allow header | Inferred; not tested with a registered client |
+| The "Deploy to Cloudflare" button needs no server but gives the app nothing back, and does not support Pages | https://developers.cloudflare.com/workers/platform/deploy-buttons/ | Researcher |
+| Token template links only pre-fill a form; the user still copies the token | https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/ | Researcher |
+
+Not established: the exact permission names the connect flow must ask for, and whether every call that setup makes accepts an OAuth permission. One run on a scratch account settles both.
