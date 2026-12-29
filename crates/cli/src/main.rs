@@ -18,7 +18,7 @@ use rightkit_vault_cli::{run_cli, Cli};
 use ward_cli::{agents_dir, is_agent_line, SCHEME, WORDS};
 use ward_protocol::{app_suite, vault_service, ENGINE_NAME, VAULT_AGENT_APP, VAULT_CLI_APP};
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     let cli = Cli {
         app: VAULT_CLI_APP,
         scheme: SCHEME,
