@@ -17,6 +17,14 @@ kind = "node"
 cmd = "pnpm exec node qa-e2e/window/run.ts"
 reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "src/generated", "legal", "qa-e2e/window", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
 
+# Frozen historical regression checks (regressions.json): zero-dep node assertions replayed against broken, fixed, and HEAD.
+[[check]]
+id = "regressions"
+workspace = "ward"
+kind = "node"
+cmd = "node --test qa-e2e/regressions/check.mjs"
+reads = ["regressions.json", "qa-e2e/regressions", "qa-e2e/extension/run.ts", "qa-e2e/go/checks/web_test.go", "web/vite.config.ts", "web/package.json", "web/src/ui/ItemView.tsx", "web/src/ui/VaultScreen.tsx", "src/views/UnlockView.tsx", "src-tauri/tauri.conf.json", "src-tauri/capabilities/default.json", "src-tauri/src/lib.rs", "src-tauri/src/services.rs", "apple/Sources", "apple/Extension"]
+
 # The unsigned app with its four helper programs. right-package (RightKit) signs and packs what Gate stores, from right-package.json.
 [workspace.ward]
 clear_tauri_bundle = true

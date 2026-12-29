@@ -1,0 +1,414 @@
+{
+  "schema": 1,
+  "project": "ward",
+  "version": "1",
+  "frozen": "1 dd568337d83fa5bb0837f677621ba31eab7f50ec5892fb7ed08676bf8f70264d",
+  "cases": [
+    {
+      "id": "R1",
+      "cause": "Web Vault CSP omitted 'self' from connect-src, blocking vault.worker.ts from fetching same-origin WASM assets",
+      "platform": "any",
+      "trigger": "Build Web Vault with empty VITE_SYNC_ORIGIN and load the app in a browser",
+      "expected": "connect-src includes 'self' so vault.worker.ts can fetch rp_wasm_bg-*.wasm",
+      "observed": "connect-src is 'none' and WASM initialization fails with a CSP violation",
+      "entry": "web/vite.config.ts strictStaticPolicy connect-src",
+      "broken": "9a727460b963d0f93dd7b35cf6de1cba63d985fe",
+      "fixed": "6905d8de68718b04886f4be6d3818d95dad97d65",
+      "impact": "high",
+      "recurrence": 1,
+      "sources": [
+        "PR #57",
+        "commit 6905d8de",
+        "docs/HANDOFF.md"
+      ],
+      "check": {
+        "command": [
+          "node",
+          "--test",
+          "--test-name-pattern=^R1:",
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "files": [
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "failure": "R1: root connect-src omits 'self' for same-origin WASM fetch",
+        "passed": "PASS R1",
+        "timeout_seconds": 60
+      }
+    },
+    {
+      "id": "R2",
+      "cause": "TestWeb policy refusal check copied web/vite.config.ts to a temp dir without web/scripts/ that vite.config.ts imports",
+      "platform": "any",
+      "trigger": "Run go test -run ^TestWeb ./checks in qa-e2e/go",
+      "expected": "The temp dir contains web/scripts so Vite loads vite.config.ts and exercises the policy refusal",
+      "observed": "Vite fails to resolve ./scripts/web-csp.mjs before the policy check can run",
+      "entry": "qa-e2e/go/checks/web_test.go TestWebAPolicyValueThatWouldAddARuleStopsTheBuild",
+      "broken": "6905d8de68718b04886f4be6d3818d95dad97d65",
+      "fixed": "625336ae5ec51b657a7f869c49ff44cdcda8a59b",
+      "impact": "medium",
+      "recurrence": 1,
+      "sources": [
+        "PR #57",
+        "commit 625336ae"
+      ],
+      "check": {
+        "command": [
+          "node",
+          "--test",
+          "--test-name-pattern=^R2:",
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "files": [
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "failure": "R2: TestWeb temp dir omits web/scripts imported by vite.config.ts",
+        "passed": "PASS R2",
+        "timeout_seconds": 60
+      }
+    },
+    {
+      "id": "R3",
+      "cause": "extension-policy runner imported extension/node_modules at top level and broke on root-only CI checkouts",
+      "platform": "any",
+      "trigger": "Run node qa-e2e/extension/run.ts on a checkout without extension/node_modules installed",
+      "expected": "Runner skips direct policy import when extension/node_modules is absent and runs self-contained temp-copy checks",
+      "observed": "Module resolution throws ERR_MODULE_NOT_FOUND before temp-copy refusal tests start",
+      "entry": "qa-e2e/extension/run.ts (.gate.toml extension-policy)",
+      "broken": "3c21e6319c41ec86c28fa3750cb33f93ef949a26",
+      "fixed": "9934e2a489a230e647ef140f9396eb35de7194b7",
+      "impact": "medium",
+      "recurrence": 2,
+      "sources": [
+        "commit 652cb6ec",
+        "commit 9934e2a4",
+        "PR #53"
+      ],
+      "check": {
+        "command": [
+          "node",
+          "--test",
+          "--test-name-pattern=^R3:",
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "files": [
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "failure": "R3: extension-policy imports policy.test.ts unconditionally at top level",
+        "passed": "PASS R3",
+        "timeout_seconds": 60
+      }
+    },
+    {
+      "id": "R4",
+      "cause": "Desktop Tauri config enabled assetProtocol ($APPDATA/**) and allowed asset: in CSP, exposing local file reads to the WebView",
+      "platform": "any",
+      "trigger": "Load the desktop Tauri WebView with default tauri.conf.json security settings",
+      "expected": "assetProtocol is absent/disabled and CSP excludes asset: and http://asset.localhost",
+      "observed": "WebView CSP allows asset: and assetProtocol permits reading $APPDATA/**",
+      "entry": "src-tauri/tauri.conf.json app.security",
+      "broken": "8e0ff52d518be8bc16b27d3f5b6709b1d4ac74a3",
+      "fixed": "02cdcc915dcfcff8e4f3c28e56449b83a10b94e2",
+      "impact": "high",
+      "recurrence": 1,
+      "sources": [
+        "PR #34",
+        "commit 02cdcc91"
+      ],
+      "check": {
+        "command": [
+          "node",
+          "--test",
+          "--test-name-pattern=^R4:",
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "files": [
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "failure": "R4: tauri.conf.json enables assetProtocol or asset: CSP",
+        "passed": "PASS R4",
+        "timeout_seconds": 60
+      }
+    },
+    {
+      "id": "R5",
+      "cause": "Desktop Tauri capabilities granted wildcard core:default instead of only the exact core permissions Ward uses",
+      "platform": "any",
+      "trigger": "Launch desktop Tauri main window with src-tauri/capabilities/default.json",
+      "expected": "Only explicit minimal core:* permissions are granted; core:default is absent",
+      "observed": "core:default grants excess Tauri core permissions to the main window",
+      "entry": "src-tauri/capabilities/default.json",
+      "broken": "4f3dd85fb5f2b725728a0949d61b909907288113",
+      "fixed": "e43ba321ad63834be2e1b4deda1b2beae56f2ca0",
+      "impact": "high",
+      "recurrence": 1,
+      "sources": [
+        "commit e43ba321"
+      ],
+      "check": {
+        "command": [
+          "node",
+          "--test",
+          "--test-name-pattern=^R5:",
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "files": [
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "failure": "R5: capabilities/default.json grants wildcard core:default",
+        "passed": "PASS R5",
+        "timeout_seconds": 60
+      }
+    },
+    {
+      "id": "R6",
+      "cause": "Web Vault ItemView listed passkey_record as a plain revealable/copyable secret field",
+      "platform": "any",
+      "trigger": "Open a passkey item in Web Vault ItemView",
+      "expected": "passkey_record is excluded from plain revealable secret rows",
+      "observed": "ItemView renders a reveal/copy row for internal passkey_record key material",
+      "entry": "web/src/ui/ItemView.tsx",
+      "broken": "cb40e5365f7e3a304fd30b44d1ceaa77780fe7d4",
+      "fixed": "cf77fbe2a2c4a77b136d391996b7d2c5ca6c533a",
+      "impact": "high",
+      "recurrence": 1,
+      "sources": [
+        "PR #37",
+        "commit cf77fbe2"
+      ],
+      "check": {
+        "command": [
+          "node",
+          "--test",
+          "--test-name-pattern=^R6:",
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "files": [
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "failure": "R6: ItemView SEED_FIELDS omits passkey_record",
+        "passed": "PASS R6",
+        "timeout_seconds": 60
+      }
+    },
+    {
+      "id": "R7",
+      "cause": "Web Vault ItemView offered internal attachment.* encryption key fields to reveal or copy",
+      "platform": "any",
+      "trigger": "Open an item with attachments in Web Vault ItemView",
+      "expected": "attachment.* secret fields are excluded from plain reveal/copy rows",
+      "observed": "ItemView renders reveal/copy rows for attachment.* encryption keys",
+      "entry": "web/src/ui/ItemView.tsx",
+      "broken": "211968232487f36e3eedb645a6a0d46e2eddfac5",
+      "fixed": "a198d7a75c1f9cf1d6ff46c44a4b2a99ed8e45da",
+      "impact": "high",
+      "recurrence": 1,
+      "sources": [
+        "PR #38",
+        "commit a198d7a7"
+      ],
+      "check": {
+        "command": [
+          "node",
+          "--test",
+          "--test-name-pattern=^R7:",
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "files": [
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "failure": "R7: ItemView does not filter attachment.* keys from shown secrets",
+        "passed": "PASS R7",
+        "timeout_seconds": 60
+      }
+    },
+    {
+      "id": "R8",
+      "cause": "Web Vault search input kept a stale delete error visible when typing a new search",
+      "platform": "any",
+      "trigger": "Fail a delete in Web Vault, then type into the search input",
+      "expected": "Typing in the search input calls pane.clearError() before updating the query",
+      "observed": "Old delete error banner remains visible while searching",
+      "entry": "web/src/ui/VaultScreen.tsx search input onChange",
+      "broken": "c49a1a31a58461e7bd0c22a095a26fdee1191e1d",
+      "fixed": "1b2a1d2aac33239a20649789e5a52f27226e7ca4",
+      "impact": "low",
+      "recurrence": 1,
+      "sources": [
+        "commit 1b2a1d2a"
+      ],
+      "check": {
+        "command": [
+          "node",
+          "--test",
+          "--test-name-pattern=^R8:",
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "files": [
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "failure": "R8: vault-search onChange does not call pane.clearError()",
+        "passed": "PASS R8",
+        "timeout_seconds": 60
+      }
+    },
+    {
+      "id": "R9",
+      "cause": "Desktop Tauri engine_call command did not restrict callers to TRUSTED_WINDOWS",
+      "platform": "any",
+      "trigger": "Invoke engine_call from a window label other than main",
+      "expected": "Shell/engine commands are restricted to TRUSTED_WINDOWS (main only)",
+      "observed": "engine_call accepted invocations from any window without checking TRUSTED_WINDOWS",
+      "entry": "src-tauri/src/lib.rs / src-tauri/src/services.rs",
+      "broken": "870825e0c024695518135e0eb0a7e200173c81dc",
+      "fixed": "579ea8a1e88c4789dcf660b23cd3a3616672a1a1",
+      "impact": "high",
+      "recurrence": 1,
+      "sources": [
+        "commit 579ea8a1"
+      ],
+      "check": {
+        "command": [
+          "node",
+          "--test",
+          "--test-name-pattern=^R9:",
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "files": [
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "failure": "R9: engine_call is not restricted to TRUSTED_WINDOWS",
+        "passed": "PASS R9",
+        "timeout_seconds": 60
+      }
+    },
+    {
+      "id": "R10",
+      "cause": "Desktop UnlockView cleared typed fields on unlock failure and engine supervisor lacked 30s ready wait on slow start",
+      "platform": "any",
+      "trigger": "Start desktop app with slow engine startup or submit a wrong password on UnlockView",
+      "expected": "EnginePolicy sets with_ready_wait(30s) and UnlockView passes keepTypedOnFailure: true",
+      "observed": "First call timed out before engine became ready and refused unlock wiped typed input",
+      "entry": "src-tauri/src/lib.rs engine() and src/views/UnlockView.tsx",
+      "broken": "3821a6b4238b9f569ff8a8181f88353504da8fc7",
+      "fixed": "404ea122f92fb18af61f2896e9971e486c2f831d",
+      "impact": "medium",
+      "recurrence": 1,
+      "sources": [
+        "PR #27",
+        "commit 404ea122"
+      ],
+      "check": {
+        "command": [
+          "node",
+          "--test",
+          "--test-name-pattern=^R10:",
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "files": [
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "failure": "R10: missing 30s ready_wait or keepTypedOnFailure: true",
+        "passed": "PASS R10",
+        "timeout_seconds": 60
+      }
+    },
+    {
+      "id": "R11",
+      "cause": "Desktop Tauri exit handler silently discarded clipboard clear errors with let _ =",
+      "platform": "any",
+      "trigger": "Exit desktop app when clearing a copied secret from the clipboard fails",
+      "expected": "Exit clipboard clear errors are handled/reported or owned by rightkit-tauri-shell rather than silently ignored",
+      "observed": "let _ = guard.clear_if_unchanged(...) silently swallowed clipboard clear failures on exit",
+      "entry": "src-tauri/src/lib.rs exit handler",
+      "broken": "8a5c80cd37440a39dc61de58171022c49dcbdf65",
+      "fixed": "df48413185d52cc69faa26dfea3ae141130f3190",
+      "impact": "high",
+      "recurrence": 1,
+      "sources": [
+        "commit df484131"
+      ],
+      "check": {
+        "command": [
+          "node",
+          "--test",
+          "--test-name-pattern=^R11:",
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "files": [
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "failure": "R11: exit handler silently discards clear_if_unchanged error",
+        "passed": "PASS R11",
+        "timeout_seconds": 60
+      }
+    },
+    {
+      "id": "R12",
+      "cause": "Apple AutoFill provider kept stale .rightPass Swift symbols and autofill-vault.rpv filename instead of .ward and .rkpv",
+      "platform": "macos",
+      "trigger": "Build and run Apple AutoFill credential provider with RightKitVaultProvider",
+      "expected": "ProviderConfiguration.ward, VaultCopyReasons.ward, and autofill-vault.rkpv are used consistently",
+      "observed": "Provider referenced .rightPass and autofill-vault.rpv",
+      "entry": "apple/Sources/WardProviderCore/ProviderConfiguration.swift and apple/Extension/",
+      "broken": "016fbfe4727957cedadfe6fd74c39db62e2abd2c",
+      "fixed": "4b354891ccd7bbccb43122cd8a23ae1ea63fd5b1",
+      "impact": "high",
+      "recurrence": 1,
+      "sources": [
+        "PR #53",
+        "commit 4b354891"
+      ],
+      "check": {
+        "command": [
+          "node",
+          "--test",
+          "--test-name-pattern=^R12:",
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "files": [
+          "qa-e2e/regressions/check.mjs"
+        ],
+        "failure": "R12: stale .rightPass symbol or .rpv filename in Apple provider",
+        "passed": "PASS R12",
+        "timeout_seconds": 60
+      }
+    }
+  ],
+  "excluded": [
+    {
+      "id": "X1",
+      "reason": "Stale macOS synthetic Keychain entry ACL (27 Dec 2026) pinned to an earlier ward-dev cdhash; local machine state, not a code bug (docs/HANDOFF.md)"
+    },
+    {
+      "id": "X2",
+      "reason": "Temporary removal of workspace key from [[check]] in .gate.toml (741144cf) for legacy Node Gate; superseded when Go Gate adopted workspace in f67818a"
+    },
+    {
+      "id": "X3",
+      "reason": "Pre-release toggle clearing LINKS.releases (52948e05) until first GitHub release ships; intentionally reversed on release"
+    },
+    {
+      "id": "X4",
+      "reason": "Upstream tauri-runtime-wry Windows cross-thread context free (rightkit#1283); third-party crate patched in Cargo.toml"
+    },
+    {
+      "id": "X5",
+      "reason": "Upstream @rightkit/ci 0.5.6 removal of gate paths --json breaking CI (fixed in @rightkit/ci 0.5.7)"
+    },
+    {
+      "id": "X6",
+      "reason": "Upstream RightKitSwift 0.16.0 sign-out bug and Cloudflare free-plan CPU quantile in rightkit-vault-sync-worker; RightKit repository bugs"
+    },
+    {
+      "id": "X7",
+      "reason": "Linux suspend/screen-lock locking (#44), Linux daemon peer admission, and RUSTSEC-2024-0429 (glib 0.18.5); Linux is unsupported for v1 (docs/LINUX.md)"
+    }
+  ],
+  "unknown": [
+    {
+      "id": "U1",
+      "reason": "Early pre-Ward import fixture column mismatch (7b90a8ed) and import item limit wording (709734bf) lack recorded pre-fix failure evidence"
+    }
+  ]
+}
