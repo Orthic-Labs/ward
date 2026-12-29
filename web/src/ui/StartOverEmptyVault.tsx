@@ -1,46 +1,21 @@
-import { useEffect, useState } from "react";
-import { inspectLocalEmptyVault } from "../lib/local-vault-reset";
-import { DB_BLOCKED_MESSAGE, DB_NAME, ENROLL_DB_NAME } from "../lib/product";
+import { useState } from "react";
 import { O } from "../onboarding/copy";
 import { messageOf, useSession } from "./session";
 
 const S = O.startOver;
 
 /**
- * Shown on `/setup` and unlock when this browser holds an empty local vault with no Secret Key
- * (and no passkey) on the device, letting the user erase the empty local vault and start over
- * instead of being permanently locked out.
+ * Shown on unlock and `/setup` ONLY when `@rightkit/vault-web` reports that this browser holds a
+ * locked, empty, unsynced local vault with no passkey on this device (`session.canResetEmptyVault`).
+ * All emptiness checks and storage wiping happen inside `@rightkit/vault-web`.
  */
-export default function StartOverEmptyVault({ onReset }: { onReset: () => void }) {
+export default function StartOverEmptyVault({ onReset }: { onReset?: () => void }) {
   const session = useSession();
-  const [canStartOver, setCanStartOver] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (session.phase !== "locked") {
-      setCanStartOver(false);
-      return;
-    }
-    let active = true;
-    void inspectLocalEmptyVault(globalThis.indexedDB, {
-      dbName: DB_NAME,
-      enrollDbName: ENROLL_DB_NAME,
-      blockedMessage: DB_BLOCKED_MESSAGE,
-    })
-      .then((res) => {
-        if (active) setCanStartOver(res.canStartOver);
-      })
-      .catch(() => {
-        if (active) setCanStartOver(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [session.phase]);
-
-  if (session.phase !== "locked" || !canStartOver) {
+  if (session.phase !== "locked" || !session.canResetEmptyVault) {
     return null;
   }
 
@@ -48,14 +23,13 @@ export default function StartOverEmptyVault({ onReset }: { onReset: () => void }
     setBusy(true);
     setError("");
     try {
-      const erased = await session.resetLocalEmptyVault();
+      const erased = await session.resetEmptyVault();
       if (!erased) {
-        setCanStartOver(false);
         setConfirming(false);
         setError(S.refused);
         return;
       }
-      onReset();
+      onReset?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : messageOf(err));
     } finally {

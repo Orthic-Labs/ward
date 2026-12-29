@@ -1,20 +1,24 @@
-// Pure state transitions for the `/setup` onboarding flow.
-// Key safety invariant: immediately after `enroll` succeeds, the Secret Key is shown on the `kit`
-// screen and the user MUST confirm "I have saved it" (`acknowledgeKitAndProceed`) BEFORE
-// Cloudflare provisioning starts. That way, if the tab reloads or closes mid-provisioning or on a
-// failure screen, the user already holds their Secret Key. The sign-in address is shown on the
-// final `sync_done` screen after provisioning succeeds.
+// Pure state transitions for the Ward sign-up and Cloudflare sync setup flow.
+//
+// Order & safety invariants:
+// 1. New vault sign-up starts on `/` (`password` -> `kit` -> optional `cloudflare` -> `sync_done` -> open vault directly!).
+// 2. Immediately after `enroll` succeeds, the Secret Key is shown on `kit` and the user MUST confirm
+//    "I have saved it" (`acknowledgeKitAndProceed`) BEFORE any Cloudflare setup starts.
+// 3. When sign-up finishes (via Cloudflare OAuth popup, API token, or "Do this later"), the unlocked
+//    vault opens directly on `/` (`openVault`) with zero page reload and zero Secret Key re-entry.
+// 4. The sign-in address is shown on `sync_done`. A failure in Cloudflare provisioning lands on
+//    `provision_failed` (never back on `password`), allowing retry or opening the vault without sync.
 
 export type SetupPhase =
-  | "cloudflare"
   | "password"
   | "kit"
+  | "cloudflare"
   | "unlock_existing"
   | "provisioning"
   | "provision_failed"
   | "reconnect_cloudflare"
   | "sync_done"
-  | "done_local";
+  | "open_vault";
 
 export interface KitRecord {
   readonly account: string;
@@ -23,6 +27,7 @@ export interface KitRecord {
 
 export interface SetupFlowState {
   readonly phase: SetupPhase;
+  readonly account: string | undefined;
   readonly enrolled: boolean;
   readonly skippedCloudflare: boolean;
   readonly kit: KitRecord | null;
@@ -41,15 +46,17 @@ export interface SetupFlowDeps {
   readonly prepareOwnerClaim: () => Promise<PreparedOwnerClaim>;
   readonly provisionAndClaim: (claim: PreparedOwnerClaim) => Promise<string>;
   readonly resetCloudflare: () => void;
+  readonly isCloudflareWired: () => boolean;
   readonly isCloudflareConnected: () => boolean;
   readonly isTokenPath: () => boolean;
   readonly formatError: (err: unknown) => string;
 }
 
-export function initialSetupFlowState(cloudflareWired: boolean, hasExistingVault: boolean): SetupFlowState {
+export function initialSignUpFlowState(cloudflareWired: boolean, hasExistingVault: boolean): SetupFlowState {
   if (hasExistingVault) {
     return {
-      phase: cloudflareWired ? "cloudflare" : "done_local",
+      phase: cloudflareWired ? "cloudflare" : "open_vault",
+      account: undefined,
       enrolled: true,
       skippedCloudflare: !cloudflareWired,
       kit: null,
@@ -59,7 +66,8 @@ export function initialSetupFlowState(cloudflareWired: boolean, hasExistingVault
     };
   }
   return {
-    phase: cloudflareWired ? "cloudflare" : "password",
+    phase: "password",
+    account: undefined,
     enrolled: false,
     skippedCloudflare: !cloudflareWired,
     kit: null,
@@ -71,8 +79,7 @@ export function initialSetupFlowState(cloudflareWired: boolean, hasExistingVault
 
 /**
  * Enrolls the new browser vault and IMMEDIATELY moves to `kit` so the Secret Key is shown and
- * saved BEFORE any Cloudflare provisioning begins. Never calls `prepareOwnerClaim` or
- * `provisionAndClaim`.
+ * saved BEFORE any Cloudflare setup begins. Never calls `prepareOwnerClaim` or `provisionAndClaim`.
  */
 export async function submitEnrollment(
   current: SetupFlowState,
@@ -96,6 +103,7 @@ export async function submitEnrollment(
   const kitState: SetupFlowState = {
     ...current,
     phase: "kit",
+    account: enrolled.account,
     enrolled: true,
     kit: {
       account: enrolled.account,
@@ -110,38 +118,36 @@ export async function submitEnrollment(
 
 /**
  * Called ONLY after the user clicks "I have saved it" on the Emergency Kit screen.
- * Drops the Secret Key from UI state, then starts Cloudflare provisioning (if connected) or
- * finishes local-only setup (`done_local`).
+ * Drops the Secret Key from UI state, then moves to `cloudflare` (when wired) or directly to
+ * `open_vault` (matching `main`).
  */
-export async function acknowledgeKitAndProceed(
+export function acknowledgeKitAndContinue(
   current: SetupFlowState,
-  deps: SetupFlowDeps,
-  onStateChange?: (next: SetupFlowState) => void,
-): Promise<SetupFlowState> {
+  cloudflareWired: boolean,
+): SetupFlowState {
   const withoutKit: SetupFlowState = {
     ...current,
     enrolled: true,
     kit: null,
     error: "",
   };
-
-  if (withoutKit.skippedCloudflare || !deps.isCloudflareConnected()) {
-    const done: SetupFlowState = {
+  if (!cloudflareWired || withoutKit.skippedCloudflare) {
+    return {
       ...withoutKit,
-      phase: "done_local",
+      phase: "open_vault",
     };
-    onStateChange?.(done);
-    return done;
   }
-
-  return provisionExistingVault(withoutKit, deps, onStateChange);
+  return {
+    ...withoutKit,
+    phase: "cloudflare",
+  };
 }
 
 /**
- * Provisions and claims Cloudflare sync for an already-enrolled, unlocked vault (either right
- * after the user confirmed saving their Emergency Kit, on retry after `provision_failed`, or when
- * an existing user turns on sync later). Never calls `enroll`, never returns to `password`, and
- * lands on `sync_done` with `signInAddress` on success.
+ * Provisions and claims Cloudflare sync for an already-enrolled, unlocked vault (after the user
+ * saved their Emergency Kit, on retry after `provision_failed`, or when an existing user turns on
+ * sync). Never calls `enroll`, never returns to `password`, and lands on `sync_done` with
+ * `signInAddress` on success.
  */
 export async function provisionExistingVault(
   current: SetupFlowState,
@@ -185,12 +191,36 @@ export async function provisionExistingVault(
   }
 }
 
-/** Leaves Cloudflare provisioning failed state without re-enrolling and returns to the vault. */
+/** Records successful provisioning from the isolated `/setup/` OAuth popup. */
+export function completePopupProvision(current: SetupFlowState, signInAddress: string): SetupFlowState {
+  return {
+    ...current,
+    phase: "sync_done",
+    enrolled: true,
+    kit: null,
+    signInAddress,
+    usedTokenPath: false,
+    error: "",
+  };
+}
+
+/** Records a provisioning failure from the isolated `/setup/` OAuth popup. */
+export function failPopupProvision(current: SetupFlowState, message: string): SetupFlowState {
+  return {
+    ...current,
+    phase: "provision_failed",
+    enrolled: true,
+    kit: null,
+    error: message,
+  };
+}
+
+/** Skips Cloudflare (or leaves failed state) and opens the already-unlocked vault directly. */
 export function continueWithoutSync(current: SetupFlowState, resetCloudflare: () => void): SetupFlowState {
   resetCloudflare();
   return {
     ...current,
-    phase: "done_local",
+    phase: "open_vault",
     skippedCloudflare: true,
     error: "",
   };

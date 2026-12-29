@@ -13,7 +13,7 @@ const C = O.cloudflare;
  * One sync pass on demand. The order of a pass and what its answer means are the package's (`createSyncPass`); this draws
  * it and words the outcome. When Cloudflare setup is wired and no sync origin is configured yet, offers "Turn on sync".
  */
-export default function SyncPanel() {
+export default function SyncPanel({ onTurnOnSync }: { onTurnOnSync?: () => void }) {
   const { call, phase, lock } = useSession();
   const [syncOrigin, setSyncOrigin] = useState<string | null | undefined>(undefined);
   const [sync] = useState(() =>
@@ -48,7 +48,10 @@ export default function SyncPanel() {
             className="rp-btn"
             data-variant="primary"
             data-testid="turn-on-sync"
-            onClick={() => window.location.assign("/setup/")}
+            onClick={() => {
+              if (onTurnOnSync) onTurnOnSync();
+              else window.location.assign("/setup/");
+            }}
           >
             {C.turnOnSyncAction}
           </button>

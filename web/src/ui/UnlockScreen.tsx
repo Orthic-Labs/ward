@@ -127,7 +127,7 @@ export default function UnlockScreen({ creating, onBack }: { creating: boolean; 
           <button className="rp-btn rp-grow" data-variant="primary" type="submit" data-testid="unlock-submit" disabled={!canSubmit}>{creating ? T.create : T.unlock}</button>
           {onBack ? <button className="rp-btn" data-variant="ghost" type="button" onClick={onBack}>{E.back}</button> : null}
         </div>
-        {!creating && needKey ? <StartOverEmptyVault onReset={() => window.location.assign("/")} /> : null}
+        {!creating && needKey ? <StartOverEmptyVault /> : null}
         {creating ? <p className="rp-faint rp-small">{COPY.web.recoverHint}</p> : null}
         <p className="rp-faint rp-small">{T.review}</p>
       </form>

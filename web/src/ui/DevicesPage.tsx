@@ -5,7 +5,7 @@ import SyncPanel from "./SyncPanel";
 import { useSession } from "./session";
 
 /** What this browser is, its sync, and passkey unlock once a build has it. It shows no key and no fingerprint. */
-export default function DevicesPage() {
+export default function DevicesPage({ onTurnOnSync }: { onTurnOnSync?: () => void }) {
   const { account } = useSession();
   return (
     <section className="rp-devices-wrap" data-testid="devices-page">
@@ -22,7 +22,7 @@ export default function DevicesPage() {
           </>
         ) : null}
       </div>
-      <SyncPanel />
+      <SyncPanel onTurnOnSync={onTurnOnSync} />
       {PRF_UNLOCK_WIRED ? <PrfPanel /> : null}
     </section>
   );

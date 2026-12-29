@@ -10,7 +10,17 @@ const F = O.firstRun;
  * What is left to do after sign-up, shown above the vault while it is still empty. Only steps this build can carry out
  * are listed. Hiding it lasts until the page is reloaded: nothing about it is stored.
  */
-export default function FirstRun({ onApps, onImport, onPasskey }: { onApps: () => void; onImport: () => void; onPasskey: () => void }) {
+export default function FirstRun({
+  onSync,
+  onApps,
+  onImport,
+  onPasskey,
+}: {
+  onSync: () => void;
+  onApps: () => void;
+  onImport: () => void;
+  onPasskey: () => void;
+}) {
   const { call, phase } = useSession();
   const [hidden, setHidden] = useState(false);
   const [syncOrigin, setSyncOrigin] = useState<string | null | undefined>(undefined);
@@ -44,7 +54,7 @@ export default function FirstRun({ onApps, onImport, onPasskey }: { onApps: () =
               className="rp-btn rp-btn-sm"
               data-variant="primary"
               data-testid="first-run-sync"
-              onClick={() => window.location.assign("/setup/")}
+              onClick={onSync}
             >
               {F.syncAction}
             </button>

@@ -2,16 +2,12 @@ import { createContext, useContext, useEffect, useMemo, useState, useSyncExterna
 import { createVaultSession, DEFAULT_AUTO_LOCK_MS, describeVaultError, type SessionState, type VaultSession } from "@rightkit/vault-web";
 import { enrollClient } from "../enroll/client";
 import { ENROLL_MESSAGES } from "../enroll/messages";
-import { eraseLocalEmptyVault } from "../lib/local-vault-reset";
-import { DB_BLOCKED_MESSAGE, DB_NAME, ENROLL_DB_NAME } from "../lib/product";
 import { LOCK_CHANNEL, newVaultClient } from "../lib/vault-web";
 import { COPY } from "./copy";
 import { clearIfOurs } from "./clipboard";
 
 type Session = SessionState &
-  Pick<VaultSession, "call" | "opened" | "hold" | "lock" | "unlock" | "unlockPrf" | "resumed"> & {
-    readonly resetLocalEmptyVault: () => Promise<boolean>;
-  };
+  Pick<VaultSession, "call" | "opened" | "hold" | "lock" | "unlock" | "unlockPrf" | "resumed" | "resetEmptyVault">;
 
 const Ctx = createContext<Session | undefined>(undefined);
 
@@ -34,34 +30,23 @@ export const messageOf = describeVaultError({
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   // The state machine and idle timeout policy are the package's. This names the worker, the tab channel and the wording.
-  const [{ client, session }] = useState(() => {
-    const client = newVaultClient();
-    const session = createVaultSession({
-      client,
+  const [session] = useState(() =>
+    createVaultSession({
+      client: newVaultClient(),
       idleMs: DEFAULT_AUTO_LOCK_MS,
       channel: LOCK_CHANNEL,
       idleReason: COPY.web.lockedIdle,
       beforeLock: clearIfOurs,
       // A lock ends any passkey or pairing session held in the enroll worker, and an unfinished recovery is read from it.
       enroll: enrollClient,
-    });
-    return { client, session };
-  });
+    }),
+  );
   const state = useSyncExternalStore(session.subscribe, session.getState);
   useEffect(() => session.start(), [session]);
 
   const value = useMemo<Session>(() => {
-    const { call, opened, hold, lock, unlock, unlockPrf, resumed } = session;
-    const resetLocalEmptyVault = () =>
-      eraseLocalEmptyVault(
-        () => {
-          client.lock();
-          enrollClient.stop();
-        },
-        globalThis.indexedDB,
-        { dbName: DB_NAME, enrollDbName: ENROLL_DB_NAME, blockedMessage: DB_BLOCKED_MESSAGE },
-      );
-    return { ...state, call, opened, hold, lock, unlock, unlockPrf, resumed, resetLocalEmptyVault };
-  }, [client, session, state]);
+    const { call, opened, hold, lock, unlock, unlockPrf, resumed, resetEmptyVault } = session;
+    return { ...state, call, opened, hold, lock, unlock, unlockPrf, resumed, resetEmptyVault };
+  }, [session, state]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

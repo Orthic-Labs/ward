@@ -16,16 +16,26 @@ export default function ConnectCloudflare({
   setup,
   onConnected,
   onLater,
+  onStartOAuth,
+  externalBusy = false,
+  externalError = "",
+  showSteps = true,
   extra,
 }: {
   setup: CloudflareSetup;
   onConnected: () => void;
   onLater?: () => void;
+  onStartOAuth?: () => void;
+  externalBusy?: boolean;
+  externalError?: string;
+  showSteps?: boolean;
   extra?: ReactNode;
 }) {
-  const { step, busy, error, accounts } = useSyncExternalStore(setup.subscribe, setup.getState);
+  const { step, busy: setupBusy, error: setupError, accounts } = useSyncExternalStore(setup.subscribe, setup.getState);
   const [tokenOpen, setTokenOpen] = useState(false);
   const [token, setToken] = useState("");
+  const busy = setupBusy || externalBusy;
+  const error = externalError || setupError;
 
   useEffect(() => {
     if (step === "connected") {
@@ -44,7 +54,7 @@ export default function ConnectCloudflare({
     return (
       <AuthStage>
         <div className="rp-stack" data-testid="cloudflare-accounts">
-          <Steps current="cloudflare" />
+          {showSteps ? <Steps current="cloudflare" /> : null}
           <div className="rp-auth-head">
             <h1>{C.title}</h1>
             <p className="rp-muted">{C.chooseAccount}</p>
@@ -79,14 +89,23 @@ export default function ConnectCloudflare({
       }
     >
       <div className="rp-stack" data-testid="cloudflare-connect">
-        <Steps current="cloudflare" />
+        {showSteps ? <Steps current="cloudflare" /> : null}
         <div className="rp-auth-head">
           <h1>{C.title}</h1>
           <p className="rp-muted">{C.body}</p>
         </div>
-        {busy ? <p className="rp-notice" role="status">{step === "creating" ? C.creating : C.authorizing}</p> : null}
+        {busy ? <p className="rp-notice" role="status">{step === "creating" ? C.creating : externalBusy ? C.popupWaiting : C.authorizing}</p> : null}
         {error ? <p className="rp-notice" data-tone="bad" role="alert" data-testid="cloudflare-error">{error}</p> : null}
-        <button className="rp-btn rp-btn-full" data-variant="primary" data-testid="cloudflare-start" disabled={busy} onClick={() => void setup.connect()}>
+        <button
+          className="rp-btn rp-btn-full"
+          data-variant="primary"
+          data-testid="cloudflare-start"
+          disabled={busy}
+          onClick={() => {
+            if (onStartOAuth) onStartOAuth();
+            else void setup.connect();
+          }}
+        >
           {C.connect}
         </button>
         <p className="rp-muted rp-small">{C.connectNote}</p>

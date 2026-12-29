@@ -5,6 +5,7 @@ import { O } from "../onboarding/copy";
 import FirstRun from "../onboarding/FirstRun";
 import GetApps from "../onboarding/GetApps";
 import ImportPage from "../onboarding/ImportPage";
+import SignUpFlow from "../onboarding/SignUpFlow";
 import { COPY } from "./copy";
 import DevicesPage from "./DevicesPage";
 import { SessionProvider, useSession } from "./session";
@@ -14,7 +15,7 @@ import { AuthStage, IconLock, WardMark } from "./WardChrome";
 
 function Shell() {
   const { phase, lock } = useSession();
-  const [page, setPage] = useState<"vault" | "devices" | "apps" | "import">("vault");
+  const [page, setPage] = useState<"vault" | "devices" | "apps" | "import" | "sync_setup">("vault");
 
   if (phase === "loading") {
     return (
@@ -60,11 +61,21 @@ function Shell() {
       </header>
       <main className="rp-main">
         {page === "vault" ? (
-          <VaultScreen emptyIntro={<FirstRun onApps={() => setPage("apps")} onImport={() => setPage("import")} onPasskey={() => setPage("devices")} />} />
+          <VaultScreen
+            emptyIntro={
+              <FirstRun
+                onSync={() => setPage("sync_setup")}
+                onApps={() => setPage("apps")}
+                onImport={() => setPage("import")}
+                onPasskey={() => setPage("devices")}
+              />
+            }
+          />
         ) : null}
-        {page === "devices" ? <DevicesPage /> : null}
+        {page === "devices" ? <DevicesPage onTurnOnSync={() => setPage("sync_setup")} /> : null}
         {page === "apps" ? <GetApps /> : null}
         {page === "import" ? <ImportPage onBack={() => setPage("vault")} /> : null}
+        {page === "sync_setup" ? <SignUpFlow existingVault onDone={() => setPage("vault")} /> : null}
       </main>
     </div>
   );

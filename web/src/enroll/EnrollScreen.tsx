@@ -2,12 +2,11 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react
 import { COPY } from "../ui/copy";
 import RecoveryFlow from "../ui/RecoveryFlow";
 import { useSession } from "../ui/session";
-import UnlockScreen from "../ui/UnlockScreen";
 import { AuthStage, IconChevron, IconDevices, IconKey, IconShieldCheck } from "../ui/WardChrome";
 import { enrollClient } from "./client";
 import { E } from "./copy";
-import { CLOUDFLARE_SETUP_WIRED } from "../onboarding/config";
 import { O } from "../onboarding/copy";
+import SignUpFlow from "../onboarding/SignUpFlow";
 import Welcome from "../onboarding/Welcome";
 import { enrollMessage } from "./messages";
 import { createPairing } from "@rightkit/vault-web";
@@ -16,22 +15,15 @@ type Mode = "welcome" | "have" | "create" | "pair" | "recover";
 
 /**
  * The screens for a browser with no vault. The front door (`Welcome`) offers a new vault or an existing one; an existing
- * one is brought here by pairing with a trusted device or by recovery. Pairing and recovery run in the enroll worker;
- * leaving a flow is the package's, which terminates the worker and discards every session.
+ * one is brought here by pairing with a trusted device or by recovery. New vaults stay on `/` (`SignUpFlow`) so sign-up
+ * opens the unlocked vault directly without reloading, while Cloudflare OAuth runs in an isolated `/setup/` popup.
  */
 export default function EnrollScreen() {
   const [mode, setMode] = useState<Mode>("welcome");
   const home = () => setMode("welcome");
   const have = () => setMode("have");
-  const startCreate = () => {
-    if (CLOUDFLARE_SETUP_WIRED) {
-      window.location.assign("/setup/");
-      return;
-    }
-    setMode("create");
-  };
-  if (mode === "welcome") return <Welcome onCreate={startCreate} onHave={have} />;
-  if (mode === "create") return <UnlockScreen creating onBack={home} />;
+  if (mode === "welcome") return <Welcome onCreate={() => setMode("create")} onHave={have} />;
+  if (mode === "create") return <SignUpFlow onBack={home} />;
   if (mode === "pair") return <PairFlow onBack={have} />;
   if (mode === "recover") return <RecoveryFlow onBack={have} />;
   return (

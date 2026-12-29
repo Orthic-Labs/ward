@@ -20,7 +20,7 @@
   "dependencies": {
     "@rightkit/platform-ui": "0.4.9",
     "@rightkit/vault-ui": "0.3.0",
-    "@rightkit/vault-web": "0.6.1",
+    "@rightkit/vault-web": "0.6.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

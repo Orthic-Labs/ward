@@ -3,8 +3,8 @@ import { O } from "./copy";
 
 export type SignUpStep = "password" | "kit" | "cloudflare";
 
-/** The steps this build's sign-up has, in order. Secret Key is shown right after enroll and confirmed before Cloudflare provisioning starts. */
-export const SIGN_UP_STEPS: readonly SignUpStep[] = CLOUDFLARE_SETUP_WIRED ? ["cloudflare", "password", "kit"] : ["password", "kit"];
+/** The steps this build's sign-up has, in order. Matches Welcome cards: Master password -> Emergency Kit -> Cloudflare. */
+export const SIGN_UP_STEPS: readonly SignUpStep[] = CLOUDFLARE_SETUP_WIRED ? ["password", "kit", "cloudflare"] : ["password", "kit"];
 
 /** Where a person is in sign-up. Presentation only: it holds no state and decides nothing. */
 export default function Steps({ current }: { current: SignUpStep }) {
