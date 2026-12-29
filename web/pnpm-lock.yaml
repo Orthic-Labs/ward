@@ -192,8 +192,8 @@ importers:
         specifier: 0.3.0
         version: 0.3.0(react@19.3.1)
       '@rightkit/vault-web':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.6.1
+        version: 0.6.1
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -252,8 +252,8 @@ packages:
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/vault-web@0.6.0':
-    resolution: {integrity: sha512-Z3i2PEdN66ZvxuC7B++CbcOm4+qvFVBe2EE5qH6uW/E5mP3N4O9fsXi3P6zElx4qLq02NR23iCkTYsQ44XjFkg==}
+  '@rightkit/vault-web@0.6.1':
+    resolution: {integrity: sha512-61Q1gxVGUd+yl4K+dJn11n3ejG973vqCQv2jSVirNxSCp8/MCoB1dVI3MBxje6mMLmOtica9sOOyxiI4DMnr5w==}
     hasBin: true
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
@@ -716,7 +716,7 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@rightkit/vault-web@0.6.0': {}
+  '@rightkit/vault-web@0.6.1': {}
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     optional: true

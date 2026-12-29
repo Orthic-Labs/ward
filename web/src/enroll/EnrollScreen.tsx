@@ -25,7 +25,7 @@ export default function EnrollScreen() {
   const have = () => setMode("have");
   const startCreate = () => {
     if (CLOUDFLARE_SETUP_WIRED) {
-      window.location.assign("/setup");
+      window.location.assign("/setup/");
       return;
     }
     setMode("create");

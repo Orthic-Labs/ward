@@ -75,10 +75,7 @@ export default function SetupFlow() {
     provisionAndClaim: (claim) => cloudflareSetup.provisionAndClaim(claim),
     resetCloudflare: () => cloudflareSetup.reset(),
     isCloudflareConnected: () => cloudflareSetup.getState().step === "connected",
-    isTokenPath: () => {
-      const st = cloudflareSetup.getState() as { authMethod?: string | null };
-      return st.authMethod === "token";
-    },
+    isTokenPath: () => cloudflareSetup.getState().authMethod === "token",
     formatError: (err) => (err instanceof Error ? err.message : messageOf(err)),
   }), [session]);
 
