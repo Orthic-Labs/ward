@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The Secure Enclave key behind Touch ID unlock lives in this access group (finding S17). Not yet wired into
+	     right-package.json: macOS refuses to start a program carrying it unless a provisioning profile covers it. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>6KLGD3LLKF.com.orthiclabs.ward</string>
+	</array>
+</dict>
+</plist>
