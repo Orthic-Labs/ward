@@ -46,6 +46,8 @@ rightkit-device = { version = "=0.5.4", features = ["credentials", "license-clie
 rightkit-credentials = "=0.5.18"
 # The engine command the shell builds, with its launch secret.
 rightkit-child-process = "=0.5.23"
+# The system-wide quick access shortcut.
+rightkit-hotkeys = "=0.1.11"
 # M6 the release-or-test decision (rightkit_daemon::mode) is reached through ward-protocol; M8 safe file writes likewise.
 rightkit-daemon = "=0.9.14"
 rightkit-fs = { version = "=0.5.9", features = ["fs"] }
@@ -63,10 +65,6 @@ rightkit-http = { version = "=0.4.5", default-features = false }
 # Quick Access fill (Windows), the shell's `quick-fill` feature, takes the focus checks and typing from this owner.
 [target.'cfg(windows)'.dependencies]
 rightkit-automation = { version = "=0.7.18", default-features = false, features = ["desktop-context"] }
-
-# The system-wide quick access shortcut.
-[target.'cfg(any(target_os = "macos", windows))'.dependencies]
-rightkit-hotkeys = "=0.1.11"
 
 [features]
 default = []

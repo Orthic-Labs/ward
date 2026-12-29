@@ -109,7 +109,7 @@ function drawItem(item: PopupItem): void {
     }));
     nodes.push(field(name === "password" ? TEXT.password : name, shown, reveal, copy(() => vault.reveal(item.id, name))));
   }
-  if (item.secret_fields.includes("totp")) {
+  if (item.codes.totp) {
     const code = el("span", "••••••", { class: "secret" });
     nodes.push(field(TEXT.oneTimeCode, code, button(TEXT.show, () => void attempt(async () => {
       const now = await vault.totp(item.id);

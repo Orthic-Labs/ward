@@ -8,7 +8,7 @@
 
 - One content script, in the top frame of https pages: it reports a submitted login and writes a chosen fill. It draws nothing and cannot reach the native host. No host permissions, no remote code.
 - The one thing stored is the pairing key and its counter, in IndexedDB; the key cannot be exported. Pairing is approved in the Ward app.
-- A submitted password is held in the background's memory only until answered, for two minutes at most.
+- A submitted password is held in the background's memory only until answered, for two minutes at most, and dropped sooner on a lockdown.
 - Fill is a deliberate click, never on load, into the same checked document.
 - Firefox is not claimed for this candidate.
 

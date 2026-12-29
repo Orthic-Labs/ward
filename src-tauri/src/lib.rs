@@ -10,7 +10,7 @@
 pub mod quickaccess;
 pub mod quickfill;
 pub mod services;
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(any(target_os = "macos", windows, test))]
 mod shortcut;
 
 use std::path::PathBuf;

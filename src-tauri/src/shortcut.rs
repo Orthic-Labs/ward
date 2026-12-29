@@ -22,6 +22,7 @@ use rightkit_hotkeys::macos::global::GlobalHotkeys;
 use rightkit_hotkeys::windows::GlobalHotkeys;
 
 /// The registration, held for as long as this lives. Make and use it on the main thread.
+#[cfg(any(target_os = "macos", windows))]
 pub struct Shortcut {
     keys: GlobalHotkeys,
     #[cfg(target_os = "macos")]
@@ -30,6 +31,7 @@ pub struct Shortcut {
     held: Option<Chord>,
 }
 
+#[cfg(any(target_os = "macos", windows))]
 impl Shortcut {
     #[cfg(target_os = "macos")]
     pub fn new(pressed: fn()) -> Option<Shortcut> {
@@ -96,5 +98,20 @@ impl Shortcut {
             self.take(old);
         }
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_default_is_a_chord_the_person_could_pick_and_a_bare_key_is_not() {
+        for chord in [DEFAULT, "Cmd+Shift+K", "Ctrl+Shift+K", "Alt+Space"] {
+            assert!(wanted(chord).is_some(), "{chord}");
+        }
+        for bare in ["K", "F5", "", "Cmd+", "nonsense"] {
+            assert!(wanted(bare).is_none(), "{bare}");
+        }
     }
 }

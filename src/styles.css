@@ -16,6 +16,11 @@
   :root:not([data-theme="light"]) { --rk-accent-ink: #2a0a1b; --rk-ink-3: #8a8783; }
 }
 :root[data-theme="dark"] { --rk-accent-ink: #2a0a1b; --rk-ink-3: #8a8783; }
+/* What is well is said in ink, not in a colour of its own: Ward shows no green. */
+:root, :root[data-theme], .rk-shell, .rk-shell[data-theme] {
+  --rk-ok: var(--rk-ink-2); --rk-ok-dot: var(--rk-ink-3); --rk-ok-soft: var(--rk-fill-2);
+  --rk-success: var(--rk-ink-2); --rk-success-border: var(--rk-line); --rk-success-soft: var(--rk-fill-2);
+}
 /* The accent marks where you are; it never fills a button. */
 .rk-shell .rk-btn--primary, .rk-btn.rk-btn--primary { background: var(--rk-ink); border-color: var(--rk-ink); color: var(--rk-win); }
 body { margin: 0; font-family: Inter, system-ui, sans-serif; }
