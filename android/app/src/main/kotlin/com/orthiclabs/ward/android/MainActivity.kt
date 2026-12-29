@@ -200,7 +200,8 @@ internal class MainActivity : VaultLauncherActivity() {
 
     private fun labelFor(item: ListItem): String =
         when (item.kind) {
-            RowKind.LOGIN -> getString(R.string.list_login_label, item.title, item.username)
+            RowKind.LOGIN ->
+                if (item.username.isEmpty()) item.title else getString(R.string.list_login_label, item.title, item.username)
             RowKind.CARD -> getString(R.string.list_card_label, item.title, item.cardholder, item.lastFour)
             RowKind.ADDRESS -> getString(R.string.list_address_label, item.title, item.lines.joinToString(", "))
         }

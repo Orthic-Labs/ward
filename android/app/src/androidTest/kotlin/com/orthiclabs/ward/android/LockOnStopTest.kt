@@ -13,8 +13,8 @@ import org.junit.Test
 
 /**
  * Leaving the launcher screen locks it. What a lock drops is RightKit's and tested there (`UnlockControllerTest`); this
- * checks that the activity asks for it. NOT RUN YET. For an emulator where Ward is not set up: the test run removes the app and
- * its data from the device.
+ * checks that the activity asks for it. NOT RUN YET. For an emulator where Ward is not set up: the test
+ * run removes the app and its data from the device.
  */
 class LockOnStopTest {
     @Test
