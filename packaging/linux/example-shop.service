@@ -1,0 +1,21 @@
+# Example: a program that is given its keys by systemd. The owner's credential names the program `shop`, its user `shop`,
+# the unit `shop.service` and the key `stripe_key`. Install as /etc/systemd/system/shop.service.
+[Unit]
+Description=Example shop server
+Requires=wardd-creds.socket
+After=wardd-creds.socket wardd.service
+
+[Service]
+User=shop
+Group=shop
+# One line per key. The part before the colon must be a key the credential names for this unit.
+LoadCredential=stripe_key:/run/ward/creds.sock
+# systemd keeps the value in memory at %d/stripe_key, readable by this unit only. No .env file.
+# A refused request leaves an EMPTY credential, so the unit must not start on one.
+ExecStartPre=/usr/bin/test -s %d/stripe_key
+ExecStart=/usr/local/bin/shop-server --stripe-key-file %d/stripe_key
+LimitCORE=0
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
