@@ -61,6 +61,12 @@ pub fn asks_to_unregister<'a>(args: impl IntoIterator<Item = &'a str>) -> bool {
     ProviderInvocation::parse(args).command == ProviderCommand::Unregister
 }
 
+/// Whether these arguments ask to give Windows the vault's passkey list again: exactly `--sync`. Ward runs it after it
+/// changes a passkey itself, or after an unlock. It shows nothing and raises no prompt; a locked vault changes nothing.
+pub fn asks_to_sync<'a>(args: impl IntoIterator<Item = &'a str>) -> bool {
+    args.into_iter().eq(["--sync"])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,6 +89,19 @@ mod tests {
             &["-PluginActivated", "--unregister"],
         ] {
             assert!(!asks_to_unregister(args.iter().copied()), "{args:?}");
+        }
+    }
+
+    // rk-test: pure
+    #[test]
+    fn only_the_bare_switch_asks_to_sync() {
+        assert!(asks_to_sync(["--sync"]));
+        for args in [
+            &[][..],
+            &["--sync", "--quiet"],
+            &["-PluginActivated", "--sync"],
+        ] {
+            assert!(!asks_to_sync(args.iter().copied()), "{args:?}");
         }
     }
 

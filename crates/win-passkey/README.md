@@ -62,8 +62,8 @@ Needs Windows 11 24H2 or 25H2 at build 26100.6725 or 26200.6725 or later, and Wa
 1. Install Ward. The installer registers the identity package and runs `ward-passkey-provider.exe --register`.
 2. Open **Settings > Accounts > Passkeys > Advanced options**, switch **Ward** on, and pass the Windows Hello check.
    No program can do this step for the person.
-3. Start Ward and unlock the vault. With the vault locked, a sign-in asks Windows Hello to unlock it; creating a passkey
-   is declined.
+3. Start Ward and unlock the vault. With the vault locked, the provider asks Windows Hello to unlock it (for creating a
+   passkey this needs `rightkit-passkeys` 0.2.7).
 4. Try it on a test site such as webauthn.io: create a passkey, choose Ward, pass Windows Hello; then sign in.
    `ward-passkey-provider.exe --status`, run from the install folder, says whether the provider is switched on.
 
@@ -117,9 +117,8 @@ None of this can be checked here. In the order a first device test should look a
 ## Known gaps
 
 * **R1** a cancel that arrives after the engine stored a new passkey leaves an unused passkey in the vault.
-* No credential metadata is pushed to Windows (`WebAuthNPluginAuthenticatorAddCredentials`), so browser passkey autofill
-  does not list Ward passkeys. Sign-in through the account chooser works.
-* A request with more than one matching passkey is declined (`NTE_NOT_FOUND`), because the provider has no chooser yet.
+* The passkey list and the chooser come with `rightkit-passkeys` 0.2.7; see `packaging/windows/README.md` for what
+  still keeps the list empty and for the chooser not closing on a cancel.
 * Extensions (PRF, hmac-secret, credProtect) are not supported and not claimed. Attestation is `none`.
 * A new passkey reaches sync on the next pass, not at once; calls do not reset the vault's idle lock clock (both in
   `rightkit-vault-engine`, `src/passkey.rs`).

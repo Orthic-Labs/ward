@@ -3,6 +3,7 @@
 //!   ward-passkey-provider -PluginActivated   what the OS runs to activate the COM server (see the MSIX manifest)
 //!   ward-passkey-provider --register         register with Windows (needs the package identity)
 //!   ward-passkey-provider --unregister       refused: any program could ask (finding S24)
+//!   ward-passkey-provider --sync             give Windows the vault's passkey list again; silent, exit code only
 //!   ward-passkey-provider --status           say whether the person switched the provider on in Settings
 //!
 //! On Windows the binary is a GUI-subsystem program: the OS starts it as a COM server and must not open a console, so
@@ -19,12 +20,13 @@ mod windows_main {
 
     use rightkit_passkeys::plugin::engine::Engine;
     use rightkit_passkeys::plugin::host::{PluginState, RegisterError};
-    use rightkit_passkeys::plugin::win::show_notice;
-    use rightkit_passkeys::plugin::win::{run_provider, Provider, ServerOptions};
+    use rightkit_passkeys::plugin::win::{
+        run_provider, show_notice, sync_passkeys, Provider, ServerOptions,
+    };
     use ward_win_passkey::engine::{engine, METHODS};
     use ward_win_passkey::{
-        asks_to_unregister, CLSID_U128, DISPLAY_NAME, FRAMING, IDLE_EXIT, MIN_WINDOWS_BUILD_TEXT,
-        UNREGISTER_REFUSED,
+        asks_to_sync, asks_to_unregister, CLSID_U128, DISPLAY_NAME, FRAMING, IDLE_EXIT,
+        MIN_WINDOWS_BUILD_TEXT, UNREGISTER_REFUSED,
     };
 
     const TITLE: &str = "Ward passkey provider";
@@ -67,6 +69,14 @@ mod windows_main {
         ExitCode::from(1)
     }
 
+    /// The server does this itself when it starts and before it leaves; this is for changes made while it is not running.
+    fn sync() -> ExitCode {
+        match engine().map(|engine| sync_passkeys(CLSID_U128, &engine)) {
+            Ok(Ok(_)) => ExitCode::SUCCESS,
+            _ => ExitCode::from(1),
+        }
+    }
+
     pub fn run() -> ExitCode {
         let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
         // A word that is not Unicode matches no command; it parses as unknown, as it does in `run_provider`.
@@ -76,6 +86,9 @@ mod windows_main {
             .collect();
         if asks_to_unregister(words.iter().copied()) {
             return refuse_unregister(&words);
+        }
+        if asks_to_sync(words.iter().copied()) {
+            return sync();
         }
         let provider = Provider {
             server: ServerOptions {

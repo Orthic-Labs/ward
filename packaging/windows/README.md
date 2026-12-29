@@ -50,14 +50,50 @@ These files are outside `packaging/windows`; until they change, the installer do
 
 * **Passwords.** Windows has a plugin API for passkeys only. No Microsoft API found lets a password manager serve
   passwords to other apps through a system prompt. Password filling stays with the browser extension and quick access.
-* **Creating a passkey while the vault is locked.** A sign-in unlocks a locked vault (the engine asks Windows Hello,
-  then Windows asks again for the sign-in itself). A creation still declines: its only engine call before the prompt is
-  the same status call Windows polls for the lock state, so it needs an unlock step in `rightkit-passkeys`. The unlock
-  needs an engine with `vault.passkey.unlock` (`rightkit-vault-engine` 0.6.0); with the pinned 0.5.1 it fails and the
-  vault stays locked.
-* **Listing Ward passkeys in browser autofill** (`WebAuthNPluginAuthenticatorAddCredentials`) and **PRF**: the engine
-  can list the passkeys (`vault.passkey.all`), but `rightkit-passkeys` has no binding that hands them to Windows, and
-  this crate has no unsafe code. PRF needs `rightkit-passkeys` too.
+* **PRF.** Not supported and not advertised; see the experiment below.
+
+## What needs newer RightKit
+
+The crate's Windows program needs `rightkit-passkeys` 0.2.7 (`--sync` calls `win::sync_passkeys`); with the pinned 0.2.6
+it does not compile for Windows. With 0.2.7 the provider also gives Windows the passkey list when it starts and before it
+exits, offers a chooser when several passkeys match, and unlocks a locked vault before creating one.
+
+* **The list stays empty** until `vault.passkey.all` returns `user_handle` for each passkey. Windows requires it, and
+  `sync_passkeys` changes nothing without it.
+* **Unlock** needs `vault.passkey.unlock` (`rightkit-vault-engine` 0.6.0). Without it a locked vault is declined.
+* **Ward does not yet run `ward-passkey-provider.exe --sync`** after it edits passkeys or unlocks. It should.
+* **Cancel does not close the chooser.** If Windows cancels a request while the account boxes are open, they stay until
+  answered. Nothing is signed afterwards. The boxes are in `rightkit-passkeys` (`win::ffi::choose_account`).
+
+## PRF experiment (run on the Dell before any PRF code)
+
+Question: what does Windows 11 hand a plug-in for the WebAuthn `prf` extension, and what must the plug-in return? The
+header has the request fields but documents neither format. Ward logs no request bytes, so use Microsoft's sample under a
+debugger, with made-up accounts only.
+
+1. Record the build (`winver`), at least 10.0.26100.6725.
+2. Build and run `Samples/PasskeyManager` from `microsoft/Windows-classic-samples` in Visual Studio. Its
+   `authenticatorGetInfo` (`PluginManagement/PluginRegistrationManager.cpp`, `RegisterPlugin`) already advertises `prf`
+   and `hmac-secret`. Switch it on in Settings > Accounts > Passkeys > Advanced options.
+3. In `PluginAuthenticator/PluginAuthenticatorImpl.cpp` set breakpoints in `MakeCredential` and `GetAssertion` after
+   the call that decodes the request. To attach, set "Debug > Other Debug Targets > Debug Installed App Package" with
+   "do not launch" ticked.
+4. On a WebAuthn PRF test page over HTTPS, in Edge, create a passkey with PRF, using a first salt of 32 bytes of `0x01`.
+   Then sign in with that salt, and again with a second salt of 32 bytes of `0x02`.
+5. At each breakpoint write down, with lengths and hex:
+   * make: `lPrfExt`, `lHmacSecretExt`, `pHmacSecretMcExtension`, `cbHmacSecretSaltValues`, `pbHmacSecretSaltValues`,
+     `pbCborExtensionsMap`;
+   * get: `pHmacSaltExtension`, `cbHmacSecretSaltValues`, `pbHmacSecretSaltValues`, `pbCborExtensionsMap`;
+   * both: the whole `pbEncodedRequest`.
+6. Decide from the bytes: are the salts in the clear or encrypted to a key agreement (`pKeyAgreement`)? Are they the
+   page's salts or `SHA-256("WebAuthn PRF" || 0x00 || salt)`?
+7. Find the reply Windows accepts. In `GetAssertion`, add to the response's authenticator data (set the ED flag, and
+   sign over it) the CBOR map `{"hmac-secret": h'<32 bytes of 0xAA>'}`, and see whether the page's `prf.results.first`
+   is those bytes. If not, try the same value in `unsignedExtensionOutputs` of `WEBAUTHN_CTAPCBOR_GET_ASSERTION_RESPONSE`
+   as `{"prf": {"results": {"first": h'...'}}}`. For two salts use 64 bytes.
+8. Record each attempt: what was sent, what the page received, and any `NotAllowedError`.
+
+The result to send back: the captured fields, which reply reached the page, and the build.
 
 ## Microsoft documentation used
 
