@@ -19,6 +19,7 @@ use rightkit_tauri_shell::bundled_program::bundled_program_path;
 use rightkit_tauri_shell::engine::{EnginePolicy, EngineSpec, RestartMode, RestartPolicy};
 use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
 use rightkit_tauri_shell::relaunch::{self, Protocol};
+use rightkit_tauri_shell::tray::TraySpec;
 use rightkit_tauri_shell::Shell;
 use rightkit_child_process::OwnedCommand;
 use rightkit_vault_engine::assembly::{new_launch_secret, window_methods, LAUNCH_SECRET_ENV};
@@ -58,6 +59,16 @@ fn engine(program: PathBuf) -> Result<(EngineSpec, EnginePolicy), String> {
         .supervisor_config(|config| config.with_ready_wait(Duration::from_secs(30)))
         .shutdown_drain(Duration::ZERO);
     Ok((spec, policy))
+}
+
+/// The menu-bar extra on macOS and the notification-area icon on Windows.
+fn tray() -> TraySpec {
+    TraySpec {
+        tooltip: "Ward".into(),
+        show_label: "Open Ward".into(),
+        quit_label: "Quit Ward".into(),
+        ..TraySpec::default()
+    }
 }
 
 /// The app's credential store (namespace = bundle identifier): the device identity and the licence record.
@@ -119,10 +130,14 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
     let engine_program = bundled_program_path(identity().engine, context.package_info())?;
     let (engine_spec, engine_policy) = engine(engine_program)?;
     // The shell plugin goes first of all that work at setup, so single-instance arbitration runs before any other.
+    // Ward stays when its window is closed: the engine lives in this process's child, and the browser extension and
+    // quick access need it. It leaves from the tray's Quit. A login launch (`--background`) starts with no window.
     let shell = Shell::builder(identity().name)
         .app_name("Ward")
         .frameless(true)
         .state_dir(data_root.join("shell"))
+        .tray(tray())
+        .close_to_tray(true)
         .engine_with_policy(engine_spec, engine_policy)
         .build()
         .plugin();

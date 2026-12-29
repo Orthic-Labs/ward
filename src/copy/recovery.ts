@@ -125,6 +125,12 @@ export const recoveryCopy = {
 
 export const securityCopy = {
   sectionLabel: "Security",
+  background: {
+    title: "Keep Ward ready",
+    body: "Closing the window keeps Ward in the menu bar, so the browser extension and quick access go on working. Quit it from there.",
+    atLogin: "Open Ward when I sign in to this computer",
+    failed: "That could not be changed.",
+  },
   lockedNote: "Unlock your vault to manage biometric unlock or change your master password.",
   deviceTitle: "Biometric unlock",
   deviceBody: "Unlock Ward on this device with Touch ID or Windows Hello instead of typing your master password every time.",

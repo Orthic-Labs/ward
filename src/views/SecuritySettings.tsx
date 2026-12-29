@@ -1,7 +1,9 @@
+import { useEffect, useState } from "react";
 import { Button, Field, FormStack, Input, Notice, Select, SectionTitle } from "@rightkit/react-shell/react";
 import { securityCopy } from "../copy/recovery";
 import { useVaultGuard, deviceUnlockAction, unlockEligibility, useAccountDefaults, useDeviceUnlock, usePasswordChange, useViewGuard, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
+import { shell } from "../lib/shell";
 import EventsPanel from "./EventsPanel";
 import TravelPanel from "./TravelPanel";
 
@@ -99,10 +101,36 @@ export default function SecuritySettings({
         </div>
       </form>
 
+      <BackgroundPanel />
       <DefaultsPanel />
       <TravelPanel />
       <EventsPanel />
     </div>
+  );
+}
+
+/** Open at login. The entry itself is the shell's; a login launch starts in the tray with no window. */
+function BackgroundPanel() {
+  const [state, setState] = useState<{ enabled: boolean; supported: boolean }>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { shell?.autostart.get().then(setState, () => setFailed(true)); }, []);
+  const change = (on: boolean) => {
+    setFailed(false);
+    shell?.autostart.set(on).then(setState, () => setFailed(true));
+  };
+
+  return (
+    <section className="flex flex-col gap-3" data-testid="background-settings">
+      <SectionTitle>{T.background.title}</SectionTitle>
+      <p className="rp-muted m-0 text-sm">{T.background.body}</p>
+      {state?.supported ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="open-at-login" checked={state.enabled} onChange={(e) => change(e.target.checked)} />
+          {T.background.atLogin}
+        </label>
+      ) : null}
+      {failed ? <Notice tone="bad">{T.background.failed}</Notice> : null}
+    </section>
   );
 }
 
