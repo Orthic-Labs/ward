@@ -65,6 +65,7 @@ function Status() {
             <Button variant="secondary" size="sm" data-testid="sync-now" disabled={!syncNowAllowed(status, busy)} onClick={() => void control.now()}>{busy ? T.syncing : T.now}</Button>
           </header>
           {rows.length ? <DescriptionList dense items={rows} /> : null}
+          {status.root_rotation_owed ? <Notice tone="warn" data-testid="sync-root-owed">{T.rootOwed}</Notice> : null}
           {status.problem ? <Notice tone="warn" data-testid="sync-problem">{T.problem}: {status.problem}</Notice> : null}
           {counts.map((line) => <Notice key={line} tone="info" data-testid="sync-count">{line}</Notice>)}
         </section>

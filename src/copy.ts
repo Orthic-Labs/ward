@@ -59,6 +59,7 @@ export const COPY = {
     statusTitle: "Sync", conflictsTitle: "Items that changed on two devices", devicesTitle: "Devices", pairTitle: "Add a device",
     now: "Sync now", syncing: "Syncing…", never: "Not yet", lastSync: "Last synced", pending: "Waiting to send", devices: "Active devices",
     server: "Server", thisDevice: "This device", retryAt: "Next try", notMember: "This device is not in the account's device list yet.",
+    rootOwed: "A removed device could still know this vault's key. Lock Ward, then unlock it with your master password (not Touch ID or Windows Hello) to replace it.",
     states: { off: "Off", starting: "Starting", syncing: "Syncing", idle: "Up to date", backoff: "Waiting to retry", halted: "Stopped", error: "Problem" },
     off: { not_configured: "Sync is off. No sync server is set up on this device.", locked: "Sync runs while the vault is unlocked." },
     codes: {
