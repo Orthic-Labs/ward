@@ -161,9 +161,9 @@
   <div class="steps">
     <div class="step"><b>Choose a master password</b><span class="note">Typed twice. Never leaves the tab.</span><span><span class="chip warn">BUILT</span></span></div>
     <span class="arrow" aria-hidden="true">&rarr;</span>
-    <div class="step"><b>Secret Key is made</b><span class="note">256 random bits, made in the browser. Needed with the password on every new device.</span><span><span class="chip warn">BUILT</span></span></div>
+    <div class="step"><b>Secret Key is made</b><span class="note">Today: 256 random bits, needed on every new device. Locked R2: removed. Account sign-in finds the vault; the master password opens it.</span><span><span class="chip warn">BUILT</span></span></div>
     <span class="arrow" aria-hidden="true">&rarr;</span>
-    <div class="step"><b>Emergency Kit</b><span class="note">Shown on screen. No print, copy or download. No recovery code is issued here.</span><span><span class="chip bad">GAP</span></span><span class="ref">A4 &middot; P1.4</span></div>
+    <div class="step"><b>Recovery code</b><span class="note">Today: no recovery code is issued here. Plan: issued at sign-up, for a forgotten master password only.</span><span><span class="chip bad">GAP</span></span><span class="ref">A4 &middot; P1.4</span></div>
   </div>
 </section>
 
@@ -172,7 +172,7 @@
   <div class="steps">
     <div class="branch">
       <div class="step"><b>One click: sign in to Cloudflare</b><span class="note">Hidden. The sign-in window never answers under the site's isolation headers.</span><span><span class="chip bad">GAP</span></span><span class="ref">Handover 3.1 &middot; P1.1</span></div>
-      <div class="step"><b>Paste an API token</b><span class="note">Works. The token has account-wide edit rights and passes through Orthic's relay.</span><span><span class="chip ok">RAN</span></span><span class="ref">Reported once on preview &middot; S2</span></div>
+      <div class="step"><b>Paste an API token</b><span class="note">Works today. Locked R1: removed. One-click Connect only; a stateless forwarder makes the calls and the permission is revoked after setup.</span><span><span class="chip ok">RAN</span></span><span class="ref">Reported once on preview &middot; S2</span></div>
     </div>
     <span class="arrow" aria-hidden="true">&rarr;</span>
     <div class="step"><b>Ward builds the storage</b><span class="note">A database (D1), a file store (R2) and a sync Worker, all in the user's account. No clean-up schedule is set and the Worker is never upgraded later.</span><span><span class="chip ok">RAN</span></span><span class="ref">S11 &middot; P1.2</span></div>
@@ -197,7 +197,7 @@
   <div class="stage__head"><div class="stage__num">5</div><div class="stage__name">Add a device</div><div class="stage__where">Apps only sign in</div></div>
   <div class="steps">
     <div class="branch">
-      <div class="step"><b>A second browser</b><span class="note">No path. Sign-in with the Secret Key is switched off; pairing needs another device.</span><span><span class="chip bad">GAP</span></span><span class="ref">A4 &middot; P1.5</span></div>
+      <div class="step"><b>A second browser</b><span class="note">No path today. Locked R2: sign in to the Ward account, then the master password. Any browser.</span><span><span class="chip bad">GAP</span></span><span class="ref">A4 &middot; P1.5</span></div>
       <div class="step"><b>Mac or Windows app</b><span class="note">Pair from a signed-in device with a six-digit check, or restore with a recovery code.</span><span><span class="chip warn">BUILT</span></span><span class="ref">Headless journeys on another commit</span></div>
       <div class="step"><b>iPhone</b><span class="note">Pairing throws away the key it receives. Sync is never started.</span><span><span class="chip bad">GAP</span></span><span class="ref">A1, A2 &middot; P4.1</span></div>
       <div class="step"><b>Android</b><span class="note">Nothing creates the vault file. Never run.</span><span><span class="chip bad">GAP</span></span><span class="ref">A8 &middot; P4.5</span></div>
@@ -243,9 +243,9 @@
   <div class="steps">
     <div class="step"><b>Lost device: revoke it</b><span class="note">Collection keys rotate. The root key does not, and the lost device still holds it.</span><span><span class="chip warn">BUILT</span></span><span class="ref">S8 &middot; P0.5</span></div>
     <span class="or">or</span>
-    <div class="step"><b>Forgot the password</b><span class="note">Recovery code plus Secret Key. Web sign-up never issues the code.</span><span><span class="chip bad">GAP</span></span><span class="ref">A4 &middot; P1.4</span></div>
+    <div class="step"><b>Forgot the password</b><span class="note">Today: no way back. Locked R9: prove the Cloudflare account, plus an enrolled device, a recovery passkey or the recovery code.</span><span><span class="chip bad">GAP</span></span><span class="ref">A4 &middot; P1.4</span></div>
     <span class="or">or</span>
-    <div class="step is-plan"><b>Someone else needs in</b><span class="note">Emergency access with a waiting period, and one-off share links. Both run on the user's own Worker.</span><span><span class="chip plan">PLAN</span></span><span class="ref">P5.6, P5.7</span></div>
+    <div class="step is-plan"><b>Someone else needs in</b><span class="note">One-off share links on the user's own Worker. Emergency access is dropped (R7).</span><span><span class="chip plan">PLAN</span></span><span class="ref">P5.6, P5.7</span></div>
   </div>
 </section>
 
@@ -271,9 +271,9 @@
   <div class="lh" role="columnheader">In the user's Cloudflare<small>Worker, D1 database, R2 files</small></div>
 
   <div class="rl">1. Unlock<small>Password in</small></div>
-  <div data-lane="On the device"><div class="d">Master password goes through Argon2id (64 MiB, 3 passes, 4 lanes). The result is mixed with the Secret Key by HKDF-SHA-256 to make the unlock key.</div><div class="d">Or: Touch ID, Face ID or Windows Hello releases a device key that unwraps the root key directly.</div></div>
+  <div data-lane="On the device"><div class="d">Master password goes through Argon2id (64 MiB, 3 passes, 4 lanes). Today the result is mixed with a Secret Key by HKDF-SHA-256; locked R2 removes the Secret Key before the format freeze.</div><div class="d">Or: Touch ID, Face ID or Windows Hello releases a device key that unwraps the root key directly.</div></div>
   <div data-lane="On the wire"><span class="none">Nothing leaves.</span></div>
-  <div data-lane="In the user's Cloudflare"><span class="none">Never sees the password or the Secret Key.</span></div>
+  <div data-lane="In the user's Cloudflare"><span class="none">Never sees the master password. Serves sealed data only against a ticket from the Ward account.</span></div>
 
   <div class="rl">2. Save an item<small>Encrypt</small></div>
   <div data-lane="On the device"><div class="d">The item gets its own key. Title, website, username, password and notes are sealed together with XChaCha20-Poly1305.</div><div class="d">Stored as a new revision row in SQLite (apps) or IndexedDB (browser). Old revisions stay.</div><div class="d"><span class="chip bad">GAP</span> Bodies are not padded, so size hints at content. Revision flags sit outside the seal. S6, S20</div></div>
@@ -307,7 +307,7 @@
     <div class="ladder">
       <div class="pair">
         <div class="rung in"><b>Master password</b><small>In the user's head</small></div>
-        <div class="rung in"><b>Secret Key</b><small>256 bits, in the Emergency Kit</small></div>
+        <div class="rung in"><b>Secret Key</b><small>today only; removed by R2</small></div>
       </div>
       <div class="wraps">Argon2id, then HKDF-SHA-256 &darr;</div>
       <div class="rung"><b>Account Unlock Key</b><small>Exists only while unlocking</small></div>
@@ -329,9 +329,9 @@
       <thead><tr><th>Party</th><th>Can see</th><th>Cannot see</th></tr></thead>
       <tbody>
         <tr><td><b>An unlocked device</b></td><td>Everything in the vault</td><td>Nothing is hidden from it</td></tr>
-        <tr><td><b>A locked or stolen device</b></td><td>Sealed rows, sizes, timestamps</td><td>Contents, without the password and Secret Key or the owner's biometric</td></tr>
+        <tr><td><b>A locked or stolen device</b></td><td>Sealed rows, sizes, timestamps</td><td>Contents, without the master password or the owner's biometric</td></tr>
         <tr><td><b>The user's Cloudflare account</b><br>and Cloudflare itself</td><td>Account and device IDs, public keys, item and revision IDs, sizes, timing, IP addresses</td><td>Titles, websites, usernames, passwords, notes, any key</td></tr>
-        <tr><td><b>Orthic Labs</b></td><td>Requests for the website. During setup, the user's Cloudflare token passes through Orthic's relay on its way to Cloudflare (S2). Orthic also serves the web vault's code, so a changed site could read a vault unlocked in the browser; the build manifest and live hash check exist to catch that</td><td>Vault data, as long as the served code is the published build. Orthic stores nothing and runs no sync server</td></tr>
+        <tr><td><b>Orthic Labs</b></td><td>Requests for the website; each account's login and vault address (locked R1); during setup, the Cloudflare permission passes through its stateless forwarder and is revoked afterwards. Orthic also serves the web vault's code, so a changed site could read a vault unlocked in the browser; the build manifest and live hash check exist to catch that</td><td>Vault data, keys or the master password, as long as the served code is the published build. Orthic runs no sync server. It can issue access tickets, so a break-in there could fetch sealed vaults, which still need each master password</td></tr>
         <tr><td><b>The network</b></td><td>That the device talks to a Worker address</td><td>Everything inside TLS</td></tr>
         <tr><td><b>An agent using <code>ward-mcp</code></b></td><td>Service names, the results of approved calls, receipts</td><td>The stored secret</td></tr>
         <tr><td><b>Another program run by the same user</b></td><td>Today: any site's password through the browser host while unlocked (S1)</td><td>After P0.3: nothing without a fresh approval</td></tr>

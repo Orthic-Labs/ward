@@ -2,14 +2,23 @@
 
 29 December 2026. One order per lane, written to be handed to an agent as it stands. Steps are defined in [03-IMPLEMENTATION-PLAN.md](03-IMPLEMENTATION-PLAN.md); each order names its own. Findings (A1 to A8, S1 to S24) are in [01-REPO-AUDIT.md](01-REPO-AUDIT.md). Screens are in [ward-mockups.html](ward-mockups.html).
 
-Nothing here has started. Wave 1 starts on Adrian's word, all ten lanes together.
+Nothing here has started. Wave 1 starts on Adrian's word, all ten lanes together. The architecture these orders build is locked in [00-ARCHITECTURE.md](00-ARCHITECTURE.md); where an order and that file differ, that file wins.
+
+## How a lane works
+
+- **Its own place.** A cloud container or a worktree, with its own checkout of Ward and of RightKit, on its own branch.
+- **Local builds against local RightKit.** The lane points Ward at its RightKit checkout and builds and tests there. It does not wait for a RightKit release and publishes nothing. The pointer to the local checkout never goes into a pull request.
+- **One crate, one lane.** No lane edits a Rust crate another lane holds. The two shared crates are handled this way: `rightkit-password-vault` is L2's until L2's P2.3 is merged, then L9's. `rightkit-vault-engine` is L4's throughout; L8 and L9 keep logic in their own crates and send L4 the engine-side wiring they need.
+- **Hand back as pull requests.** One to RightKit, one to Ward where both change, each naming the other.
+- **Integration is the lead's.** Merge RightKit in lane order, publish once per round, repin Ward once, merge Ward, run Gate in the repository's own folder, run the journeys on real targets.
+- **macOS and Windows lanes (L4 packaging, L5, L6).** These cannot build in a Linux container, and Gate on the Mac and the Dell refuses a worktree today. Until Adrian rules on that (Open 2 in 00), they write in worktrees and take turns building in the main folder.
 
 ## Rules in every order
 
 1. **Logic lives in RightKit, in Rust.** No logic in TypeScript: it draws screens and loads the Rust. Name the TypeScript your step deletes.
 2. **Stay in your files.** You own what your order lists and nothing else. If you need a change in another lane's file, ask the lead; do not make it.
-3. **Rust and Go only through Gate** (`gate lock|fetch|preflight|build`), never raw `cargo`. `pnpm exec`, never `npm` or `npx`.
-4. **Work in your own worktree and branch** under `/Volumes/D/scratch` (or `D:\scratch`). Do not build there for proof: the lead builds on the merged tree.
+3. **On the Mac and the Dell, Rust and Go only through Gate**, never raw `cargo`. In a cloud container, build in the checkout you were given. `pnpm exec`, never `npm` or `npx`.
+4. **Your build proves your lane to you, not to Adrian.** The lead builds the merged tree and runs the journeys.
 5. **You never mark a step done.** Return the diff, a test at the lowest layer that reproduces the bug, and a list of what you could not check. The lead runs the journey on the merged build and records it.
 6. **Test with made-up data and the tester `ward-dev` only.** Never a real vault, never real credentials. Never print or inspect a credential.
 7. **Nothing is published, deployed or made public** by a lane.
@@ -19,10 +28,10 @@ Nothing here has started. Wave 1 starts on Adrian's word, all ten lanes together
 ## L1: Web
 
 - **Role:** `legion:alchemist`
-- **Machine:** Mac
+- **Machine:** Cloud container
 - **Owns in RightKit:** `rightkit-cloudflare-setup`, `rightkit-vault-wasm`, `packages/vault-web`
 - **Owns in Ward:** `web/`
-- **Wave 1 steps, in order:** P1.1, P1.3, P1.4, P0.4, P1.6, P1.7, P1.9, then P1.5 and P1.2
+- **Wave 1 steps, in order:** P1.1, P1.3, P1.4, P0.4, P1.6, P1.7, P1.9, then P1.5, P1.10 and P1.2
 - **Wave 2 steps (after the format freeze, P2.5):** none
 - **Waits on:** L3 for the account service (P1.0) before P1.1 and P1.5 can be proven, and for the Worker upgrade in P1.2. L2 for the key derivation (P2.0) before P1.3 is final. Start P1.3, P1.4, P1.6, P1.7 and P1.9 without waiting.
 
@@ -40,10 +49,10 @@ Nothing here has started. Wave 1 starts on Adrian's word, all ten lanes together
 ## L2: Core format and sync client
 
 - **Role:** `legion:alchemist-specialist`
-- **Machine:** Mac
-- **Owns in RightKit:** `rightkit-password-vault`: `keys.rs`, `vault.rs`, `vault/`, `attachment.rs`, `device.rs`, `recovery_codes.rs`, and every file of that crate no other lane lists; `rightkit-vault-sync`
+- **Machine:** Cloud container
+- **Owns in RightKit:** `rightkit-password-vault` (the whole crate, until P2.3 is merged; then it passes to L9); `rightkit-vault-sync`
 - **Owns in Ward:** none
-- **Wave 1 steps, in order:** P2.0, P0.5, P2.1, P2.2, P2.3, the sync side of P1.5
+- **Wave 1 steps, in order:** P2.0, P0.5, P0.6 (S7), P2.1, P2.2, P2.3, the sync side of P1.5 and P1.10
 - **Wave 2 steps (after the format freeze, P2.5):** P5.8
 - **Waits on:** Nothing. L1, L4, L5 and L7 wait on you for P2.0 and P0.5: land those two first.
 
@@ -60,12 +69,12 @@ Nothing here has started. Wave 1 starts on Adrian's word, all ten lanes together
 ## L3: Sync server and account service
 
 - **Role:** `legion:alchemist-specialist`
-- **Machine:** Mac; Linux in a cloud session
+- **Machine:** Cloud container
 - **Owns in RightKit:** `rightkit-vault-sync-server`, `rightkit-vault-sync-worker`; a new crate for the account service
 - **Owns in Ward:** `deploy/`
 - **Wave 1 steps, in order:** P1.0, P0.8, the Worker side of P1.2
 - **Wave 2 steps (after the format freeze, P2.5):** Server side of P5.6 and P6.4
-- **Waits on:** `legion:sage` for how a user's Worker trusts an account-service session and what the service may store, before P1.0 is written. O1 for the notification half of P6.4.
+- **Waits on:** `legion:sage` for the access ticket (how a user's Worker checks a ticket issued by the account service) before P1.0 is written. Open 1 in 00 for the email sign-in route; Google and Apple sign-in do not wait on it.
 
 **Adrian's words this lane answers to:**
 
@@ -73,7 +82,7 @@ Nothing here has started. Wave 1 starts on Adrian's word, all ten lanes together
 - "login to the web app first via email/pw or google/ apple oauth we will configure, then master pw to unlock the vault"
 - "we could offer 2fa like authenticator if needed"
 
-**What to know.** The account service stores a login and the address of that user's vault. It never stores vault contents, the master password, any key, or a standing Cloudflare permission: the permission from the connect flow is used once and discarded. It is Rust on a Worker; no logic in TypeScript. Deploying it to Orthic's Cloudflare, and making the connect flow public, are Adrian's to trigger.
+**What to know.** The account service stores `{account_id, login_identity, sync_worker_url}`. It never stores vault contents, the master password, any key, or a standing Cloudflare permission: the forwarder is stateless and the permission from the connect flow is revoked when setup ends. It also gates recovery on proving the Cloudflare account (R9, P1.10). It is Rust on a Worker; no logic in TypeScript. Deploying it to Orthic's Cloudflare, and making the connect flow public, are Adrian's to trigger.
 
 **The lead will run, on the merged build, before any step is called done:** On a scratch Cloudflare account: sign up, connect, a Worker and database exist in the user's account, the service's own store holds a login and an address and nothing else (dump it and show it). An unauthenticated fetch of the sealed vault is refused.
 
@@ -81,9 +90,9 @@ Nothing here has started. Wave 1 starts on Adrian's word, all ten lanes together
 
 - **Role:** legion:alchemist-specialist for the host and engine (P0.3, P0.6); legion:alchemist for the rest
 - **Machine:** Mac
-- **Owns in RightKit:** `rightkit-password-vault`: `engine.rs`, `engine/`, `broker.rs`, `matcher.rs`, `origin.rs`; `rightkit-vault-engine` except the files L8 and L9 own; `rightkit-vault-native-host`; `packages/vault-extension-core`, `packages/vault-ui`
+- **Owns in RightKit:** `rightkit-vault-engine` (the whole crate; you make the engine-side wiring L8 and L9 ask for); `rightkit-vault-native-host`; `packages/vault-extension-core`, `packages/vault-ui`
 - **Owns in Ward:** `src/`, `src-tauri/`, `extension/`, `crates/browser-host`, `crates/engine`, `crates/protocol`
-- **Wave 1 steps, in order:** P0.3, P0.6 (S7, S14), P0.12, P3.1, P3.2, P3.3, P3.5, P3.6, then P3.4 and the Mac half of P3.7
+- **Wave 1 steps, in order:** P0.3, P0.6 (S14), P0.12, P3.1, P3.2, P3.3, P3.5, P3.6, then P3.4 and the Mac half of P3.7
 - **Wave 2 steps (after the format freeze, P2.5):** P5.2, P5.5, P4.7
 - **Waits on:** L3 for account sign-in (P1.0) in P3.6.
 
@@ -159,11 +168,11 @@ Nothing here has started. Wave 1 starts on Adrian's word, all ten lanes together
 
 - **Role:** legion:alchemist-specialist for grants (P6.1, P6.2); legion:alchemist for the rest
 - **Machine:** Mac; Linux in a cloud session
-- **Owns in RightKit:** `rightkit-vault-agent`, `rightkit-vault-mcp`, `rightkit-vault-connectors`, `rightkit-vault-cli`, `rightkit-vault-ssh`, `rightkit-vault-workload`, `rightkit-owner-approvals`; `rightkit-vault-engine`: `agent_ssh.rs`, `ssh.rs`
+- **Owns in RightKit:** `rightkit-vault-agent`, `rightkit-vault-mcp`, `rightkit-vault-connectors`, `rightkit-vault-cli`, `rightkit-vault-ssh`, `rightkit-vault-workload`, `rightkit-owner-approvals`. Not `rightkit-vault-engine`: ask L4 for engine wiring
 - **Owns in Ward:** `crates/cli`, `crates/mcp`, `crates/workload-broker`, `packaging/linux`
 - **Wave 1 steps, in order:** P0.6 (S13), P6.1, P6.2, P6.3, P6.6, P6.7, P6.5, P7.1, P7.2
 - **Wave 2 steps (after the format freeze, P2.5):** P6.4, P7.3, P7.4, P7.5
-- **Waits on:** O1 for the notification half of P6.4.
+- **Waits on:** L4 for engine wiring of P6.3 and P6.7. Version 1 has no push service: P6.4 is pull-only.
 
 **Adrian's words this lane answers to:**
 
@@ -179,12 +188,12 @@ Nothing here has started. Wave 1 starts on Adrian's word, all ten lanes together
 ## L9: Items and passkeys
 
 - **Role:** `legion:alchemist`
-- **Machine:** Mac
-- **Owns in RightKit:** `rightkit-password-vault`: `template.rs`, `generator.rs`, `passphrase.rs`, `totp.rs`, `travel.rs`, `search.rs`; `rightkit-vault-engine`: `passkey.rs`, `health.rs`, `import.rs`; `rightkit-vault-health`, `rightkit-vault-import`, `rightkit-email-alias`, `rightkit-passkeys`
+- **Machine:** Cloud container
+- **Owns in RightKit:** `rightkit-password-vault` only after L2 hands it over (P2.3 merged); `rightkit-vault-health`, `rightkit-vault-import`, `rightkit-email-alias`, `rightkit-passkeys`
 - **Owns in Ward:** none
-- **Wave 1 steps, in order:** P5.1 (types and the form description the screens draw from), P5.3, P5.4, P4.6
+- **Wave 1 steps, in order:** P5.4, P4.6, the alias half of P5.3; then, with `rightkit-password-vault` in hand, P5.1 (types and the form description the screens draw from) and the generator half of P5.3
 - **Wave 2 steps (after the format freeze, P2.5):** P5.6, P5.10, P5.11
-- **Waits on:** Nothing. L1, L4 and L5 draw your forms on their own surfaces: publish the form description early.
+- **Waits on:** L2 for `rightkit-password-vault`; L4 for engine wiring. L1, L4 and L5 draw your forms on their own surfaces: hand them the form description as soon as it exists.
 
 **Adrian's words this lane answers to:**
 
@@ -221,4 +230,4 @@ Nothing here has started. Wave 1 starts on Adrian's word, all ten lanes together
 - **Role:** Legion (the main agent).
 - **Steps:** P0.1 on the first day; P1.8 once L1 hands back; every merge, Gate run and journey.
 - **Merges** one lane at a time into `/Volumes/D/claude/ward` and the RightKit folder, runs Gate once per merge, removes the worktree, runs the lane's journeys, and stores the command, the commit and what was seen against what was expected. The next lane does not merge until those journeys have run.
-- **Asks Adrian** only for: O1; the Daybreak submission (P2.5); deploying the account service and making the Cloudflare connect flow public; P7.0 on the live server; names (P8.4).
+- **Asks Adrian** only for: the two open points in 00; the Daybreak run (P2.5); deploying the account service and making the Cloudflare connect flow public; P7.0 on the live server; names (P8.4).

@@ -233,25 +233,23 @@
       <div class="webtop"><div class="logo"><i></i>Ward</div><span class="muted" style="margin-left:auto">Step 2 of 3</span></div>
       <div class="center">
         <div class="stepper"><i class="on"></i><i class="on"></i><i></i></div>
-        <p class="title">Save your Emergency Kit</p>
-        <p class="sub">You need this Secret Key, with your master password, to sign in on any new device. Ward cannot show it again and nobody can reset it for you.</p>
+        <p class="title">Save your recovery code</p>
+        <p class="sub">You only need this if you forget your master password. Nobody can reset that password for you, not Orthic and not Cloudflare. You do not need this code to sign in on a new browser.</p>
         <div class="cardx">
           <div class="kit">
-            <div><div class="s" style="margin-bottom:4px">Secret Key</div><div class="key">W1-7QK4M-XP2D9-HRT6V-3NB8C-ZL5YF-A0EJU</div></div>
-            <button class="btn btn--sm" type="button">Copy</button>
             <div><div class="s" style="margin-bottom:4px">Recovery code</div><div class="key" style="font-size:15px">4821 9037 5516 2748 0993 6105</div></div>
             <button class="btn btn--sm" type="button">Copy</button>
           </div>
-          <div class="row" style="margin-top:16px"><button class="btn btn--primary" type="button">Download PDF</button><button class="btn" type="button">Print</button><span class="s grow" style="white-space:normal">The PDF also holds your sign-in address once Cloudflare is connected.</span></div>
+          <div class="row" style="margin-top:16px"><button class="btn btn--primary" type="button">Download PDF</button><button class="btn" type="button">Print</button><span class="s grow" style="white-space:normal">Using the code also needs you to prove your Cloudflare account. A new code replaces it after use.</span></div>
         </div>
-        <div class="check"><span class="box on"></span><span>I have saved the Emergency Kit somewhere I can find without this browser.</span></div>
+        <div class="check"><span class="box on"></span><span>I have saved the recovery code somewhere I can find without this browser.</span></div>
         <div class="row"><button class="btn btn--primary" type="button">Continue to Cloudflare</button><span class="s">Stays here if you reload. Stays here if the next step fails.</span></div>
       </div>
     </div>
   </div></div>
-  <figcaption><h3>W1. Emergency Kit</h3>
-    <div><b>Today:</b> the Secret Key is shown as text. No copy, print or download. No recovery code is issued on the web, so a web-only user has no way back in (A4).</div>
-    <div><b>Plan P1.4:</b> PDF made in Rust (<code>rightkit-password-vault</code>, <code>rightkit-pdf</code>), recovery code issued at sign-up, and the kit survives reload and a failed setup. Both bugs get a browser regression check.</div>
+  <figcaption><h3>W1. Recovery code</h3>
+    <div><b>Today:</b> a Secret Key is shown as text, with no copy, print or download, and no recovery code is issued on the web (A4).</div>
+    <div><b>Plan P1.4:</b> PDF made in Rust (<code>rightkit-password-vault</code>, <code>rightkit-pdf</code>), recovery code issued at sign-up, and the sheet survives reload and a failed setup. <b>Locked R2, R9:</b> no Secret Key; the code is for a forgotten master password only.</div>
   </figcaption>
 </figure>
 
@@ -274,13 +272,13 @@
             <li><span class="dot"></span><div class="grow"><div class="t muted">First sync</div></div></li>
           </ul>
         </div>
-        <div class="row" style="margin-top:16px"><span class="s grow" style="white-space:normal">Safe to retry. If this stops, nothing is lost and your Emergency Kit is still valid.</span><button class="btn btn--quiet" type="button">Use an API token instead</button></div>
+        <div class="row" style="margin-top:16px"><span class="s grow" style="white-space:normal">Safe to retry. If this stops, nothing is lost. Ward gives up its Cloudflare permission as soon as this finishes.</span></div>
       </div>
     </div>
   </div></div>
   <figcaption><h3>W2. Connect Cloudflare</h3>
     <div><b>Today:</b> the token path works. One-click sign-in is hidden because the sign-in window never answers. Setup is 1,293 lines of TypeScript in Ward and 1,210 in RightKit's web package. No clean-up schedule is set (S11).</div>
-    <div><b>Plan P1.1 to P1.3:</b> the same screen driven by <code>rightkit-cloudflare-setup</code> compiled to WASM. Redirect in the same tab, no pop-up. Clean-up schedule and Worker upgrades added. The TypeScript is deleted.</div>
+    <div><b>Plan P1.1 to P1.3:</b> the same screen driven by <code>rightkit-cloudflare-setup</code> compiled to WASM. Redirect in the same tab, no pop-up. Clean-up schedule and Worker upgrades added. The TypeScript is deleted. <b>Locked R1:</b> no token is ever pasted; a stateless forwarder on ward.orthiclabs.com makes the calls and the permission is revoked when setup ends.</div>
   </figcaption>
 </figure>
 
@@ -340,27 +338,27 @@
       <div class="webtop"><div class="logo"><i></i>Ward</div><span class="muted" style="margin-left:auto">New here? Create a vault</span></div>
       <div class="center" style="max-width:880px;display:grid;grid-template-columns:1fr 1fr;gap:24px">
         <div>
-          <p class="title">Sign in on this browser</p>
-          <p class="sub">Use the three things on your Emergency Kit.</p>
-          <label class="field" style="margin-bottom:12px"><span>Sign-in address</span><div class="mono" style="font-size:13px">ward-sync.ward-dev.workers.dev</div></label>
-          <label class="field" style="margin-bottom:12px"><span>Secret Key</span><div class="mono" style="font-size:13px">W1-7QK4M-XP2D9-&bull;&bull;&bull;&bull;&bull;-&bull;&bull;&bull;&bull;&bull;-&bull;&bull;&bull;&bull;&bull;-&bull;&bull;&bull;&bull;&bull;</div></label>
-          <label class="field" style="margin-bottom:16px"><span>Master password</span><div class="ph">Enter your master password</div></label>
-          <div class="row"><button class="btn btn--primary" type="button">Sign in</button><span class="s">Then add a passkey to unlock faster next time.</span></div>
+          <p class="title">Sign in to Ward</p>
+          <p class="sub">Step 1 of 2. This finds your vault. It does not open it.</p>
+          <div style="display:grid;gap:10px;margin-bottom:14px"><button class="btn" type="button">Continue with Google</button><button class="btn" type="button">Continue with Apple</button></div>
+          <label class="field" style="margin-bottom:12px"><span>Email</span><div class="ph">you@example.com</div></label>
+          <label class="field" style="margin-bottom:16px"><span>Authenticator code, if you turned it on</span><div class="ph">6 digits</div></label>
+          <div class="row"><button class="btn btn--primary" type="button">Continue</button></div>
         </div>
         <div class="cardx" style="align-self:start">
-          <div class="t" style="font-size:16px;margin-bottom:4px">Or approve from a device you already use</div>
-          <p class="sub" style="margin-bottom:14px">Open Ward on your Mac, PC or phone and check that it shows the same six digits.</p>
-          <div class="code6" style="text-align:center;padding:14px 0;border:1px dashed var(--brand-border);border-radius:12px;background:var(--brand-soft);color:var(--brand-ink)">482 913</div>
-          <p class="s" style="white-space:normal;margin-top:12px">Waiting for approval. Expires in 9 minutes.</p>
+          <div class="t" style="font-size:16px;margin-bottom:4px">Step 2 of 2. Unlock your vault</div>
+          <p class="sub" style="margin-bottom:14px">Your master password never leaves this browser.</p>
+          <label class="field" style="margin-bottom:16px"><span>Master password</span><div class="ph">Enter your master password</div></label>
+          <div class="row"><button class="btn btn--primary" type="button">Unlock</button><span class="s">Then add a passkey to unlock faster next time.</span></div>
           <hr style="border:0;border-top:1px solid var(--hair);margin:14px 0">
-          <button class="btn btn--quiet" type="button" style="padding:0">Lost everything? Use your recovery code</button>
+          <button class="btn btn--quiet" type="button" style="padding:0">Lost your sign-in or forgot your master password? Prove your Cloudflare account</button>
         </div>
       </div>
     </div>
   </div></div>
-  <figcaption><h3>W4. Sign in on a second browser</h3>
+  <figcaption><h3>W4. Sign in on any browser</h3>
     <div><b>Today:</b> not possible for a web-only user. Secret Key sign-in is switched off (<code>SETUP_CODE_SIGN_IN_WIRED=false</code>), pairing needs another device, recovery needs a code the web never issued (A4).</div>
-    <div><b>Plan P1.5:</b> all three routes on one screen. Sign-in sequencing lives in <code>rightkit-vault-sync</code> and <code>rightkit-vault-wasm</code>; <code>enroll/worker.ts</code> and <code>enroll/recovery-flow.ts</code> are deleted.</div>
+    <div><b>Plan P1.0, P1.5, P1.10 (locked R2, R9):</b> two levels. The account finds the vault; the master password opens it. Recovery is gated on proving the Cloudflare account. Sign-in sequencing lives in <code>rightkit-vault-sync</code> and <code>rightkit-vault-wasm</code>; <code>enroll/worker.ts</code> and <code>enroll/recovery-flow.ts</code> are deleted.</div>
   </figcaption>
 </figure>
 
@@ -651,7 +649,7 @@
     <tr><td>Choices still open</td><td>(1) Whether "Agent access" sits on every item, as drawn in D1, or only in the Agents page. (2) Whether the web vault shows three panes on small laptops or collapses the type list. (3) Whether the iPhone tab bar carries Check-up or Devices.</td></tr>
     <tr><td>Self-critique</td><td>Three weaknesses I see: the Agents page (D3) packs grants, activity and registration into one view and may need tabs once there are more than a few agents; the approval prompt has four blocks of text and should be tested for approval fatigue; the web sign-in screen (W4) shows two routes side by side, which is a lot for a first-time visitor. No second reviewer has looked at these.</td></tr>
     <tr><td>Accessibility</td><td>The main text and button colour pairs meet AA in the light theme by calculation; no contrast tool was run. Buttons are 44 px tall in forms and 32 px in dense lists. The spinner stops when reduced motion is set. Dark theme tokens are present and were not inspected.</td></tr>
-    <tr><td>Not drawn</td><td>Android, Windows passkey prompt, sharing and emergency access screens, import, settings, and the server daemon (it has no screen).</td></tr>
+    <tr><td>Not drawn</td><td>Android, Windows passkey prompt, share links, the recovery screens, import, settings, and the server daemon (it has no screen).</td></tr>
   </tbody>
 </table>
 
