@@ -66,6 +66,8 @@ fn vault() -> Result<VaultConfig, String> {
         // the AutoFill extension reads (`apple/Sources/WardProviderCore/ProviderConfiguration.swift`).
         autofill_copy: (identity() == &ward_protocol::INSTALLED)
             .then_some(("6KLGD3LLKF.group.com.orthiclabs.ward", "autofill-vault.rkpv")),
+        // Windows only: the provider beside the engine reads the passkey list into Windows' own.
+        passkey_sync: Some("ward-passkey-provider.exe"),
         ssh_pipe_prefix: "ward",
         exporter: "Ward",
         format_prefix: "ward",
