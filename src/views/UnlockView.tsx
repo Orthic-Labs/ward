@@ -28,13 +28,16 @@ function errorWords(error: UnlockError): string {
   }
 }
 
+/** Only the tester build creates a vault here, for a made-up account; a shipped app signs in instead. */
+const TESTER_ACCOUNT = "ward-dev";
+
 /** Create or unlock. The password goes straight to the engine; @rightkit/vault-ui decides how long the field keeps it. */
 export default function UnlockView({ status, onUnlocked }: { status: VaultStatus; onUnlocked: () => void }) {
   const {
     password, confirm, error, busy, deviceBusy,
     creating, deviceOffered: canDeviceUnlock, mechanism, canSubmit, deviceInvalidated, joinOffered, restoreOffered,
     setPassword, setConfirm, submit, unlockWithDevice,
-  } = useUnlock({ vault, status, keepTypedOnFailure: true, onUnlocked });
+  } = useUnlock({ vault, status, keepTypedOnFailure: true, onUnlocked, ...(isTesterBuild() ? { accountId: TESTER_ACCOUNT } : {}) });
   const [joining, setJoining] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const deviceUnlock = status.device_unlock;
