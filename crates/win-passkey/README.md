@@ -49,6 +49,10 @@ is the `ward-passkey-provider` executable installed beside the engine.
 | `vault.passkey.list` | `rp_id`, `allow` | names and credential ids, no key and no user handle |
 | `vault.passkey.create` | `user_proof = "verification"` | `{credential_id, authenticator_data}`, after the passkey is stored |
 | `vault.passkey.get` | `user_proof = "verification"` | `{credential_id, authenticator_data, signature, user_handle}` |
+| `vault.passkey.unlock` | (engine 0.6.0) | `{unlocked}`, after the engine's own Windows Hello check |
+
+A sign-in that finds the vault locked calls `unlock` once, on a connection that waits up to 120 seconds for the person,
+and then lists again (`engine::Unlocking`). Nothing else raises that prompt.
 
 ## Register the provider in Windows Settings
 
@@ -58,7 +62,8 @@ Needs Windows 11 24H2 or 25H2 at build 26100.6725 or 26200.6725 or later, and Wa
 1. Install Ward. The installer registers the identity package and runs `ward-passkey-provider.exe --register`.
 2. Open **Settings > Accounts > Passkeys > Advanced options**, switch **Ward** on, and pass the Windows Hello check.
    No program can do this step for the person.
-3. Start Ward and unlock the vault. A locked vault makes the provider decline every request.
+3. Start Ward and unlock the vault. With the vault locked, a sign-in asks Windows Hello to unlock it; creating a passkey
+   is declined.
 4. Try it on a test site such as webauthn.io: create a passkey, choose Ward, pass Windows Hello; then sign in.
    `ward-passkey-provider.exe --status`, run from the install folder, says whether the provider is switched on.
 

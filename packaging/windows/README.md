@@ -50,10 +50,14 @@ These files are outside `packaging/windows`; until they change, the installer do
 
 * **Passwords.** Windows has a plugin API for passkeys only. No Microsoft API found lets a password manager serve
   passwords to other apps through a system prompt. Password filling stays with the browser extension and quick access.
-* **Unlocking a locked vault from the prompt.** The engine's passkey service has no unlock method; a locked vault makes
-  the provider decline.
-* **Listing Ward passkeys in browser autofill** (`WebAuthNPluginAuthenticatorAddCredentials`) and **PRF**: both need
-  work in `rightkit-passkeys` and `rightkit-vault-engine`.
+* **Creating a passkey while the vault is locked.** A sign-in unlocks a locked vault (the engine asks Windows Hello,
+  then Windows asks again for the sign-in itself). A creation still declines: its only engine call before the prompt is
+  the same status call Windows polls for the lock state, so it needs an unlock step in `rightkit-passkeys`. The unlock
+  needs an engine with `vault.passkey.unlock` (`rightkit-vault-engine` 0.6.0); with the pinned 0.5.1 it fails and the
+  vault stays locked.
+* **Listing Ward passkeys in browser autofill** (`WebAuthNPluginAuthenticatorAddCredentials`) and **PRF**: the engine
+  can list the passkeys (`vault.passkey.all`), but `rightkit-passkeys` has no binding that hands them to Windows, and
+  this crate has no unsafe code. PRF needs `rightkit-passkeys` too.
 
 ## Microsoft documentation used
 
