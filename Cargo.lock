@@ -4502,9 +4502,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-tauri-shell"
-version = "0.10.1"
+version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "60a41cf0bcc6f6d6aed716c65345de32782a94ce145898d7c0b9d964b7a519cd"
+checksum = "8fb35044e22f3095792235bc3e936f5266b27719fdbea2c2ee825f55b138b2b4"
 dependencies = [
  "block2",
  "libc",
