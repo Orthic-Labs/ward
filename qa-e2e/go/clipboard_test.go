@@ -213,7 +213,6 @@ func verifyInstalledBinaryRefusal(t *testing.T, config owner.QaConfig, engine st
 		must(t, "refuse the installed app",
 			refused("the installed app as the tester build", "the named binary is the installed app", err))
 		t.Run("installed-location-refusal", func(t *testing.T) {
-			t.Setenv(owner.StageEnv, "")
 			must(t, "refuse the installed app location",
 				refusedInstalled("the installed app path", "inside the installed-apps location",
 					owner.RefuseInstalled(installed, "the tester build", productDirs)))
@@ -237,9 +236,8 @@ func verifyInstalledBinaryRefusal(t *testing.T, config owner.QaConfig, engine st
 	if len(productDirs) > 0 && strings.TrimSpace(productDirs[0]) != "" {
 		productDir = strings.TrimSpace(productDirs[0])
 	}
-	// Run inside a subtest so t.Setenv restores HOME, LOCALAPPDATA and RIGHT_RELEASE_QA_STAGE before realDataRoot runs.
+	// Run inside a subtest so t.Setenv restores HOME and LOCALAPPDATA before realDataRoot runs.
 	t.Run("staged-installed-refusal", func(t *testing.T) {
-		t.Setenv(owner.StageEnv, "")
 		switch runtime.GOOS {
 		case "darwin":
 			canonical := filepath.Join("/Applications", productDir+".app", "Contents", "MacOS", "ward")
