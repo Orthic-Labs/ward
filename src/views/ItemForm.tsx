@@ -1,3 +1,4 @@
+import { useState, type CSSProperties } from "react";
 import { Button, Checkbox, ConfirmDialog, Field, FormStack, Input, Notice, Select, Textarea } from "@rightkit/react-shell/react";
 import { useVaultGuard, fieldInputMode, fieldInputType, fieldLabel, recordTypeOptions, useItemForm, type Collection, type ItemEditError, type ItemSummary } from "@rightkit/vault-ui";
 import { defaults, checkItem, editItem, listTemplates, trashItem, vault } from "../lib/clients";
@@ -11,6 +12,13 @@ const EDIT_ERROR: Record<ItemEditError, string> = {
   reserved_name: FORM.engineFieldReserved,
 };
 
+/** Hides what is typed in a box of several lines, which no input type does. Both web views draw it. */
+const HIDDEN_TEXT = { WebkitTextSecurity: "disc" } as CSSProperties;
+const toggled = (set: ReadonlySet<string>, name: string): ReadonlySet<string> => {
+  const next = new Set(set);
+  if (!next.delete(name)) next.add(name);
+  return next;
+};
 const labelFor = (name: string): string => fieldLabel(name, FIELD_LABELS);
 const withRequired = (label: string, required: boolean): string => (required ? `${label} (${FORM.required})` : label);
 /**
@@ -40,6 +48,9 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
     words: { secretNameMissing: FORM.secretNameMissing, conflict: FORM.conflictError, edit: EDIT_ERROR },
   });
 
+  // Notes, recovery codes and keys keep their line breaks: a one-line box would join them.
+  const manyLines = new Set(templates.find((t) => t.id === templateId)?.fields.filter((f) => f.secret && f.kind === "multiline").map((f) => f.name));
+  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
   const templateOptions = recordTypeOptions(templates, templateId, TEMPLATE_LABELS, FORM.noRecordType);
 
   return (
@@ -72,7 +83,12 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
               <div key={name} className="flex flex-col gap-1" data-testid={`secret-edit-${name}`}>
                 <Field label={withRequired(labelFor(name), isRequiredSecret(name))} note={exists ? FORM.replaceNote : undefined}>{(f) => (
                   <div className="flex gap-2">
-                    <Input {...f} data-testid={`secret-input-${name}`} className="rp-mono min-w-0 flex-1" type="password" autoComplete="new-password" spellCheck={false} disabled={removed.has(name)} value={drafts[name] ?? ""} onChange={(e) => setDraft(name, e.target.value)} placeholder={exists ? FORM.unchanged : ""} />
+                    {manyLines.has(name) ? (
+                      <Textarea {...f} data-testid={`secret-input-${name}`} className="rp-mono min-w-0 flex-1" rows={5} style={shown.has(name) ? undefined : HIDDEN_TEXT} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} disabled={removed.has(name)} value={drafts[name] ?? ""} onChange={(e) => setDraft(name, e.target.value)} placeholder={exists ? FORM.unchanged : ""} />
+                    ) : (
+                      <Input {...f} data-testid={`secret-input-${name}`} className="rp-mono min-w-0 flex-1" type="password" autoComplete="new-password" spellCheck={false} disabled={removed.has(name)} value={drafts[name] ?? ""} onChange={(e) => setDraft(name, e.target.value)} placeholder={exists ? FORM.unchanged : ""} />
+                    )}
+                    {manyLines.has(name) && drafts[name] ? <Button variant="ghost" data-testid={`secret-show-${name}`} aria-pressed={shown.has(name)} onClick={() => setShown(toggled(shown, name))}>{shown.has(name) ? FORM.hide : FORM.show}</Button> : null}
                     {isGeneratable(name) ? <Button variant="secondary" data-testid={`secret-generate-${name}`} disabled={removed.has(name)} onClick={() => openGenerator(name)}>{FORM.generate}</Button> : null}
                   </div>
                 )}</Field>

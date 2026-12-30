@@ -48,6 +48,22 @@ func TestEveryDesktopScreenHasAPicture(t *testing.T) {
 	} {
 		must(t, "save "+item[0], vault.SaveLogin(s, item[0], item[1], item[2], canary.New(canaryPrefix, item[1]).Text()))
 	}
+	// A note keeps its line breaks: a one-line box once joined them.
+	s.Click(newItem)
+	s.Click(`[data-testid="item-template"]`)
+	s.ClickText("Secure note")
+	s.TypeInto(`[data-testid="item-title"]`, "Made-up note")
+	const lines = "first line\nsecond line"
+	s.TypeInto(`textarea[data-testid="secret-input-note"]`, lines)
+	shoot("new-note")
+	s.Click(`[data-testid="item-save"]`)
+	s.Wait(`[data-testid="secret-row-note"]`, "present", ui)
+	s.Click(`[data-testid="reveal-note"]`)
+	s.Wait(`[data-testid="secret-note"][data-state="revealed"]`, "present", ui)
+	if got := s.Texts(`[data-testid="secret-note"]`); len(got) != 1 || strings.TrimSpace(got[0]) != lines {
+		t.Fatalf("the note came back as %q, expected %q", got, lines)
+	}
+	shoot("note")
 	s.Click(navAll)
 	shoot("vault")
 	s.ClickShown(itemRow, "the GitHub row", func(text string) bool { return strings.Contains(text, "GitHub") })

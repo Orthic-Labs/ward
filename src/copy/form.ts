@@ -115,6 +115,8 @@ export const FORM = {
   secretsLabel: "Secrets",
   secretsEmpty: "This record type has no secrets. Add one below if you need it.",
   secretsNote: "Secrets are not shown again after you save them. Leave a box empty to keep the stored value.",
+  show: "Show",
+  hide: "Hide",
   unchanged: "Stored. Leave empty to keep it.",
   replaceNote: "Stored. Type a new value to replace it.",
   generate: "Generate",

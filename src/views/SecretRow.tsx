@@ -22,7 +22,7 @@ export default function SecretRow({ id, field }: { id: string; field: string }) 
     <div className="rp-line flex items-center gap-3 px-4 py-3" data-testid={`secret-row-${field}`}>
       <div className="min-w-0 flex-1">
         <div className="rp-muted text-xs">{label}</div>
-        <div className="rp-mono break-all" data-testid={`secret-${field}`} data-state={revealed ? "revealed" : "hidden"}>{revealed ? value : T.hidden}</div>
+        <div className="rp-mono break-all whitespace-pre-wrap" data-testid={`secret-${field}`} data-state={revealed ? "revealed" : "hidden"}>{revealed ? value : T.hidden}</div>
         {revealed ? <div className="rp-faint text-xs" data-testid={`secret-timer-${field}`}>{T.revealIn} {secondsLeft}{T.seconds}</div> : null}
         {note ? <div className="rp-muted text-xs" role="status" data-testid={`secret-note-${field}`}>{note}</div> : null}
       </div>
