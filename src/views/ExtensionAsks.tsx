@@ -43,6 +43,9 @@ function AllowFill({ ask, onDone }: { ask: ExtensionApproval; onDone: () => void
   );
 }
 
+/** The request that is shown next, if a browser waits. */
+export const waitingAsk = (status: VaultStatus | undefined): ExtensionRequest | ExtensionApproval | undefined => status?.extension_requests?.[0] ?? status?.extension_approvals?.[0];
+
 /** What a browser extension waits for here, the oldest first, or nothing. */
 export default function ExtensionAsks({ status, onDone }: { status: VaultStatus | undefined; onDone: () => void }) {
   const unlock = status?.extension_requests?.[0];

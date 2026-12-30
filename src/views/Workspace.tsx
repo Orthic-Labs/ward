@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, Notice, useShortcuts } from "@rightkit/react-shell/react";
 import { VaultSessionProvider, contentView, matchCapture, useCaptureConfirm, useSetAside, type CapturedLogin, type Collection, type ItemSummary, type SyncStatus, type VaultPhase, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
@@ -12,7 +12,9 @@ import SyncView, { type SyncSection } from "./SyncView";
 import TrashView from "./TrashView";
 import UnlockView from "./UnlockView";
 import VaultView from "./VaultView";
-import ExtensionAsks from "./ExtensionAsks";
+import ExtensionAsks, { waitingAsk } from "./ExtensionAsks";
+import { surfacesCopy } from "../copy/surfaces";
+import { useUnsaved } from "../lib/unsaved";
 import { MovedAside } from "./SignInAgain";
 import DeviceUnlockOffer from "./DeviceUnlockOffer";
 
@@ -71,10 +73,14 @@ export default function Workspace(p: WorkspaceProps) {
 
   const agentsSection = AGENT_SECTIONS.find((x) => x === p.active);
   const syncSection = SYNC_SECTIONS.find((x) => x === p.active);
+  // A browser that asks comes before everything, but not over unsaved work: that stays in place until the person looks.
+  const { pending } = useUnsaved();
+  const ask = waitingAsk(p.status);
+  const [looked, setLooked] = useState<string>();
+  const covered = ask !== undefined && (!unlocked || looked === ask.request || !pending());
   let body: ReactNode;
-  if (p.status?.extension_requests?.length || p.status?.extension_approvals?.length) body = <ExtensionAsks status={p.status} onDone={p.onRefresh} />;
-  else if (content.view === "settings") body = p.settings;
-  else if (content.view === "error") body = <p className="p-4" role="alert" data-testid="vault-error">{p.vaultError}</p>;
+  if (content.view === "settings") body = p.settings;
+  else if (content.view === "error") body = <p className="p-4" role="alert" data-testid="vault-error">{p.vaultError} <Button variant="secondary" size="sm" data-testid="vault-error-again" onClick={p.onRefresh}>{COPY.again}</Button></p>;
   else if (content.view === "loading") body = <p className="p-4">{COPY.loading}</p>;
   else if (content.view === "locked") body = <UnlockView status={content.status} onUnlocked={p.onRefresh} />;
   else if (agentsSection) body = <AgentsView section={agentsSection} />;
@@ -106,7 +112,11 @@ export default function Workspace(p: WorkspaceProps) {
         ) : null}
         {unlocked ? <OwnerRequests /> : null}
         {unlocked && content.view !== "settings" ? p.tabs : null}
-        <div className="min-h-0 flex-1">{body}</div>
+        {ask && !covered ? (
+          <div className="p-3"><Notice tone="info" data-testid="extension-waiting" action={<Button variant="secondary" size="sm" data-testid="extension-waiting-show" onClick={() => setLooked(ask.request)}>{surfacesCopy.waitingShow}</Button>}>{surfacesCopy.waiting(surfacesCopy.browsers[ask.browser] ?? ask.browser)}</Notice></div>
+        ) : null}
+        <div className="min-h-0 flex-1" hidden={covered}>{body}</div>
+        {covered ? <div className="min-h-0 flex-1"><ExtensionAsks status={p.status} onDone={p.onRefresh} /></div> : null}
       </div>
       {p.generatorOpen && unlocked ? <GeneratorDialog onClose={() => p.onGenerator(false)} /> : null}
       {p.quickOpen && unlocked ? <QuickAccess onClose={() => p.onQuickOpen(false)} /> : null}

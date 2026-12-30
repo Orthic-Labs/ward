@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button, Checkbox, ConfirmDialog, DescriptionList, Field, FormStack, Input, Notice, SectionTitle, Select } from "@rightkit/react-shell/react";
 import { migrationCopy as T } from "../copy/migration";
 import { useVaultGuard, DUPLICATE_MODES, FOLDER_MODES, IMPORT_FORMATS, PLAINTEXT_KINDS, SEALED_EXPORT_FORMAT, exportLeftOut, importNeeds, sourceLabel, useImport, usePlainExport, useSealedExport, type Collection, type DuplicateMode, type FolderMode, type ImportFormat, type ImportPlan, type ImportReport, type PlaintextKind } from "@rightkit/vault-ui";
@@ -62,6 +63,11 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
   const sealedFormat = sealed ? SEALED_EXPORT_FORMAT : undefined;
   const [state, flow] = useImport({ migration, defaults, guard, collections, sealedFormat, onImported });
   const { format, path, keyFile, password, collection, folders, duplicates, preview, done, busy, error } = state;
+  // Totals that do not add up are read before they are accepted, for each preview anew.
+  const [accepted, setAccepted] = useState<ImportPlan>();
+  const doubtful = preview !== undefined && !preview.report.totals_reconcile;
+  const mayImport = preview !== undefined && (!doubtful || accepted === preview.plan);
+  const complete = done !== undefined && done.failed.length === 0 && done.report.rejected.length === 0 && done.report.unmapped.length === 0 && done.report.totals_reconcile;
   const { password: usesPassword, keyFile: usesKeyFile, ready } = importNeeds(state, sealedFormat);
 
   const ids = sealed
@@ -142,6 +148,7 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
           <Notice tone="info" data-testid={ids.message}>{T.summaryReady(preview.plan.to_save)}</Notice>
           <PlanView plan={preview.plan} />
           <ReportView report={preview.report} />
+          {doubtful ? <Checkbox label={T.importAnyway} checked={mayImport} onChange={(on) => setAccepted(on ? preview.plan : undefined)} /> : null}
         </div>
       ) : null}
       {done ? (
@@ -158,7 +165,7 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
               </ul>
             </div>
           ) : null}
-          {sealed ? null : <Notice tone="warn">{T.deleteSource}</Notice>}
+          {!complete ? <Notice tone="warn" data-testid="import-keep-source">{T.keepSource}</Notice> : usesPassword ? null : <Notice tone="warn" data-testid="import-delete-source">{T.deleteSource}</Notice>}
           <ReportView report={done.report} />
         </div>
       ) : null}
@@ -167,7 +174,7 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
         <Button variant="secondary" data-testid={ids.preview} disabled={busy !== undefined || !ready} onClick={() => void flow.preview()}>
           {busy === "preview" ? T.previewing : sealed ? T.sealedPreview : T.preview}
         </Button>
-        <Button variant="primary" data-testid={ids.run} disabled={busy !== undefined || preview === undefined} onClick={() => void flow.commit()}>
+        <Button variant="primary" data-testid={ids.run} disabled={busy !== undefined || !mayImport} onClick={() => void flow.commit()}>
           {busy === "commit" ? T.committing : sealed ? T.sealedImport : T.commit}
         </Button>
       </div>

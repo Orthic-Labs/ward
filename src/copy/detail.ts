@@ -40,6 +40,8 @@ export const DETAIL = {
     emptyBody: "A version is kept each time this item is changed.",
     replaced: (when: string) => `Replaced ${when}`,
     restore: "Restore",
+    restoreTitle: (when: string) => `Go back to the version replaced ${when}?`,
+    restoreBody: "It becomes the current version, with its password, user name and details. The version you have now is kept under Earlier versions.",
     restored: "Restored. The version it replaces is kept in the history.",
     clear: "Clear history",
     clearTitle: "Clear the history of this item?",
