@@ -1,17 +1,18 @@
-"""Web sign-up with Cloudflare setup forced to fail. Run serve-with-isolation-headers.py first.
+"""Web sign-up with Cloudflare setup forced to fail. Usage: browser-check-setup.py web/dist
 
 Checks: signed out, the page leads to the account site; signed in there, no account password is asked and none is sent;
 the recovery sheet appears before anything reaches Cloudflare; a failed provision shows the failure screen and a retry
 goes back to Cloudflare; a reload keeps the person's place; "later" leaves sign-up.
 
-The account service and Cloudflare are faked here and every other host is blocked. Exit status 1 means a check failed.
+The page runs at its real address with the headers the build ships, answered from the folder. The account service and
+Cloudflare are faked here and every other host is blocked. It uses the installed Chrome. Exit status 1 means a check failed.
 A review aid, not part of the test suite.
 """
-import asyncio, json, sys, time
+import asyncio, fnmatch, json, mimetypes, os, sys, time
 from urllib.parse import parse_qs, urlparse
 from playwright.async_api import async_playwright
 
-BASE = "http://127.0.0.1:8795"
+BASE = "https://ward-app.orthiclabs.com"
 ACCOUNT = "https://ward.orthiclabs.com/api/account/v1"
 PASSWORD = "correct horse battery staple"
 EMAIL = "ward-dev@example.com"
@@ -43,12 +44,51 @@ async def shown(page, *names, timeout=90000):
             return name
 
 
+def header_rules(dist):
+    """The build's own `_headers`: (path pattern, headers) in order."""
+    rules = []
+    with open(os.path.join(dist, "_headers"), encoding="utf-8") as file:
+        for line in file:
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            if not line[0].isspace():
+                rules.append((line.strip(), {}))
+            elif rules and ":" in line:
+                name, value = line.strip().split(":", 1)
+                rules[-1][1][name.lower()] = value.strip()
+    return rules
+
+
+async def site(context, dist):
+    rules = header_rules(dist)
+
+    async def answer(route, request):
+        path = urlparse(request.url).path
+        file = os.path.join(dist, path.lstrip("/"))
+        if not os.path.isfile(file):
+            if "." in path.rsplit("/", 1)[-1]:
+                return await route.fulfill(status=404)
+            file = os.path.join(dist, "index.html")
+        kind = {".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm"}.get(
+            os.path.splitext(file)[1]) or mimetypes.guess_type(file)[0] or "application/octet-stream"
+        headers = {"content-type": kind}
+        for pattern, sent in rules:
+            if fnmatch.fnmatchcase(path, pattern):
+                headers.update(sent)
+        with open(file, "rb") as body:
+            await route.fulfill(status=200, headers=headers, body=body.read())
+
+    await context.route(f"{BASE}/**", answer)
+
+
 async def launch(playwright):
     # No name resolves, so a request the fakes below miss fails here and never reaches the live service.
-    return await playwright.chromium.launch(args=["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
+    return await playwright.chromium.launch(channel="chrome", args=["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
 
 
 async def fakes(context, calls, provision_status, signed_in=True):
+    await site(context, sys.argv[1])
+
     """The account service and Cloudflare's consent page. `calls` collects every request made to them."""
 
     async def account(route, request):
@@ -98,58 +138,73 @@ async def to_consent(page):
     await page.wait_for_url("https://dash.cloudflare.com/**", timeout=30000)
 
 
+async def unlock(page):
+    await page.goto(BASE + "/")
+    await page.fill(f'{test_id("unlock-view")} input[type="password"]', PASSWORD, timeout=30000)
+    await page.keyboard.press("Enter")
+
+
+async def signed_out(page, calls):
+    for button, screen in (("enroll-create", "signup-account"), ("enroll-have", "sign-in")):
+        await page.goto(BASE + "/")
+        await page.click(test_id(button), timeout=30000)
+        link = page.locator(f'{test_id(screen)} {test_id("account-sign-in")}')
+        await link.wait_for(timeout=30000)
+        check(f"S0 signed out, {screen} leads to the account site",
+              await link.get_attribute("href") == "https://ward.orthiclabs.com/sign-in")
+        check(f"S0 {screen} asks for no password", await page.locator(f'{test_id(screen)} input').count() == 0)
+
+
+async def failed_set_up(page, calls):
+    check("S1 recovery sheet appears", await to_sheet(page) == "signup-sheet")
+    await page.wait_for_selector(f'{test_id("recovery-code")}:not(:empty)', timeout=30000)
+    early = [path for path, _ in calls if path in ("consent", "/cf/provision")]
+    check("S1 nothing reached Cloudflare before the sheet was kept", not early, early)
+    await to_consent(page)
+    await page.click("#allow")
+    check("S1 failed provision shows the failure screen",
+          await shown(page, "setup-provision-failed", "setup-sync-done") == "setup-provision-failed")
+    await page.click(test_id("provision-retry"))
+    await page.wait_for_url("https://dash.cloudflare.com/**", timeout=30000)
+    check("S1 retry goes back to Cloudflare without a password", True)
+    paths = sorted({path for path, _ in calls})
+    check("S1 only the session and the set-up reached the service", paths == ["/cf/provision", "/session", "consent"], paths)
+    check("S1 the master password was never sent", not any(PASSWORD in body for _, body in calls))
+
+
+async def back_without_approving(page, calls):
+    await to_sheet(page)
+    await to_consent(page)
+    await unlock(page)
+    check("S2 back from Cloudflare without approving, Connect is offered again",
+          await shown(page, "signup-connect", "setup-provisioning", "vault-search") == "signup-connect")
+    await page.locator(f'{test_id("signup-connect")} button[data-variant="ghost"]').click(timeout=5000)
+    left = await shown(page, "signup-passkey", "first-run", "vault-search", "unlock-view")
+    check("S2 'later' leaves sign-up", left is not None, left)
+
+
+async def reload_at_the_sheet(page, calls):
+    await to_sheet(page)
+    await page.goto(BASE + "/")
+    after = await shown(page, "signup-sheet", "unlock-view", "signup-connect", "enroll-choose")
+    check("S3 reload at the sheet keeps the person in sign-up", after in ("signup-sheet", "unlock-view"), after)
+
+
 async def main():
     async with async_playwright() as playwright:
         browser = await launch(playwright)
-        for button, screen in (("enroll-create", "signup-account"), ("enroll-have", "sign-in")):
-            context = await browser.new_context()
-            await fakes(context, [], 500, signed_in=False)
-            page = await context.new_page()
-            await page.goto(BASE + "/")
-            await page.click(test_id(button), timeout=30000)
-            link = page.locator(f'{test_id(screen)} {test_id("account-sign-in")}')
-            await link.wait_for(timeout=30000)
-            check(f"S0 signed out, {screen} leads to the account site",
-                  await link.get_attribute("href") == "https://ward.orthiclabs.com/sign-in")
-            check(f"S0 {screen} asks for no password", await page.locator(f'{test_id(screen)} input').count() == 0)
+
+        async def run(part, signed_in=True):
+            context, calls = await browser.new_context(), []
+            await fakes(context, calls, 500, signed_in)
+            try:
+                await part(await context.new_page(), calls)
+            except Exception as error:
+                check(f"{part.__name__} ran to its end", False, str(error).splitlines()[0])
             await context.close()
 
-
-        calls = []
-        context = await browser.new_context()
-        await fakes(context, calls, 500)
-        page = await context.new_page()
-        check("S1 recovery sheet appears", await to_sheet(page) == "signup-sheet")
-        await page.wait_for_selector(f'{test_id("recovery-code")}:not(:empty)', timeout=30000)
-        early = [path for path, _ in calls if path in ("consent", "/cf/provision")]
-        check("S1 nothing reached Cloudflare before the sheet was kept", not early, early)
-        await to_consent(page)
-        await page.click("#allow")
-        check("S1 failed provision shows the failure screen",
-              await shown(page, "setup-provision-failed", "setup-sync-done") == "setup-provision-failed")
-        await page.click(test_id("provision-retry"))
-        await page.wait_for_url("https://dash.cloudflare.com/**", timeout=30000)
-        check("S1 retry goes back to Cloudflare without a password", True)
-        paths = sorted({path for path, _ in calls})
-        check("S1 only the session and the set-up reached the service", paths == ["/cf/provision", "/session", "consent"], paths)
-        check("S1 the master password was never sent", not any(PASSWORD in body for _, body in calls))
-        await page.goto(BASE + "/")
-        check("S2 reload after the failure returns to the Cloudflare step",
-              await shown(page, "signup-connect", "enroll-choose", "unlock-view") == "signup-connect")
-        await page.locator(f'{test_id("signup-connect")} button[data-variant="ghost"]').click()
-        left = await shown(page, "signup-passkey", "first-run", "vault-search", "unlock-view")
-        check("S2 'later' leaves sign-up", left is not None, left)
-        await context.close()
-
-        calls = []
-        context = await browser.new_context()
-        await fakes(context, calls, 500)
-        page = await context.new_page()
-        await to_sheet(page)
-        await page.goto(BASE + "/")
-        after = await shown(page, "signup-sheet", "unlock-view", "signup-connect", "enroll-choose")
-        check("S3 reload at the sheet keeps the person in sign-up", after in ("signup-sheet", "unlock-view"), after)
-        await context.close()
+        await asyncio.gather(run(signed_out, signed_in=False), run(failed_set_up), run(back_without_approving),
+                             run(reload_at_the_sheet))
         await browser.close()
     return 1 if failures else 0
 
