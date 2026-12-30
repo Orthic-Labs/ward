@@ -31,6 +31,9 @@ func TestEveryDesktopScreenHasAPicture(t *testing.T) {
 	s.Click(unlockSubmit)
 	s.Wait(unlockError, "present", ui)
 	shoot("create-vault-mismatch")
+	// What was typed stays in the fields after a refusal.
+	s.Restart()
+	s.Wait(unlockPassword, "present", ui)
 	password := canary.New(canaryPrefix, "tour").Text()
 	must(t, "create the vault", createVault(s, password))
 	shoot("vault-empty")
