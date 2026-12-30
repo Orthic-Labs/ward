@@ -116,6 +116,7 @@ function Screens() {
   // Sign-up outlives a lock and the trip to Cloudflare: it is taken up again where it was.
   const [returning] = useState(() => signUpStore.takesOver(signUpStore.redirect() !== undefined, false));
   const [settled, setSettled] = useState(false);
+  const [recovering, setRecovering] = useState(() => signUpStore.recoveryRedirect() !== undefined);
   const settle = useCallback(() => setSettled(true), []);
   if (phase === "loading") {
     return (
@@ -134,7 +135,10 @@ function Screens() {
   }
   if (phase === "unenrolled") return <FrontDoor />;
   if (!settled && (returning || signUpStore.takesOver(false, phase === "unlocked"))) return <SignUpFlow onDone={settle} />;
-  if (phase === "locked") return <UnlockScreen />;
+  if (phase === "locked") {
+    if (recovering) return <SignIn initialMode="recover" onBack={() => setRecovering(false)} onCreate={() => setRecovering(false)} />;
+    return <UnlockScreen onRecover={() => setRecovering(true)} />;
+  }
   return <Vault />;
 }
 

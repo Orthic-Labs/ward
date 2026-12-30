@@ -1,9 +1,13 @@
 package com.orthiclabs.ward.android
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Typeface
 import android.os.Build
+import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.Base64
 import android.view.Gravity
 import android.text.InputType
 import android.view.View
@@ -41,12 +45,42 @@ internal class MainActivity : VaultLauncherActivity() {
     private enum class OnboardingMode { CREATE, SIGN_IN, RECOVER }
 
     private val accountWorker: ExecutorService = Executors.newSingleThreadExecutor()
+    private val syncStore: AndroidSyncStore by lazy { AndroidSyncStore(applicationContext) }
     private var onboardingMode: OnboardingMode = OnboardingMode.CREATE
     private var accountNotice: String? = null
+    private var syncStatusText: String? = null
+    private var pendingCfOauth: CloudflareOAuthPkce.Pending? = null
+    private var cfProof: CloudflareOAuthPkce.Proof? = null
     private var rotatedRecoveryCode: String? = null
     private var submitButton: Button? = null
     private var countView: TextView? = null
     private var resultAdapter: ArrayAdapter<String>? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        handleOAuthIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleOAuthIntent(intent)
+    }
+
+    private fun handleOAuthIntent(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme != "ward" || uri.host != "cloudflare") return
+        val proved = CloudflareOAuthPkce.consumeCallback(uri, pendingCfOauth)
+        pendingCfOauth = null
+        onboardingMode = OnboardingMode.RECOVER
+        if (proved != null) {
+            cfProof = proved
+            accountNotice = null
+        } else {
+            accountNotice = getString(R.string.cf_oauth_failed)
+        }
+        stateChanged()
+    }
 
     override fun onDestroy() {
         accountWorker.shutdown()
@@ -206,6 +240,9 @@ internal class MainActivity : VaultLauncherActivity() {
                 isEnabled = false
                 accountWorker.execute {
                     val reply = NativeVaultEngine.accountSignIn(requestJson, accountPassword, masterPassword)
+                    if (reply.ok) {
+                        persistAndSyncEnrolled(reply.json, oldRecoveryCode = null, newRecoveryCode = null)
+                    }
                     runOnUiThread {
                         if (gone) return@runOnUiThread
                         if (reply.ok) {
@@ -230,43 +267,54 @@ internal class MainActivity : VaultLauncherActivity() {
         col.addRow(titleView(R.string.recover_title))
         col.addRow(bodyView(R.string.recover_intro))
         accountNotice?.let { col.addRow(textBodyView(it)) }
+        val proveButton = Button(this).apply {
+            setText(if (cfProof == null) R.string.cf_prove_button else R.string.cf_reprove_button)
+            setOnClickListener {
+                val pending = CloudflareOAuthPkce.start()
+                pendingCfOauth = pending
+                cfProof = null
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, pending.authorizeUri))
+                } catch (_: ActivityNotFoundException) {
+                    pendingCfOauth = null
+                    accountNotice = getString(R.string.cf_oauth_no_browser)
+                    stateChanged()
+                }
+            }
+        }
+        col.addRow(proveButton)
+        if (cfProof != null) {
+            col.addRow(bodyView(R.string.cf_proved_status))
+        }
         val email = EditText(this).apply {
-            setHint(R.string.email_hint)
+            setHint(R.string.email_optional_hint)
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
             setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
         }
-        val account = secretEdit(R.string.account_password_hint)
+        val account = secretEdit(R.string.account_password_optional_hint)
         val totp = EditText(this).apply {
             setHint(R.string.totp_hint)
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_NUMBER
             setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
         }
-        val oauthCode = EditText(this).apply {
-            setHint(R.string.oauth_code_hint)
-            isSingleLine = true
-            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
-        }
-        val codeVerifier = EditText(this).apply {
-            setHint(R.string.code_verifier_hint)
-            isSingleLine = true
-            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
-        }
-        val redirectUri = EditText(this).apply {
-            setHint(R.string.redirect_uri_hint)
-            isSingleLine = true
-            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
-        }
         val recoveryCode = secretEdit(R.string.recovery_code_hint)
         val newPassword = secretEdit(R.string.new_password_hint)
         val confirm = secretEdit(R.string.confirm_new_password_hint)
-        for (field in listOf(email, account, totp, oauthCode, codeVerifier, redirectUri, recoveryCode, newPassword, confirm)) {
+        for (field in listOf(email, account, totp, recoveryCode, newPassword, confirm)) {
             col.addRow(field)
         }
         val button = Button(this).apply {
             setText(R.string.recover_submit)
+            isEnabled = cfProof != null
             setOnClickListener {
+                val currentProof = cfProof
+                if (currentProof == null) {
+                    accountNotice = getString(R.string.cf_prove_required)
+                    stateChanged()
+                    return@setOnClickListener
+                }
                 val accountPassword = SecretFields.take(account)
                 val code = SecretFields.take(recoveryCode)
                 val nextPassword = SecretFields.take(newPassword)
@@ -277,22 +325,30 @@ internal class MainActivity : VaultLauncherActivity() {
                     return@setOnClickListener
                 }
                 val proof = JSONObject()
-                    .put("oauth_code", oauthCode.text?.toString().orEmpty())
-                    .put("code_verifier", codeVerifier.text?.toString().orEmpty())
-                    .put("redirect_uri", redirectUri.text?.toString().orEmpty())
+                    .put("oauth_code", currentProof.oauthCode)
+                    .put("code_verifier", currentProof.codeVerifier)
+                    .put("redirect_uri", currentProof.redirectUri)
                 val requestJson = JSONObject()
                     .put("email", email.text?.toString().orEmpty())
                     .put("totp", totp.text?.toString().orEmpty())
                     .put("proof", proof)
                     .toString()
+                cfProof = null
                 isEnabled = false
                 accountWorker.execute {
                     val reply = NativeVaultEngine.accountRecover(requestJson, accountPassword, code, nextPassword)
+                    val rotated = reply.json?.optString("new_recovery_code").orEmpty()
+                    if (reply.ok) {
+                        persistAndSyncEnrolled(
+                            reply.json,
+                            oldRecoveryCode = code,
+                            newRecoveryCode = rotated.ifEmpty { null },
+                        )
+                    }
                     runOnUiThread {
                         if (gone) return@runOnUiThread
                         if (reply.ok) {
                             accountNotice = null
-                            val rotated = reply.json?.optString("new_recovery_code").orEmpty()
                             if (rotated.isNotEmpty()) {
                                 rotatedRecoveryCode = rotated
                                 stateChanged()
@@ -310,6 +366,116 @@ internal class MainActivity : VaultLauncherActivity() {
         }
         col.addRow(button)
         return scrolling(col)
+    }
+
+    /** Save device sync credentials under AndroidKeyStore and run the first Mirror sync pass. */
+    private fun persistAndSyncEnrolled(
+        enrolled: JSONObject?,
+        oldRecoveryCode: String?,
+        newRecoveryCode: String?,
+    ) {
+        if (enrolled == null) return
+        val accountId = enrolled.optString("account_id", "")
+        val workerOrigin = enrolled.optString("worker_origin", "")
+        val signSeedB64 = enrolled.optString("sign_seed_b64", "")
+        val encSeedB64 = enrolled.optString("enc_seed_b64", "")
+        val rootKeyB64 = enrolled.optString("root_key_b64", "")
+        if (accountId.isEmpty() || workerOrigin.isEmpty() || signSeedB64.isEmpty() || encSeedB64.isEmpty()) return
+        val state = AndroidSyncStore.SyncState(
+            accountId = accountId,
+            workerOrigin = workerOrigin,
+            signSeedB64 = signSeedB64,
+            encSeedB64 = encSeedB64,
+            pendingOldCode = oldRecoveryCode?.takeIf { it.isNotEmpty() },
+            pendingNewCode = newRecoveryCode?.takeIf { it.isNotEmpty() },
+        )
+        syncStore.save(state)
+        if (rootKeyB64.isEmpty()) return
+        val rootKey = try {
+            Base64.decode(rootKeyB64, Base64.NO_WRAP)
+        } catch (_: Exception) {
+            return
+        }
+        try {
+            runSyncPassLocked(state, rootKey, manual = false)
+        } finally {
+            rootKey.fill(0)
+        }
+    }
+
+    private fun runSyncPassLocked(state: AndroidSyncStore.SyncState, rootKey: ByteArray, manual: Boolean): Boolean {
+        val seeds = state.deviceSeeds() ?: return false
+        try {
+            val req = JSONObject()
+                .put("account_id", state.accountId)
+                .put("worker_origin", state.workerOrigin)
+                .put("manual", manual)
+                .put("now_ms", System.currentTimeMillis())
+            if (!state.pendingOldCode.isNullOrEmpty() && !state.pendingNewCode.isNullOrEmpty()) {
+                req.put(
+                    "recovery",
+                    JSONObject()
+                        .put("old_code", state.pendingOldCode)
+                        .put("new_code", state.pendingNewCode),
+                )
+            }
+            val reply = NativeVaultEngine.syncPass(rootKey, seeds, req.toString())
+            if (!reply.ok) {
+                syncStatusText = getString(R.string.sync_failed)
+                return false
+            }
+            val body = reply.json
+            if (body?.optBoolean("recovered", false) == true) {
+                syncStore.clearPendingRecovery()
+            }
+            if (body?.optBoolean("revoked", false) == true) {
+                NativeVaultEngine.accountWipe()
+                syncStore.clear()
+                syncStatusText = getString(R.string.sync_revoked)
+                return false
+            }
+            syncStatusText = getString(R.string.sync_done)
+            return true
+        } finally {
+            seeds.fill(0)
+        }
+    }
+
+    private fun startManualSync() {
+        val state = syncStore.load()
+        if (state == null) {
+            syncStatusText = getString(R.string.sync_not_configured)
+            stateChanged()
+            return
+        }
+        createUnlockDevice().unlock(
+            activity = this,
+            title = getString(R.string.prompt_title_unlock),
+            subtitle = getString(R.string.sync_button),
+            negative = getString(R.string.prompt_negative),
+            onKey = { key ->
+                accountWorker.execute {
+                    val ok = try {
+                        runSyncPassLocked(state, key, manual = true)
+                    } finally {
+                        key.fill(0)
+                    }
+                    runOnUiThread {
+                        if (gone) return@runOnUiThread
+                        if (!ok && syncStore.load() == null) {
+                            onboardingMode = OnboardingMode.CREATE
+                            driver.start(libraryMatches = NativeVaultEngine.abiMatches)
+                        } else {
+                            stateChanged()
+                        }
+                    }
+                }
+            },
+            onFailure = {
+                syncStatusText = getString(R.string.sync_failed)
+                stateChanged()
+            },
+        )
     }
 
     private fun rotatedRecoveryView(): View {
@@ -409,6 +575,12 @@ internal class MainActivity : VaultLauncherActivity() {
         )
         top.addView(
             Button(this).apply {
+                setText(R.string.sync_button)
+                setOnClickListener { startManualSync() }
+            },
+        )
+        top.addView(
+            Button(this).apply {
                 setText(R.string.lock_button)
                 setOnClickListener { driver.lock() }
             },
@@ -419,8 +591,10 @@ internal class MainActivity : VaultLauncherActivity() {
                 setOnClickListener {
                     accountWorker.execute {
                         NativeVaultEngine.accountWipe()
+                        syncStore.clear()
                         runOnUiThread {
                             if (gone) return@runOnUiThread
+                            syncStatusText = null
                             onboardingMode = OnboardingMode.CREATE
                             driver.start(libraryMatches = NativeVaultEngine.abiMatches)
                         }
@@ -429,6 +603,7 @@ internal class MainActivity : VaultLauncherActivity() {
             },
         )
         col.addView(top, matchWrap())
+        syncStatusText?.let { col.addRow(textBodyView(it)) }
 
         val search = EditText(this).apply {
             setHint(R.string.search_hint)

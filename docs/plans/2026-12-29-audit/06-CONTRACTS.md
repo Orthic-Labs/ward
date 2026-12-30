@@ -125,6 +125,19 @@ L3 noted that sending the same `access_ticket` to the user's sync Worker (`POST 
 3. Clients never send `level1_session` to a user's sync Worker, and the sync Worker refuses `WARD-LEVEL1-SESSION-V1` tickets.
 4. `POST /signup/email` and `rightkit-account-client::sign_up_request` accept optional `totp_seed` alongside `email` and `account_pw_verifier`.
 
+## Version 1.4: separate recovery session from Worker recovery ticket, and self-contained `/recover/cf-prove`
+
+Applies the Version 1.3 domain-separation pattern to Cloudflare recovery and removes the need to rebind level-1 login before recovering a forgotten master password:
+
+1. `POST /recover/cf-prove` returns two single-use, 10-minute tickets with separate signing domains, plus the account coordinates needed for password recovery without an intermediate rebind:
+   - `account_id`: the proven Ward account id.
+   - `recovery_session` (domain `WARD-RECOVERY-SESSION-V1`, `worker_origin = "https://ward.orthiclabs.com"`, `session_expires_at`): accepted **only** at `POST /login/bind` (with `expected_origin = "https://ward.orthiclabs.com"`). The sync Worker refuses it. Clients never send it to a Worker.
+   - When the account has a provisioned sync Worker (`sync_worker_url` present): also returns `sync_worker_url`, `recovery_ticket` (domain `WARD-RECOVERY-TICKET-V1`, `worker_origin = sync_worker_url`), `access_ticket` (domain `WARD-ACCESS-TICKET-V1`, `worker_origin = sync_worker_url`), and `ticket_expires_at`. `recovery_ticket` is accepted **only** by that Worker (`/v2/auth/header`, `/v2/auth/recover`, `/v2/auth/rotate`); `POST /login/bind` refuses it.
+   - When the account has no sync Worker yet: issues `account_id`, `recovery_session`, and `session_expires_at` only (no `recovery_ticket`, no `access_ticket`, no `sync_worker_url`).
+   - `POST /recover/cf-prove` never returns `level1_session`.
+2. Invariant (Version 1.2 preserved): the full output of `POST /recover/cf-prove` alone opens zero sealed vault data (`GET /v2/auth/header` behind `recovery_ticket` returns only `recovery_wraps`, `nonce`, and `expires_at`; no `header`, `roster`, `wraps`, or `record`). Opening the vault still requires a held recovery secret (`RPR1-` code or recovery passkey PRF).
+3. All clients (web, iPhone, Android) send `recovery_session` only to `POST /login/bind` and `recovery_ticket` only to the account's sync Worker.
+
 ## Line numbers
 
 Find code by symbol name. The line numbers in the earlier work pack are wrong.

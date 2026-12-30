@@ -128,11 +128,13 @@ private struct WardOnboardingView: View {
     @State private var masterPassword = ""
     @State private var invitation = ""
     @State private var typedCode = ""
-    @State private var oauthCode = ""
-    @State private var codeVerifier = ""
-    @State private var redirectURI = ""
+    @State private var cfProof: WardCloudflareOAuth.Proof?
+    @State private var cfAuthError: String?
     @State private var recoveryCode = ""
     @State private var newMasterPassword = ""
+    @State private var rebindEmail = ""
+    @State private var rebindAccountPassword = ""
+    @State private var rebindDone = false
 
     private var account: VaultPhoneAccount { assembly.account }
 
@@ -173,39 +175,84 @@ private struct WardOnboardingView: View {
                     pairing
                 }
                 Section("Forgot Master Password") {
-                    Text("Prove Cloudflare ownership, then enter your recovery code and a new master password. Your previous code will be retired and replaced.")
+                    Text("Prove Cloudflare ownership in the system sign-in sheet, then enter your recovery code and a new master password. Your previous code will be retired and replaced.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    TextField("Cloudflare OAuth Code", text: $oauthCode)
-                        .autocorrectionDisabled()
-                    TextField("PKCE Code Verifier", text: $codeVerifier)
-                        .autocorrectionDisabled()
-                    TextField("Redirect URI", text: $redirectURI)
-                        .autocorrectionDisabled()
+                    Button(cfProof == nil ? "Prove Ownership with Cloudflare" : "Re-verify Cloudflare Ownership") {
+                        cfAuthError = nil
+                        Task {
+                            do {
+                                cfProof = try await WardCloudflareOAuth.authenticate()
+                            } catch {
+                                cfAuthError = error.localizedDescription
+                            }
+                        }
+                    }
+                    if cfProof != nil {
+                        Label("Cloudflare ownership confirmed", systemImage: "checkmark.shield.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.green)
+                    }
+                    if let cfAuthError {
+                        Text(cfAuthError).font(.footnote).foregroundStyle(.red)
+                    }
+                    if let proof = cfProof {
+                        DisclosureGroup("Optional: Replace Ward Email Login") {
+                            TextField("New Email", text: $rebindEmail)
+                                .autocorrectionDisabled()
+                                #if os(iOS)
+                                .textInputAutocapitalization(.never)
+                                .keyboardType(.emailAddress)
+                                #endif
+                            SecureField("New Account Password", text: $rebindAccountPassword)
+                            Button("Update Ward Login") {
+                                let newEmail = rebindEmail
+                                let newPass = rebindAccountPassword
+                                rebindAccountPassword = ""
+                                Task {
+                                    await account.recoverBindEmail(
+                                        oauthCode: proof.oauthCode,
+                                        codeVerifier: proof.codeVerifier,
+                                        redirectURI: proof.redirectURI,
+                                        email: newEmail,
+                                        accountPassword: newPass
+                                    )
+                                    if account.error == nil {
+                                        rebindDone = true
+                                        cfProof = nil
+                                    }
+                                }
+                            }
+                            .disabled(rebindEmail.isEmpty || rebindAccountPassword.isEmpty)
+                            if rebindDone {
+                                Text("Ward login updated. Re-verify Cloudflare below if you also need to reset your master password.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                     SecureField("Recovery Code (RPR1-...)", text: $recoveryCode)
                     SecureField("New Master Password", text: $newMasterPassword)
                     Button("Recover Vault") {
+                        guard let proof = cfProof else { return }
                         let code = recoveryCode
                         let nextPassword = newMasterPassword
-                        let proofCode = oauthCode
-                        let proofVerifier = codeVerifier
-                        let proofRedirect = redirectURI
+                        let optionalLogin: VaultAccountLogin? = login.email.isEmpty ? nil : login
                         recoveryCode = ""
                         newMasterPassword = ""
-                        oauthCode = ""
-                        codeVerifier = ""
+                        cfProof = nil
                         Task {
                             await account.recover(
-                                login,
-                                oauthCode: proofCode,
-                                codeVerifier: proofVerifier,
-                                redirectURI: proofRedirect,
+                                optionalLogin,
+                                oauthCode: proof.oauthCode,
+                                codeVerifier: proof.codeVerifier,
+                                redirectURI: proof.redirectURI,
                                 recoveryCode: code,
                                 newPassword: nextPassword
                             )
                         }
                     }
-                    .disabled(oauthCode.isEmpty || codeVerifier.isEmpty || redirectURI.isEmpty || recoveryCode.isEmpty || newMasterPassword.isEmpty)
+                    .disabled(cfProof == nil || recoveryCode.isEmpty || newMasterPassword.isEmpty)
                 }
                 if let error = account.error {
                     Section { Text(error).foregroundStyle(.red) }

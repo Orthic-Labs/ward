@@ -25,23 +25,38 @@ kind = "node"
 cmd = "node --test qa-e2e/regressions/check.mjs"
 reads = ["regressions.json", "qa-e2e/regressions", "qa-e2e/extension/run.ts", "qa-e2e/go/checks/web_test.go", "web/vite.config.ts", "web/package.json", "web/src/ui/ItemView.tsx", "web/src/ui/VaultScreen.tsx", "src/views/UnlockView.tsx", "src-tauri/tauri.conf.json", "src-tauri/capabilities/default.json", "src-tauri/src/lib.rs", "src-tauri/src/services.rs", "apple/Sources", "apple/Extension"]
 
-# The unsigned app with its four helper programs. right-package (RightKit) signs and packs what Gate stores, from right-package.json.
+# The unsigned app with its helper programs (engine, browser-host, cli, mcp, broker; plus passkey-provider on Windows). right-package (RightKit) signs and packs what Gate stores, from right-package.json.
 [workspace.ward]
 clear_tauri_bundle = true
-extra_reads = ["index.html", "src", "assets", "vite.config.ts", "tsconfig.json", "legal", "extension/native-host-manifests", "packaging/windows", "right-stage.json", "crates", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "right-package.json"]
+extra_reads = ["index.html", "src", "assets", "vite.config.ts", "tsconfig.json", "legal", "extension/native-host-manifests", "packaging/windows", "packaging/linux", "apple", "right-stage.json", "crates", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "right-package.json"]
 package = [
   { systems = ["macos"], outputs = ["app/Ward.app"], cmd = """
 set -e
 T=aarch64-apple-darwin
 pnpm install --frozen-lockfile
 pnpm exec tsc --noEmit
-cargo build --release --locked -p ward-engine -p ward-browser-host -p ward-cli -p ward-mcp --bin ward-engine --bin ward-browser-host --bin ward-cli --bin ward-mcp --target $T
-for h in ward-engine ward-browser-host ward-cli ward-mcp; do cp "$CARGO_TARGET_DIR/$T/release/$h" "src-tauri/binaries/$h-$T"; done
+cargo build --release --locked -p ward-engine -p ward-browser-host -p ward-cli -p ward-mcp -p ward-workload-broker --bin ward-engine --bin ward-browser-host --bin ward-cli --bin ward-mcp --bin ward-broker --target $T
+for h in ward-engine ward-browser-host ward-cli ward-mcp ward-broker; do cp "$CARGO_TARGET_DIR/$T/release/$h" "src-tauri/binaries/$h-$T"; done
 pnpm exec tauri build --target $T --bundles app --no-sign --config '{"bundle":{"createUpdaterArtifacts":false,"macOS":{"signingIdentity":null}}}' -- --locked
 mkdir -p "$GATE_TARGET_DIR/app"
 ditto "$CARGO_TARGET_DIR/$T/release/bundle/macos/Ward.app" "$GATE_TARGET_DIR/app/Ward.app"
+if [ -n "${SIGN_IDENTITY:-}" ] && [ -n "${HOST_PROFILE:-}" ] && [ -n "${APPEX_PROFILE:-}" ] && [ -d apple/Artifacts/WardFFI.xcframework ]; then
+  apple/scripts/embed-macos-extension.sh "$GATE_TARGET_DIR/app/Ward.app"
+fi
 """ },
-  { systems = ["windows"], outputs = ["app/ward.exe", "app/ward-engine.exe", "app/ward-browser-host.exe", "app/ward-cli.exe", "app/ward-mcp.exe", "app/ward-passkey-provider.exe"], cmd = "pnpm install --frozen-lockfile && pnpm exec tsc --noEmit && cargo build --release --locked -p ward-engine -p ward-browser-host -p ward-cli -p ward-mcp -p ward-win-passkey --bin ward-engine --bin ward-browser-host --bin ward-cli --bin ward-mcp --bin ward-passkey-provider --target x86_64-pc-windows-msvc && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-engine.exe\" src-tauri\\binaries\\ward-engine-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-browser-host.exe\" src-tauri\\binaries\\ward-browser-host-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-cli.exe\" src-tauri\\binaries\\ward-cli-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-mcp.exe\" src-tauri\\binaries\\ward-mcp-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-passkey-provider.exe\" src-tauri\\binaries\\ward-passkey-provider-x86_64-pc-windows-msvc.exe && right-stage right-stage.json && pnpm exec tauri build --no-bundle --no-sign --target x86_64-pc-windows-msvc --config src-tauri/tauri.windows.conf.json -- --locked && (if not exist \"%GATE_TARGET_DIR%\\app\" mkdir \"%GATE_TARGET_DIR%\\app\") && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-engine.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-browser-host.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-cli.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-mcp.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-passkey-provider.exe\" \"%GATE_TARGET_DIR%\\app\"" },
+  { systems = ["windows"], outputs = ["app/ward.exe", "app/ward-engine.exe", "app/ward-browser-host.exe", "app/ward-cli.exe", "app/ward-mcp.exe", "app/ward-broker.exe", "app/ward-passkey-provider.exe"], cmd = "pnpm install --frozen-lockfile && pnpm exec tsc --noEmit && cargo build --release --locked -p ward-engine -p ward-browser-host -p ward-cli -p ward-mcp -p ward-workload-broker -p ward-win-passkey --bin ward-engine --bin ward-browser-host --bin ward-cli --bin ward-mcp --bin ward-broker --bin ward-passkey-provider --target x86_64-pc-windows-msvc && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-engine.exe\" src-tauri\\binaries\\ward-engine-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-browser-host.exe\" src-tauri\\binaries\\ward-browser-host-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-cli.exe\" src-tauri\\binaries\\ward-cli-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-mcp.exe\" src-tauri\\binaries\\ward-mcp-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-broker.exe\" src-tauri\\binaries\\ward-broker-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-passkey-provider.exe\" src-tauri\\binaries\\ward-passkey-provider-x86_64-pc-windows-msvc.exe && right-stage right-stage.json && pnpm exec tauri build --no-bundle --no-sign --target x86_64-pc-windows-msvc --config src-tauri/tauri.windows.conf.json -- --locked && (if not exist \"%GATE_TARGET_DIR%\\app\" mkdir \"%GATE_TARGET_DIR%\\app\") && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-engine.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-browser-host.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-cli.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-mcp.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-broker.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-passkey-provider.exe\" \"%GATE_TARGET_DIR%\\app\"" },
+  { systems = ["linux"], outputs = ["app/ward", "app/ward-engine", "app/ward-browser-host", "app/ward-cli", "app/ward-mcp", "app/ward-broker", "app/ward.desktop", "app/wardd.service", "app/wardd-creds.socket", "app/wardd.sysusers"], cmd = """
+set -e
+T=x86_64-unknown-linux-gnu
+pnpm install --frozen-lockfile
+pnpm exec tsc --noEmit
+cargo build --release --locked -p ward-engine -p ward-browser-host -p ward-cli -p ward-mcp -p ward-workload-broker --bin ward-engine --bin ward-browser-host --bin ward-cli --bin ward-mcp --bin ward-broker --target $T
+for h in ward-engine ward-browser-host ward-cli ward-mcp ward-broker; do cp "$CARGO_TARGET_DIR/$T/release/$h" "src-tauri/binaries/$h-$T"; done
+pnpm exec tauri build --target $T --no-bundle -- --locked
+mkdir -p "$GATE_TARGET_DIR/app"
+for b in ward ward-engine ward-browser-host ward-cli ward-mcp ward-broker; do cp "$CARGO_TARGET_DIR/$T/release/$b" "$GATE_TARGET_DIR/app/$b"; done
+cp packaging/linux/ward.desktop packaging/linux/wardd.service packaging/linux/wardd-creds.socket packaging/linux/wardd.sysusers "$GATE_TARGET_DIR/app/"
+""" },
 ]
 
 # The tester build carries no bundled helpers: it is its own engine. Without this, Tauri's build step asks for them.

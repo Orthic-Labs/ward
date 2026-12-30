@@ -5,6 +5,7 @@
       "binaries/ward-browser-host",
       "binaries/ward-cli",
       "binaries/ward-mcp",
+      "binaries/ward-broker",
       "binaries/ward-passkey-provider"
     ],
     "resources": {

@@ -383,8 +383,8 @@ func TestWindows11PasskeyProviderContractAndRegistrationCheck(t *testing.T) {
 	root := repoRoot(t)
 	libSrc, err := os.ReadFile(filepath.Join(root, "crates", "win-passkey", "src", "lib.rs"))
 	must(t, "read crates/win-passkey/src/lib.rs", err)
-	manifestSrc, err := os.ReadFile(filepath.Join(root, "packaging", "windows", "AppxManifest.passkey-provider.fragment.xml"))
-	must(t, "read AppxManifest.passkey-provider.fragment.xml", err)
+	manifestSrc, err := os.ReadFile(filepath.Join(root, "packaging", "windows", "AppxManifest.xml"))
+	must(t, "read packaging/windows/AppxManifest.xml", err)
 
 	clsidMatch := regexp.MustCompile(`pub const CLSID_TEXT: &str = "([^"]+)"`).FindStringSubmatch(string(libSrc))
 	if clsidMatch == nil || clsidMatch[1] != winPasskeyCLSID {
@@ -398,15 +398,17 @@ func TestWindows11PasskeyProviderContractAndRegistrationCheck(t *testing.T) {
 	manifest := string(manifestSrc)
 	for _, required := range []string{
 		`Id="` + winPasskeyCLSID + `"`,
-		`MinVersion="` + winMinBuildText + `"`,
+		`MaxVersionTested="` + winMinBuildText + `"`,
 		`Executable="ward-passkey-provider.exe"`,
 		`Arguments="-PluginActivated"`,
-		`Alias="ward-passkey-provider.exe"`,
 		`Name="runFullTrust"`,
 	} {
 		if !strings.Contains(manifest, required) {
-			t.Fatalf("AppxManifest.passkey-provider.fragment.xml missing required token %q", required)
+			t.Fatalf("packaging/windows/AppxManifest.xml missing required token %q", required)
 		}
+	}
+	if strings.Contains(manifest, `Category="windows.appExecutionAlias"`) {
+		t.Fatalf("packaging/windows/AppxManifest.xml must not register windows.appExecutionAlias (S24)")
 	}
 
 	// Check host Windows 11 version (`CurrentBuildNumber` + `UBR`) and System32\webauthn.dll presence.

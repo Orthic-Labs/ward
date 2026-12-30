@@ -7,6 +7,7 @@ const SEALED = "ward-signup-redirect";
 const TAB_KEY = "ward-signup-tab-key";
 const RECOVERY_SEALED = "ward-recovery-redirect";
 const RECOVERY_TAB_KEY = "ward-recovery-tab-key";
+const OAUTH_PENDING = "ward-oauth-pending";
 
 export const signUpStore = {
   checkpoint: (): string | undefined => localStorage.getItem(CHECKPOINT) ?? undefined,
@@ -44,5 +45,24 @@ export const signUpStore = {
   forgetRecoveryRedirect(): void {
     sessionStorage.removeItem(RECOVERY_TAB_KEY);
     localStorage.removeItem(RECOVERY_SEALED);
+  },
+  oauthPending(): { provider: "google" | "apple"; state: string; nonce: string } | undefined {
+    const raw = sessionStorage.getItem(OAUTH_PENDING);
+    if (!raw) return undefined;
+    try {
+      const parsed = JSON.parse(raw) as { provider?: unknown; state?: unknown; nonce?: unknown };
+      if ((parsed.provider === "google" || parsed.provider === "apple") && typeof parsed.state === "string" && typeof parsed.nonce === "string") {
+        return { provider: parsed.provider, state: parsed.state, nonce: parsed.nonce };
+      }
+    } catch {
+      // malformed pending record is ignored
+    }
+    return undefined;
+  },
+  keepOAuthPending(provider: "google" | "apple", state: string, nonce: string): void {
+    sessionStorage.setItem(OAUTH_PENDING, JSON.stringify({ provider, state, nonce }));
+  },
+  forgetOAuthPending(): void {
+    sessionStorage.removeItem(OAUTH_PENDING);
   },
 };

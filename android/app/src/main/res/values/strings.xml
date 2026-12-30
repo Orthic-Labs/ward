@@ -82,10 +82,15 @@
     <string name="sign_in_submit">Sign in</string>
     <string name="sign_in_failed">Could not sign in to your vault. Check your details and try again.</string>
     <string name="recover_title">Recover your vault</string>
-    <string name="recover_intro">Prove Cloudflare ownership, then enter your recovery code and choose a new master password. Your old recovery code is retired and replaced.</string>
-    <string name="oauth_code_hint">Cloudflare OAuth code</string>
-    <string name="code_verifier_hint">PKCE code verifier</string>
-    <string name="redirect_uri_hint">Redirect URI</string>
+    <string name="recover_intro">Prove Cloudflare ownership in your browser, then enter your recovery code and choose a new master password. Your old recovery code is retired and replaced.</string>
+    <string name="cf_prove_button">Prove ownership with Cloudflare</string>
+    <string name="cf_reprove_button">Re-verify Cloudflare ownership</string>
+    <string name="cf_proved_status">Cloudflare ownership confirmed.</string>
+    <string name="cf_prove_required">Prove Cloudflare ownership before recovering your vault.</string>
+    <string name="cf_oauth_failed">Cloudflare did not return a valid proof. Try again.</string>
+    <string name="cf_oauth_no_browser">No browser is available to open Cloudflare sign-in.</string>
+    <string name="email_optional_hint">Email address (optional)</string>
+    <string name="account_password_optional_hint">Account password (optional)</string>
     <string name="recovery_code_hint">Recovery code (RPR1-…)</string>
     <string name="new_password_hint">New master password</string>
     <string name="confirm_new_password_hint">New master password again</string>
@@ -93,5 +98,10 @@
     <string name="recover_failed">Recovery did not succeed. Check your proof and recovery code and try again.</string>
     <string name="rotated_recovery_title">Your new recovery code</string>
     <string name="rotated_recovery_intro">Your previous recovery code has been retired. Write this replacement down now; once you confirm, it is not shown again.</string>
+    <string name="sync_button">Sync</string>
+    <string name="sync_done">Vault synced.</string>
+    <string name="sync_failed">Sync did not finish. Try again.</string>
+    <string name="sync_revoked">This device was removed from your account.</string>
+    <string name="sync_not_configured">Sync is not set up for this vault yet.</string>
     <string name="sign_out_button">Sign out</string>
 </resources>

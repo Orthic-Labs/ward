@@ -7,6 +7,10 @@ declare module "rp-wasm" {
   export function sign_up_takes_over(checkpoint: string | undefined, hasRedirect: boolean, query: string, unlocked: boolean): boolean;
   export class LockGuard {
     event(event: string, nowMs: number): string | undefined;
+    phase(): string;
+    isUnlocked(): boolean;
+    lockSeq(): number;
+    sessionEvent(event: string): string;
   }
   export class SyncTimer {
     start(nowMs: number): void;

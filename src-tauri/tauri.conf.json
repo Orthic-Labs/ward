@@ -40,7 +40,7 @@
     "createUpdaterArtifacts": true,
     "targets": ["nsis"],
     "publisher": "Rotten Hand LLC d/b/a Orthic Labs",
-    "externalBin": ["binaries/ward-engine", "binaries/ward-browser-host", "binaries/ward-cli", "binaries/ward-mcp"],
+    "externalBin": ["binaries/ward-engine", "binaries/ward-browser-host", "binaries/ward-cli", "binaries/ward-mcp", "binaries/ward-broker"],
     "resources": {
       "../extension/native-host-manifests/com.orthiclabs.ward.vault.json": "com.orthiclabs.ward.vault.json",
       "../extension/native-host-manifests/com.orthiclabs.ward.vault.firefox.json": "com.orthiclabs.ward.vault.firefox.json"

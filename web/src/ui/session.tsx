@@ -8,7 +8,7 @@ import { COPY } from "./copy";
 import { clearIfOurs } from "./clipboard";
 
 type Session = SessionState &
-  Pick<VaultSession, "call" | "opened" | "lock" | "unlock"> & {
+  Pick<VaultSession, "call" | "opened" | "lock" | "unlock" | "unlockPrf"> & {
     /** Moves when the list may have changed: a save here, or a background sync. */
     readonly revision: number;
     readonly changed: () => void;
@@ -86,12 +86,12 @@ export function SessionProvider({ guard, timer, children }: { guard: LockGuardLi
   }, [synced]);
 
   const value = useMemo<Session>(() => {
-    const { call, opened, lock, unlock } = session;
+    const { call, opened, lock, unlock, unlockPrf } = session;
     const changed = () => {
       setRevision((r) => r + 1);
       background.changed();
     };
-    return { ...state, call, opened, lock, unlock, revision, changed, syncAddress, syncOutcome: synced.outcome, rotationOwed: synced.rotationOwed };
+    return { ...state, call, opened, lock, unlock, unlockPrf, revision, changed, syncAddress, syncOutcome: synced.outcome, rotationOwed: synced.rotationOwed };
   }, [session, background, state, revision, syncAddress, synced.outcome, synced.rotationOwed]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
