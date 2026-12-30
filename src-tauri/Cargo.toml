@@ -38,18 +38,18 @@ tauri-plugin-updater = "=2.14.1"
 # registers the renderer log commands @rightkit/logs invokes (M15); `license` (with `host-services`) registers the settings,
 # legal-receipt and licence commands under one caller policy (src/services.rs); `engine` supervises the sidecar (M3).
 # Its default `wv2-0_39` matches Tauri 2.12.
-rightkit-tauri-shell = { version = "=0.10.0", features = ["logs", "license", "dialog", "engine", "quick-fill"] }
+rightkit-tauri-shell = { version = "=0.10.1", features = ["logs", "license", "dialog", "engine", "quick-fill"] }
 # The methods the window may call on the engine.
-rightkit-vault-engine = { version = "=0.5.1", features = ["assembly"] }
+rightkit-vault-engine = { version = "=0.6.0", features = ["assembly"] }
 # M1 device identity (rightkit-device `credentials` keeps it in the OS credential store, M11).
 rightkit-device = { version = "=0.5.4", features = ["credentials", "license-client"] }
-rightkit-credentials = "=0.5.18"
+rightkit-credentials = "=0.5.19"
 # The engine command the shell builds, with its launch secret.
 rightkit-child-process = "=0.5.23"
 # The system-wide quick access shortcut.
 rightkit-hotkeys = "=0.1.11"
 # M6 the release-or-test decision (rightkit_daemon::mode) is reached through ward-protocol; M8 safe file writes likewise.
-rightkit-daemon = "=0.9.14"
+rightkit-daemon = "=0.9.17"
 rightkit-fs = { version = "=0.5.9", features = ["fs"] }
 # M16 crash reporting: the window host installs the process hook first thing.
 rightkit-crash = { version = "=0.4.7", default-features = false }
@@ -64,7 +64,7 @@ rightkit-http = { version = "=0.4.5", default-features = false }
 
 # Quick Access fill (Windows), the shell's `quick-fill` feature, takes the focus checks and typing from this owner.
 [target.'cfg(windows)'.dependencies]
-rightkit-automation = { version = "=0.7.18", default-features = false, features = ["desktop-context"] }
+rightkit-automation = { version = "=0.7.19", default-features = false, features = ["desktop-context"] }
 
 [features]
 default = []

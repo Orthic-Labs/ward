@@ -19,9 +19,10 @@ default = []
 
 [dependencies]
 # The engine's name and the suite the vault lives in (`app_suite`), shared with the engine.
+ward-env = { path = "../env" }
 ward-protocol = { path = "../protocol" }
 # Secret references, `.env` profiles, templates, the owner's approval, running a program and shell completions.
-rightkit-vault-cli = { version = "=0.2.1", features = ["client"] }
+rightkit-vault-cli = { version = "=0.2.2", features = ["client"] }
 
 [lints]
 workspace = true

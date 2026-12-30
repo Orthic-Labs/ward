@@ -18,7 +18,7 @@ default = []
 [dependencies]
 # The service and agent labels, shared with the engine.
 ward-protocol = { path = "../protocol" }
-rightkit-vault-workload = { version = "=0.1.2", features = ["broker"] }
+rightkit-vault-workload = { version = "=0.3.0", features = ["broker"] }
 
 [lints]
 workspace = true

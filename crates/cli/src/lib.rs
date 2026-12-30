@@ -109,7 +109,10 @@ mod tests {
 
     #[test]
     fn run_is_a_grants_pinned_command_and_never_the_owners_run() {
-        for argv in [&["run", "--", "fixture"][..], &["run", "--env-file", "a", "--", "fixture"]] {
+        for argv in [
+            &["run", "--", "fixture"][..],
+            &["run", "--env-file", "a", "--", "fixture"],
+        ] {
             let os: Vec<OsString> = argv.iter().map(OsString::from).collect();
             assert!(is_agent_line(&os));
             assert!(rightkit_vault_cli::agent::parse(&words(argv)).is_none());
@@ -122,7 +125,11 @@ mod tests {
     fn keys_go_under_the_users_own_config_and_a_relative_home_is_refused() {
         assert!(agents_dir(|_| None).is_none());
         assert!(agents_dir(|_| Some("relative".into())).is_none());
-        let home = if cfg!(windows) { r"C:\Users\a" } else { "/home/a" };
+        let home = if cfg!(windows) {
+            r"C:\Users\a"
+        } else {
+            "/home/a"
+        };
         let dir = agents_dir(|name| (name != "XDG_CONFIG_HOME").then(|| home.into()));
         assert!(dir.is_some_and(|d| d.ends_with("ward-cli/agents") && d.starts_with(home)));
     }

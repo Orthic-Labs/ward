@@ -71,7 +71,7 @@ test("the extension check on a copy: the real build passes; inline script, a rem
     ["dist/popup.html", (text: string) => text.replace("</body>", "<script>go()</script></body>"), /inline script in popup\.html/],
     ["dist/popup.html", (text: string) => text.replace("</body>", '<script src="https://cdn.example.test/a.js"></script></body>'), /remote URL in popup\.html/],
     ["dist/background.js", (text: string) => `${text}\nnew Function("return 1")();\n`, /dynamic code in the build: background\.js/],
-    ["dist/manifest.json", broadenCaptureScript, /content script/i],
+    ["dist/manifest.json", broadenCaptureScript, /the manifest must inject only the capture script/],
   ] as const) {
     const refused = withChange(file, change, check);
     assert.equal(refused.status, 1, `${reason}: ${refused.output}`);

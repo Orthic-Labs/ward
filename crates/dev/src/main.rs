@@ -14,7 +14,7 @@ impl StartupExtension for DevEntry {
             .build();
         builder
             .plugin(tester_flag)
-            .plugin(rightkit_control::builder::<tauri::Wry>("ward").build())
+            .plugin(rightkit_qa_host::builder::<tauri::Wry>("ward").build())
     }
 }
 

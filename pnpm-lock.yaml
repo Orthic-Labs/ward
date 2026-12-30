@@ -183,7 +183,6 @@ settings:
 
 overrides:
   '@rightkit/tauri@0.4.9>@rightkit/logs': 0.1.11
-  '@rightkit/qa@0.7.1>@rightkit/qa-chrome': 0.2.0
 
 importers:
 
@@ -193,14 +192,14 @@ importers:
         specifier: 0.4.14
         version: 0.4.14(react@19.3.1)
       '@rightkit/legal':
-        specifier: 0.6.6
-        version: 0.6.6
+        specifier: 0.6.7
+        version: 0.6.7
       '@rightkit/legal-ui':
         specifier: 0.5.0
         version: 0.5.0(react@19.3.1)
       '@rightkit/license':
-        specifier: 0.3.8
-        version: 0.3.8(react@19.3.1)
+        specifier: 0.3.9
+        version: 0.3.9(react@19.3.1)
       '@rightkit/logs':
         specifier: 0.1.11
         version: 0.1.11
@@ -214,20 +213,20 @@ importers:
         specifier: 0.9.6
         version: 0.9.6(@rightkit/platform-ui@0.4.9(@tauri-apps/plugin-os@2.4.0)(react@19.3.1))(@tauri-apps/plugin-os@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/settings-ui':
-        specifier: 0.9.2
-        version: 0.9.2(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/license@0.3.8(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/react-shell@0.9.6(@rightkit/platform-ui@0.4.9(@tauri-apps/plugin-os@2.4.0)(react@19.3.1))(@tauri-apps/plugin-os@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.4.0)(react@19.3.1)
+        specifier: 0.9.3
+        version: 0.9.3(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/license@0.3.9(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/react-shell@0.9.6(@rightkit/platform-ui@0.4.9(@tauri-apps/plugin-os@2.4.0)(react@19.3.1))(@tauri-apps/plugin-os@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.4.0)(react@19.3.1)
       '@rightkit/tauri':
         specifier: 0.4.10
         version: 0.4.10(@rightkit/app-update@0.4.14(react@19.3.1))(@tauri-apps/plugin-dialog@2.9.0)(react@19.3.1)
       '@rightkit/tauri-shell':
-        specifier: 0.1.6
-        version: 0.1.6
+        specifier: 0.1.7
+        version: 0.1.7
       '@rightkit/theme':
         specifier: 0.4.0
         version: 0.4.0
       '@rightkit/vault-ui':
-        specifier: 0.3.0
-        version: 0.3.0(react@19.3.1)
+        specifier: 0.4.0
+        version: 0.4.0(react@19.3.1)
       '@tauri-apps/api':
         specifier: ^2.13.0
         version: 2.13.0
@@ -254,14 +253,8 @@ importers:
         specifier: 0.5.7
         version: 0.5.7
       '@rightkit/lint':
-        specifier: 0.2.4
-        version: 0.2.4
-      '@rightkit/qa':
-        specifier: 0.8.0
-        version: 0.8.0
-      '@rightkit/qa-chrome':
-        specifier: 0.2.0
-        version: 0.2.0
+        specifier: 0.2.5
+        version: 0.2.5
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.4.6(jiti@2.7.0))
@@ -325,20 +318,20 @@ packages:
     peerDependencies:
       react: '>=18 <21'
 
-  '@rightkit/legal@0.6.6':
-    resolution: {integrity: sha512-FA6wsGqCA0TyWV8vIe5Lx+RCZ8oEpO1SBF/4ebkL221oh+JKEwfwCRiQ/Hvkdl8CvlhOCV59vB7ztG6+GDaEHQ==}
+  '@rightkit/legal@0.6.7':
+    resolution: {integrity: sha512-VGu4ts7w9+1Icw0vZuRZ5kmlDIfScQ64GZccLkGps6lC42SDo6Zu2YqMnFaOd7zANY63UAT+6Ss63l3kB0xTPg==}
     hasBin: true
 
-  '@rightkit/license@0.3.8':
-    resolution: {integrity: sha512-gmA4ztCa+cbPFk0HnoYVZuCSk/IU93TxGQY8LNAVEoVmOO5FN4aFfQtTaU5Br2oarO06suYUdKoxWFWC/jvJ3g==}
+  '@rightkit/license@0.3.9':
+    resolution: {integrity: sha512-z4tJjMXO47sBXhrYln6O1h2ojhWa9qmS9PHXcpuTmpZ7OQi2H6vkjKIYUStg9QVICRL3yChFtNIz4PvA9YSNtg==}
     peerDependencies:
       react: '>=18 <21'
     peerDependenciesMeta:
       react:
         optional: true
 
-  '@rightkit/lint@0.2.4':
-    resolution: {integrity: sha512-LGzH8o9ci+fk09absY8jB5Vs5uJfL6ZuyY1uWamTA3SQaqfqIIe9eT1HZII19UL/JecPN9k/owvXht7hDiCg1g==}
+  '@rightkit/lint@0.2.5':
+    resolution: {integrity: sha512-2qc9H3iIzjqlcVTAiDRUX9OnTXS7IDA+l/FTbLWmtZahHKglR8m4v5++s3o0JbNu4it59/6qS2lGi/nAf5cf/A==}
     hasBin: true
 
   '@rightkit/logs@0.1.11':
@@ -360,14 +353,6 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/qa-chrome@0.2.0':
-    resolution: {integrity: sha512-Tfxy9bcvz5X3vZnxqjovgYxdIWHTi3HpsaCWO9gjFwDZAbW6hCWF4bunEEvo1JBe2XGWPVv91eCm1czqF+iykw==}
-    hasBin: true
-
-  '@rightkit/qa@0.8.0':
-    resolution: {integrity: sha512-kls2mt0hj9bjdyHmvrMYuSQSPfWWWWrsbgiUk/EMCAaHXZQg7gTPNNMgVB67yBXX/LLKdUk5cCCyLii7PgqWLA==}
-    hasBin: true
-
   '@rightkit/react-shell@0.9.6':
     resolution: {integrity: sha512-pA55ja/CwA0rkGrIRKSuH5AViUyQN7pHrL6pYSNC8+QRf80HCcLnLEoTgw3R6PHb0aaT58E/keu71SbjiQg2rA==}
     peerDependencies:
@@ -379,8 +364,8 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/settings-ui@0.9.2':
-    resolution: {integrity: sha512-i70wQsJZcLc70AJaw9W+qS5ipuwYyukr6x+xNd0TqhXaugwBJZXR+iBJq5jmGFj4sujnYx9Y9i3MZSJZp6Ij0g==}
+  '@rightkit/settings-ui@0.9.3':
+    resolution: {integrity: sha512-YYQNxbwhNorR6TVkcay5L20qH0N2oz9d8VyKhKdCMjP9ICocSmMbHhqobewLAkdffULt5NxoQf8O1kj055zzZQ==}
     peerDependencies:
       '@rightkit/app-update': '>=0.2.0'
       '@rightkit/license': '>=0.3.0 <0.4'
@@ -398,8 +383,8 @@ packages:
       '@rightkit/theme':
         optional: true
 
-  '@rightkit/tauri-shell@0.1.6':
-    resolution: {integrity: sha512-SkjnxwUGXNBr117t0tNjvcPZ9tIlyXIXM8FmmpU7q+VVVP2CoFEogTieNqUsuFAXnmGnTWZWnstg2UkIf4PV1w==}
+  '@rightkit/tauri-shell@0.1.7':
+    resolution: {integrity: sha512-sIftNp1qhcsD3IzReUcuSZ6AJLaFqQg3qTgBDYmKdieTyEVZc6VLN1vePCtcWolTqTowr1hLgCNxR7d+ZfrFmQ==}
 
   '@rightkit/tauri@0.4.10':
     resolution: {integrity: sha512-m7JVWb9fHCntCi6UPCk3D6HHGg786uawi2+Q8t7fxqBMK4T35C4OK0bEW7NoqMfiPMwOe2KW5UxHRo/ImM1t4A==}
@@ -417,8 +402,8 @@ packages:
     resolution: {integrity: sha512-nAMIy469rUjYZt3M4KEKhV9VVE946109Ani4sRpbzTbInAO4pMCaQF8QwsBJMVTPKA6VySEl+iHQvo5LAqiC4g==}
     hasBin: true
 
-  '@rightkit/vault-ui@0.3.0':
-    resolution: {integrity: sha512-kgUDN97ROohZyzV7FkrcwxsBjoku+6YPBpKww+zbywlonUIzLsWCI8ITGTFYcjsMKfCZnh9+kD94/hXlms5LoA==}
+  '@rightkit/vault-ui@0.4.0':
+    resolution: {integrity: sha512-4jaVtyGlwf25B++ZObDtjQ9akWzvbFuiwQvg6kCpgDA3E1+/M7/J15dsikNHThjH6mpuby5/4y2QC6GAm9BlwA==}
     peerDependencies:
       react: '>=18 <21'
 
@@ -1181,13 +1166,13 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@rightkit/legal@0.6.6': {}
+  '@rightkit/legal@0.6.7': {}
 
-  '@rightkit/license@0.3.8(react@19.3.1)':
+  '@rightkit/license@0.3.9(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 
-  '@rightkit/lint@0.2.4':
+  '@rightkit/lint@0.2.5':
     dependencies:
       smol-toml: 1.9.1
 
@@ -1205,12 +1190,6 @@ snapshots:
     optionalDependencies:
       '@tauri-apps/plugin-os': 2.4.0
 
-  '@rightkit/qa-chrome@0.2.0': {}
-
-  '@rightkit/qa@0.8.0':
-    dependencies:
-      '@rightkit/qa-chrome': 0.2.0
-
   '@rightkit/react-shell@0.9.6(@rightkit/platform-ui@0.4.9(@tauri-apps/plugin-os@2.4.0)(react@19.3.1))(@tauri-apps/plugin-os@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@rightkit/platform-ui': 0.4.9(@tauri-apps/plugin-os@2.4.0)(react@19.3.1)
@@ -1220,17 +1199,17 @@ snapshots:
     optionalDependencies:
       '@tauri-apps/plugin-os': 2.4.0
 
-  '@rightkit/settings-ui@0.9.2(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/license@0.3.8(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/react-shell@0.9.6(@rightkit/platform-ui@0.4.9(@tauri-apps/plugin-os@2.4.0)(react@19.3.1))(@tauri-apps/plugin-os@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.4.0)(react@19.3.1)':
+  '@rightkit/settings-ui@0.9.3(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/license@0.3.9(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/react-shell@0.9.6(@rightkit/platform-ui@0.4.9(@tauri-apps/plugin-os@2.4.0)(react@19.3.1))(@tauri-apps/plugin-os@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.4.0)(react@19.3.1)':
     dependencies:
       '@rightkit/react-shell': 0.9.6(@rightkit/platform-ui@0.4.9(@tauri-apps/plugin-os@2.4.0)(react@19.3.1))(@tauri-apps/plugin-os@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
       '@rightkit/app-update': 0.4.14(react@19.3.1)
-      '@rightkit/license': 0.3.8(react@19.3.1)
+      '@rightkit/license': 0.3.9(react@19.3.1)
       '@rightkit/logs': 0.1.11
       '@rightkit/theme': 0.4.0
 
-  '@rightkit/tauri-shell@0.1.6': {}
+  '@rightkit/tauri-shell@0.1.7': {}
 
   '@rightkit/tauri@0.4.10(@rightkit/app-update@0.4.14(react@19.3.1))(@tauri-apps/plugin-dialog@2.9.0)(react@19.3.1)':
     dependencies:
@@ -1242,7 +1221,7 @@ snapshots:
 
   '@rightkit/theme@0.4.0': {}
 
-  '@rightkit/vault-ui@0.3.0(react@19.3.1)':
+  '@rightkit/vault-ui@0.4.0(react@19.3.1)':
     dependencies:
       react: 19.3.1
 

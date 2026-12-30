@@ -47,7 +47,7 @@ pub fn main() -> ExitCode {
         service: &vault_service(),
         agent_app: VAULT_AGENT_APP,
         suite: &|| app_suite().ok(),
-        agents_dir: agents_dir(|name| std::env::var_os(name)),
+        agents_dir: agents_dir(ward_env::value),
     };
     ExitCode::from(agent::run(&agents, &invocation))
 }

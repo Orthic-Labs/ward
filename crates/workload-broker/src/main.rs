@@ -14,6 +14,7 @@
 //! The program is `rightkit_vault_workload::broker::cli::run`; these are Ward's names and words. See
 //! `docs/WORKLOAD_BROKER.md` for the threat model, the per-system setup and the offline behaviour, and `packaging/linux`
 //! for the systemd units.
+use std::io::IsTerminal as _;
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -81,6 +82,18 @@ fn tell(event: Event) {
     match event {
         Event::AgentReady { name, principal_id } => {
             println!("agent \"{name}\" runs as principal {principal_id}");
+        }
+        // Told once, and the broker keeps only its digest. As a service this program's output is a log, where a token
+        // must not go.
+        Event::AgentToken { name, token, .. } => {
+            if std::io::stdout().is_terminal() {
+                println!(
+                    "agent \"{name}\" starts with this token, shown only now: {}",
+                    token.as_str()
+                );
+            } else {
+                eprintln!("ward-broker: agent \"{name}\" has a new token, not shown here: pair it again at a terminal");
+            }
         }
         Event::SignedIn { name, subject } => println!("agent \"{name}\" signed in as {subject}"),
         Event::Delivered { program, key } => println!("program \"{program}\" was given {key}"),

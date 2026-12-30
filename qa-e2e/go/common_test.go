@@ -47,7 +47,7 @@ func TestMain(m *testing.M) {
 
 const (
 	ui = 30 * time.Second
-	// appID is the app id the control service reports (rightkit_control::builder("ward")).
+	// appID is the app id the control service reports (rightkit_qa_host::builder("ward")).
 	appID = "ward"
 	root  = "#root"
 	// dataDir is the folder under the app's data folder that holds its private data.
