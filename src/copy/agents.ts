@@ -114,7 +114,7 @@ export const AGENT_COPY = {
   executableLabel: "Program path",
   executableNote: "The full path to the program, not a bare name.",
   userLabel: "OS user it runs as",
-  userNote: "The account the program runs under.",
+  userNote: "The account the program runs under. Agents under the same account can use each other's permissions. Give an agent you do not fully trust an account of its own.",
   userRequired: "Enter the OS user the program runs as. A pairing needs it.",
   invalid: "Check the program path and the user. Ward does not accept them in that form.",
   limit: "There are too many paired agents. Revoke one first.",

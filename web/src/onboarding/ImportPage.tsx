@@ -3,6 +3,8 @@ import { messageOf, useSession } from "../ui/session";
 import { O } from "./copy";
 
 const I = O.importer;
+/** What the vault core reads at most (`MAX_IMPORT_BYTES`). Checked before the file is read into memory. */
+const MAX_IMPORT_BYTES = 32 * 1024 * 1024;
 
 /** Choose where passwords come from and give the export file to the vault core, which reads it and saves. */
 export default function ImportPage({ onBack }: { onBack: () => void }) {
@@ -16,6 +18,11 @@ export default function ImportPage({ onBack }: { onBack: () => void }) {
     setBusy(true);
     setResult("");
     setError("");
+    if (file.size > MAX_IMPORT_BYTES) {
+      setError(I.tooLarge);
+      setBusy(false);
+      return;
+    }
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const report = await call("import_file", { source: source.id, bytes }, [bytes]);

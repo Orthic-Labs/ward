@@ -192,13 +192,13 @@ go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestDesktopScree
 
 [[journey]]
 id = "J-016"
-title = "The signed browser native host enforces explicit origin-matched login fill, allowlist and refusal boundaries, and zero secret logs"
+title = "A program that is no browser starts the signed native host and gets no answer and no password"
 platforms = ["macos", "windows"]
 surface = "engine"
 batch = "native-host"
 reset = "read-only"
 tier = "fast"
-go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestBrowserNativeHostExplicitFillAndRefusalContract" }
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestAProgramThatIsNoBrowserGetsNothingFromTheNativeHost" }
 
 [[journey]]
 id = "J-017"
