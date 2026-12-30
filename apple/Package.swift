@@ -18,10 +18,10 @@ let package = Package(
         .library(name: "WardAppleGlue", targets: ["WardAppleGlue"]),
     ],
     dependencies: [
-        // RightKitSwift by exact tag, as RightKit's version feed records it (packages/release/rightkit-versions.json `swift`):
-        // Keychain access (os-credential-store: RightKitCredentials), the App Group primitives (RightKitStore) and the
-        // engine client (RightKitEngineClient). The package identity of the URL is `rightkit`.
-        .package(url: "https://github.com/Orthic-Labs/rightkit", exact: "0.18.0"),
+        // RightKitSwift 0.20.0 by its merged revision: its tag waits for a GitHub machine. Back to `exact: "0.20.0"` once
+        // the tag is there. It brings Keychain access (os-credential-store: RightKitCredentials), the App Group primitives
+        // (RightKitStore) and the engine client (RightKitEngineClient). The package identity of the URL is `rightkit`.
+        .package(url: "https://github.com/bogusyogi/rightkit", revision: "a622fc892b5b5bfa9e8326871618dc2c20b23b50"),
     ],
     targets: [
         .target(

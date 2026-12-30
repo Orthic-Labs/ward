@@ -4,10 +4,9 @@
     {
       "identity" : "rightkit",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Orthic-Labs/rightkit",
+      "location" : "https://github.com/bogusyogi/rightkit",
       "state" : {
-        "revision" : "716dca08e593cd62f2f7deb81157bded707121fe",
-        "version" : "0.18.0"
+        "revision" : "a622fc892b5b5bfa9e8326871618dc2c20b23b50"
       }
     },
     {
