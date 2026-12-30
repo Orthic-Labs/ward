@@ -1,0 +1,501 @@
+#if canImport(AuthenticationServices) && canImport(LocalAuthentication) && !os(watchOS)
+import RightKitVaultProvider
+import SwiftUI
+import WardProviderCore
+
+// Getting in, after docs/plans/2026-12-29-audit/ward-mockups-iphone-sign-in.html. Every screen is the lock screen's: the
+// mark, one sentence, one thing to do.
+
+/// The mark, a sentence, what belongs to it, and at the foot what can be done.
+@available(iOS 17.0, macOS 14.0, *)
+struct WardStep<Middle: View, Foot: View>: View {
+    let title: String
+    var detail: String?
+    var problem: String?
+    @ViewBuilder var middle: Middle
+    @ViewBuilder var foot: Foot
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        GeometryReader { space in
+            ScrollView {
+                VStack(spacing: 0) {
+                    // At the largest text sizes the words need the room.
+                    if !typeSize.isAccessibilitySize { WardMark(size: 60) }
+                    Text(title)
+                        .font(.wardTitle)
+                        .foregroundStyle(WardColor.ink)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 18)
+                        .accessibilityAddTraits(.isHeader)
+                    middle
+                    if let words = problem ?? detail {
+                        Text(words)
+                            .font(.callout)
+                            .foregroundStyle(problem == nil ? WardColor.ink2 : WardColor.bad)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 14)
+                    }
+                }
+                .padding(.horizontal, 32)
+                .padding(.vertical, 16)
+                .frame(maxWidth: 520)
+                .frame(maxWidth: .infinity, minHeight: space.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 10) { foot }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 14)
+                .frame(maxWidth: 520)
+                .frame(maxWidth: .infinity)
+                .background(WardColor.plane)
+        }
+        .background(WardColor.plane.ignoresSafeArea())
+        #if os(iOS)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .sensoryFeedback(.error, trigger: problem) { _, now in now != nil }
+    }
+}
+
+/// The ward line under a title.
+@available(iOS 17.0, macOS 14.0, *)
+struct WardTitleLine: View {
+    var teeth = 0
+
+    var body: some View {
+        WardLine(teeth: teeth)
+            .stroke(WardColor.ink, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+            .frame(width: 200, height: 16)
+            .padding(.top, 22)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The one field of a screen, with its button inside.
+@available(iOS 17.0, macOS 14.0, *)
+struct WardField: View {
+    enum Kind { case password, newPassword, code, digits }
+
+    let label: String
+    let kind: Kind
+    @Binding var text: String
+    var busy = false
+    let go: () -> Void
+    @State private var shown = false
+    @FocusState private var typing: Bool
+
+    private var prompt: Text { Text(label).foregroundStyle(WardColor.ink2) }
+    private var secret: Bool { kind == .password || kind == .newPassword }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Group {
+                if secret, !shown {
+                    SecureField("", text: $text, prompt: prompt)
+                } else {
+                    TextField("", text: $text, prompt: prompt).autocorrectionDisabled()
+                }
+            }
+            .font(secret ? .body : .body.monospaced())
+            .accessibilityLabel(label)
+            .focused($typing)
+            .submitLabel(.go)
+            .onSubmit(send)
+            #if os(iOS)
+            .textInputAutocapitalization(kind == .code ? .characters : .never)
+            .keyboardType(kind == .digits ? .numberPad : .default)
+            .textContentType(kind == .password ? .password : kind == .newPassword ? .newPassword : nil)
+            #endif
+            .frame(minHeight: 54)
+            if secret, !text.isEmpty {
+                Button(shown ? "Hide" : "Show") {
+                    shown.toggle()
+                    typing = true
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(WardColor.ink2)
+                .frame(minWidth: 44, minHeight: 44)
+            }
+            Button(action: send) {
+                Group {
+                    if busy {
+                        ProgressView().tint(WardColor.plane)
+                    } else {
+                        Image(systemName: "arrow.right").font(.body.weight(.bold))
+                    }
+                }
+                .foregroundStyle(ready ? WardColor.plane : WardColor.ink2)
+                .frame(width: 44, height: 44)
+                .background(ready ? WardColor.ink : WardColor.fill, in: Circle())
+            }
+            .disabled(text.isEmpty || busy)
+            .accessibilityLabel("Continue")
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, 20)
+        .padding(.trailing, 5)
+        .background(WardColor.card, in: Capsule())
+        .overlay { Capsule().strokeBorder(WardColor.ink, lineWidth: 1.5) }
+        .foregroundStyle(WardColor.ink)
+        .tint(WardColor.accent)
+        .onAppear { typing = true }
+    }
+
+    private var ready: Bool { busy || !text.isEmpty }
+
+    private func send() {
+        guard !text.isEmpty, !busy else { return }
+        go()
+    }
+}
+
+// MARK: - The ways in
+
+/// A phone without a vault.
+@available(iOS 17.0, macOS 14.0, *)
+struct WardWelcomeView: View {
+    private enum Page: Hashable { case password, pair, recover }
+
+    @Bindable var assembly: WardVaultAssembly
+    let wasRevoked: Bool
+    @State private var path: [Page] = []
+    @State private var signedIn: VaultSignedIn?
+    @State private var trip = WardBrowserTrip()
+
+    private var account: VaultPhoneAccount { assembly.account }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            WardStep(title: wasRevoked ? "This iPhone was removed" : "Your vault, on this iPhone",
+                     detail: wasRevoked
+                        ? "Another of your devices took it off your account. Sign in to use it again."
+                        : "Everything in it stays in your own Cloudflare account. Only you can open it.",
+                     problem: trip.problem) {
+                WardTitleLine()
+            } foot: {
+                Button("Sign in") { signIn(then: .password) }
+                    .buttonStyle(WardButtonStyle())
+                Button("Pair with another device") { signIn(then: .pair) }
+                    .buttonStyle(WardButtonStyle(role: .plain))
+                Button("I forgot my master password") { path = [.recover] }
+                    .buttonStyle(WardButtonStyle(role: .quiet))
+            }
+            .disabled(trip.running)
+            .navigationDestination(for: Page.self) { page in
+                switch page {
+                case .password: WardOpenVaultView(account: account, signedIn: $signedIn)
+                case .pair: WardPairView(account: account, signedIn: $signedIn)
+                case .recover: WardRecoverView(account: account)
+                }
+            }
+        }
+        .tint(WardColor.ink)
+        // Going back ends what was begun, so another way in starts clean. A new recovery code stays: the root shows it.
+        .onChange(of: path) { old, new in
+            if new.isEmpty, !old.isEmpty, !account.busy, account.screen?.newRecoveryCode == nil { account.cancel() }
+        }
+        .onChange(of: signedIn == nil) { _, gone in if gone, path.last != .recover { path = [] } }
+    }
+
+    private func signIn(then page: Page) {
+        account.cancel()
+        trip.start(failed: "The website did not sign you in. Try again.") {
+            let begun = try await account.beginSiteSignIn()
+            let returned = try await WardBrowserSheet.open(begun.url, returningTo: WardBrowserSheet.site)
+            signedIn = try await account.finishSiteSignIn(begun, returnedURL: returned)
+            path = [page]
+        }
+    }
+}
+
+/// One trip through the system's web sheet. Closing the sheet is no fault and says nothing.
+@available(iOS 17.0, macOS 14.0, *)
+@MainActor
+@Observable
+final class WardBrowserTrip {
+    private(set) var running = false
+    private(set) var problem: String?
+
+    func start(failed: String, _ trip: @escaping @MainActor () async throws -> Void) {
+        guard !running else { return }
+        problem = nil
+        running = true
+        Task {
+            defer { running = false }
+            do {
+                try await trip()
+            } catch WardBrowserSheet.Failure.cancelled {
+            } catch let failure as WardBrowserSheet.Failure {
+                problem = failure.errorDescription
+            } catch ProviderError.failed(let words) {
+                problem = words.wardSentence
+            } catch {
+                problem = failed
+            }
+        }
+    }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+private struct WardOpenVaultView: View {
+    @Bindable var account: VaultPhoneAccount
+    @Binding var signedIn: VaultSignedIn?
+    @State private var password = ""
+
+    var body: some View {
+        WardStep(title: account.busy ? "Opening your vault" : "Open your vault",
+                 detail: account.busy
+                    ? "This takes a few seconds the first time."
+                    : "Your master password opens it. It never leaves this iPhone.",
+                 problem: account.error?.wardSentence) {
+            if account.busy { WardWorkingLine() } else { WardTitleLine(teeth: password.count) }
+        } foot: {
+            WardField(label: "Master password", kind: .password, text: $password, busy: account.busy) {
+                guard let signedIn else { return }
+                let typed = password
+                Task {
+                    await account.openVault(signedIn, masterPassword: typed)
+                    if account.error != nil { password = "" }
+                    // The website's sign-in ran out: back to the first screen, where it starts.
+                    if account.screen?.code == "signed_out" { self.signedIn = nil }
+                }
+            }
+        }
+        .navigationBarBackButtonHidden(account.busy)
+    }
+}
+
+/// The line while Ward works: teeth run along it. Still with Reduce Motion.
+@available(iOS 17.0, macOS 14.0, *)
+private struct WardWorkingLine: View {
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: still ? 60 : 0.12)) { time in
+            WardTitleLine(teeth: still ? 16 : Int(time.date.timeIntervalSinceReferenceDate / 0.12) % 17)
+        }
+    }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+private struct WardPairView: View {
+    @Bindable var account: VaultPhoneAccount
+    @Binding var signedIn: VaultSignedIn?
+    @State private var code = ""
+    @State private var nothingCopied = false
+
+    var body: some View {
+        switch account.pairing?.screen {
+        case "confirm_code":
+            WardStep(title: "Type the code from your other device",
+                     detail: "If it shows no code, stop: someone else may be trying to join.",
+                     problem: account.error?.wardSentence) {
+                EmptyView()
+            } foot: {
+                WardField(label: "Code", kind: .digits, text: $code, busy: account.busy) {
+                    let typed = code
+                    code = ""
+                    Task { await account.step(code: typed) }
+                }
+            }
+        case .some:
+            WardStep(title: "Waiting for your other device", detail: "Keep Ward open on both.",
+                     problem: account.error?.wardSentence) {
+                WardWorkingLine()
+            } foot: {
+                EmptyView()
+            }
+            // The other device answers in its own time; ask until it has.
+            .task(id: account.pairing) {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(2))
+                    guard !Task.isCancelled else { return }
+                    await account.step()
+                }
+            }
+        case nil:
+            WardStep(title: "Pair with your other device",
+                     detail: "Open Ward there, add a device, and copy the invitation it shows.",
+                     problem: nothingCopied ? "Nothing is copied yet. Copy the invitation first." : account.error?.wardSentence) {
+                EmptyView()
+            } foot: {
+                Button("Paste invitation") {
+                    guard let invitation = WardClipboard.read(), let signedIn else { return nothingCopied = true }
+                    nothingCopied = false
+                    Task {
+                        await account.pair(signedIn, invitation: invitation)
+                        if account.screen?.code == "signed_out" { self.signedIn = nil }
+                    }
+                }
+                .buttonStyle(WardButtonStyle())
+                .disabled(account.busy)
+            }
+        }
+    }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+private struct WardRecoverView: View {
+    @Bindable var account: VaultPhoneAccount
+    @State private var trip = WardBrowserTrip()
+    @State private var proof: VaultCloudflareProof?
+    @State private var recoveryCode = ""
+    @State private var codeDone = false
+    @State private var newPassword = ""
+
+    var body: some View {
+        if proof == nil {
+            WardStep(title: "Set a new master password",
+                     detail: "You need your recovery code and the Cloudflare account that holds your vault.",
+                     problem: trip.problem ?? account.error?.wardSentence) {
+                WardTitleLine()
+            } foot: {
+                Button("Continue with Cloudflare") {
+                    trip.start(failed: "Cloudflare did not confirm your account. Try again.") {
+                        let begun = try await account.beginCloudflareSignIn(
+                            clientID: WardBrowserSheet.cloudflareClientID,
+                            redirectURI: WardBrowserSheet.cloudflareReturn)
+                        let returned = try await WardBrowserSheet.open(
+                            begun.url, returningTo: .customScheme(WardConstants.urlScheme))
+                        proof = try await account.finishCloudflareSignIn(begun, callbackURL: returned)
+                    }
+                }
+                .buttonStyle(WardButtonStyle())
+                .disabled(trip.running)
+            }
+        } else if !codeDone {
+            WardStep(title: "Enter your recovery code",
+                     detail: "It is on the recovery sheet you saved when you made your vault.") {
+                EmptyView()
+            } foot: {
+                WardField(label: "RPR1-", kind: .code, text: $recoveryCode) { codeDone = true }
+            }
+        } else {
+            WardStep(title: account.busy ? "Opening your vault" : "Choose a new master password",
+                     detail: account.busy
+                        ? "This takes a few seconds."
+                        : "Make it long, and use it nowhere else. Nobody can reset it for you.") {
+                if account.busy { WardWorkingLine() } else { WardTitleLine(teeth: newPassword.count) }
+            } foot: {
+                WardField(label: "New master password", kind: .newPassword, text: $newPassword, busy: account.busy) {
+                    guard let once = proof else { return }
+                    let (code, password) = (recoveryCode, newPassword)
+                    Task {
+                        await account.recover(proof: once, recoveryCode: code, newPassword: password)
+                        // The proof is good once: after a refusal the way starts again, with its reason.
+                        guard account.error != nil else { return }
+                        proof = nil
+                        codeDone = false
+                        newPassword = ""
+                    }
+                }
+            }
+            .navigationBarBackButtonHidden(account.busy)
+        }
+    }
+}
+
+/// After a recovery: the new code, shown once.
+@available(iOS 17.0, macOS 14.0, *)
+struct WardNewRecoveryCodeView: View {
+    let code: String
+    let onSaved: () -> Void
+    @State private var saved = false
+    @State private var copied = false
+
+    var body: some View {
+        WardStep(title: "Save your new recovery code",
+                 detail: "The old one no longer works. This one is shown once.") {
+            Text(code)
+                .font(.title3.monospaced().weight(.medium))
+                .foregroundStyle(WardColor.ink)
+                .textSelection(.enabled)
+                .padding(18)
+                .frame(maxWidth: .infinity)
+                .background(WardColor.fill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .padding(.top, 24)
+        } foot: {
+            Toggle("I have saved it", isOn: $saved)
+                .tint(WardColor.ink)
+                .foregroundStyle(WardColor.ink)
+                .padding(.horizontal, 6)
+                .frame(minHeight: 44)
+            Button(copied ? "Copied" : "Copy") {
+                WardClipboard.copy(code)
+                copied = true
+            }
+            .buttonStyle(WardButtonStyle(role: .plain))
+            Button("Open my vault", action: onSaved)
+                .buttonStyle(WardButtonStyle())
+                .disabled(!saved)
+        }
+    }
+}
+
+// MARK: - A phone with a vault
+
+@available(iOS 17.0, macOS 14.0, *)
+struct WardUnlockView: View {
+    @Bindable var session: VaultSessionLockController
+    let onUnlocked: () -> Void
+    @State private var showPassword = false
+
+    var body: some View {
+        // The system prompt offers the iPhone passcode when Face ID or Touch ID does not succeed.
+        WardStep(title: "Ward is locked", detail: "Look at your iPhone to open it.",
+                 problem: showPassword ? nil : session.lastError?.wardSentence) {
+            WardTitleLine()
+        } foot: {
+            Button("Unlock with \(session.biometryKind.systemName)") {
+                Task {
+                    if await session.unlockWithBiometry(reason: WardConstants.unlockPrompt) { onUnlocked() }
+                }
+            }
+            .buttonStyle(WardButtonStyle())
+            .disabled(session.phase == .unlocking)
+            Button("Use master password") { showPassword = true }
+                .buttonStyle(WardButtonStyle(role: .quiet))
+        }
+        .sheet(isPresented: $showPassword) {
+            WardReenrolView(session: session, detail: "Your master password opens it.", onUnlocked: onUnlocked)
+        }
+    }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+struct WardReenrolView: View {
+    @Bindable var session: VaultSessionLockController
+    var detail = "Face ID changed on this iPhone. Your master password turns it back on."
+    let onUnlocked: () -> Void
+    @State private var password = ""
+
+    private var busy: Bool { session.phase == .unlocking }
+
+    var body: some View {
+        WardStep(title: "Open your vault", detail: detail, problem: session.lastError?.wardSentence) {
+            if busy { WardWorkingLine() } else { WardTitleLine(teeth: password.count) }
+        } foot: {
+            WardField(label: "Master password", kind: .password, text: $password, busy: busy) {
+                let typed = password
+                password = ""
+                Task { if await session.enrolWithPassphrase(password: typed) { onUnlocked() } }
+            }
+        }
+    }
+}
+
+extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
+
+    /// What Rust said, as a sentence.
+    var wardSentence: String {
+        guard let first else { return self }
+        return first.uppercased() + dropFirst() + (hasSuffix(".") ? "" : ".")
+    }
+}
+#endif

@@ -69,7 +69,7 @@ public struct WardRootView: View {
             get: { assembly.account.screen?.newRecoveryCode != nil },
             set: { if !$0 { assembly.account.cancel() } }
         )) {
-            WardRotatedRecoverySheet(
+            WardNewRecoveryCodeView(
                 code: assembly.account.screen?.newRecoveryCode ?? "",
                 onSaved: { assembly.account.cancel() }
             )
@@ -107,339 +107,6 @@ private struct WardPrivacyVeil: View {
     }
 }
 
-/// A phone without a vault: the ways in, each on a page of its own.
-@available(iOS 17.0, macOS 14.0, *)
-private struct WardWelcomeView: View {
-    @Bindable var assembly: WardVaultAssembly
-    let wasRevoked: Bool
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                Spacer()
-                WardMark(size: 72)
-                WardWordmark(size: 52).padding(.top, 18)
-                Text(wasRevoked
-                    ? "This iPhone was removed from your account. Sign in to use it again."
-                    : "Your passwords and passkeys, kept in your own Cloudflare account.")
-                    .font(.callout)
-                    .foregroundStyle(wasRevoked ? WardColor.bad : WardColor.ink2)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 10)
-                Spacer()
-                VStack(spacing: 10) {
-                    NavigationLink("Sign in") { WardOnboardingView(assembly: assembly, part: .signIn) }
-                        .buttonStyle(WardButtonStyle())
-                    NavigationLink("Pair with another device") { WardOnboardingView(assembly: assembly, part: .pair) }
-                        .buttonStyle(WardButtonStyle(role: .plain))
-                    NavigationLink("I forgot my master password") { WardOnboardingView(assembly: assembly, part: .recover) }
-                        .buttonStyle(WardButtonStyle(role: .quiet))
-                }
-            }
-            .padding(24)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
-            .background(WardColor.plane.ignoresSafeArea())
-        }
-        .tint(WardColor.ink)
-    }
-}
-
-@available(iOS 17.0, macOS 14.0, *)
-private struct WardOnboardingView: View {
-    enum Part: String { case signIn = "Sign in", pair = "Pair", recover = "Recover" }
-
-    @Bindable var assembly: WardVaultAssembly
-    let part: Part
-    @State private var login = VaultAccountLogin()
-    @State private var masterPassword = ""
-    @State private var invitation = ""
-    @State private var typedCode = ""
-    @State private var cfProof: VaultCloudflareProof?
-    @State private var cfAuthError: String?
-    @State private var recoveryCode = ""
-    @State private var newMasterPassword = ""
-    @State private var rebindEmail = ""
-    @State private var rebindAccountPassword = ""
-    @State private var rebindDone = false
-
-    private var account: VaultPhoneAccount { assembly.account }
-
-    var body: some View {
-        Form {
-            Group {
-                if part != .recover { Section("Ward account") {
-                    TextField("Email", text: $login.email)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        .keyboardType(.emailAddress)
-                        #endif
-                    SecureField("Account password", text: $login.accountPassword)
-                    TextField("Authenticator code, if you use one", text: $login.totp)
-                    Button("Create account") {
-                        Task { await account.signUp(email: login.email, accountPassword: login.accountPassword) }
-                    }
-                } }
-                if part == .signIn { Section("Open your vault") {
-                    SecureField("Master password", text: $masterPassword)
-                    Button("Sign in") {
-                        Task {
-                            await account.signIn(login, masterPassword: masterPassword)
-                            masterPassword = ""
-                        }
-                    }
-                    .disabled(masterPassword.isEmpty)
-                } }
-                if part == .pair { Section("Pair with another device") {
-                    TextField("Pairing invitation", text: $invitation)
-                        .autocorrectionDisabled()
-                    Button("Start pairing") { Task { await account.pair(login, invitation: invitation) } }
-                        .disabled(invitation.isEmpty)
-                    pairing
-                } }
-                if part == .recover { Section("Forgot your master password") {
-                    Text("Sign in to the Cloudflare account that holds your vault. Then enter your recovery code and a new master password. You get a new code; the old one stops working.")
-                        .font(.footnote)
-                        .foregroundStyle(WardColor.ink2)
-                    Button(cfProof == nil ? "Sign in to Cloudflare" : "Sign in to Cloudflare again") {
-                        cfAuthError = nil
-                        cfProof = nil
-                        rebindDone = false
-                        Task {
-                            do {
-                                let signIn = try await account.beginCloudflareSignIn(
-                                    clientID: WardCloudflareOAuth.clientID,
-                                    redirectURI: WardCloudflareOAuth.redirectURI)
-                                let callback = try await WardCloudflareOAuth.open(signIn.url)
-                                cfProof = try await account.finishCloudflareSignIn(signIn, callbackURL: callback)
-                            } catch {
-                                cfAuthError = (error as? WardCloudflareOAuth.Failure)?.errorDescription
-                                    ?? "Cloudflare did not return a valid proof. Try again."
-                            }
-                        }
-                    }
-                    if cfProof != nil {
-                        Label("Cloudflare account confirmed", systemImage: "checkmark.shield.fill")
-                            .font(.footnote)
-                            .foregroundStyle(WardColor.ok)
-                    }
-                    if let cfAuthError {
-                        Text(cfAuthError).font(.footnote).foregroundStyle(WardColor.bad)
-                    }
-                    if let proof = cfProof {
-                        DisclosureGroup("Change your Ward sign-in too") {
-                            TextField("New email", text: $rebindEmail)
-                                .autocorrectionDisabled()
-                                #if os(iOS)
-                                .textInputAutocapitalization(.never)
-                                .keyboardType(.emailAddress)
-                                #endif
-                            SecureField("New account password", text: $rebindAccountPassword)
-                            Button("Change sign-in") {
-                                let newEmail = rebindEmail
-                                let newPass = rebindAccountPassword
-                                rebindAccountPassword = ""
-                                // The proof is good once.
-                                cfProof = nil
-                                Task {
-                                    await account.recoverBindEmail(proof: proof, email: newEmail,
-                                                                   accountPassword: newPass)
-                                    rebindDone = account.error == nil
-                                }
-                            }
-                            .disabled(rebindEmail.isEmpty || rebindAccountPassword.isEmpty)
-                        }
-                    }
-                    if rebindDone {
-                        Text("Your Ward sign-in is changed. Sign in to Cloudflare again to set a new master password too.")
-                            .font(.footnote)
-                            .foregroundStyle(WardColor.ink2)
-                    }
-                    SecureField("Recovery code", text: $recoveryCode)
-                    SecureField("New master password", text: $newMasterPassword)
-                    Button("Recover vault") {
-                        guard let proof = cfProof else { return }
-                        let code = recoveryCode
-                        let nextPassword = newMasterPassword
-                        recoveryCode = ""
-                        newMasterPassword = ""
-                        cfProof = nil
-                        Task {
-                            await account.recover(proof: proof, recoveryCode: code, newPassword: nextPassword)
-                        }
-                    }
-                    .disabled(cfProof == nil || recoveryCode.isEmpty || newMasterPassword.isEmpty)
-                } }
-                if let error = account.error {
-                    Section { Text(error).foregroundStyle(WardColor.bad) }
-                }
-                if account.busy {
-                    Section { ProgressView() }
-                }
-            }
-            .wardCard()
-        }
-        .wardList()
-        .disabled(account.busy)
-        .navigationTitle(part.rawValue)
-        // Leaving a page ends what was begun on it, so another way in starts clean. A new recovery code stays until the
-        // person has saved it: the root shows it when this page goes.
-        .onDisappear { if !account.busy, account.screen?.newRecoveryCode == nil { account.cancel() } }
-    }
-
-    @ViewBuilder
-    private var pairing: some View {
-        switch account.pairing?.screen {
-        case "waiting_offer", "waiting_bundle":
-            Text("Waiting for your other device.")
-            Button("Check again") { Task { await account.step() } }
-        case "confirm_code":
-            Text(account.pairing?.code ?? "").font(.title.monospaced().bold())
-            TextField("Code shown on the other device", text: $typedCode)
-            Button("Confirm code") {
-                Task {
-                    await account.step(code: typedCode)
-                    typedCode = ""
-                }
-            }
-            .disabled(typedCode.isEmpty)
-        default:
-            EmptyView()
-        }
-    }
-}
-
-@available(iOS 17.0, macOS 14.0, *)
-private struct WardRotatedRecoverySheet: View {
-    let code: String
-    let onSaved: () -> Void
-    @State private var confirmed = false
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Your new recovery code") {
-                    Text("Your previous recovery code has been retired. Save this new code somewhere safe; it is shown once.")
-                        .font(.footnote)
-                        .foregroundStyle(WardColor.ink2)
-                    Text(code)
-                        .font(.body.monospaced().bold())
-                        .textSelection(.enabled)
-                    Button("Copy recovery code") { WardClipboard.copy(code) }
-                }
-                Section {
-                    Toggle("I have saved this new recovery code", isOn: $confirmed)
-                    Button("Open my vault") { onSaved() }
-                        .disabled(!confirmed)
-                }
-            }
-            .wardList()
-            .navigationTitle("Vault recovered")
-        }
-    }
-}
-
-@available(iOS 17.0, macOS 14.0, *)
-private struct WardUnlockView: View {
-    @Bindable var session: VaultSessionLockController
-    let onUnlocked: () -> Void
-    @State private var showPassword = false
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Spacer()
-            WardMark(size: 64)
-            Text("Ward is locked")
-                .font(.wardTitle)
-                .foregroundStyle(WardColor.ink)
-                .padding(.top, 18)
-                .accessibilityAddTraits(.isHeader)
-            WardLine(flat: true)
-                .stroke(WardColor.ink, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-                .frame(width: 200, height: 40)
-                .padding(.top, 14)
-                .accessibilityHidden(true)
-            if let error = session.lastError {
-                Text(error)
-                    .font(.callout)
-                    .foregroundStyle(WardColor.bad)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 14)
-            }
-            Spacer()
-            VStack(spacing: 10) {
-                // The system prompt offers the iPhone passcode when Face ID or Touch ID does not succeed.
-                Button("Unlock with \(session.biometryKind.systemName)") {
-                    Task {
-                        if await session.unlockWithBiometry(reason: WardConstants.unlockPrompt) { onUnlocked() }
-                    }
-                }
-                .buttonStyle(WardButtonStyle())
-                .disabled(session.phase == .unlocking)
-                Button("Use master password") { showPassword = true }
-                    .buttonStyle(WardButtonStyle(role: .quiet))
-            }
-        }
-        .padding(24)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
-        .background(WardColor.plane.ignoresSafeArea())
-        .sheet(isPresented: $showPassword) {
-            WardReenrolView(session: session, reason: "Open your vault with your master password.",
-                            onUnlocked: onUnlocked)
-        }
-    }
-}
-
-@available(iOS 17.0, macOS 14.0, *)
-private struct WardReenrolView: View {
-    @Bindable var session: VaultSessionLockController
-    var reason = "Enter your master password once to turn Face ID and AutoFill back on."
-    let onUnlocked: () -> Void
-    @State private var password = ""
-    @FocusState private var typing: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Master password").font(.wardTitle).accessibilityAddTraits(.isHeader)
-            Text(reason).font(.callout).foregroundStyle(WardColor.ink2)
-            SecureField("Master password", text: $password)
-                .textContentType(.password)
-                .focused($typing)
-                .submitLabel(.go)
-                .onSubmit(unlock)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 50)
-                .background(WardColor.fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            if let error = session.lastError {
-                Text(error).font(.callout).foregroundStyle(WardColor.bad)
-            }
-            Button("Unlock", action: unlock)
-                .buttonStyle(WardButtonStyle())
-                .disabled(password.isEmpty || session.phase == .unlocking)
-            Spacer()
-        }
-        .foregroundStyle(WardColor.ink)
-        .padding(24)
-        .padding(.top, 12)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
-        .background(WardColor.plane.ignoresSafeArea())
-        .onAppear { typing = true }
-    }
-
-    private func unlock() {
-        guard !password.isEmpty else { return }
-        Task {
-            if await session.enrolWithPassphrase(password: password) {
-                password = ""
-                onUnlocked()
-            }
-        }
-    }
-}
-
 @available(iOS 17.0, macOS 14.0, *)
 private struct WardMainTabsView: View {
     @Bindable var assembly: WardVaultAssembly
@@ -463,6 +130,14 @@ private struct WardVaultListView: View {
     @Bindable var browser: VaultBrowserViewModel<VaultCopyFFI>
     @Bindable var session: VaultSessionLockController
     @State private var showNewLogin = false
+
+    private var searchPlace: SearchFieldPlacement {
+        #if os(iOS)
+        return .navigationBarDrawer(displayMode: .always)
+        #else
+        return .automatic
+        #endif
+    }
 
     var body: some View {
         NavigationStack {
@@ -488,7 +163,7 @@ private struct WardVaultListView: View {
                 .wardCard()
             }
             .wardList()
-            .searchable(text: $browser.searchQuery, prompt: "Search \(browser.items.count) items")
+            .searchable(text: $browser.searchQuery, placement: searchPlace, prompt: "Search \(browser.items.count) items")
             .overlay {
                 if browser.isLoading {
                     ProgressView()
@@ -497,6 +172,9 @@ private struct WardVaultListView: View {
                 }
             }
             .navigationTitle("Vault")
+            #if os(iOS)
+            .toolbarTitleDisplayMode(.inlineLarge)
+            #endif
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button("Lock", systemImage: "lock.open") { Task { await session.lock() } }
@@ -768,6 +446,7 @@ private struct WardGeneratorView: View {
                         Toggle("Symbols", isOn: $generator.includeSymbols)
                         Toggle("Leave out look-alikes", isOn: $generator.avoidAmbiguous)
                     }
+                    .tint(WardColor.ink)
                     if let error = generator.lastError {
                         Section { Text(error).foregroundStyle(WardColor.bad) }
                     }
@@ -831,7 +510,16 @@ private struct WardSettingsView: View {
     }
 }
 
-private enum WardClipboard {
+enum WardClipboard {
+    static func read() -> String? {
+        #if canImport(UIKit)
+        let text = UIPasteboard.general.string
+        #elseif canImport(AppKit)
+        let text = NSPasteboard.general.string(forType: .string)
+        #endif
+        return text?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
+    }
+
     /// Kept off other devices and cleared by the system after a minute.
     static func copy(_ text: String) {
         #if canImport(UIKit)

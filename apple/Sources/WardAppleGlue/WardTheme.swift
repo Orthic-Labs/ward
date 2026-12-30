@@ -101,20 +101,35 @@ struct WardWordmark: View {
     }
 }
 
-/// What stands for a hidden secret: the ward line, the teeth of a key. Flat, it says that everything is locked.
+/// What stands for a hidden secret: the ward line, the teeth of a key. Flat, it says that everything is locked; while a
+/// password is typed it gets one tooth for each character.
 struct WardLine: Shape {
-    var flat = false
+    var teeth: Int?
 
     func path(in rect: CGRect) -> Path {
-        let points: [(CGFloat, CGFloat)] = flat
-            ? [(2, 8), (82, 8)]
-            : [(2, 4), (8, 4), (11, 9), (19, 9), (22, 4), (27, 4), (30, 12), (38, 12), (41, 4), (46, 4), (49, 7), (57, 7),
-               (60, 4), (65, 4), (68, 10), (76, 10), (79, 4), (82, 4)]
-        var path = Path()
-        for (index, point) in points.enumerated() {
-            let place = CGPoint(x: rect.minX + point.0 / 84 * rect.width, y: rect.minY + point.1 / 16 * rect.height)
-            if index == 0 { path.move(to: place) } else { path.addLine(to: place) }
+        var points: [CGPoint] = []
+        let width: CGFloat
+        let height: CGFloat = 16
+        if let teeth {
+            width = 200
+            let depths: [CGFloat] = [9, 12, 7, 10, 12, 8, 11, 9]
+            points = [CGPoint(x: 2, y: 4)]
+            for tooth in 0..<min(max(teeth, 0), 16) {
+                let start = 2 + CGFloat(tooth) * 12
+                let depth = depths[tooth % depths.count]
+                points += [CGPoint(x: start + 3, y: 4), CGPoint(x: start + 5, y: depth),
+                           CGPoint(x: start + 9, y: depth), CGPoint(x: start + 11, y: 4)]
+            }
+            points.append(CGPoint(x: 198, y: 4))
+        } else {
+            width = 84
+            points = [(2, 4), (8, 4), (11, 9), (19, 9), (22, 4), (27, 4), (30, 12), (38, 12), (41, 4), (46, 4), (49, 7),
+                      (57, 7), (60, 4), (65, 4), (68, 10), (76, 10), (79, 4), (82, 4)].map { CGPoint(x: $0.0, y: $0.1) }
         }
+        var path = Path()
+        path.addLines(points.map {
+            CGPoint(x: rect.minX + $0.x / width * rect.width, y: rect.minY + $0.y / height * rect.height)
+        })
         return path
     }
 }
@@ -130,8 +145,9 @@ struct WardButtonStyle: ButtonStyle {
         configuration.label
             .font(.body.weight(role == .go ? .semibold : .medium))
             .underline(role == .quiet)
+            .multilineTextAlignment(.center)
             .foregroundStyle(role == .go ? WardColor.plane : WardColor.ink)
-            .frame(maxWidth: .infinity, minHeight: 50)
+            .frame(maxWidth: .infinity, minHeight: 52)
             .background {
                 switch role {
                 case .go: Capsule().fill(WardColor.ink)
