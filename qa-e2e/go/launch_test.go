@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/bogusyogi/rightkit/qa/go/canary"
 	"github.com/bogusyogi/rightkit/qa/go/legalgate"
 	"github.com/bogusyogi/rightkit/qa/go/vaultscreen"
 )
@@ -30,6 +31,14 @@ func TestTheAppLaunchesSupervisesItsEngineAndAnswersTheDoctorCall(t *testing.T) 
 			text, err := vaultscreen.TextOf(s, doctorText)
 			return strings.Contains(text, "ward-engine") && strings.Contains(text, devIdentity), err
 		}))
+	// A restarted tester must not retain an unlocked synthetic vault.
+	dev.emptyVault(t, s)
+	_, err = vault.CreateVault(s, canary.New(canaryPrefix, "restart").Text())
+	must(t, "create the synthetic vault before restart", err)
+	s.Wait(lockEnabled, "enabled", ui)
+	s.Restart()
+	s.Wait(unlockPassword, "present", ui)
+	s.Wait(lockEnabled, "absent", ui)
 	closed(t, s)
 }
 
