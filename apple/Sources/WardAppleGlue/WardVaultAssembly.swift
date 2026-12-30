@@ -27,6 +27,8 @@ public final class WardVaultAssembly {
     public let generator: VaultPasswordGeneratorViewModel<VaultCopyFFI>
     public let phoneSync: VaultPhoneSync
     public let account: VaultPhoneAccount
+    /// The first screen opens at "set a new master password".
+    var recoverNext = false
     public init(configuration: ProviderConfiguration = .ward) {
         self.configuration = configuration
         let library = VaultCopyFFI()
@@ -55,7 +57,10 @@ public final class WardVaultAssembly {
         self.account = VaultPhoneAccount(library: library, vaultURL: vaultURL, phone: phoneSync)
         self.session = session
         self.browser = VaultBrowserViewModel(library: library, vaultURL: vaultURL, session: session, writer: writer)
-        self.generator = VaultPasswordGeneratorViewModel(library: library)
+        let generator = VaultPasswordGeneratorViewModel(library: library)
+        self.generator = generator
+        // A password made in one sitting is not there in the next, nor for the next account.
+        session.registerOnLock { generator.clear() }
     }
 
 }

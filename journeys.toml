@@ -210,6 +210,17 @@ tokens = ["gui-session"]
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestBrowserExtensionDisposableProfileGestureFillAndAllNineRefusals" }
 
 [[journey]]
+id = "J-018"
+title = "Every desktop screen is photographed in the order a person meets it"
+platforms = ["macos", "windows"]
+surface = "dev"
+batch = "screens-tour"
+reset = "verified"
+tier = "fast"
+tokens = ["gui-session"]
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestEveryDesktopScreenHasAPicture" }
+
+[[journey]]
 id = "W-001"
 title = "Windows tester paths stay isolated from the installed data root, report Windows Hello status truthfully, and fall back to the master password"
 platforms = ["windows"]

@@ -22,6 +22,8 @@ enum WardColor {
     static let fill = pair(0x231F1A, 0xF2F0EC).opacity(0.08)
     static let bad = pair(0xC4001A, 0xFF7A85)
     static let ok = pair(0x1E7F3C, 0x5BD07E)
+    /// A switch that is on: apart from its white knob in both modes.
+    static let on = pair(0x212522, 0x8A8782)
 
     private static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
         #if canImport(UIKit)

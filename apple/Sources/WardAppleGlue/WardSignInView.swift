@@ -112,7 +112,8 @@ struct WardField: View {
             .textContentType(kind == .password ? .password : kind == .newPassword ? .newPassword : nil)
             #endif
             .frame(minHeight: 54)
-            if secret, !text.isEmpty {
+            .disabled(busy)
+            if secret, !text.isEmpty, !busy {
                 Button(shown ? "Hide" : "Show") {
                     shown.toggle()
                     typing = true
@@ -134,7 +135,7 @@ struct WardField: View {
                 .background(ready ? WardColor.ink : WardColor.fill, in: Circle())
             }
             .disabled(text.isEmpty || busy)
-            .accessibilityLabel("Continue")
+            .accessibilityLabel("Continue: \(label)")
         }
         .buttonStyle(.plain)
         .padding(.leading, 20)
@@ -144,6 +145,7 @@ struct WardField: View {
         .foregroundStyle(WardColor.ink)
         .tint(WardColor.accent)
         .onAppear { typing = true }
+        .onChange(of: busy) { _, now in if !now { typing = true } }
     }
 
     private var ready: Bool { busy || !text.isEmpty }
@@ -159,7 +161,7 @@ struct WardField: View {
 /// A phone without a vault.
 @available(iOS 17.0, macOS 14.0, *)
 struct WardWelcomeView: View {
-    private enum Page: Hashable { case password, pair, recover }
+    enum Page: Hashable { case password, pair, recover }
 
     @Bindable var assembly: WardVaultAssembly
     let wasRevoked: Bool
@@ -179,7 +181,7 @@ struct WardWelcomeView: View {
                 WardTitleLine()
             } foot: {
                 if !wasRevoked {
-                    Button("Get started") { signIn(then: .password, new: true) }
+                    Button(trip.running ? "Opening the website…" : "Get started") { signIn(then: .password, new: true) }
                         .buttonStyle(WardButtonStyle())
                 }
                 Button(wasRevoked ? "Sign in" : "I already use Ward") { signIn(then: .password) }
@@ -200,6 +202,13 @@ struct WardWelcomeView: View {
             }
         }
         .tint(WardColor.ink)
+        // Somebody who forgot the master password on a locked iPhone comes here with that way already chosen.
+        .onAppear {
+            if assembly.recoverNext {
+                assembly.recoverNext = false
+                path = [.recover]
+            }
+        }
         // Going back ends what was begun, so another way in starts clean. A new recovery code stays: the root shows it.
         .onChange(of: path) { old, new in
             if new.isEmpty, !old.isEmpty, !account.busy, account.screen?.newRecoveryCode == nil { account.cancel() }
@@ -212,7 +221,11 @@ struct WardWelcomeView: View {
         account.cancel()
         trip.start(failed: "The website did not finish. Try again.") {
             let begun = try await account.beginSiteSignIn()
-            let address = new ? begun.url.appending(queryItems: [URLQueryItem(name: "new", value: "1")]) : begun.url
+            var address = begun.url
+            if new, var parts = URLComponents(url: begun.url, resolvingAgainstBaseURL: false) {
+                parts.path += "/new"
+                address = parts.url ?? begun.url
+            }
             let returned = try await WardBrowserSheet.open(address, returningTo: WardBrowserSheet.site)
             signedIn = try await account.finishSiteSignIn(begun, returnedURL: returned)
             path = [page]
@@ -299,12 +312,17 @@ private struct WardPairView: View {
     var body: some View {
         switch account.pairing?.screen {
         case "confirm_code":
-            WardStep(title: "Type the code from your other device",
-                     detail: "If it shows no code, stop: someone else may be trying to join.",
+            WardStep(title: "Compare the two codes",
+                     detail: "Type this code on your other device, and the code it shows here. If they differ, stop: someone else may be trying to join.",
                      problem: account.error?.wardSentence) {
-                EmptyView()
+                Text(account.pairing?.code ?? "")
+                    .font(.system(.largeTitle, design: .monospaced).weight(.semibold))
+                    .foregroundStyle(WardColor.ink)
+                    .padding(.top, 20)
+                    .accessibilityLabel("The code on this iPhone")
+                    .accessibilityValue(account.pairing?.code ?? "")
             } foot: {
-                WardField(label: "Code", kind: .digits, text: $code, busy: account.busy) {
+                WardField(label: "Code on the other device", kind: .digits, text: $code, busy: account.busy) {
                     let typed = code
                     code = ""
                     Task { await account.step(code: typed) }
@@ -327,7 +345,7 @@ private struct WardPairView: View {
             }
         case nil:
             WardStep(title: "Pair with your other device",
-                     detail: "Open Ward there, add a device, and copy the invitation it shows.",
+                     detail: "In Ward on your computer: Agents and devices, Devices, Add a device. Then copy the invitation it shows.",
                      problem: nothingCopied ? "Nothing is copied yet. Copy the invitation first." : account.error?.wardSentence) {
                 EmptyView()
             } foot: {
@@ -353,6 +371,7 @@ private struct WardRecoverView: View {
     @State private var proof: VaultCloudflareProof?
     @State private var recoveryCode = ""
     @State private var codeDone = false
+    @State private var codeProblem: String?
     @State private var newPassword = ""
 
     var body: some View {
@@ -377,10 +396,15 @@ private struct WardRecoverView: View {
             }
         } else if !codeDone {
             WardStep(title: "Enter your recovery code",
-                     detail: "It is on the recovery sheet you saved when you made your vault.") {
+                     detail: "It is on the recovery sheet you saved when you made your vault. It starts with RPR1-.",
+                     problem: codeProblem) {
                 EmptyView()
             } foot: {
-                WardField(label: "RPR1-", kind: .code, text: $recoveryCode) { codeDone = true }
+                WardField(label: "Recovery code", kind: .code, text: $recoveryCode) {
+                    recoveryCode = recoveryCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                    codeDone = recoveryCode.hasPrefix("RPR1-")
+                    codeProblem = codeDone ? nil : "A recovery code starts with RPR1-. Check your recovery sheet."
+                }
             }
         } else {
             WardStep(title: account.busy ? "Opening your vault" : "Choose a new master password",
@@ -428,7 +452,7 @@ struct WardNewRecoveryCodeView: View {
                 .padding(.top, 24)
         } foot: {
             Toggle("I have saved it", isOn: $saved)
-                .tint(WardColor.ink)
+                .tint(WardColor.on)
                 .foregroundStyle(WardColor.ink)
                 .padding(.horizontal, 6)
                 .frame(minHeight: 44)
@@ -449,12 +473,15 @@ struct WardNewRecoveryCodeView: View {
 @available(iOS 17.0, macOS 14.0, *)
 struct WardUnlockView: View {
     @Bindable var session: VaultSessionLockController
+    var phoneSync: VaultPhoneSync?
+    var onForgot: () -> Void = {}
     let onUnlocked: () -> Void
     @State private var showPassword = false
+    @State private var askForgot = false
 
     var body: some View {
         // The system prompt offers the iPhone passcode when Face ID or Touch ID does not succeed.
-        WardStep(title: "Ward is locked", detail: "Look at your iPhone to open it.",
+        WardStep(title: "Ward is locked", detail: "Use \(session.biometryKind.systemName), or your iPhone passcode if it does not know you.",
                  problem: showPassword ? nil : session.lastError?.wardSentence) {
             WardTitleLine()
         } foot: {
@@ -466,7 +493,15 @@ struct WardUnlockView: View {
             .buttonStyle(WardButtonStyle())
             .disabled(session.phase == .unlocking)
             Button("Use master password") { showPassword = true }
+                .buttonStyle(WardButtonStyle(role: .plain))
+            Button("I forgot my master password") { askForgot = true }
                 .buttonStyle(WardButtonStyle(role: .quiet))
+        }
+        .confirmationDialog("Set a new master password", isPresented: $askForgot, titleVisibility: .visible) {
+            Button("Remove the vault here and recover it", role: .destructive, action: onForgot)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You need your recovery code and your Cloudflare account. Ward takes the vault off this iPhone and brings it back from your Cloudflare account with the new password. \(phoneSync?.lastSyncWords ?? "")")
         }
         .sheet(isPresented: $showPassword) {
             WardReenrolView(session: session, detail: "Your master password opens it.", onUnlocked: onUnlocked)

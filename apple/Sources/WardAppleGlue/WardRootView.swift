@@ -83,7 +83,10 @@ public struct WardRootView: View {
         case .unpaired, .revoked:
             WardWelcomeView(assembly: assembly, wasRevoked: assembly.session.phase == .revoked)
         case .locked, .unlocking:
-            WardUnlockView(session: assembly.session, onUnlocked: {
+            WardUnlockView(session: assembly.session, phoneSync: assembly.phoneSync, onForgot: {
+                assembly.recoverNext = true
+                Task { try? await assembly.phoneSync.forget() }
+            }, onUnlocked: {
                 Task { await assembly.browser.reload() }
             })
         case .biometricsInvalidated:
@@ -113,7 +116,7 @@ private struct WardMainTabsView: View {
 
     var body: some View {
         TabView {
-            WardVaultListView(browser: assembly.browser, session: assembly.session)
+            WardVaultListView(browser: assembly.browser, session: assembly.session, phoneSync: assembly.phoneSync)
                 .tabItem { Label("Vault", systemImage: "lock") }
             WardGeneratorView(generator: assembly.generator)
                 .tabItem { Label("Generator", systemImage: "arrow.triangle.2.circlepath") }
@@ -129,7 +132,9 @@ private struct WardMainTabsView: View {
 private struct WardVaultListView: View {
     @Bindable var browser: VaultBrowserViewModel<VaultCopyFFI>
     @Bindable var session: VaultSessionLockController
+    let phoneSync: VaultPhoneSync
     @State private var showNewLogin = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var searchPlace: SearchFieldPlacement {
         #if os(iOS)
@@ -141,7 +146,9 @@ private struct WardVaultListView: View {
 
     var body: some View {
         NavigationStack {
-            List(browser.filteredItems) { item in
+            List {
+                if browser.searchQuery.isEmpty { WardAutoFillOffer() }
+                ForEach(browser.filteredItems) { item in
                 NavigationLink {
                     WardItemDetailView(item: item, browser: browser, code: {
                         await WardOneTimeCode.read(item, session: session)
@@ -155,18 +162,30 @@ private struct WardVaultListView: View {
                                 Text(item.subtitle).font(.footnote).foregroundStyle(WardColor.ink2)
                             }
                         }
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     }
                     .frame(minHeight: 44)
                     .accessibilityElement(children: .combine)
                 }
                 .wardCard()
+                }
             }
             .wardList()
+            .safeAreaInset(edge: .bottom) { WardSyncTrouble(phoneSync: phoneSync) }
             .searchable(text: $browser.searchQuery, placement: searchPlace, prompt: "Search \(browser.items.count) items")
             .overlay {
                 if browser.isLoading {
                     ProgressView()
+                } else if browser.items.isEmpty, let error = browser.lastError {
+                    VStack(spacing: 14) {
+                        Text("Your items could not be read").font(.wardTitle).multilineTextAlignment(.center)
+                        Text(error).font(.callout).foregroundStyle(WardColor.ink2).multilineTextAlignment(.center)
+                        Button("Try again") { Task { await browser.reload() } }
+                            .buttonStyle(WardButtonStyle())
+                            .frame(maxWidth: 220)
+                    }
+                    .foregroundStyle(WardColor.ink)
+                    .padding(32)
                 } else if browser.filteredItems.isEmpty {
                     empty
                 }
@@ -234,9 +253,9 @@ private extension VaultItemKind {
 private struct WardItemDetailView: View {
     let item: VaultItemSummary
     @Bindable var browser: VaultBrowserViewModel<VaultCopyFFI>
-    let code: () async -> String?
-    @State private var oneTimeCode: String?
-    @State private var noCode = false
+    let code: () async -> WardOneTimeCode?
+    @State private var oneTimeCode: WardOneTimeCode?
+    @State private var copying = false
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -271,7 +290,7 @@ private struct WardItemDetailView: View {
                 if !item.addressLines.isEmpty {
                     Section {
                         WardValueRow(label: "Address") { Text(item.addressLines.joined(separator: "\n")) } actions: {
-                            Button("Copy") { WardClipboard.copy(item.addressLines.joined(separator: "\n")) }
+                            WardCopyButton(what: "address") { item.addressLines.joined(separator: "\n") }
                         }
                     }
                 }
@@ -296,42 +315,57 @@ private struct WardItemDetailView: View {
         Section {
             if !item.subtitle.isEmpty {
                 WardValueRow(label: "Username") { Text(item.subtitle) } actions: {
-                    Button("Copy") { WardClipboard.copy(item.subtitle) }
+                    WardCopyButton(what: "username") { item.subtitle }
                 }
             }
             WardValueRow(label: "Password") {
-                if let revealed = browser.revealedPassword {
-                    Text(revealed.password).font(.body.monospaced()).textSelection(.enabled)
+                if let revealed = browser.revealedPassword, !copying {
+                    Text(revealed.password).font(.body.monospaced())
                 } else {
                     hidden
                 }
             } actions: {
-                if let revealed = browser.revealedPassword {
-                    Button("Hide") { browser.hideSecrets() }
-                    Button("Copy") { WardClipboard.copy(revealed.password) }
-                } else {
-                    Button("Show") { Task { await browser.revealPassword(for: item) } }
-                }
-            }
-            WardValueRow(label: "One-time code") {
-                if let oneTimeCode {
-                    Text(oneTimeCode).font(.wardCode)
-                } else if noCode {
-                    Text("None saved").foregroundStyle(WardColor.ink2)
-                } else {
-                    hidden
-                }
-            } actions: {
-                if let oneTimeCode {
-                    Button("Copy") { WardClipboard.copy(oneTimeCode) }
-                } else if !noCode {
-                    Button("Show") {
-                        Task {
-                            oneTimeCode = await code()
-                            noCode = oneTimeCode == nil
-                        }
+                Button(browser.revealedPassword == nil || copying ? "Show" : "Hide") {
+                    if browser.revealedPassword == nil {
+                        Task { await browser.revealPassword(for: item) }
+                    } else {
+                        browser.hideSecrets()
                     }
                 }
+                .accessibilityLabel(browser.revealedPassword == nil ? "Show password" : "Hide password")
+                // Copied without being shown, and taken out of memory again.
+                WardCopyButton(what: "password") {
+                    if let shown = browser.revealedPassword { return shown.password }
+                    copying = true
+                    defer {
+                        browser.hideSecrets()
+                        copying = false
+                    }
+                    await browser.revealPassword(for: item)
+                    return browser.revealedPassword?.password
+                }
+            }
+            if let oneTimeCode {
+                WardValueRow(label: "One-time code") {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(oneTimeCode.spaced).font(.wardCode)
+                        TimelineView(.periodic(from: .now, by: 1)) { time in
+                            Text("\(max(0, Int(oneTimeCode.until.timeIntervalSince(time.date).rounded()))) s left")
+                                .font(.footnote)
+                                .foregroundStyle(WardColor.ink2)
+                        }
+                    }
+                } actions: {
+                    WardCopyButton(what: "one-time code") { oneTimeCode.code }
+                }
+            }
+        }
+        // Read when the page opens and again when each code runs out. No row without a code.
+        .task {
+            while !Task.isCancelled {
+                oneTimeCode = await code()
+                guard let until = oneTimeCode?.until else { return }
+                try? await Task.sleep(for: .seconds(max(1, until.timeIntervalSinceNow)))
             }
         }
     }
@@ -339,14 +373,18 @@ private struct WardItemDetailView: View {
     private var card: some View {
         Section {
             if let card = browser.revealedCard {
-                WardValueRow(label: "Name on card") { Text(card.cardholder) } actions: { EmptyView() }
-                WardValueRow(label: "Number") { Text(card.number).font(.body.monospaced()) } actions: {
-                    Button("Copy") { WardClipboard.copy(card.number) }
+                WardValueRow(label: "Name on card") { Text(card.cardholder) } actions: {
+                    WardCopyButton(what: "name on card") { card.cardholder }
                 }
-                WardValueRow(label: "Expires") { Text(card.expiry) } actions: { EmptyView() }
+                WardValueRow(label: "Number") { Text(card.number).font(.body.monospaced()) } actions: {
+                    WardCopyButton(what: "card number") { card.number }
+                }
+                WardValueRow(label: "Expires") { Text(card.expiry) } actions: {
+                    WardCopyButton(what: "expiry date") { card.expiry }
+                }
                 if let cvc = card.cvc {
                     WardValueRow(label: "Security code") { Text(cvc).font(.body.monospaced()) } actions: {
-                        Button("Copy") { WardClipboard.copy(cvc) }
+                        WardCopyButton(what: "security code") { cvc }
                     }
                 }
                 Button("Hide card") { browser.hideSecrets() }
@@ -428,14 +466,14 @@ private struct WardGeneratorView: View {
                             .accessibilityLabel("Password")
                             .accessibilityValue(generator.generatedPassword)
                         HStack {
-                            Button("Copy") { WardClipboard.copy(generator.generatedPassword) }
+                            WardCopyButton(what: "password") { generator.generatedPassword }
                                 .disabled(generator.generatedPassword.isEmpty)
                             Spacer()
                             Button("New password", systemImage: "arrow.triangle.2.circlepath") { generator.generate() }
                         }
                         .buttonStyle(.borderless)
                         .font(.body.weight(.semibold))
-                        .tint(WardColor.ink)
+                        .tint(WardColor.on)
                         .frame(minHeight: 44)
                     }
                     Section {
@@ -446,7 +484,7 @@ private struct WardGeneratorView: View {
                         Toggle("Symbols", isOn: $generator.includeSymbols)
                         Toggle("Leave out look-alikes", isOn: $generator.avoidAmbiguous)
                     }
-                    .tint(WardColor.ink)
+                    .tint(WardColor.on)
                     if let error = generator.lastError {
                         Section { Text(error).foregroundStyle(WardColor.bad) }
                     }
@@ -456,6 +494,8 @@ private struct WardGeneratorView: View {
             .wardList()
             .navigationTitle("Generator")
             .onAppear { if generator.generatedPassword.isEmpty { generator.generate() } }
+            // What is shown always follows the choices below it.
+            .onChange(of: generator.currentOptions) { generator.generate() }
         }
     }
 }
@@ -463,6 +503,8 @@ private struct WardGeneratorView: View {
 @available(iOS 17.0, macOS 14.0, *)
 private struct WardSettingsView: View {
     @Bindable var assembly: WardVaultAssembly
+    @State private var askSignOut = false
+    @State private var signOutProblem: String?
 
     var body: some View {
         NavigationStack {
@@ -483,9 +525,9 @@ private struct WardSettingsView: View {
                     Button("Lock now") {
                         Task { await assembly.session.lock() }
                     }
-                    Button("Sign out on this iPhone", role: .destructive) {
-                        Task { try? await assembly.phoneSync.forget() }
-                    }
+                    Button("Sign out on this iPhone", role: .destructive) { askSignOut = true }
+                        .foregroundStyle(WardColor.bad)
+                    if let signOutProblem { Text(signOutProblem).font(.footnote).foregroundStyle(WardColor.bad) }
                 }
                 }
                 .wardCard()
@@ -496,7 +538,32 @@ private struct WardSettingsView: View {
                 }
             }
             .wardList()
+            .confirmationDialog("Sign out on this iPhone?", isPresented: $askSignOut, titleVisibility: .visible) {
+                Button("Sync, then sign out") { signOut(syncFirst: true) }
+                Button("Sign out now", role: .destructive) { signOut(syncFirst: false) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("The vault leaves this iPhone and stays in your Cloudflare account. To come back you need your Ward sign-in and your master password. \(assembly.phoneSync.lastSyncWords)")
+            }
             .navigationTitle("Settings")
+        }
+    }
+
+    private func signOut(syncFirst: Bool) {
+        signOutProblem = nil
+        Task {
+            if syncFirst {
+                await assembly.phoneSync.sync(manual: true)
+                guard case .synced = assembly.phoneSync.state else {
+                    signOutProblem = "The sync did not finish, so nothing was removed. Try again, or sign out now."
+                    return
+                }
+            }
+            do {
+                try await assembly.phoneSync.forget()
+            } catch {
+                signOutProblem = "Signing out did not finish. Try again."
+            }
         }
     }
 
@@ -506,6 +573,36 @@ private struct WardSettingsView: View {
         case .syncing: return "Syncing…"
         case .synced(let at): return "Synced \(at.formatted(date: .omitted, time: .shortened))"
         case .problem(let message): return message
+        }
+    }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+extension VaultPhoneSync {
+    var lastSyncWords: String {
+        guard case .synced(let at) = state else { return "The last sync did not finish: changes made here may be lost." }
+        return "Last synced \(at.formatted(date: .abbreviated, time: .shortened))."
+    }
+}
+
+/// Over the vault only while its changes do not reach the person's other devices.
+@available(iOS 17.0, macOS 14.0, *)
+private struct WardSyncTrouble: View {
+    let phoneSync: VaultPhoneSync
+
+    var body: some View {
+        if case .problem(let words) = phoneSync.state {
+            HStack(spacing: 12) {
+                Image(systemName: "exclamationmark.icloud")
+                Text(words.wardSentence).font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
+                Button("Try again") { Task { await phoneSync.sync(manual: true) } }.font(.footnote.weight(.semibold))
+            }
+            .foregroundStyle(WardColor.ink)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 48)
+            .background(WardColor.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
         }
     }
 }
@@ -534,21 +631,53 @@ enum WardClipboard {
     }
 }
 
+/// A code as Rust gave it, and when it runs out.
 @available(iOS 17.0, macOS 14.0, *)
-@MainActor
-private enum WardOneTimeCode {
-    private struct Reply: Decodable { let code: String }
+struct WardOneTimeCode {
+    let code: String
+    let until: Date
 
-    static func read(_ item: VaultItemSummary, session: VaultSessionLockController) async -> String? {
+    var spaced: String { code.count == 6 ? "\(code.prefix(3)) \(code.suffix(3))" : code }
+
+    private struct Reply: Decodable {
+        let code: String
+        let valid_for_seconds: Double
+    }
+
+    @MainActor
+    static func read(_ item: VaultItemSummary, session: VaultSessionLockController) async -> WardOneTimeCode? {
         guard let origin = item.origins.first, let url = ProviderConfiguration.ward.vaultFileURL() else { return nil }
         return try? await session.withActiveRootKey { key in
             let library = VaultCopyFFI()
             let vault = try library.open(path: url.path, key: key)
             defer { library.close(vault) }
-            return try VaultCopyAnswer.decode(Reply.self) {
+            let reply = try VaultCopyAnswer.decode(Reply.self) {
                 try library.oneTimeCode(vault, recordID: item.recordID, serviceURL: origin)
-            }.code
+            }
+            return WardOneTimeCode(code: reply.code, until: Date().addingTimeInterval(reply.valid_for_seconds))
         }
+    }
+}
+
+/// Copies one value and says so. The value is asked for only when the button is pressed.
+@available(iOS 17.0, macOS 14.0, *)
+private struct WardCopyButton: View {
+    let what: String
+    let value: () async -> String?
+    @State private var copied = false
+
+    var body: some View {
+        Button(copied ? "Copied" : "Copy") {
+            Task {
+                guard let text = await value() else { return }
+                WardClipboard.copy(text)
+                copied = true
+                AccessibilityNotification.Announcement("Copied. It leaves the clipboard after a minute.").post()
+                try? await Task.sleep(for: .seconds(2))
+                copied = false
+            }
+        }
+        .accessibilityLabel("Copy \(what)")
     }
 }
 #endif

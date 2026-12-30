@@ -16,7 +16,7 @@ name: Ward
 
 options:
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "17.4"
     macOS: "14.0"
   createIntermediateGroups: true
 
