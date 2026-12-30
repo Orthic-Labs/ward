@@ -55,6 +55,9 @@ internal class MainActivity : VaultLauncherActivity() {
         var pairScreen: String? = null
         var pairCode = ""
         var pairBusy = false
+
+        /** Moves on every cancel: an answer asked for before it is not drawn. */
+        var pairRun = 0
     }
 
     private val accountWorker: ExecutorService = Executors.newSingleThreadExecutor()
@@ -333,12 +336,12 @@ internal class MainActivity : VaultLauncherActivity() {
                         if (code.isNotEmpty()) stepPairing(code)
                     },
                 )
-                col.addRow(pairButton(R.string.pair_cancel) { cancelPairing() })
+                col.addRow(pairButton(R.string.pair_cancel, always = true) { cancelPairing() })
             }
             else -> {
                 col.addRow(bodyView(R.string.pair_waiting))
                 col.addRow(pairButton(R.string.pair_check) { stepPairing(null) })
-                col.addRow(pairButton(R.string.pair_cancel) { cancelPairing() })
+                col.addRow(pairButton(R.string.pair_cancel, always = true) { cancelPairing() })
             }
         }
         return scrolling(col)
@@ -381,10 +384,10 @@ internal class MainActivity : VaultLauncherActivity() {
         )
     }
 
-    private fun pairButton(label: Int, press: () -> Unit): Button =
+    private fun pairButton(label: Int, always: Boolean = false, press: () -> Unit): Button =
         Button(this).apply {
             setText(label)
-            isEnabled = !pairBusy
+            isEnabled = always || !pairBusy
             setOnClickListener { press() }
         }
 
@@ -393,7 +396,11 @@ internal class MainActivity : VaultLauncherActivity() {
     private fun cancelPairing() {
         pairScreen = null
         accountNotice = null
-        accountWorker.execute { NativeVaultEngine.joinClose() }
+        pairRun += 1
+        pairBusy = false
+        // Here and not on the worker, where it would wait for the running step or end a pairing begun after it. It makes
+        // no request.
+        NativeVaultEngine.joinClose()
         stateChanged()
     }
 
@@ -406,6 +413,7 @@ internal class MainActivity : VaultLauncherActivity() {
         pairBusy = true
         accountNotice = null
         stateChanged()
+        val run = pairRun
         accountWorker.execute {
             val reply = call()
             val refused = reply.okText("screen") == "refused"
@@ -415,8 +423,10 @@ internal class MainActivity : VaultLauncherActivity() {
                 persistAndSyncEnrolled(reply.json, oldRecoveryCode = null, newRecoveryCode = null)
             }
             runOnUiThread {
+                // An install that finished before the cancel stands; every other late answer is dropped.
+                if (run != pairRun && shown != "done") return@runOnUiThread
                 pairBusy = false
-                pairScreen = shown.takeIf { it != "done" }
+                pairScreen = shown.takeIf { it != "done" && it != "closed" }
                 if (shown == "confirm_code") {
                     pairCode = reply.okText(if (refused) "pairing_code" else "code").orEmpty()
                 }
