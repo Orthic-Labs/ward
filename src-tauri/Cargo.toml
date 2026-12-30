@@ -40,7 +40,7 @@ tauri-plugin-updater = "=2.14.1"
 # Its default `wv2-0_39` matches Tauri 2.12.
 rightkit-tauri-shell = { version = "=0.10.4", features = ["logs", "license", "dialog", "engine", "quick-fill"] }
 # The methods the window may call on the engine.
-rightkit-vault-engine = { version = "=0.8.1", features = ["assembly"] }
+rightkit-vault-engine = { version = "=0.8.2", features = ["assembly"] }
 # M1 device identity (rightkit-device `credentials` keeps it in the OS credential store, M11).
 rightkit-device = { version = "=0.5.4", features = ["credentials", "license-client"] }
 rightkit-credentials = "=0.5.20"
