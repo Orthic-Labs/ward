@@ -91,6 +91,7 @@ export const COPY = {
       rotation: (n: number) => (n === 1 ? "1 vault needs a new key after a device was removed" : `${n} vaults need a new key after a device was removed`),
       rejected: (n: number) => (n === 1 ? "The server refused 1 change for good. It stays in this vault only." : `The server refused ${n} changes for good. They stay in this vault only.`),
       refused: (n: number) => (n === 1 ? "1 change from another device was refused" : `${n} changes from other devices were refused`),
+      missing: (n: number) => (n === 1 ? "1 item could not be fetched whole. It may still be on another of your devices: open Ward there and sync." : `${n} items could not be fetched whole. They may still be on another of your devices: open Ward there and sync.`),
     },
     noConflicts: "No conflicts", noConflictsBody: "When the same item is changed on two devices, both versions are kept and listed here.",
     conflictBody: "Both versions are kept. Nothing is chosen for you.",

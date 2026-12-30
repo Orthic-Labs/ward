@@ -20,6 +20,7 @@ const issueText = ({ id, count }: SyncIssue): string => {
     case "diverged_exports": return T.counts.diverged(count);
     case "rotation_owed": return T.counts.rotation(count);
     case "rejected_ops": return T.counts.rejected(count);
+    case "missing_items": return T.counts.missing(count);
     case "refused": return T.counts.refused(count);
   }
 };
