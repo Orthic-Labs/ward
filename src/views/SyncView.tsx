@@ -176,9 +176,9 @@ function Devices() {
             <div key={d.id} role="listitem" data-testid="device-row" data-device-id={d.id} className="rp-line flex items-center gap-3 border-b px-4 py-3 last:border-b-0">
               <span className="rp-glyph" aria-hidden="true">{d.id.slice(0, 1).toUpperCase()}</span>
               <div className="min-w-0 flex-1">
-                <div className="font-medium"><span className="rp-mono">{shortId(d.id)}</span>{d.this_device ? ` · ${T.you}` : ""}{d.root ? ` · ${T.root}` : ""}</div>
+                <div className="font-medium">{[d.this_device ? T.you : "", d.root ? T.root : "", d.recovery ? T.recoveryDevice : ""].filter(Boolean).join(" · ") || T.otherDevice}</div>
                 <div className="rp-muted text-sm">
-                  {T.approvedBy} <span className="rp-mono">{shortId(d.approved_by)}</span>
+                  {T.code} <span className="rp-mono">{shortId(d.id)}</span> · {T.approvedBy} <span className="rp-mono">{shortId(d.approved_by)}</span>
                   {d.revoked_by ? <> · {T.removedBy} <span className="rp-mono">{shortId(d.revoked_by)}</span></> : null}
                 </div>
               </div>

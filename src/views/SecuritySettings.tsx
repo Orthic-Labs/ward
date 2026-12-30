@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getPlatform } from "@rightkit/platform-ui";
 import { Button, Field, FormStack, Input, Notice, Select, SectionTitle } from "@rightkit/react-shell/react";
 import { securityCopy } from "../copy/recovery";
 import { useVaultGuard, deviceUnlockAction, useAccountDefaults, useDeviceUnlock, usePasswordChange, useViewGuard, type VaultStatus } from "@rightkit/vault-ui";
@@ -63,7 +64,7 @@ export default function SecuritySettings({
     <div className="flex flex-col gap-6" data-testid="security-settings">
       <KeepUnlocked status={status} onChanged={onChanged} />
       <section className="flex flex-col gap-3" data-testid="security-device-unlock">
-        <SectionTitle>{T.deviceTitle}</SectionTitle>
+        <SectionTitle>{T.offerTitle(mechanism)}</SectionTitle>
         <p className="rp-muted m-0 text-sm">{T.deviceBody}</p>
         <p className="m-0 text-sm" data-testid="security-device-state">{deviceStateText()}</p>
         {device?.less_protected ? (
@@ -130,7 +131,7 @@ function BackgroundPanel() {
   return (
     <section className="flex flex-col gap-3" data-testid="background-settings">
       <SectionTitle>{T.background.title}</SectionTitle>
-      <p className="rp-muted m-0 text-sm">{T.background.body}</p>
+      <p className="rp-muted m-0 text-sm">{T.background.body(getPlatform() === "windows" ? T.background.taskbar : T.background.menuBar)}</p>
       {state?.supported ? (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" data-testid="open-at-login" checked={state.enabled} onChange={(e) => change(e.target.checked)} />
