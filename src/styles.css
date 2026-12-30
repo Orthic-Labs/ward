@@ -64,3 +64,5 @@ body { margin: 0; font-family: Inter, system-ui, sans-serif; }
 .wd-link:focus-visible { outline: 2px solid var(--rk-focus); outline-offset: 3px; border-radius: 4px; }
 /* The wordmark is one colour, ink: Ward has no "Right" to set apart. */
 .rk-shell .wd-wordmark.wd-wordmark, .wd-wordmark.wd-wordmark { font: 700 26px/1 "DIN Condensed", "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: 0.01em; text-transform: uppercase; color: var(--rk-ink); }
+/* Save and Cancel stay in sight, however long the form is. */
+.wd-form-foot { position: sticky; bottom: 0; padding: 12px 0; border-top: 1px solid var(--rk-line); background: var(--rk-win); }

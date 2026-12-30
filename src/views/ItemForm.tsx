@@ -51,28 +51,25 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
   // Notes, recovery codes and keys keep their line breaks: a one-line box would join them.
   const manyLines = new Set(templates.find((t) => t.id === templateId)?.fields.filter((f) => f.secret && f.kind === "multiline").map((f) => f.name));
   const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
-  const templateOptions = recordTypeOptions(templates, templateId, TEMPLATE_LABELS, FORM.noRecordType);
+  // A passkey is made by a website or an app, never typed in.
+  const templateOptions = recordTypeOptions(templates, templateId, TEMPLATE_LABELS, FORM.noRecordType).filter((o) => o.value !== "passkey" || item?.kind === "passkey");
+  // Open at once where the item is filed already, so that nothing it holds is out of sight.
+  const [filed] = useState(() => item !== undefined && (favorite || tagsText !== "" || folder !== ""));
 
   return (
     <>
-      <form className="mx-auto flex max-w-xl flex-col gap-4" data-testid="item-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <form className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5" data-testid="item-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <h1 className="m-0 text-xl font-semibold">{item ? FORM.edit : FORM.newItem}</h1>
         {loadError ? <Notice tone="bad" data-testid="item-load-error">{FORM.loadError}</Notice> : null}
         {!ready && !loadError ? <p className="rp-muted m-0 text-sm" data-testid="item-loading">{FORM.loading}</p> : null}
         <FormStack>
-          <Field label={FORM.title}>{(f) => (<Input {...f} data-testid="item-title" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} />)}</Field>
           {ready ? (
             <Field label={FORM.recordType} note={FORM.recordTypeNote}>{(f) => (<Select<string> {...f} data-testid="item-template" label={FORM.recordType} value={templateId ?? ""} onChange={chooseTemplate} options={templateOptions} />)}</Field>
           ) : null}
-          <Field label={FORM.vault}>{(f) => (<Select {...f} data-testid="item-collection" label={FORM.vault} value={collection} onChange={setCollection} options={collections.map((c) => ({ value: c.id, label: c.name }))} />)}</Field>
-          <Field label={FORM.username}>{(f) => (<Input {...f} data-testid="item-username" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />)}</Field>
+          <Field label={withRequired(FORM.title, true)}>{(f) => (<Input {...f} data-testid="item-title" autoFocus required value={title} onChange={(e) => setTitle(e.target.value)} />)}</Field>
           <Field label={FORM.originsLabel} note={FORM.originsNote}>{(f) => (<Textarea {...f} data-testid="item-origins" rows={2} spellCheck={false} placeholder="https://" value={origins} onChange={(e) => setOrigins(e.target.value)} />)}</Field>
+          <Field label={FORM.username}>{(f) => (<Input {...f} data-testid="item-username" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />)}</Field>
         </FormStack>
-        <fieldset className="m-0 flex flex-col gap-3 border-0 p-0" data-testid="item-filing">
-          <div data-testid="item-favorite"><Checkbox label={FORM.favourite} checked={favorite} onChange={setFavorite} /></div>
-          <Field label={FORM.tags} note={FORM.tagsNote}>{(f) => (<Input {...f} data-testid="item-tags" autoComplete="off" value={tagsText} onChange={(e) => setTagsText(e.target.value)} />)}</Field>
-          <Field label={FORM.folder}>{(f) => (<Input {...f} data-testid="item-folder" autoComplete="off" value={folder} onChange={(e) => setFolder(e.target.value)} />)}</Field>
-        </fieldset>
         <fieldset className="m-0 flex flex-col gap-3 border-0 p-0" data-testid="item-secrets">
           <legend className="rp-muted p-0 text-sm font-medium">{FORM.secretsLabel}</legend>
           <p className="rp-faint m-0 text-sm">{FORM.secretsNote}</p>
@@ -122,8 +119,17 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
           ))}
           <div><Button variant="secondary" size="sm" data-testid="field-add" onClick={addRow}>{FORM.addField}</Button></div>
         </fieldset>
+        <details open={filed} data-testid="item-filing">
+          <summary className="rp-muted cursor-pointer text-sm font-medium">{FORM.filing}</summary>
+          <div className="flex flex-col gap-3 pt-3">
+            <Field label={FORM.vault}>{(f) => (<Select {...f} data-testid="item-collection" label={FORM.vault} value={collection} onChange={setCollection} options={collections.map((c) => ({ value: c.id, label: c.name }))} />)}</Field>
+            <div data-testid="item-favorite"><Checkbox label={FORM.favourite} checked={favorite} onChange={setFavorite} /></div>
+            <Field label={FORM.tags} note={FORM.tagsNote}>{(f) => (<Input {...f} data-testid="item-tags" autoComplete="off" value={tagsText} onChange={(e) => setTagsText(e.target.value)} />)}</Field>
+            <Field label={FORM.folder}>{(f) => (<Input {...f} data-testid="item-folder" autoComplete="off" value={folder} onChange={(e) => setFolder(e.target.value)} />)}</Field>
+          </div>
+        </details>
         {error ? <Notice tone="bad" data-testid="item-error">{error}</Notice> : null}
-        <div className="flex gap-2">
+        <div className="wd-form-foot flex gap-2">
           <Button variant="primary" type="submit" data-testid="item-save" disabled={!canSave}>{FORM.save}</Button>
           <Button variant="ghost" data-testid="item-cancel" onClick={onCancel}>{FORM.cancel}</Button>
           {item ? <Button variant="ghost" className="ml-auto" data-testid="item-delete" onClick={askDelete}>{FORM.moveToTrash}</Button> : null}
