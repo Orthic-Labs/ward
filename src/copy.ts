@@ -3,6 +3,7 @@ export const COPY = {
   app: "Ward",
   loading: "Loading…",
   startFailed: "Ward could not start. Quit it and open it again.",
+  again: "Try again",
   startAgain: "Try again",
   nav: {
     vaults: "Vaults", all: "All items", personal: "Personal", work: "Work", agentVault: "Agent vault", newVault: "New vault",
@@ -18,6 +19,7 @@ export const COPY = {
     returnHint: "Return to copy", keyPassword: "Password", keyUsername: "User name", keyCode: "One-time code", keyClose: "Close",
     title: "Quick Access", placeholder: "Search to copy a password or user name", empty: "No matching items.", results: "Items",
     copyPassword: "Copy password", copyUsername: "Copy user name", copied: "Copied. The clipboard clears in 30 seconds if unchanged.", copiedPlain: "Copied.",
+    copiedField: (name: string) => `${name} copied. The clipboard clears in 30 seconds if unchanged.`, noSecret: "Nothing to copy here", noUsername: "This item has no user name.", noCode: "This item has no one-time code.",
   },
   account: {
     title: "Your vault, on this computer",
@@ -151,7 +153,7 @@ export const COPY = {
     notJson: "That is not a message from the approving device. Paste it exactly as shown.",
     burned: "Too many wrong codes. Start again.", unknown: "That join is no longer open. Start again.", expired: "The pairing took too long. Start again.",
     mismatch: "That code does not match.", failed: "That did not go through. Try again.",
-    vaultExists: "This device already has a vault. Joining adds this device to a different account, so remove the vault first.",
+    vaultExists: "This device already has a vault. To use another account here, open Sync and sign in there: the vault that is here is kept in a folder of its own.",
   },
   vault: {
     search: "Search this vault", empty: "Nothing here yet", emptyBody: "Items you add to this vault appear here.",

@@ -45,6 +45,7 @@ export default function SecuritySettings({
     return (
       <div className="flex flex-col gap-3" data-testid="security-settings-locked">
         <Notice tone="info">{T.lockedNote}</Notice>
+        <BackgroundPanel />
       </div>
     );
   }

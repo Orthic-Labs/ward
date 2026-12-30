@@ -10,6 +10,8 @@ export const surfacesCopy = {
   keepFailed: "That was not changed. Try again.",
   askTitle: (browser: string) => `Unlock Ward in ${browser}`,
   askBody: (code: string) => `The extension is asking to be opened. Go on only if it shows the code ${code}. This unlocks the extension, not this window.`,
+  waiting: (browser: string) => `Ward in ${browser} is waiting for you. What you have open here is kept.`,
+  waitingShow: "Show",
   askSubmit: "Unlock the extension",
   askRefuse: "Not now",
   askWrong: "That password did not open it. Try again.",

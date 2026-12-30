@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { useToast } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
+import { FIELD_LABELS } from "../copy/form";
 import { copySecret, copyText } from "../lib/clipboard";
-import { useVaultGuard, hostOf, kindLabel, primarySecretField, useQuickAccessSearch, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, fieldLabel, hostOf, kindLabel, primarySecretField, useQuickAccessSearch, type ItemSummary } from "@rightkit/vault-ui";
 import { KIND_NAMES, search, vault } from "../lib/clients";
 
 const T = COPY.quick;
@@ -26,20 +27,25 @@ export default function QuickAccess({ onClose }: { onClose: () => void }) {
   const { hits, status } = useQuickAccessSearch({ search, guard, query });
   const rows = (hits ?? []).slice(0, SHOWN);
   const chosen = rows[at];
+  // What Return copies: the password where there is one, else the item's first secret, by its name.
+  const returns = chosen ? primarySecretField(chosen) : "password";
   useEffect(() => setAt(0), [query]);
 
   const act = (work: () => Promise<void>, said: string) =>
     void guard(async () => { await work(); toast(said, "info"); onClose(); }, () => toast(L.actionFailed, "error"));
   const password = (item: ItemSummary) => {
     const field = primarySecretField(item);
-    if (field) act(() => copySecret(() => vault.reveal(item.id, field)), T.copied);
+    if (field) act(() => copySecret(() => vault.reveal(item.id, field)), T.copiedField(fieldLabel(field, FIELD_LABELS)));
+    else toast(T.noSecret, "info");
   };
   const username = (item: ItemSummary) => {
     const name = item.username;
     if (name) act(() => copyText(name), T.copiedPlain);
+    else toast(T.noUsername, "info");
   };
   const code = (item: ItemSummary) => {
     if (item.codes.totp) act(() => copySecret(async () => (await vault.totp(item.id)).code), T.copied);
+    else toast(T.noCode, "info");
   };
 
   const keys = (event: React.KeyboardEvent) => {
@@ -75,7 +81,7 @@ export default function QuickAccess({ onClose }: { onClose: () => void }) {
           ))}
         </div>
         <div className="qa-keys">
-          <span><kbd>↩</kbd> {T.keyPassword}</span>
+          <span data-testid="quick-access-returns"><kbd>↩</kbd> {returns ? fieldLabel(returns, FIELD_LABELS) : T.noSecret}</span>
           <span><kbd>⇧⌘C</kbd> {T.keyUsername}</span>
           <span><kbd>⌘T</kbd> {T.keyCode}</span>
           <span><kbd>esc</kbd> {T.keyClose}</span>

@@ -13,9 +13,11 @@ interface Unsaved {
   clear: () => void;
   /** Goes on at once, or asks first while something typed is not saved. */
   leave: (go: () => void) => void;
+  /** Something would be lost now. */
+  pending: () => boolean;
 }
 
-const Context = createContext<Unsaved>({ touch: () => undefined, clear: () => undefined, leave: (go) => go() });
+const Context = createContext<Unsaved>({ touch: () => undefined, clear: () => undefined, leave: (go) => go(), pending: () => false });
 
 export const useUnsaved = (): Unsaved => useContext(Context);
 
@@ -27,6 +29,7 @@ export function UnsavedProvider({ children }: { children: ReactNode }) {
     touch: (words = TYPED) => { touched.current = words; },
     clear: () => { touched.current = undefined; },
     leave: (go) => { if (touched.current) setWaiting({ go, words: touched.current }); else go(); },
+    pending: () => touched.current !== undefined,
   }), []);
   return (
     <Context.Provider value={unsaved}>

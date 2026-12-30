@@ -113,7 +113,7 @@ export const recoveryCopy = {
   restoreRun: "Restore",
   restoreWrong: "That did not open the backup. Check the password.",
   restoreBusy: "Opening the backup…",
-  restoreDone: "Restored. Sync is off. This device has a new identity and is not in your account's device list. To sync again, add it from a device that is already signed in. Unlock Ward with your master password.",
+  restoreDone: "Restored. Sync is off. Unlock Ward with your master password. To sync this computer again, open Agents and devices, Sync status, and sign in there.",
   restoreOldState: "This device's old sync state was moved aside on this device. It was not deleted.",
   restoreExists: "This device already has a vault, so this backup cannot be restored here.",
   restoreLink: "Restore a backup instead",

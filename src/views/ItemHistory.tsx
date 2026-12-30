@@ -3,7 +3,7 @@ import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell
 import { DETAIL } from "../copy/detail";
 import { FIELD_LABELS } from "../copy/form";
 import { clipboard } from "../lib/clipboard";
-import { useVaultGuard, fieldLabel, shownSecrets, type VersionInfo, useItemVersions, useSecretField, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, fieldLabel, shownSecrets, type VersionInfo, useConfirm, useItemVersions, useSecretField, type ItemSummary } from "@rightkit/vault-ui";
 import { records, REFUSAL_WORDS } from "../lib/clients";
 
 const T = DETAIL.history;
@@ -23,6 +23,8 @@ export default function ItemHistory({ item, onChanged }: { item: ItemSummary; on
     words: { restored: T.restored, cleared: T.cleared, refusals: REFUSAL_WORDS },
   });
 
+  const [{ pending: goingBack }, back] = useConfirm<VersionInfo>((version) => void restore(version));
+
   return (
     <section className="rp-panel flex flex-col gap-2 p-4" aria-labelledby={`history-title-${item.id}`} data-testid="item-history">
       <div className="flex items-center gap-3">
@@ -36,8 +38,9 @@ export default function ItemHistory({ item, onChanged }: { item: ItemSummary; on
       {list === "failed" ? <Notice tone="bad" data-testid="history-failed">{T.failed}</Notice> : null}
       {Array.isArray(list) && list.length === 0 ? <EmptyState title={T.empty}>{T.emptyBody}</EmptyState> : null}
       {Array.isArray(list) ? list.map((version) => (
-        <VersionRow key={version.revision} itemId={item.id} version={version} onRestore={() => restore(version)} />
+        <VersionRow key={version.revision} itemId={item.id} version={version} onRestore={() => back.ask(version)} />
       )) : null}
+      {goingBack ? <ConfirmDialog title={T.restoreTitle(formatUnixDateTime(goingBack.replaced_at))} description={T.restoreBody} confirmLabel={T.restore} cancelLabel={DETAIL.cancel} onConfirm={back.confirm} onCancel={back.cancel} /> : null}
       {confirmClear ? <ConfirmDialog danger title={T.clearTitle} description={T.clearBody} confirmLabel={T.clear} cancelLabel={DETAIL.cancel} onConfirm={clear} onCancel={cancelClear} /> : null}
     </section>
   );

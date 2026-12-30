@@ -30,6 +30,39 @@ use rightkit_vault_engine::assembly::{new_launch_secret, window_methods, LAUNCH_
 use tauri::Manager;
 use ward_protocol::{app_data_root, identity};
 
+/// A new person makes an account and a vault in the browser meanwhile. The engine gives up by itself after 45 minutes.
+const BROWSER_WAIT: Duration = Duration::from_secs(46 * 60);
+/// What waits for a person at a system prompt, for the network, or works through a whole vault or its files.
+const LONG_WAIT: Duration = Duration::from_secs(10 * 60);
+const LONG_CALLS: &[&str] = &[
+    "vault.account.browser_open",
+    "vault.attachment.add",
+    "vault.attachment.save",
+    "vault.backup.drill",
+    "vault.backup.export",
+    "vault.backup.restore",
+    "vault.backup.run",
+    "vault.change_password",
+    "vault.enroll_device",
+    "vault.export.open",
+    "vault.export.sealed",
+    "vault.health.breach_check",
+    "vault.health.dev_files",
+    "vault.import.commit",
+    "vault.import.preview",
+    "vault.owner.decide",
+    "vault.recovery.rotate",
+    "vault.recovery.setup",
+    "vault.recovery_code.replace",
+    "vault.sync.join_finish",
+    "vault.sync.now",
+    "vault.sync.revoke",
+    "vault.sync.set_aside",
+    "vault.travel.leave",
+    "vault.travel.return",
+    "vault.unlock_device",
+];
+
 /// Engine launch and policy for the shell. The engine resolves its own data root, so the shell passes nothing
 /// app-specific in the environment. A call that outlives its deadline kills the engine and fails; it is
 /// never replayed. Restarts are on demand, within 5 per minute.
@@ -58,6 +91,8 @@ fn engine(program: PathBuf) -> Result<(EngineSpec, EnginePolicy), String> {
     // No drain: on exit the engine, which holds the keys, stops at once rather than after calls in flight.
     let policy = EnginePolicy::default()
         .allow_methods(window_methods())
+        .timeout_class(LONG_WAIT, LONG_CALLS.iter().copied())
+        .method_timeout("vault.account.browser_finish", BROWSER_WAIT)
         .restart_policy(restart)
         // The window opens before the engine is ready: its first call waits as long as the engine may take to start.
         .supervisor_config(|config| config.with_ready_wait(Duration::from_secs(30)))
@@ -196,4 +231,25 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
         .invoke_handler(rightkit_tauri_shell::handler![])
         .run(context)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A call past its deadline stops the engine, so a sign-in in the browser must not have the ordinary one.
+    #[test]
+    fn a_call_that_waits_for_a_person_is_not_cut_short() {
+        let (spec, policy) = engine(PathBuf::from("engine")).expect("engine policy");
+        let limit = |method: &str| policy.timeout_for(method, spec.call_timeout);
+        assert!(limit("vault.account.browser_finish") > Some(Duration::from_secs(45 * 60)));
+        assert_eq!(limit("vault.status"), Some(Duration::from_secs(30)));
+        for method in LONG_CALLS {
+            assert_eq!(limit(method), Some(LONG_WAIT), "{method}");
+            assert!(
+                window_methods().contains(method),
+                "{method} is no call of the window"
+            );
+        }
+    }
 }
