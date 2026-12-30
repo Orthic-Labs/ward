@@ -53,7 +53,7 @@ targets, and the Argon2id benchmark must pass on supported browsers at the recor
 header policy is the meta policy plus `frame-ancestors 'none'`, which a meta tag cannot carry.
 
 ```text
-default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src <VITE_SYNC_ORIGIN>; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; require-trusted-types-for 'script'; trusted-types rightkit-worker; frame-ancestors 'none'
+default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://*.workers.dev <VITE_SYNC_ORIGIN>; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; require-trusted-types-for 'script'; trusted-types rightkit-worker; frame-ancestors 'none'
 ```
 
 - No inline script or style (so no hashes are needed), no eval, no third-party origin. `form-action 'none'`: every form is
@@ -62,8 +62,9 @@ default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; scri
   cached same-origin `createTrustedWorker` policy (`WORKER_TRUSTED_TYPE_POLICY = "rightkit-worker"`) for dedicated Worker
   construction (`web/src/lib/vault-web.ts` and `web/src/enroll/client.ts`). No other policy may be created, `*` and
   `'allow-duplicates'` are forbidden, and the app uses no `innerHTML`.
-- `connect-src` has the sync worker origin only from the build environment variable `VITE_SYNC_ORIGIN` (a bare https origin;
-  empty means no network). Nothing at runtime, from storage, URL or user input, can change it.
+- `connect-src` is `'self'` (the same-origin wasm fetch), `https://*.workers.dev` (the person's own sync Worker, pinned to
+  one exact origin at run time by `@rightkit/vault-web`) and, when set, the build's `VITE_SYNC_ORIGIN` (a bare https
+  origin). Nothing at run time, from storage, URL or user input, can widen the policy.
 - In dev the same policy adds only the Vite HMR websocket and omits Trusted Types. For a CSP-faithful run use `pnpm run build:release`
   and serve `dist/` over locally trusted `.localhost` HTTPS with `scripts/local-https.mjs` (never plain `http://` or `127.0.0.1`).
   The real response headers must be probed in local HTTPS, staging, and production with `scripts/verify-live.mjs`.
@@ -124,8 +125,8 @@ Source and build only; nothing here has been deployed or tested against a live h
 
 **Origin.** Serve from a dedicated origin, for example `https://vault.<owned-domain>`: not a path, not a shared parent with
 other apps, no other site on the same registrable origin or on a subdomain that can set cookies for it. IndexedDB, the worker
-and the CSP all assume the origin holds only this app. The sync worker lives on a different origin (`api.<owned-domain>`) and
-is the only cross-origin `connect-src`.
+and the CSP all assume the origin holds only this app. The sync Worker lives on a different origin: the person's own
+`*.workers.dev` address, or the `VITE_SYNC_ORIGIN` of the build (`api.<owned-domain>`).
 
 **Build.** `VITE_SYNC_ORIGIN=https://api.<owned-domain> VITE_BUILD_COMMIT=<commit> pnpm run
 build:release`, then `bash scripts/check-dist.sh`; `go test -run ^TestWeb ./checks` in `qa-e2e/go` proves on copies that it refuses an unsafe site. The workflow `.github/workflows/web.yml` builds without a sync origin, so its

@@ -45,8 +45,8 @@ export default function DevicesPage({ onTurnOnSync, onUpgradeWorker }: { onTurnO
     }
     setPwBusy(true);
     try {
-      await call("change_password", { currentPassword: cur, newPassword: next });
-      setPwNotice(T.passwordChanged);
+      const changed = await call("change_password", { currentPassword: cur, newPassword: next });
+      setPwNotice(!changed.passwordChanged ? T.passwordUnconfirmed : changed.syncOwed ? T.passwordSyncOwed : T.passwordChanged);
     } catch (refused) {
       setPwError(refused instanceof VaultCallError ? refused.message : messageOf(refused));
     } finally {

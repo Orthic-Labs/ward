@@ -97,7 +97,7 @@ export const O = {
     confirmMaster: "New master password again",
     recoverSubmit: "Reset master password and rotate code",
     rotatedTitle: "Save your new recovery code",
-    rotatedBody: "Your previous recovery code has been retired. Save this replacement code somewhere safe before opening your vault; it is shown once.",
+    rotatedBody: "Your previous recovery code has been retired. Save this replacement code somewhere safe. Ward keeps showing it until you confirm you have saved it.",
     rotatedSaved: "I have saved this new recovery code.",
     rotatedOpen: "Open vault",
     upgradeWorker: "Upgrade sync Worker",

@@ -53,7 +53,7 @@ export const signUpStore = {
   providerReturn(): { callback: string; tabKey: string; sealed: string } | undefined {
     const sealed = localStorage.getItem(PROVIDER_SEALED);
     if (sealed === null || (window.location.hash === "" && window.location.search === "")) return undefined;
-    return { callback: window.location.href, tabKey: sessionStorage.getItem(PROVIDER_TAB_KEY) ?? "", sealed };
+    return { callback: window.location.search + window.location.hash, tabKey: sessionStorage.getItem(PROVIDER_TAB_KEY) ?? "", sealed };
   },
   keepProviderRedirect(tabKey: string, sealed: string): void {
     this.forgetRecoveryRedirect();
@@ -63,20 +63,5 @@ export const signUpStore = {
   forgetProviderRedirect(): void {
     sessionStorage.removeItem(PROVIDER_TAB_KEY);
     localStorage.removeItem(PROVIDER_SEALED);
-  },
-};
-      if ((parsed.provider === "google" || parsed.provider === "apple") && typeof parsed.state === "string" && typeof parsed.nonce === "string") {
-        return { provider: parsed.provider, state: parsed.state, nonce: parsed.nonce };
-      }
-    } catch {
-      // malformed pending record is ignored
-    }
-    return undefined;
-  },
-  keepOAuthPending(provider: "google" | "apple", state: string, nonce: string): void {
-    sessionStorage.setItem(OAUTH_PENDING, JSON.stringify({ provider, state, nonce }));
-  },
-  forgetOAuthPending(): void {
-    sessionStorage.removeItem(OAUTH_PENDING);
   },
 };

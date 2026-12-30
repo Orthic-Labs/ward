@@ -36,6 +36,8 @@ export const COPY = {
     confirmPassword: "Confirm new master password",
     changePasswordSubmit: "Change master password",
     passwordChanged: "Master password updated.",
+    passwordSyncOwed: "Your master password is changed. Your other devices will follow when sync works again.",
+    passwordUnconfirmed: "The change is not confirmed yet. Until it is, both your old and your new password work.",
     passwordMismatch: "The two new passwords are not the same.",
     recoveryPasskeyTitle: "Recovery passkey",
     recoveryPasskeyBody: "A second way back in if you forget your master password, alongside your printed recovery code.",

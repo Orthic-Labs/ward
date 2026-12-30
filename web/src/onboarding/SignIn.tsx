@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { assertRecoveryPasskey, VaultCallError, webauthnAvailable } from "@rightkit/vault-web";
 import { signUpStore } from "../lib/signup-store";
-import { copySecret } from "../ui/clipboard";
 import { COPY } from "../ui/copy";
 import { passkeyMessage } from "../ui/PasskeyPanels";
 import { messageOf, useSession } from "../ui/session";
@@ -50,8 +49,6 @@ export default function SignIn({
   const [recoverCode, setRecoverCode] = useState("");
   const [newMaster, setNewMaster] = useState("");
   const [confirmMaster, setConfirmMaster] = useState("");
-  const [rotated, setRotated] = useState<{ account: string; newRecoveryCode: string }>();
-  const [rotatedSaved, setRotatedSaved] = useState(false);
   const handledRedirect = useRef(false);
 
   useEffect(() => {
@@ -184,9 +181,9 @@ export default function SignIn({
     try {
       if (recoverMethod === "prf") {
         const output = await assertRecoveryPasskey(prfSaltHex);
-        setRotated(await call("recover_complete", { method: "prf", output, newPassword: nextPassword }, [output]));
+        opened((await call("recover_complete", { method: "prf", output, newPassword: nextPassword }, [output])).account);
       } else {
-        setRotated(await call("recover_complete", { method: "code", secret: typedCode, newPassword: nextPassword }));
+        opened((await call("recover_complete", { method: "code", secret: typedCode, newPassword: nextPassword })).account);
       }
     } catch (refused) {
       setError(passkeyMessage(refused, T.prfUnsupported, said));
@@ -194,31 +191,6 @@ export default function SignIn({
       setBusy(false);
     }
   };
-
-  if (rotated) {
-    return (
-      <div className="wd-start">
-        <header className="wd-start-bar">
-          <span className="rp-bar-brand"><WardMark /><span>{COPY.app}</span></span>
-        </header>
-        <main className="wd-start-main">
-          <section className="rp-panel rp-stack wd-narrow" data-testid="recovery-rotated">
-            <h1>{T.rotatedTitle}</h1>
-            <p className="rp-muted">{T.rotatedBody}</p>
-            <div className="rp-mono rp-break wd-code" data-testid="rotated-recovery-code">{rotated.newRecoveryCode}</div>
-            <div className="rp-row-plain">
-              <button className="rp-btn" type="button" onClick={() => void copySecret(rotated.newRecoveryCode)}>{S.copy}</button>
-            </div>
-            <label className="rp-row-plain">
-              <input type="checkbox" checked={rotatedSaved} onChange={(e) => setRotatedSaved(e.target.checked)} />
-              {T.rotatedSaved}
-            </label>
-            <button className="rp-btn" data-variant="primary" type="button" disabled={!rotatedSaved} onClick={() => opened(rotated.account)}>{T.rotatedOpen}</button>
-          </section>
-        </main>
-      </div>
-    );
-  }
 
   return (
     <div className="wd-start">

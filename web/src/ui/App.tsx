@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { AppShell, Button, StatusRow } from "@rightkit/react-shell/react";
 import type { BrowsePage, LockGuardLike, SyncTimerLike } from "@rightkit/vault-web";
 import RevokedGate from "../enroll/RevokedGate";
@@ -12,6 +12,7 @@ import SignUpFlow from "../onboarding/SignUpFlow";
 import Welcome from "../onboarding/Welcome";
 import { COPY } from "./copy";
 import DevicesPage from "./DevicesPage";
+import RecoveryCodeGate from "./RecoveryCodeGate";
 import { SessionProvider, useSession } from "./session";
 import UnlockScreen from "./UnlockScreen";
 import VaultScreen, { useItemPane } from "./VaultScreen";
@@ -118,6 +119,8 @@ function Screens() {
   const [settled, setSettled] = useState(false);
   const [recovering, setRecovering] = useState(() => signUpStore.recoveryRedirect() !== undefined);
   const settle = useCallback(() => setSettled(true), []);
+  // Recovery ends when the vault opens: the next lock asks for the master password again.
+  useEffect(() => { if (phase === "unlocked") setRecovering(false); }, [phase]);
   if (phase === "loading") {
     return (
       <AuthStage>
@@ -139,7 +142,7 @@ function Screens() {
     if (recovering) return <SignIn initialMode="recover" onBack={() => setRecovering(false)} onCreate={() => setRecovering(false)} />;
     return <UnlockScreen onRecover={() => setRecovering(true)} />;
   }
-  return <Vault />;
+  return <RecoveryCodeGate><Vault /></RecoveryCodeGate>;
 }
 
 export default function App({ guard, timer }: { guard: LockGuardLike; timer: SyncTimerLike }) {
