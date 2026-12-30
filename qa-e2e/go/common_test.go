@@ -8,6 +8,8 @@ package journeys
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"flag"
 	"io"
 	"os"
@@ -27,6 +29,9 @@ import (
 	"github.com/bogusyogi/rightkit/qa/go/testrun"
 	"github.com/bogusyogi/rightkit/qa/go/vaultscreen"
 )
+
+// engineLaunchEnv carries the launch secret to the engine.
+const engineLaunchEnv = "RIGHTKIT_ENGINE_LAUNCH"
 
 // journeysOn tells whether this run may start journeys: only the value 1 does.
 func journeysOn() bool { return suite.Armed(journeysEnv) }
@@ -72,7 +77,6 @@ var legal = legalgate.Gate{
 }
 
 const (
-	setupFinish  = `[data-testid="onboarding"] footer button:last-child`
 	platformText = `[data-testid="platform"]`
 	runDoctor    = `[data-testid="run-doctor"]`
 	doctorText   = `[data-testid="doctor"]`
@@ -266,14 +270,35 @@ func (d tester) open(t testing.TB, journey string) *rightctl.Session {
 	return s
 }
 
-// passGate accepts the first-run agreement when the folder has none, once the gate or the vault is on the page.
-func passGate(t testing.TB, s *rightctl.Session) {
+// enterMainView accepts the first-run agreement if the folder has none and waits for the main view. It reports whether
+// the agreement was shown. It is this build's only first-run step, so accepting it ends the setup.
+func enterMainView(t testing.TB, s *rightctl.Session) bool {
 	t.Helper()
 	s.WaitFor(map[string]any{
-		"anyOf": []map[string]any{{"selector": legalAgree}, {"selector": unlockPassword}, {"selector": lockEnabled}},
+		"anyOf": []map[string]any{{"selector": legalAgree}, {"selector": platformText}},
 		"state": "present",
 	}, ui)
-	t.Logf("first-run agreement shown: %t", legalgate.AcceptIfShown(t, s, legal, setupFinish, ui))
+	shown := len(s.Texts(legal.Screen)) != 0
+	if shown {
+		legalgate.Accept(t, s, legal, ui)
+	}
+	s.Wait(platformText, "present", ui)
+	return shown
+}
+
+// passGate reaches the vault's page, past the first-run agreement when the folder has none.
+func passGate(t testing.TB, s *rightctl.Session) {
+	t.Helper()
+	t.Logf("first-run agreement shown: %t", enterMainView(t, s))
+}
+
+// launchSecret is what the program that starts the engine hands it: 32 random bytes, new for every start.
+func launchSecret(t testing.TB) string {
+	t.Helper()
+	random := make([]byte, 32)
+	_, err := rand.Read(random)
+	must(t, "make the engine's launch secret", err)
+	return base64.StdEncoding.EncodeToString(random)
 }
 
 // emptyVault ends a journey that creates a vault unless the window offers to create one. Nothing here removes a vault.

@@ -22,7 +22,6 @@ import (
 
 	"github.com/bogusyogi/rightkit/qa/go/canary"
 	"github.com/bogusyogi/rightkit/qa/go/clipboard"
-	"github.com/bogusyogi/rightkit/qa/go/legalgate"
 	"github.com/bogusyogi/rightkit/qa/go/proc"
 	"github.com/bogusyogi/rightkit/qa/go/rightctl"
 	"github.com/bogusyogi/rightkit/qa/go/testrun"
@@ -233,7 +232,7 @@ func TestWindowsSingleInstanceTrayAutostartAndShellPaths(t *testing.T) {
 	must(t, "read HKCU Run entry for ward-dev before launch", err)
 
 	s := dev.open(t, "W-002")
-	legalgate.EnterMainView(t, s, legal, setupFinish, platformText, ui)
+	enterMainView(t, s)
 
 	platform, err := vaultscreen.TextOf(s, platformText)
 	must(t, "read rendered platform string", err)

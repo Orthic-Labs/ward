@@ -106,6 +106,7 @@ func startSyntheticSidecarForRun(t testing.TB, exe, run, root string) syntheticS
 	command := proc.NewCommand(exe).
 		Args("--engine", "--stdio").
 		Env(runEnv, run).
+		Env(engineLaunchEnv, launchSecret(t)).
 		Stdin(proc.StdioPiped).
 		Stdout(proc.StdioPiped).
 		Stderr(proc.StdioNull)

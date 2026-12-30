@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/bogusyogi/rightkit/qa/go/canary"
-	"github.com/bogusyogi/rightkit/qa/go/legalgate"
 	"github.com/bogusyogi/rightkit/qa/go/vaultscreen"
 )
 
@@ -17,7 +16,7 @@ func TestTheAppLaunchesSupervisesItsEngineAndAnswersTheDoctorCall(t *testing.T) 
 	needsJourneys(t)
 	dev := startTester(t, "J-002")
 	s := dev.open(t, "J-002")
-	legalgate.EnterMainView(t, s, legal, setupFinish, platformText, ui)
+	enterMainView(t, s)
 
 	platform, err := vaultscreen.TextOf(s, platformText)
 	must(t, "read the platform", err)
@@ -57,7 +56,7 @@ func TestTheFirstRunAgreementIsRecordedAndNotShownAgain(t *testing.T) {
 	if _, err := os.Stat(receiptPath); !os.IsNotExist(err) {
 		t.Fatalf("the new tester profile does not start without an agreement receipt: %v", err)
 	}
-	if !legalgate.EnterMainView(t, s, legal, setupFinish, platformText, ui) {
+	if !enterMainView(t, s) {
 		t.Fatal("the agreement was not shown in a fresh synthetic profile")
 	}
 	receipt, err := os.ReadFile(receiptPath)
