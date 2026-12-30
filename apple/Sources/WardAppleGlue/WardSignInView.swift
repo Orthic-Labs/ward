@@ -178,12 +178,17 @@ struct WardWelcomeView: View {
                      problem: trip.problem) {
                 WardTitleLine()
             } foot: {
-                Button("Sign in") { signIn(then: .password) }
-                    .buttonStyle(WardButtonStyle())
-                Button("Pair with another device") { signIn(then: .pair) }
-                    .buttonStyle(WardButtonStyle(role: .plain))
-                Button("I forgot my master password") { path = [.recover] }
-                    .buttonStyle(WardButtonStyle(role: .quiet))
+                if !wasRevoked {
+                    Button("Get started") { signIn(then: .password, new: true) }
+                        .buttonStyle(WardButtonStyle())
+                }
+                Button(wasRevoked ? "Sign in" : "I already use Ward") { signIn(then: .password) }
+                    .buttonStyle(WardButtonStyle(role: wasRevoked ? .go : .plain))
+                Menu("Other ways in") {
+                    Button("Pair with another device") { signIn(then: .pair) }
+                    Button("I forgot my master password") { path = [.recover] }
+                }
+                .buttonStyle(WardButtonStyle(role: .quiet))
             }
             .disabled(trip.running)
             .navigationDestination(for: Page.self) { page in
@@ -202,11 +207,13 @@ struct WardWelcomeView: View {
         .onChange(of: signedIn == nil) { _, gone in if gone, path.last != .recover { path = [] } }
     }
 
-    private func signIn(then page: Page) {
+    /// `new`: the site shows "Create your account" first and leads through the vault's set-up before it comes back.
+    private func signIn(then page: Page, new: Bool = false) {
         account.cancel()
-        trip.start(failed: "The website did not sign you in. Try again.") {
+        trip.start(failed: "The website did not finish. Try again.") {
             let begun = try await account.beginSiteSignIn()
-            let returned = try await WardBrowserSheet.open(begun.url, returningTo: WardBrowserSheet.site)
+            let address = new ? begun.url.appending(queryItems: [URLQueryItem(name: "new", value: "1")]) : begun.url
+            let returned = try await WardBrowserSheet.open(address, returningTo: WardBrowserSheet.site)
             signedIn = try await account.finishSiteSignIn(begun, returnedURL: returned)
             path = [page]
         }
