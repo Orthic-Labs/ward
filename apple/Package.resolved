@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Orthic-Labs/rightkit",
       "state" : {
-        "revision" : "56a5df599cf1b445a4626ac4d93137370e7edc1d",
-        "version" : "0.17.0"
+        "revision" : "716dca08e593cd62f2f7deb81157bded707121fe",
+        "version" : "0.18.0"
       }
     }
   ],

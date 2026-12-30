@@ -1805,9 +1805,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-password-vault"
-version = "0.4.1"
+version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "41587b9ef0926036bf748afd0b7583ffcc02c4e688079b3e20c25bb3c631183a"
+checksum = "759aafa9bb4cb84ba48e8068d0152862d5fe9aab0ea197b9ddc97dd6779dec96"
 dependencies = [
  "aead-stream",
  "argon2",
@@ -1857,6 +1857,20 @@ checksum = "891b5487c93125c586c37d135495d2894b503962fd10725b184f57732ccccccb"
 dependencies = [
  "libc",
  "windows",
+]
+
+[[package]]
+name = "rightkit-vault-health"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4fa3a7aa6005e16c9fa0454229b7f48849e87f575ab6a9ec755c1b931451b9b7"
+dependencies = [
+ "getrandom 0.4.3",
+ "serde",
+ "sha1",
+ "sha2",
+ "thiserror",
+ "zeroize",
 ]
 
 [[package]]
@@ -1916,9 +1930,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-wasm"
-version = "0.6.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c897331cecdcfb181db5895c6e19e4b68df99883e41b90ccab5a7f0137657b63"
+checksum = "b06b5993faf699078bc85faa27b6edca23e585bf17e13acd5ad152b46e313ec0"
 dependencies = [
  "chacha20poly1305",
  "data-encoding",
@@ -1929,6 +1943,7 @@ dependencies = [
  "rightkit-account-client",
  "rightkit-cloudflare-setup",
  "rightkit-password-vault",
+ "rightkit-vault-health",
  "rightkit-vault-import",
  "rightkit-vault-sync",
  "serde",
