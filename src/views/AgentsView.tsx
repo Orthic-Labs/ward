@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
 import { formatUnixDateTime } from "@rightkit/platform-ui";
-import { Button, ConfirmDialog, DescriptionList, EmptyState, Notice, SectionTitle } from "@rightkit/react-shell/react";
-import { useVaultGuard, APPROVAL_DURATION_SECONDS, APPROVAL_USES, approvalLifetime, canRevokeAgent, isOneTimeApproval, isTruncatedExact, receiptOutcome, spanText, timeLeftText, useActivity, useApprovalCard, useApprovalQueue, useConfirm, useKillSwitch, usePrincipals, type AgentPrincipal, type AgentReceipt, type ApprovalRequest, type KillOutcome } from "@rightkit/vault-ui";
+import { Button, Checkbox, ConfirmDialog, DescriptionList, EmptyState, Notice, SectionTitle } from "@rightkit/react-shell/react";
+import { useVaultGuard, APPROVAL_USES, approvalDurationOptions, approvalLifetime, approvalMatchingCode, canAllowOutput, canRevokeAgent, isOneTimeApproval, isTruncatedExact, receiptOutcome, spanText, timeLeftText, useActivity, useApprovalCard, useApprovalQueue, useConfirm, useKillSwitch, usePrincipals, type AgentPrincipal, type AgentReceipt, type ApprovalRequest, type KillOutcome } from "@rightkit/vault-ui";
 import { agents } from "../lib/clients";
 import { AGENT_COPY as T } from "../copy/agents";
+import GrantsPanel from "./GrantsPanel";
 import PairAgent from "./PairAgent";
 import WorkloadsPanel from "./WorkloadsPanel";
 
@@ -12,7 +13,6 @@ export type AgentsSection = "approvals" | "principals" | "workloads" | "activity
 /** The words for each length and use count the owner may approve. Every choice sends its count. */
 const DURATION_LABELS: Readonly<Record<number, string>> = { 900: T.min15, 3600: T.hour1, 28800: T.hours8 };
 const USE_LABELS: Readonly<Record<number, string>> = { 1: T.once, 10: T.tenUses };
-const DURATIONS = APPROVAL_DURATION_SECONDS.map((seconds) => ({ seconds, label: DURATION_LABELS[seconds] }));
 const USES = APPROVAL_USES.map((uses) => ({ id: String(uses), uses, label: USE_LABELS[uses] }));
 
 const operationText = (operation: string) => (operation === "ssh_sign" ? T.opSsh : T.opConnector);
@@ -27,7 +27,7 @@ export default function AgentsView({ section }: { section: AgentsSection }) {
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
         <KillSwitch />
         {section === "approvals" ? <Approvals /> : null}
-        {section === "principals" ? <Principals /> : null}
+        {section === "principals" ? <><Principals /><GrantsPanel /></> : null}
         {section === "workloads" ? <WorkloadsPanel /> : null}
         {section === "activity" ? <Activity /> : null}
       </div>
@@ -85,7 +85,7 @@ function Approvals() {
 
 function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; now: number; first: boolean; onDecided: () => void }) {
   const guard = useVaultGuard();
-  const [{ choosing, duration, uses, busy, notice }, card] = useApprovalCard({ agents, guard, words: T, onDecided });
+  const [{ choosing, duration, uses, allowOutput, busy, notice }, card] = useApprovalCard({ agents, guard, words: T, onDecided });
   const cardRef = useRef<HTMLElement>(null);
   const name = req.principal.display_name;
   // A one-time request (an exact query and body, or an SSH signature) takes one use; the owner picks no duration.
@@ -93,10 +93,16 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
   const lasts = approvalLifetime(req);
   // A truncated exact request must not be approved: the owner would approve text the window did not show in full.
   const exactIncomplete = isTruncatedExact(req);
+  const matchingCode = approvalMatchingCode(req);
+  const durations = approvalDurationOptions(req).map((seconds) => ({ seconds, label: DURATION_LABELS[seconds] }));
+  const showAllowOutput = canAllowOutput(req);
+  const checked = req.checked;
+  const statedReason = req.stated?.reason ?? req.reason;
+  const statedTarget = req.stated?.claimed_target ?? req.target;
 
   const approveOnce = () => void card.approveOnce(req);
   const approve = () => void card.approve(req);
-  const close = () => { card.choose(false);window.setTimeout(() => cardRef.current?.querySelector<HTMLButtonElement>("[data-testid='approval-deny']")?.focus(), 0); };
+  const close = () => { card.choose(false); window.setTimeout(() => cardRef.current?.querySelector<HTMLButtonElement>("[data-testid='approval-deny']")?.focus(), 0); };
 
   return (
     <article ref={cardRef} className="rp-panel flex flex-col gap-4 p-5" data-testid="approval-card" data-request-id={req.request_id} aria-label={`${T.who}: ${name}`}>
@@ -106,7 +112,14 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
           <div className="font-medium">{name}</div>
           <div className="rp-muted text-sm">{req.principal.harness} · {T.expires}: {timeLeftText(req.expires_at, now, T)}</div>
         </div>
+        {matchingCode ? (
+          <div className="text-right" data-testid="approval-code">
+            <div className="rp-muted text-xs">{T.matchingCode}</div>
+            <div className="rp-mono text-lg font-semibold tracking-widest">{matchingCode}</div>
+          </div>
+        ) : null}
       </header>
+      <div className="rp-muted text-xs font-medium uppercase tracking-wide">{T.checkedTitle}</div>
       <DescriptionList
         dense
         items={[
@@ -115,8 +128,11 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
           { label: T.request, value: req.plan
             ? <span className="rp-mono">{req.plan.method} {req.plan.host}{req.plan.path} ({req.plan.connector}: {req.plan.action})</span>
             : <span className="rp-muted">{T.noPlan}</span> },
-          { label: T.target, value: req.target ? <span className="rp-mono">{req.target}</span> : <span className="rp-muted">{T.noTarget}</span> },
-          { label: T.reason, value: req.reason },
+          ...(checked?.command ? [{ label: T.command, value: <span className="rp-mono">{checked.command}</span> }] : []),
+          ...(checked?.command_directory ? [{ label: T.commandDir, value: <span className="rp-mono">{checked.command_directory}</span> }] : []),
+          ...(checked?.command_variable ? [{ label: T.commandVar, value: <span className="rp-mono">{checked.command_variable}</span> }] : []),
+          ...(checked?.fill_target ? [{ label: T.fillTarget, value: <span className="rp-mono">{checked.fill_target}</span> }] : []),
+          ...(checked?.tier === 2 ? [{ label: T.duration, value: T.tier2Cap }] : []),
           { label: T.task, value: <span className="rp-mono">{req.task_id}</span> },
           // A one-time approval shows how long it lasts: a fixed window for an exact request, and until the request
           // expires for an SSH signature (the engine creates no grant for either).
@@ -125,6 +141,14 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
             : lasts.kind === "until_expiry"
               ? { label: T.expires, value: timeLeftText(lasts.expiresAt, now, T) }
               : { label: T.asked, value: lasts.seconds ? spanText(lasts.seconds, T) : <span className="rp-muted">{T.noTarget}</span> },
+        ]}
+      />
+      <div className="rp-muted text-xs font-medium uppercase tracking-wide">{T.statedTitle}</div>
+      <DescriptionList
+        dense
+        items={[
+          { label: T.target, value: statedTarget ? <span className="rp-mono">{statedTarget}</span> : <span className="rp-muted">{T.noTarget}</span> },
+          { label: T.reason, value: statedReason },
         ]}
       />
       <Notice tone="info">{T.promise}</Notice>
@@ -148,9 +172,9 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
           <p className="rp-muted m-0 text-sm">{T.chooseNote}</p>
           <fieldset className="m-0 flex flex-wrap items-center gap-4 border-0 p-0">
             <legend className="rp-muted mb-1 p-0 text-sm">{T.duration}</legend>
-            {DURATIONS.map((d) => (
+            {durations.map((d) => (
               <label key={d.seconds} className="flex items-center gap-2">
-                <input type="radio" name={`dur-${req.request_id}`} data-testid={`approve-duration-${d.seconds}`} checked={duration === d.seconds} onChange={() => card.chooseDuration(d.seconds)} autoFocus={d.seconds === DURATIONS[0].seconds} />
+                <input type="radio" name={`dur-${req.request_id}`} data-testid={`approve-duration-${d.seconds}`} checked={duration === d.seconds} onChange={() => card.chooseDuration(d.seconds)} autoFocus={d.seconds === durations[0]?.seconds} />
                 {d.label}
               </label>
             ))}
@@ -164,9 +188,14 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
               </label>
             ))}
           </fieldset>
+          {showAllowOutput ? (
+            <div data-testid="approve-allow-output">
+              <Checkbox label={T.allowOutput} checked={allowOutput} onChange={card.setAllowOutput} />
+            </div>
+          ) : null}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" data-testid="approve-back" onClick={close}>{T.back}</Button>
-            <Button variant="secondary" data-testid="approve-confirm" disabled={busy || !card.ready()} onClick={approve}>{T.confirmApprove}</Button>
+            <Button variant="secondary" data-testid="approve-confirm" disabled={busy || !card.ready(req)} onClick={approve}>{T.confirmApprove}</Button>
           </div>
         </div>
       ) : (

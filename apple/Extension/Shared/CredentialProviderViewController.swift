@@ -10,26 +10,15 @@ import WardProviderCore
 //
 //   iOS    VaultCopyBackend: the sealed vault copy in the App Group and the root key behind biometry, through the Rust
 //          static library. No engine is assumed.
-//   macOS  passkeys: the running Ward engine when it answers, else the vault copy; passwords: the vault copy.
-//          The engine path is dormant until `engineLocation` is filled in (see README, "Decisions").
+//   macOS  Sandboxed AutoFill extension (`com.apple.security.app-sandbox = true`): reads the sealed vault copy
+//          (`autofill-vault.rkpv`) written by `ward-engine` into App Group `6KLGD3LLKF.group.com.orthiclabs.ward`
+//          and unlocks it with the biometry-gated root key `ward-engine` syncs into shared Data Protection Keychain
+//          access group `6KLGD3LLKF.com.orthiclabs.ward.shared` (`ISS-14`).
 
 final class CredentialProviderViewController: WardProviderController {
     private let configuration = ProviderConfiguration.ward
 
-    #if os(macOS)
-    /// SEAM: where the engine's discovery record and executable are on a Mac. nil leaves the engine path off.
-    private let engineLocation: (stateDirectory: URL, executable: URL)? = nil
-    #endif
-
     override func makeEnvironment() -> ProviderEnvironment? {
-        #if os(macOS)
-        let engine = engineLocation.map {
-            VaultProviderEngine(stateDirectory: $0.stateDirectory, executable: $0.executable,
-                                app: "ward-passkey", engineName: "ward-engine")
-        }
-        #else
-        let engine: VaultProviderEngine? = nil
-        #endif
-        return ProviderEnvironment.vaultCopy(configuration: configuration, library: VaultCopyFFI(), reasons: .ward, engine: engine)
+        return ProviderEnvironment.vaultCopy(configuration: configuration, library: VaultCopyFFI(), reasons: .ward, engine: nil)
     }
 }

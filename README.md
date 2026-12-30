@@ -13,7 +13,7 @@ A password manager for desktop, phone and browser that also lets coding agents u
 - **A vault on your own devices.** Create, lock and unlock it, search it, import logins, make backups and restore them.
 - **Sync between paired devices.** Works offline, settles conflicts, and lets you remove a device.
 - **Credentials for coding agents (without exposing secrets).**
-  - The MCP server (`ward-mcp`) lets a coding agent use a credential through an allowlisted typed connector after you approve the request in Ward, and never gives the agent the secret.
+  - The MCP server (`ward-mcp`) lets a coding agent use a credential through an allowlisted typed connector after you approve the request in Ward. Ward does not return the secret to the agent. A command you pin receives its secret in its environment, so an agent that can run programs as your user could read it there.
   - The command line (`ward-cli`) is intentionally non-disclosing: it offers `ward-cli status`, `ward-cli lock`, `ward-cli generate`, and `ward-cli completions` only. Commands that print secrets or item lists are removed by design; open Ward directly to view or copy a credential.
 
 ## Where each part stands

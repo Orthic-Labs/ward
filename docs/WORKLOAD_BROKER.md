@@ -1,18 +1,21 @@
-# Workload broker (W4-08)
+# Workload broker (W4-08), the server daemon
 
-An unattended machine that runs agents (a build server, a scheduled job host, a bot) cannot ask the owner to approve every
-call, and must not hold the owner's vault. The workload broker is the lane 3 of `docs/pack-v2/04_Agent_Access.md`: a small
-program, `ward-broker`, that runs on that machine under a dedicated unprivileged operating system user, holds only a key
-generated on that machine and the credentials the owner chose to share with it, and serves the same agent methods as the
-desktop's local broker. An agent there can use a credential through a typed action and can never read it: `vault.agent.call`
-runs the connector inside the broker, so the secret never leaves the process.
+An unattended server (a web server, a job host, a build server) cannot ask the owner to approve every start, and must not
+hold the owner's vault. The workload broker, `ward-broker` (the plan's `wardd`), runs on that machine under an operating
+system user of its own, holds only a key generated on that machine and the credentials the owner chose to share with it, and
+serves them in two ways:
 
-It has never run on a real machine; `HANDOFF.md` has the build and test status. The broker and the shared library are in the RightKit crate
-`rightkit-vault-workload` (`broker/`, `credential.rs`, `revocation.rs`, `seal.rs`, `signed.rs`, `package.rs`, `oidc.rs`, and
-`owner.rs` for the owner's side). The app's `crates/workload-broker` is only the `ward-broker` command line over that crate
-(`crates/workload-broker/src/main.rs`). The app's engine mounts the owner side as `rightkit_vault_workload::owner::WorkloadHost`
-(`crates/engine/src/lib.rs:222`). The interface is in `src/views/WorkloadsPanel.tsx`. A review of this document against source,
-made on 2026-12-22 without building anything, is in `docs/security-review/`; it is not an independent review.
+* **Server programs** are given their own keys in memory and no others (Linux). See "Server programs" below.
+* **Agents** use a credential through a typed action, and Ward does not print or return the value unless the owner allows output (this is not isolation between programs of one OS user) (`vault.agent.call` runs the connector inside the
+  broker). **On a current build this is refused**, because an agent would have to run as the broker's user and could then
+  read the machine key (see "The broker has its own user").
+
+It has never run on a real machine. The broker and the shared library are in the RightKit crate `rightkit-vault-workload`
+(`broker/`, `credential.rs`, `revocation.rs`, `seal.rs`, `signed.rs`, `package.rs`, `oidc.rs`, and `owner.rs` for the
+owner's side). The app's `crates/workload-broker` is only the `ward-broker` command line over that crate; the systemd units
+are in `packaging/linux`. The app's engine mounts the owner side as `rightkit_vault_workload::owner::WorkloadHost`. The
+interface is in `src/views/WorkloadsPanel.tsx`; **it does not yet offer server programs.** A review of the earlier design
+against source, made on 2026-12-22 without building anything, is in `docs/security-review/`; it is not an independent review.
 
 ## What is decided, and why
 
@@ -26,28 +29,45 @@ made on 2026-12-22 without building anything, is in `docs/security-review/`; it 
 | How are revocations delivered? | A signed list with a rising sequence number. The owner's desktop returns it; the broker reads it from a file (`ward-broker apply-revocations`) or from one HTTPS address the operator names (`--revocation-url`). | Same reasons. The list is signed, so the host that serves it is not trusted: it can withhold a newer list but cannot forge or roll one back. |
 | What is the transport on the machine? | The `rightkit-daemon` local service: an owner-only socket or pipe, the peer's user checked on every accept, the peer's executable checked on every call. | It is the transport the desktop broker uses. See "The agent and the broker share a user" below for the consequence. |
 
-### The agent and the broker share a user
+### The broker has its own user
 
-`rightkit-daemon` accepts only connections from the same operating system user as the service. So the agents that talk to
-the broker run as the broker's user, and the user boundary protects the machine's owner and every other user from the
-workload, not the broker from its own agents. Between the two, the boundary is the process and the file system:
+A program that can read the key file and the state directory needs no broker: it opens every share itself (finding S22). So
+on Unix the broker checks, before it serves anything, and refuses to start (exit status 3) if:
 
-* the key file and the vault are readable by the broker only (Linux: a credential loaded for the broker's unit, and
-  `InaccessiblePaths=` in the agent's unit; see below);
-* on Linux, `kernel.yama.ptrace_scope` of 1 or higher (the default on most distributions) stops one process of a user
-  reading another's memory, and `ProtectProc=invisible` hides it;
-* the broker names the agent by the program the operating system sees on the connection (the credential's `executable`, and
-  optionally `user`). Any process of the broker's user that can run that program is, for the broker, that agent. Run only
-  the harnesses you mean to trust as that user.
+* the state directory, the key file or a file that holds shares or tokens can be read or changed by another user, or
+  belongs to one (a key file that root owns, such as a systemd credential, is accepted);
+* a directory above them, or above a socket, can be changed by another user;
+* a server program's user is the broker's own user, or root;
+* the credential names agents. Their endpoint is the `rightkit-daemon` local service, which admits only the service's own
+  user. Serving agents again needs a peer allowance in `rightkit-daemon` (an allowed uid or group on the socket). That
+  change is not made.
 
-A second user for the agents needs a peer-allowance in `rightkit-daemon` (an allowed uid or group on the socket). That is a
-change to a published crate and is not made here.
+The broker program also makes itself undumpable on Linux: no core file, and no same-user read of its memory.
+
+### Server programs
+
+The owner's signed credential names each program: `{name, user, unit?, keys: [{name, share}]}`. A key is one secret field of
+an API credential item, under the name the program asks for. Two ways in, both answered only while the credential counts
+(expiry, revocation, offline grace, as below), and the value is opened from the sealed share for that one answer:
+
+| Socket | Who is answered | How a program is told apart |
+| --- | --- | --- |
+| `/run/ward/creds.sock`, root's alone (made by `wardd-creds.socket`) | systemd, for `LoadCredential=<key>:/run/ward/creds.sock` | The unit and key in the abstract name systemd binds before it connects: `\0<random>/unit/<unit>/<key>` (`systemd.exec(5)`). The peer must be root. |
+| `/run/wardd-programs/programs.sock`, open to all | A program running as its own user | Its own token (`ward-broker token`, shown once, only its hash kept) **and** the user id the kernel reports for the connection (`SO_PEERCRED`). A token copied to another user reads nothing. |
+
+A refusal on the systemd socket is a close with nothing sent, so systemd loads an empty credential: a unit must check for
+that (`ExecStartPre=/usr/bin/test -s %d/<key>`). The socket protocol of `get` is `wardd/1\n<token>\n<key>\n`, answered
+`ok <length>\n<value>` or `denied\n`.
+
+No file holds a value in the clear: the package holds each share sealed to the machine's key, and systemd keeps a loaded
+credential in memory. The one thing a token program keeps is its token, which is useless to any other user.
 
 ## Threat model
 
 | Asset | Threat | What stops it | What does not |
 | --- | --- | --- | --- |
 | The owner's vault keys | A compromised workload | They never leave the owner's devices. The machine holds none and no method wraps one to it. | Nothing to stop: there is nothing to steal. |
+| A shared credential | Another program on the machine reads it | A program gets only the keys named for it (see above); the broker's files are closed to every other user. | A program is given its own keys in the clear: that is what it is for. Root on the machine reads everything. |
 | A shared credential | An agent or prompt injection reads it | Agents have no read method. The connector runs in the broker, the response is allow-listed and redacted and searched for the secret before it leaves. | A shared credential is decrypted in the broker's memory while it is used. The vault file holds it sealed; the vault key is wrapped under a key derived from the workload's encryption seed (`RK/rightkit-vault-workload/src/broker/mod.rs:178` writes the wrapped key; `:816` derives the wrap key from `enc_seed`). Anything that can read the key file and the vault file can recover it. Rotate upstream credentials after a revoke. |
 | A shared credential | A copy of the vault file or the package | The vault is sealed under a key derived from the workload's seed; the package holds ciphertext sealed to the workload's key. | The key file. Protect it (below). |
 | The credential | Forgery or substitution on the way | Ed25519 signature checked against the owner key pinned at enrollment; each share's SHA-256 is inside the signed credential, so a blob that opens (anyone can seal to a public key) is still refused if it is not the owner's. | A package that is not delivered at all. |
@@ -68,6 +88,7 @@ files under its state directory:
 <state>/issuer.json         the owner issuer's public keys, pinned by the short code
 <state>/package.json        the enrollment package (its presence means enrolled)
 <state>/revocations.json    {"verified_at", "document"}: the last revocation list that verified
+<state>/tokens.json         the hashes of the server programs' tokens
 <state>/vault/              the agent-only vault and the wrapped Secret Key
 <state>/suite/              the local service endpoint
 ```
@@ -87,11 +108,12 @@ workload              the machine's device id (first 16 bytes of SHA-256 of Enc(
 issuer                the owner issuer's device id
 issued_at, expires_at Unix seconds; at most 90 days apart
 offline_grace_secs    at most 24 hours
+programs[]            { name, user, unit?, keys[] { name, share } }   at most 32 programs, 128 keys each
 principals[]          { name, harness, executable (absolute), user?,
                         aliases[]  { alias, connector, share, secret_field },
                         grants[]   { alias, operation, uses } }       at most 8 agents, 16 aliases and 16 grants each
                                                                       (`RK/rightkit-vault-workload/src/credential.rs:43-45, 209`)
-shares[]              { id, sealed_sha256 }                           at most 32
+shares[]              { id, sealed_sha256 }                           at most 256
 ```
 
 **Package** (`ward-workload-package/1`): `{format, credential, issuer_sign_key, issuer_enc_key, shares: [{id,
@@ -110,12 +132,13 @@ revocation can be signed for them.
 
 ## Enrolling a machine
 
-1. On the machine, as the broker user: `ward-broker enroll --state-dir /var/lib/rp-workload --label "Build machine 01"`. It
+1. On the machine, as the broker user: `ward-broker enroll --state-dir /var/lib/wardd --label "Server 01"`. It
    prints a request.
 2. On the desktop: Agents, Workloads, Enroll a machine. Paste the request. Copy the reply into the machine.
 3. The machine prints a reveal and six digits. Paste the reveal into the desktop. The desktop shows six digits. They must be
    identical. The owner types the machine's digits into the desktop, and the desktop's digits into the machine.
-4. On the desktop, choose the agents (name, program path, optional user), for each the services (a name the agent sees, a
+4. On the desktop, choose the server programs (name, user, unit, keys; the panel does not offer this yet) or the agents
+   (refused by a current broker): for each agent the program path, user, the services (a name the agent sees, a
    connector, one of the owner's API credential items and its secret field) and the actions it may run on its own, how many
    days, and the offline grace. The desktop checks the digits first, then reads each chosen secret from the unlocked vault,
    seals it, signs the credential and shows the package.
@@ -123,8 +146,7 @@ revocation can be signed for them.
    share's hash and every share's decryption, then written. The package last, so a half-finished enrollment leaves a machine
    that is not enrolled.
 6. If the broker will use `--revocation-url`, publish the owner's current revocation list there (Workloads, Show the list).
-   `ward-broker run --state-dir /var/lib/rp-workload` (the unit files below). It prints the principal id of each agent. Start the
-   agent's MCP server with it: `ward-mcp --principal <id> --broker /var/lib/rp-workload`.
+7. Protect the machine key and start the units (`packaging/linux/README.md`).
 
 Enrolling an enrolled machine again means removing its state directory first. That makes new keys, so a new credential: this is
 also how a credential is renewed.
@@ -191,167 +213,41 @@ Approvals for a workload delivered to the owner's phone or desktop are not built
 a decision with the plan hash, and the web vault cannot approve in the first release). Until then every workload operation is
 either a standing grant or a refusal.
 
-## Setting up the isolated user
-
-The state directory must be owned by the broker user, mode 0700 (the broker creates it that way). Run `enroll` as that user so
-the key file belongs to it. A first-time operator can check what a machine is enrolled for, without reading any secret, with
-`ward-broker status --state-dir <dir>`.
-
-The unit files below are starting points. None has been run.
+## Setting up
 
 ### Linux (systemd)
 
-Create a system user with a home directory and no login (`systemd-sysusers`):
+The units and the steps are in `packaging/linux` (`wardd.sysusers`, `wardd.service`, `wardd-creds.socket`,
+`example-shop.service`, `README.md`). None of them has been started on a machine with systemd.
 
-```text
-# /usr/lib/sysusers.d/rp-workload.conf
-u rp-workload - "Ward workload broker" /var/lib/rp-workload /usr/sbin/nologin
-```
+The machine key: `ward-broker protect-key` (root, after enrolling) seals it with `systemd-creds` to the TPM and systemd's
+host key, or to the host key alone where there is no TPM, and removes the plain file; the unit loads it with
+`LoadCredentialEncrypted=`. Without `systemd-creds` it becomes a file only root reads, loaded with `LoadCredential=`.
+A host key protects a copied disk only if `/var/lib/systemd/credential.secret` is not copied with it.
 
-`DynamicUser=yes` is not used. It would give the broker a user no other unit can have, and agents must run as the broker's
-user to reach its socket (see "The agent and the broker share a user"). Use a static user and let the units share it.
+`DynamicUser=yes` is not used: enrolment and `token` run as the broker's user before the service starts.
 
-```ini
-# /etc/systemd/system/ward-broker.service
-[Unit]
-Description=Ward workload broker
-After=network-online.target
-Wants=network-online.target
+### macOS and Windows
 
-[Service]
-User=rp-workload
-Group=rp-workload
-StateDirectory=rp-workload
-StateDirectoryMode=0700
-UMask=0077
-# Optional and recommended: keep the key encrypted at rest, to this machine's TPM, and decrypted only for this unit:
-#   systemd-creds encrypt --with-key=host+tpm2 /var/lib/rp-workload/workload.key /etc/rp-workload/workload.key.cred
-#   then shred the plaintext key file.
-# LoadCredentialEncrypted=workload.key:/etc/rp-workload/workload.key.cred
-ExecStart=/usr/local/bin/ward-broker run --state-dir /var/lib/rp-workload --revocation-url https://revocations.example.com/rp/build-01.json
-# add: --key-file %d/workload.key   when LoadCredentialEncrypted is used
-Restart=on-failure
-RestartSec=5
-# Exit status 3 means the credential is revoked, expired or not this machine's: starting again cannot cure it.
-RestartPreventExitStatus=3
-
-NoNewPrivileges=yes
-CapabilityBoundingSet=
-AmbientCapabilities=
-ProtectSystem=strict
-ProtectHome=yes
-ReadWritePaths=/var/lib/rp-workload
-PrivateTmp=yes
-PrivateDevices=yes
-ProtectKernelTunables=yes
-ProtectKernelModules=yes
-ProtectKernelLogs=yes
-ProtectControlGroups=yes
-ProtectClock=yes
-ProtectHostname=yes
-ProtectProc=invisible
-ProcSubset=pid
-RestrictNamespaces=yes
-RestrictRealtime=yes
-RestrictSUIDSGID=yes
-RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
-LockPersonality=yes
-MemoryDenyWriteExecute=yes
-SystemCallArchitectures=native
-SystemCallFilter=@system-service
-SystemCallFilter=~@privileged @resources
-# Egress: the connectors' hosts and the revocation host only. Set IPAddressDeny=any and IPAddressAllow= their addresses, or
-# filter on this user's uid in the host firewall (nftables: meta skuid "rp-workload").
-
-[Install]
-WantedBy=multi-user.target
-```
-
-An agent unit runs as the same user and is kept out of the broker's files:
-
-```ini
-# /etc/systemd/system/build-agent.service  (example)
-[Service]
-User=rp-workload
-Group=rp-workload
-ExecStart=/usr/local/bin/ward-mcp --principal ag_0123456789abcdef01234567 --broker /var/lib/rp-workload
-InaccessiblePaths=/var/lib/rp-workload/workload.key /var/lib/rp-workload/package.json /var/lib/rp-workload/vault /var/lib/rp-workload/issuer.json /var/lib/rp-workload/revocations.json /run/credentials
-ProtectProc=invisible
-ProcSubset=pid
-NoNewPrivileges=yes
-PrivateTmp=yes
-```
-
-Check `sysctl kernel.yama.ptrace_scope` is 1 or higher. The program in the credential's `executable` is what the broker
-expects on the connection (`/usr/local/bin/ward-mcp` here).
-
-### macOS (launchd)
-
-Create a standard, non-admin user for the broker (a role account with no password login, hidden from the login window), and a
-state directory it owns, mode 0700. Run `ward-broker enroll` as that user (`sudo -u rpworkload ...`). Then a daemon:
-
-```xml
-<!-- /Library/LaunchDaemons/com.example.ward-broker.plist -->
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key><string>com.example.ward-broker</string>
-  <key>UserName</key><string>rpworkload</string>
-  <key>GroupName</key><string>rpworkload</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/usr/local/bin/ward-broker</string>
-    <string>run</string>
-    <string>--state-dir</string><string>/var/lib/rp-workload</string>
-  </array>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>Umask</key><integer>63</integer>
-  <key>StandardErrorPath</key><string>/var/log/ward-broker.log</string>
-</dict>
-</plist>
-```
-
-macOS has no per-unit mount namespace for the agent, so the separation between the broker and its agents is the file mode of
-the key file and the vault (0600, owned by the broker user) and the platform's process protections. The key is held in a file;
-a Keychain-held key is not built.
-
-### Windows
-
-Create a local account for the broker (`rp-workload`, not an administrator, no password expiry), deny it interactive and Remote
-Desktop logon and grant it "Log on as a service" in local security policy. Give it a state directory only it and SYSTEM can
-open. Run `ward-broker enroll` as that account (for example `runas /user:rp-workload`). `ward-broker` does not speak the service
-control protocol, so run it through a service wrapper (WinSW or NSSM) configured to start it as that account:
-
-```xml
-<!-- ward-broker.xml for WinSW -->
-<service>
-  <id>ward-broker</id>
-  <name>Ward workload broker</name>
-  <executable>C:\Program Files\Ward\ward-broker.exe</executable>
-  <arguments>run --state-dir C:\ProgramData\rp-workload</arguments>
-  <serviceaccount><username>.\rp-workload</username><allowservicelogon>true</allowservicelogon></serviceaccount>
-  <onfailure action="restart" delay="5 sec"/>
-</service>
-```
-
-Agents run as the same account (a scheduled task or a second service with that account). The state files are written with the
-owner-only ACL of the creating account. A Windows-protected key (DPAPI or a TPM key) is not built.
+Server programs are not served there, and agents are refused as above, so there is nothing to run yet. Enrolment keeps the
+machine key in the account's credential store (Keychain; on Windows the DPAPI-protected Credential Manager) instead of a
+file. That path has not been built or run on either system, and a macOS daemon without a login session may not have a
+keychain. On Windows the state directory's access list is not checked.
 
 ## What is not built
 
-* **A user for the agents distinct from the broker's.** Needs a peer allowance in `rightkit-daemon`.
+* **Agents on a workload machine.** Needs a second user on the agent socket (`rightkit-daemon`); until then a credential
+  with agents is refused.
+* **The desktop screen for server programs.** `vault.workload.issue` takes `programs`; `WorkloadsPanel` does not send it.
 * **Approvals for a workload from the owner's devices** (the relay), and anything that makes `approval_required` approvable.
 * **Publishing the revocation list from the desktop.** The desktop returns the signed list; the owner puts it where the machine
   fetches it, or applies it on the machine. A worker route for it, and a client for that route, are not written.
-* **Protecting the key with a TPM, DPAPI or the Keychain.** On Linux, `LoadCredentialEncrypted=` does it from outside; the broker
-  reads a file.
 * **A service-control-manager entry point** for Windows, and signal handling: the broker ends when it is stopped and holds nothing it must flush (every write is atomic).
 * **Renewal without re-enrolling.** A credential is replaced by enrolling the machine again.
 * **Rotating or revoking one share** without revoking the whole credential.
 * **Browser login and SSH signing** on a workload (`browser_login` and `ssh_sign` answer `unavailable`, as on the desktop;
   `RK/rightkit-vault-agent/src/agent.rs:3527`).
 * **A crash report.** The broker installs no crash hook: a report could capture memory that holds a secret.
-* **A run on a real workload machine.** Unit tests cover the credential, the signed envelope, the sealed share, the revocation
-  list and the admission rule.
+* **A run on a real workload machine**, a systemd unit start, or a TPM. Tests cover the credential, the signed envelope, the sealed share, the revocation
+  list, the admission rule, and (as root, with `RK_WARDD_ROOT_TESTS=1`) a real broker serving three programs under real
+  system users.

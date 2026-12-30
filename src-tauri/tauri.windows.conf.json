@@ -1,0 +1,18 @@
+{
+  "bundle": {
+    "externalBin": [
+      "binaries/ward-engine",
+      "binaries/ward-browser-host",
+      "binaries/ward-cli",
+      "binaries/ward-mcp",
+      "binaries/ward-broker",
+      "binaries/ward-passkey-provider"
+    ],
+    "resources": {
+      "../extension/native-host-manifests/com.orthiclabs.ward.vault.json": "com.orthiclabs.ward.vault.json",
+      "../extension/native-host-manifests/com.orthiclabs.ward.vault.firefox.json": "com.orthiclabs.ward.vault.firefox.json",
+      "../packaging/windows/out/WardIdentity.msix": "WardIdentity.msix",
+      "../packaging/windows/out/Assets": "Assets"
+    }
+  }
+}

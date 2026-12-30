@@ -85,12 +85,11 @@ func TestTenThousandItemsImportSearchAndStayKeyboardReachableWithNamedControls(t
 	dev.emptyVault(t, s)
 
 	master := canary.New(canaryPrefix, "scale")
-	// The Emergency Kit key is not searched for here.
-	_, err := vault.CreateVault(s, master.Text())
-	must(t, "create the vault in the window", err)
+	must(t, "create the vault in the window", createVault(s, master.Text()))
 
 	// The CSV is written after the proof.
 	csv := filepath.Join(t.TempDir(), importFile)
+	openSettings(s, "")
 	imported, err := importSet(t, s, csv)
 	must(t, "import the synthetic set", err)
 
@@ -123,7 +122,7 @@ func TestTenThousandItemsImportSearchAndStayKeyboardReachableWithNamedControls(t
 	must(t, "every control has a name", vaultscreen.AssertControlsNamed(s, "the main view"))
 	// Measurements only: C71 sets no threshold, so no pass or fail follows from these figures.
 	fmt.Fprintf(os.Stderr, "P46 measurements (no threshold set): items=%d import_ms=%d ui_search_ms=%d ui_broad_ms=%d app_pid=%s\n",
-		scaleCount, imported.Milliseconds(), searchMS, broadMS, rightctl.AppPid(t, appID))
+		scaleCount, imported.Milliseconds(), searchMS, broadMS, dev.config.AppPid(t))
 
 	closed(t, s)
 }
@@ -139,9 +138,7 @@ func TestTheUnlockFormIsReachableByKeyboardAndEveryControlIsNamed(t *testing.T) 
 	dev.emptyVault(t, s)
 
 	password := canary.New(canaryPrefix, "keyboard")
-	// The Emergency Kit key is not searched for here.
-	_, err := vault.CreateVault(s, password.Text())
-	must(t, "create the vault in the window", err)
+	must(t, "create the vault in the window", createVault(s, password.Text()))
 	vault.LockVault(s)
 
 	// TypeSecret clicks the field first, so it holds focus afterwards.

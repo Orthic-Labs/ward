@@ -106,6 +106,7 @@ func startSyntheticSidecarForRun(t testing.TB, exe, run, root string) syntheticS
 	command := proc.NewCommand(exe).
 		Args("--engine", "--stdio").
 		Env(runEnv, run).
+		Env(engineLaunchEnv, launchSecret(t)).
 		Stdin(proc.StdioPiped).
 		Stdout(proc.StdioPiped).
 		Stderr(proc.StdioNull)
@@ -157,7 +158,7 @@ func waitSyncReady(t testing.TB, s syntheticSidecar, label string) map[string]an
 
 // pairSecondDevice runs the relayed pairing ceremony between approver (already enrolled & synced) and joiner (fresh
 // synthetic tester with no vault yet), leaving joiner unlocked, configured for sync, and enrolled on the roster.
-func pairSecondDevice(t testing.TB, approver, joiner syntheticSidecar, srv syncServerConfig, account, password, kit string) string {
+func pairSecondDevice(t testing.TB, approver, joiner syntheticSidecar, srv syncServerConfig, account, password string) string {
 	t.Helper()
 	begun := approver.ok(t, "vault.sync.pair_begin", nil)
 	pairSession := fixtureText(t, begun, "session")
@@ -232,7 +233,7 @@ func pairSecondDevice(t testing.TB, approver, joiner syntheticSidecar, srv syncS
 			return step == "done", fmt.Errorf("step=%q", step)
 		}))
 
-	// Joiner polls the bundle, then finishes with master password + Secret Key to write and unlock the local vault.
+	// Joiner polls the bundle, then finishes with the master password to write and unlock the local vault.
 	must(t, "joiner to receive sealed enrollment bundle",
 		vaultscreen.WaitUntil("joiner bundle", syncPollTimeout, func() (bool, error) {
 			reply := joiner.ok(t, "vault.sync.join_finish", map[string]any{"session": joinSession})
@@ -243,9 +244,8 @@ func pairSecondDevice(t testing.TB, approver, joiner syntheticSidecar, srv syncS
 		}))
 
 	done := joiner.ok(t, "vault.sync.join_finish", map[string]any{
-		"session":        joinSession,
-		"password":       password,
-		"secret_key_kit": kit,
+		"session":  joinSession,
+		"password": password,
 	})
 	if done["joined"] != true {
 		t.Fatal("join_finish did not report joined=true")
@@ -280,9 +280,9 @@ func TestSyncEnrolPairTwoSyntheticInstancesEditAndResolveConflict(t *testing.T) 
 	defer devB.end(t)
 
 	password := canary.New(canaryPrefix, "sync-vault").Text()
-	created := devA.ok(t, "vault.create", map[string]any{"password": password})
-	kit := fixtureText(t, created, "secret_key")
-	account := fixtureText(t, devA.ok(t, "vault.recovery.kit", map[string]any{"reveal": false}), "account")
+	// The account is this run's own, so runs do not share a vault on the server.
+	account := "qa-" + runA
+	createEngineVault(t, devA, account, password)
 
 	devA.ok(t, "vault.sync.set_token", map[string]any{"token": srv.bearerFor(t, account)})
 	devA.ok(t, "vault.sync.configure", map[string]any{"host": srv.host})
@@ -302,7 +302,7 @@ func TestSyncEnrolPairTwoSyntheticInstancesEditAndResolveConflict(t *testing.T) 
 	waitSyncReady(t, devA, "device A push initial item")
 
 	// Pair second synthetic tester instance and verify initial item arrives.
-	deviceBID := pairSecondDevice(t, devA, devB, srv, account, password, kit)
+	deviceBID := pairSecondDevice(t, devA, devB, srv, account, password)
 	if deviceBID == "" {
 		t.Fatal("paired device B has an empty device id")
 	}
@@ -392,7 +392,7 @@ func TestSyncEnrolPairTwoSyntheticInstancesEditAndResolveConflict(t *testing.T) 
 }
 
 // J-011: verify offline edit queueing & reconciliation on reconnect, device revocation with collection key rotation,
-// and Recovery Kit registration, rotation, and fresh-profile recovery.
+// and recovery code registration, rotation, and fresh-profile recovery.
 // rk-test: contract
 func TestSyncOfflineQueueDeviceRevocationAndRecoveryKit(t *testing.T) {
 	needsJourneys(t)
@@ -411,13 +411,13 @@ func TestSyncOfflineQueueDeviceRevocationAndRecoveryKit(t *testing.T) {
 	defer devB.end(t)
 
 	password := canary.New(canaryPrefix, "sync-revoke").Text()
-	kit := fixtureText(t, devA.ok(t, "vault.create", map[string]any{"password": password}), "secret_key")
-	account := fixtureText(t, devA.ok(t, "vault.recovery.kit", map[string]any{"reveal": false}), "account")
+	account := "qa-" + runA
+	createEngineVault(t, devA, account, password)
 
 	devA.ok(t, "vault.sync.set_token", map[string]any{"token": srv.bearerFor(t, account)})
 	devA.ok(t, "vault.sync.configure", map[string]any{"host": srv.host})
 	waitSyncReady(t, devA, "device A enrol")
-	deviceBID := pairSecondDevice(t, devA, devB, srv, account, password, kit)
+	deviceBID := pairSecondDevice(t, devA, devB, srv, account, password)
 
 	// 1. Offline queue: temporarily pause sync on Device A, save an item offline, then reconnect and reconcile.
 	devA.ok(t, "vault.sync.configure", map[string]any{"host": ""})
@@ -486,7 +486,7 @@ func TestSyncOfflineQueueDeviceRevocationAndRecoveryKit(t *testing.T) {
 		t.Fatal("revoked device B unexpectedly read an item written after revocation")
 	}
 
-	// 3. Recovery Kit registration, rotation, and fresh-profile recovery via sealed backup + Emergency Kit Secret Key.
+	// 3. Recovery code registration, rotation, and fresh-profile recovery via sealed backup and the master password.
 	setup := devA.ok(t, "vault.recovery.setup", nil)
 	firstCode := fixtureText(t, setup, "code")
 	if !strings.HasPrefix(firstCode, "RPR1-") {
@@ -501,13 +501,16 @@ func TestSyncOfflineQueueDeviceRevocationAndRecoveryKit(t *testing.T) {
 		t.Fatalf("expected recovery generation >= 1, got %v", recStatus["generation"])
 	}
 
-	kitInfo := devA.ok(t, "vault.recovery.kit", map[string]any{"reveal": true})
-	if kitInfo["account"] != account || kitInfo["has_secret_key"] != true {
-		t.Fatal("vault.recovery.kit did not report the active account and stored Secret Key")
+	// The recovery sheet names the account, the generation and the root device. No Secret Key exists any more.
+	kitInfo := devA.ok(t, "vault.recovery.kit", nil)
+	if kitInfo["account"] != account || kitInfo["generation"] != gen1 {
+		t.Fatal("vault.recovery.kit did not report the active account and recovery generation")
 	}
-	revealedKit := fixtureText(t, kitInfo, "secret_key")
-	if revealedKit != kit {
-		t.Fatal("vault.recovery.kit returned a Secret Key different from vault creation")
+	if rootDevice, _ := kitInfo["root_device"].(string); rootDevice == "" {
+		t.Fatal("vault.recovery.kit named no root device while sync is on")
+	}
+	if _, has := kitInfo["secret_key"]; has {
+		t.Fatal("vault.recovery.kit still reports a Secret Key")
 	}
 
 	rotatedCode := devA.ok(t, "vault.recovery.rotate", nil)
@@ -519,7 +522,7 @@ func TestSyncOfflineQueueDeviceRevocationAndRecoveryKit(t *testing.T) {
 		t.Fatalf("expected rotated recovery generation > %v, got %v", gen1, rotatedCode["generation"])
 	}
 
-	// Export sealed recovery backup and recover into a clean third synthetic profile using password + Recovery Kit.
+	// Export sealed recovery backup and recover into a clean third synthetic profile using the master password.
 	backupFile := filepath.Join(t.TempDir(), "recovery-kit-witness.rkbackup")
 	devA.ok(t, "vault.backup.export", map[string]any{"path": backupFile})
 
@@ -529,14 +532,13 @@ func TestSyncOfflineQueueDeviceRevocationAndRecoveryKit(t *testing.T) {
 	defer devC.end(t)
 
 	restored := devC.ok(t, "vault.backup.restore", map[string]any{
-		"path":           backupFile,
-		"password":       password,
-		"secret_key_kit": revealedKit,
+		"path":     backupFile,
+		"password": password,
 	})
 	if restored["restored"] != true || restored["unlocked"] != false {
-		t.Fatal("Recovery Kit restore did not leave a locked recovered vault")
+		t.Fatal("the restore did not leave a locked recovered vault")
 	}
-	devC.ok(t, "vault.unlock", map[string]any{"password": password, "secret_key": revealedKit})
+	devC.ok(t, "vault.unlock", map[string]any{"password": password})
 	if got := devC.ok(t, "vault.reveal", map[string]any{"id": postRevokeID, "field": "password"})["value"]; got != postRevokeSecret {
 		t.Fatal("recovered profile did not hold the exact post-revocation secret")
 	}

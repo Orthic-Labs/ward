@@ -37,6 +37,10 @@
 				<true/>
 				<key>ProvidesPasskeys</key>
 				<true/>
+				<key>ProvidesOneTimeCodes</key>
+				<true/>
+				<key>SupportsCredentialUpdate</key>
+				<true/>
 			</dict>
 		</dict>
 	</dict>

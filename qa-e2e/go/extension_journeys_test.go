@@ -258,28 +258,93 @@ func chromiumIDFromKey(der []byte) string {
 type nativeHostClient struct {
 	child      *proc.Child
 	in         io.WriteCloser
-	out        io.Reader
+	out        io.ReadCloser
 	stderrPath string
-	stderrDone chan struct{}
+	stderrDone <-chan error
+	closeOnce  sync.Once
 	nextID     int
 }
 
-func drainPipeToFile(r io.Reader, logPath string) chan struct{} {
-	done := make(chan struct{})
+// drainPipeToFile owns the read end and reports copy and close failures.
+func drainPipeToFile(r io.ReadCloser, logPath string) <-chan error {
+	done := make(chan error, 1)
 	go func() {
-		defer close(done)
 		if r == nil {
+			done <- nil
 			return
 		}
 		f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 		if err != nil {
-			_, _ = io.Copy(io.Discard, r)
+			_, drainErr := io.Copy(io.Discard, r)
+			done <- errors.Join(err, drainErr, r.Close())
 			return
 		}
-		defer func() { _ = f.Close() }()
-		_, _ = io.Copy(f, r)
+		_, copyErr := io.Copy(f, r)
+		done <- errors.Join(copyErr, f.Close(), r.Close())
 	}()
 	return done
+}
+
+// waitDrains uses one deadline for all pipes, including inherited descriptors.
+func waitDrains(limit time.Duration, drains ...<-chan error) error {
+	timer := time.NewTimer(limit)
+	defer timer.Stop()
+	var result error
+	for _, done := range drains {
+		if done == nil {
+			continue
+		}
+		select {
+		case err, ok := <-done:
+			if !ok {
+				result = errors.Join(result, errors.New("cleanup drain closed without a result"))
+			} else {
+				result = errors.Join(result, err)
+			}
+		case <-timer.C:
+			return errors.Join(result, errors.New("timed out waiting for disposable process cleanup"))
+		}
+	}
+	return result
+}
+
+func requireAbsent(path string) error {
+	_, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return fmt.Errorf("test host manifest still exists: %s", path)
+}
+
+// The registration CLI prints one outcome per line. Empty or unrecognized output is not proof.
+func registrationAbsent(output string) bool {
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	if len(lines) == 0 {
+		return false
+	}
+	for _, line := range lines {
+		fields := strings.Fields(line)
+		if len(fields) < 2 || fields[0] != "absent" {
+			return false
+		}
+	}
+	return true
+}
+
+func registrationIsAbsent(hostPath string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	raw, err := exec.CommandContext(ctx, hostPath, "register", "--host", hostPath, "--status").Output()
+	if err != nil {
+		return err
+	}
+	if !registrationAbsent(string(raw)) {
+		return errors.New("test host registration is present or its status is unknown")
+	}
+	return nil
 }
 
 func startNativeHost(t testing.TB, hostPath, callerOrigin, stderrPath string) *nativeHostClient {
@@ -291,13 +356,15 @@ func startNativeHost(t testing.TB, hostPath, callerOrigin, stderrPath string) *n
 		Stderr(proc.StdioPiped)
 	child, err := proc.Owned(cmd).KillOnParentExit(true).Spawn(t)
 	must(t, "spawn signed ward-browser-host", err)
-	return &nativeHostClient{
+	host := &nativeHostClient{
 		child:      child,
 		in:         child.TakeStdin(),
 		out:        child.TakeStdout(),
 		stderrPath: stderrPath,
 		stderrDone: drainPipeToFile(child.TakeStderr(), stderrPath),
 	}
+	t.Cleanup(func() { host.close(t) })
+	return host
 }
 
 func (c *nativeHostClient) call(t testing.TB, method string, params map[string]any) (map[string]any, string, string) {
@@ -314,23 +381,10 @@ func (c *nativeHostClient) call(t testing.TB, method string, params map[string]a
 	}
 	payload, err := json.Marshal(req)
 	must(t, "marshal native host request "+method, err)
-	var header [4]byte
-	binary.NativeEndian.PutUint32(header[:], uint32(len(payload)))
-	_, err = c.in.Write(header[:])
-	must(t, "write native host frame header for "+method, err)
-	_, err = c.in.Write(payload)
-	must(t, "write native host frame body for "+method, err)
-
-	var respHeader [4]byte
-	_, err = io.ReadFull(c.out, respHeader[:])
-	must(t, "read native host reply header for "+method, err)
-	respLen := binary.NativeEndian.Uint32(respHeader[:])
-	if respLen == 0 || respLen > maxNativeFrameBytes {
-		t.Fatalf("%s returned invalid native frame length %d", method, respLen)
+	raw, err := exchangeNativeFrame(c.in, c.out, payload, 15*time.Second)
+	if err != nil {
+		t.Fatalf("%s native host exchange failed: %v", method, err)
 	}
-	raw := make([]byte, respLen)
-	_, err = io.ReadFull(c.out, raw)
-	must(t, "read native host reply body for "+method, err)
 
 	var envelope struct {
 		V      int            `json:"v"`
@@ -357,19 +411,112 @@ func (c *nativeHostClient) call(t testing.TB, method string, params map[string]a
 	return nil, envelope.Error.Code, envelope.Error.Reason
 }
 
+// exchangeNativeFrame bounds both writes and reads. Closing the pipes on timeout
+// releases the exchange goroutine before the owned child is cleaned up.
+func exchangeNativeFrame(in io.WriteCloser, out io.ReadCloser, payload []byte, limit time.Duration) ([]byte, error) {
+	if len(payload) == 0 || len(payload) > maxNativeFrameBytes {
+		return nil, errors.New("invalid native request length")
+	}
+	type result struct {
+		raw []byte
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		packet := make([]byte, 4+len(payload))
+		binary.NativeEndian.PutUint32(packet[:4], uint32(len(payload)))
+		copy(packet[4:], payload)
+		if _, err := io.Copy(in, bytes.NewReader(packet)); err != nil {
+			done <- result{err: err}
+			return
+		}
+		var header [4]byte
+		if _, err := io.ReadFull(out, header[:]); err != nil {
+			done <- result{err: err}
+			return
+		}
+		n := binary.NativeEndian.Uint32(header[:])
+		if n == 0 || n > maxNativeFrameBytes {
+			done <- result{err: errors.New("invalid native response length")}
+			return
+		}
+		raw := make([]byte, n)
+		_, err := io.ReadFull(out, raw)
+		done <- result{raw: raw, err: err}
+	}()
+	timer := time.NewTimer(limit)
+	defer timer.Stop()
+	select {
+	case r := <-done:
+		return r.raw, r.err
+	case <-timer.C:
+		_ = in.Close()
+		_ = out.Close()
+		return nil, errors.New("native host exchange timed out")
+	}
+}
+
+// exchangeMCPLine bounds the synthetic agent's request and reply without
+// leaving a blocked reader after timeout.
+func exchangeMCPLine(in io.WriteCloser, out io.ReadCloser, reader *bufio.Reader, request []byte, limit time.Duration) ([]byte, error) {
+	type result struct {
+		raw []byte
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		if _, err := io.Copy(in, bytes.NewReader(append(append([]byte(nil), request...), '\n'))); err != nil {
+			done <- result{err: err}
+			return
+		}
+		raw, err := reader.ReadBytes('\n')
+		done <- result{raw: raw, err: err}
+	}()
+	timer := time.NewTimer(limit)
+	defer timer.Stop()
+	select {
+	case r := <-done:
+		return r.raw, r.err
+	case <-timer.C:
+		_ = in.Close()
+		_ = out.Close()
+		return nil, errors.New("synthetic agent exchange timed out")
+	}
+}
+
+func revokedReply(reply map[string]any, code, principalID string) bool {
+	return code == "" && reply["status"] == "revoked" && reply["principal_id"] == principalID && principalID != ""
+}
+
+func waitDrainsAfterHost(child *proc.Child, drain <-chan error, t testing.TB) error {
+	status := installed.EndedClean(t, child, "ward-browser-host end of input", 5*time.Second)
+	err := waitDrains(5*time.Second, drain)
+	if !status.Success() {
+		return errors.Join(err, errors.New("native host exited unsuccessfully"))
+	}
+	return err
+}
+
 func (c *nativeHostClient) close(t testing.TB) {
 	t.Helper()
-	_ = c.in.Close()
-	installed.EndedClean(t, c.child, "ward-browser-host end of input", 5*time.Second)
-	if c.stderrDone != nil {
-		<-c.stderrDone
-	}
+	c.closeOnce.Do(func() {
+		if err := c.in.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
+			t.Errorf("close native host input: %v", err)
+		}
+		if err := waitDrainsAfterHost(c.child, c.stderrDone, t); err != nil {
+			t.Errorf("drain native host stderr: %v", err)
+		}
+		if err := c.out.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
+			t.Errorf("close native host output: %v", err)
+		}
+	})
 }
 
 func startSignedDevEngine(t testing.TB, enginePath string) syntheticSidecar {
 	t.Helper()
 	cmd := proc.NewCommand(enginePath).
 		Args("--stdio").
+		Env(engineLaunchEnv, launchSecret(t)).
 		Stdin(proc.StdioPiped).
 		Stdout(proc.StdioPiped).
 		Stderr(proc.StdioNull)
@@ -394,10 +541,10 @@ func startSignedDevEngine(t testing.TB, enginePath string) syntheticSidecar {
 	return sidecar
 }
 
-func seedSyntheticLogin(t testing.TB, engine syntheticSidecar, origin string) (vaultPassword, secretKey, itemID, username string, loginPassword *canary.Canary) {
+func seedSyntheticLogin(t testing.TB, engine syntheticSidecar, origin string) (vaultPassword, itemID, username string, loginPassword *canary.Canary) {
 	t.Helper()
 	pw := canary.New(canaryPrefix, "ext-vault")
-	kitText := fixtureText(t, engine.ok(t, "vault.create", map[string]any{"password": pw.Text()}), "secret_key")
+	createEngineVault(t, engine, devIdentity, pw.Text())
 	collections, _ := engine.ok(t, "vault.collections", nil)["collections"].([]any)
 	var personalID string
 	for _, entry := range collections {
@@ -419,7 +566,7 @@ func seedSyntheticLogin(t testing.TB, engine syntheticSidecar, origin string) (v
 		"origins":    []string{origin},
 		"secrets":    map[string]any{"password": loginPassword.Text()},
 	})
-	return pw.Text(), kitText, fixtureText(t, saved, "id"), username, loginPassword
+	return pw.Text(), fixtureText(t, saved, "id"), username, loginPassword
 }
 
 func startActiveAgentLockdown(t testing.TB, engine syntheticSidecar, mcpPath string) func() {
@@ -438,6 +585,16 @@ func startActiveAgentLockdown(t testing.TB, engine syntheticSidecar, mcpPath str
 		},
 	})
 	principalID := fixtureText(t, paired, "principal_id")
+	var revokeOnce sync.Once
+	revoke := func() {
+		revokeOnce.Do(func() {
+			reply, code := engine.call(t, "vault.agent.revoke", map[string]any{"principal_id": principalID})
+			if !revokedReply(reply, code, principalID) {
+				t.Errorf("synthetic agent revocation was not confirmed (code=%q)", code)
+			}
+		})
+	}
+	t.Cleanup(revoke)
 
 	cmd := proc.NewCommand(mcpPath).
 		Args("--principal", principalID, "--harness", "ward-qa").
@@ -447,15 +604,43 @@ func startActiveAgentLockdown(t testing.TB, engine syntheticSidecar, mcpPath str
 	child, err := proc.Owned(cmd).KillOnParentExit(true).Spawn(t)
 	must(t, "start sibling signed ward-mcp for agent lockdown proof", err)
 	in := child.TakeStdin()
-	out := bufio.NewReader(child.TakeStdout())
+	stdout := child.TakeStdout()
+	out := bufio.NewReader(stdout)
+
+	var once sync.Once
+	stop := func() {
+		once.Do(func() {
+			if err := in.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
+				t.Errorf("close synthetic agent input: %v", err)
+			}
+			defer revoke()
+			status := installed.EndedClean(t, child, "ward-mcp end of input", 5*time.Second)
+			if !status.Success() {
+				t.Error("synthetic agent exited unsuccessfully")
+			}
+			if err := stdout.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
+				t.Errorf("close synthetic agent output: %v", err)
+			}
+		})
+	}
+	t.Cleanup(stop)
 
 	sendMCP := func(req map[string]any) {
 		raw, err := json.Marshal(req)
 		must(t, "marshal MCP request", err)
-		_, err = fmt.Fprintf(in, "%s\n", raw)
-		must(t, "write MCP request", err)
-		_, err = out.ReadBytes('\n')
-		must(t, "read MCP reply", err)
+		reply, err := exchangeMCPLine(in, stdout, out, raw, 15*time.Second)
+		must(t, "exchange MCP request", err)
+		var response struct {
+			JSONRPC string          `json:"jsonrpc"`
+			ID      int             `json:"id"`
+			Result  json.RawMessage `json:"result"`
+			Error   json.RawMessage `json:"error"`
+		}
+		if err := json.Unmarshal(reply, &response); err != nil ||
+			response.JSONRPC != "2.0" || response.ID != req["id"] ||
+			len(response.Result) == 0 || string(response.Result) == "null" || len(response.Error) != 0 {
+			t.Fatal("synthetic agent returned an invalid MCP response")
+		}
 	}
 	sendMCP(map[string]any{
 		"jsonrpc": "2.0",
@@ -475,11 +660,7 @@ func startActiveAgentLockdown(t testing.TB, engine syntheticSidecar, mcpPath str
 		"params":  map[string]any{"name": "list_services", "arguments": map[string]any{}},
 	})
 
-	return func() {
-		_ = in.Close()
-		installed.EndedClean(t, child, "ward-mcp end of input", 5*time.Second)
-		_, _ = engine.call(t, "vault.agent.revoke", map[string]any{"principal_id": principalID})
-	}
+	return stop
 }
 
 // J-010: exercises Lane G's signed ward-browser-host + sibling ward-engine over Chromium's real 4-byte framed native
@@ -533,10 +714,10 @@ func TestBrowserNativeHostExplicitFillAndRefusalContract(t *testing.T) {
 	// Start signed dev engine in the clean isolated test user profile and create synthetic vault + canary login.
 	const targetOrigin = "https://login.ward-qa.invalid"
 	engine := startSignedDevEngine(t, candidate.enginePath)
-	defer engine.end(t)
+	t.Cleanup(func() { engine.end(t) })
 
-	vaultPW, kitText, itemID, wantUser, loginPW := seedSyntheticLogin(t, engine, targetOrigin)
-	canaries := []*canary.Canary{canary.FromText(vaultPW), canary.FromText(kitText), loginPW}
+	vaultPW, itemID, wantUser, loginPW := seedSyntheticLogin(t, engine, targetOrigin)
+	canaries := []*canary.Canary{canary.FromText(vaultPW), loginPW}
 
 	host := startNativeHost(t, candidate.hostPath, allowedOrigin, stderrLog)
 	defer host.close(t)
@@ -627,7 +808,7 @@ func TestBrowserNativeHostExplicitFillAndRefusalContract(t *testing.T) {
 	}); fCode != "locked" {
 		t.Fatalf("fill while vault locked returned %q, expected locked", fCode)
 	}
-	engine.ok(t, "vault.unlock", map[string]any{"password": vaultPW, "secret_key": kitText})
+	engine.ok(t, "vault.unlock", map[string]any{"password": vaultPW})
 
 	// Refusal 8 (active agent-session lockdown): sibling signed ward-mcp triggers vault.browser.lockdown.
 	stopAgent := startActiveAgentLockdown(t, engine, candidate.mcpPath)
@@ -967,11 +1148,26 @@ new MutationObserver(function (records) {
 		MinVersion:   tls.VersionTLS12,
 		Certificates: []tls.Certificate{cert},
 	})
-	go func() { _ = srv.Serve(tlsLn) }()
+	served := make(chan error, 1)
+	go func() {
+		err := srv.Serve(tlsLn)
+		if errors.Is(err, http.ErrServerClosed) {
+			err = nil
+		}
+		served <- err
+	}()
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		_ = srv.Shutdown(ctx)
+		if err := srv.Shutdown(ctx); err != nil {
+			t.Errorf("shut down disposable HTTPS fixture: %v", err)
+			if closeErr := srv.Close(); closeErr != nil {
+				t.Errorf("close disposable HTTPS fixture: %v", closeErr)
+			}
+		}
+		if err := waitDrains(5*time.Second, served); err != nil {
+			t.Errorf("finish disposable HTTPS fixture: %v", err)
+		}
 	})
 	return &disposableHTTPSFixture{server: srv, port: port}
 }
@@ -1000,24 +1196,45 @@ func writeDisposableNativeHostManifest(t testing.TB, userDataDir, hostPath strin
 		raw, err := json.MarshalIndent(manifest, "", "  ")
 		must(t, "marshal disposable macOS native host manifest", err)
 		target := filepath.Join(dir, expectedHostID+".json")
+		must(t, "verify disposable manifest does not exist", requireAbsent(target))
 		must(t, "write disposable macOS native host manifest", os.WriteFile(target, raw, 0o600))
-		return func() { _ = os.Remove(target) }
+		return func() {
+			if err := os.Remove(target); err != nil {
+				t.Errorf("remove test host manifest: %v", err)
+			}
+			if err := requireAbsent(target); err != nil {
+				t.Errorf("verify test host manifest absent: %v", err)
+			}
+		}
 	}
-	// On Windows inside the isolated disposable test user account, register via ward-browser-host register CLI.
+	// Only an empty disposable user registration may be changed.
+	if err := registrationIsAbsent(hostPath); err != nil {
+		t.Fatalf("BLOCKED: test host registration is not empty: %v", err)
+	}
+	var once sync.Once
+	unregister := func() {
+		once.Do(func() {
+			uCtx, uCancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer uCancel()
+			if err := exec.CommandContext(uCtx, hostPath, "register", "--host", hostPath, "--uninstall").Run(); err != nil {
+				t.Errorf("unregister test host: %v", err)
+			}
+			if err := registrationIsAbsent(hostPath); err != nil {
+				t.Errorf("verify test host registration absent: %v", err)
+			}
+		})
+	}
+	t.Cleanup(unregister)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	reg := exec.CommandContext(ctx, hostPath, "register", "--host", hostPath, "--chrome-id", expectedExtensionID)
 	if out, err := reg.CombinedOutput(); err != nil {
 		t.Fatalf("ward-browser-host register failed: %v (%s)", err, strings.TrimSpace(string(out)))
 	}
-	return func() {
-		uCtx, uCancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer uCancel()
-		_ = exec.CommandContext(uCtx, hostPath, "register", "--host", hostPath, "--uninstall").Run()
-	}
+	return unregister
 }
 
-func launchDisposableChromium(t testing.TB, browserBin, userDataDir, distDir, logPath string) (*proc.Child, *cdpClient, func()) {
+func launchDisposableChromium(t testing.TB, browserBin, userDataDir, distDir, logPath string) (*proc.Child, *cdpClient, func() error) {
 	t.Helper()
 	args := []string{
 		"--user-data-dir=" + userDataDir,
@@ -1039,10 +1256,7 @@ func launchDisposableChromium(t testing.TB, browserBin, userDataDir, distDir, lo
 	must(t, "launch disposable Chromium browser", err)
 	outDone := drainPipeToFile(child.TakeStdout(), logPath)
 	errDone := drainPipeToFile(child.TakeStderr(), logPath)
-	waitLogs := func() {
-		<-outDone
-		<-errDone
-	}
+	waitLogs := func() error { return waitDrains(5*time.Second, outDone, errDone) }
 
 	portFile := filepath.Join(userDataDir, "DevToolsActivePort")
 	var wsURL string
@@ -1058,19 +1272,38 @@ func launchDisposableChromium(t testing.TB, browserBin, userDataDir, distDir, lo
 		time.Sleep(150 * time.Millisecond)
 	}
 	if wsURL == "" {
-		_, _ = child.TerminateTree()
-		waitLogs()
+		stopDisposableBrowser(t, child, nil, waitLogs)
 		t.Fatal("disposable browser did not publish DevToolsActivePort within 30s")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	cdp, err := dialCDPWebSocket(ctx, wsURL)
 	if err != nil {
-		_, _ = child.TerminateTree()
-		waitLogs()
+		stopDisposableBrowser(t, child, nil, waitLogs)
 		t.Fatalf("connect CDP websocket to disposable browser: %v", err)
 	}
 	return child, cdp, waitLogs
+}
+
+// Stop only the owned browser, then bound the pipe drains.
+func stopDisposableBrowser(t testing.TB, child *proc.Child, cdp *cdpClient, waitLogs func() error) {
+	t.Helper()
+	if cdp != nil {
+		if err := cdp.conn.Close(); err != nil {
+			t.Errorf("close disposable browser connection: %v", err)
+		}
+	}
+	terminated := make(chan error, 1)
+	go func() {
+		_, err := child.TerminateTree()
+		terminated <- err
+	}()
+	if err := waitDrains(5*time.Second, terminated); err != nil {
+		t.Errorf("terminate disposable browser: %v", err)
+	}
+	if err := waitLogs(); err != nil {
+		t.Errorf("drain disposable browser output: %v", err)
+	}
 }
 
 func waitForPopupText(t testing.TB, cdp *cdpClient, popupSession, wantSubstring string) string {
@@ -1228,24 +1461,22 @@ func TestBrowserExtensionDisposableProfileGestureFillAndAllNineRefusals(t *testi
 	otherOrigin := fixture.origin("other.ward.localhost")
 
 	// Refusal 7 (missing host in disposable browser profile): launch a fresh profile with NO NativeMessagingHosts entry.
-	{
+	func() {
 		noHostProfile := t.TempDir()
 		noHostLog := filepath.Join(t.TempDir(), "browser-no-host.log")
 		child, cdp, waitLogs := launchDisposableChromium(t, browserBin, noHostProfile, candidate.distDir, noHostLog)
+		defer stopDisposableBrowser(t, child, cdp, waitLogs)
 		popupID, popupSess := openExtensionPopupTarget(t, cdp, "")
 		waitForPopupText(t, cdp, popupSess, "Ward couldn’t confirm the browser is ready to fill")
 		closeExtensionPopup(cdp, popupID, popupSess)
-		cdp.close()
-		_, _ = child.TerminateTree()
-		waitLogs()
-	}
+	}()
 
 	// Start signed dev engine and seed synthetic vault + runtime canary login for login.ward.localhost.
 	engine := startSignedDevEngine(t, candidate.enginePath)
-	defer engine.end(t)
+	t.Cleanup(func() { engine.end(t) })
 
-	vaultPW, kitText, itemID, wantUser, loginPW := seedSyntheticLogin(t, engine, loginOrigin)
-	canaries := []*canary.Canary{canary.FromText(vaultPW), canary.FromText(kitText), loginPW}
+	vaultPW, itemID, wantUser, loginPW := seedSyntheticLogin(t, engine, loginOrigin)
+	canaries := []*canary.Canary{canary.FromText(vaultPW), loginPW}
 
 	userDataDir := t.TempDir()
 	browserLog := filepath.Join(t.TempDir(), "disposable-browser.log")
@@ -1256,9 +1487,7 @@ func TestBrowserExtensionDisposableProfileGestureFillAndAllNineRefusals(t *testi
 	var stopOnce sync.Once
 	stopBrowser := func() {
 		stopOnce.Do(func() {
-			cdp.close()
-			_, _ = child.TerminateTree()
-			waitLogs()
+			stopDisposableBrowser(t, child, cdp, waitLogs)
 		})
 	}
 	defer stopBrowser()
@@ -1362,7 +1591,7 @@ func TestBrowserExtensionDisposableProfileGestureFillAndAllNineRefusals(t *testi
 	lockedPopupID, lockedPopupSess := openExtensionPopupTarget(t, cdp, pageSess)
 	waitForPopupText(t, cdp, lockedPopupSess, "Ward is locked. Unlock it in the app.")
 	closeExtensionPopup(cdp, lockedPopupID, lockedPopupSess)
-	engine.ok(t, "vault.unlock", map[string]any{"password": vaultPW, "secret_key": kitText})
+	engine.ok(t, "vault.unlock", map[string]any{"password": vaultPW})
 
 	// Refusal 8 (active agent-session lockdown): popup reports agent lockdown and refuses fill.
 	stopAgent := startActiveAgentLockdown(t, engine, candidate.mcpPath)

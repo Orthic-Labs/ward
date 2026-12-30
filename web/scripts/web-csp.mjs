@@ -91,16 +91,31 @@ export function strictStaticPolicy({ connect = [], devConnect = "", allowSelf = 
   return { policies, headers };
 }
 
-/** Writes the policy into `<head>`: the dev policy on the dev server, the meta policy in a build. */
-export function cspPlugin({ meta, development }) {
-  if (!meta || !development) fail("cspPlugin needs the meta and development policies");
+/**
+ * Writes the policy into `<head>`: the dev policy on the dev server, the meta policy in a build.
+ * Optional `routeOverrides` maps an HTML path suffix (for example `"setup/index.html"`) to a
+ * route-specific `{ meta, development }` policy so sensitive origins stay off the main vault route.
+ */
+export function cspPlugin(defaultPolicies, routeOverrides = {}) {
+  if (!defaultPolicies?.meta || !defaultPolicies?.development) {
+    fail("cspPlugin needs the meta and development policies");
+  }
+  const overrides = Object.entries(routeOverrides).map(([suffix, policy]) => {
+    if (!policy?.meta || !policy?.development) {
+      fail(`cspPlugin override for ${suffix} needs meta and development policies`);
+    }
+    return [suffix.replace(/^\/+/, ""), policy];
+  });
   return {
     name: "rightkit-csp",
     transformIndexHtml: {
       order: "pre",
       handler(html, ctx) {
         if (!html.includes("<head>")) throw new Error("rightkit-csp: the page has no <head> to carry the policy");
-        return html.replace("<head>", () => `<head>\n    <meta http-equiv="Content-Security-Policy" content="${ctx.server ? development : meta}" />`);
+        const target = String(ctx?.path ?? ctx?.filename ?? "").replace(/\\/g, "/").replace(/^\/+/, "");
+        const matched = overrides.find(([suffix]) => target === suffix || target.endsWith(`/${suffix}`));
+        const active = matched ? matched[1] : defaultPolicies;
+        return html.replace("<head>", () => `<head>\n    <meta http-equiv="Content-Security-Policy" content="${ctx?.server ? active.development : active.meta}" />`);
       },
     },
   };

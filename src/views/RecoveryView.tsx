@@ -31,10 +31,9 @@ const EXPORT_WORDS = {
 const pickBackupTarget = () => pickSave({ title: T.backupSaveTitle, defaultPath: `ward-backup.${BACKUP_EXTENSION}`, filters: [{ name: T.backupFileType, extensions: [BACKUP_EXTENSION] }] });
 
 /**
- * The recovery view: the access recovery code, the Emergency Kit, the encrypted backup and the automatic backups. A
+ * The recovery view: the access recovery code, the account, the encrypted backup and the automatic backups. A
  * restore is not here: it is only possible on a device with no vault, so it is offered from the unlock screen. The engine
- * holds every key and makes every check. The Emergency Kit's Secret Key is in this window's state only while it is shown:
- * it is hidden when the timer ends, when the window is hidden and when the view unmounts. A new recovery code stays on
+ * holds every key and makes every check. A new recovery code stays on
  * screen until the person confirms it is written down, and is gone when the view unmounts.
  */
 export default function RecoveryView() {
@@ -108,7 +107,7 @@ function Code() {
 
 function Kit() {
   const guard = useVaultGuard();
-  const { kit, notice, value, secondsLeft, revealed, toggle } = useEmergencyKit({ recovery, guard });
+  const { kit, notice } = useEmergencyKit({ recovery, guard });
 
   return (
     <>
@@ -120,16 +119,6 @@ function Kit() {
           <>
             <div><div className="rp-muted text-xs">{T.kitAccount}</div><div className="rp-mono break-all" data-testid="kit-account">{kit.account}</div></div>
             <div><div className="rp-muted text-xs">{T.kitGeneration}</div><div className="rp-mono" data-testid="kit-generation">{kit.generation}</div></div>
-            {kit.has_secret_key ? (
-              <div className="flex items-center gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="rp-muted text-xs">{T.kitSecretKey}</div>
-                  <div className="rp-mono break-all" data-testid="kit-secret-key" data-state={revealed ? "revealed" : "hidden"}>{revealed ? value : T.kitHidden}</div>
-                  {revealed ? <div className="rp-faint text-xs" data-testid="kit-timer">{T.kitHidesIn} {secondsLeft}{T.seconds}</div> : null}
-                </div>
-                <Button variant="ghost" size="sm" data-testid="kit-reveal" aria-pressed={revealed} onClick={() => void toggle()}>{revealed ? T.kitHide : T.kitReveal}</Button>
-              </div>
-            ) : <Notice tone="info" data-testid="kit-missing">{T.kitMissing}</Notice>}
           </>
         ) : null}
       </section>

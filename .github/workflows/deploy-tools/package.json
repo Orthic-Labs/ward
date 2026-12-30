@@ -1,0 +1,9 @@
+{
+  "name": "ward-deploy-tools",
+  "private": true,
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@12.29.0",
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

@@ -4,6 +4,8 @@
 
 ---
 
+**Note, 29 December.** Citations below (file and line) name the versions at `9a72746`. The versions Ward pins now are listed in [WHAT-SHIPS.md](WHAT-SHIPS.md); the cited lines were not all re-read at them.
+
 ## 1. Protected Assets
 
 | Asset | Custody & Representation | Source Citation |
@@ -32,6 +34,13 @@ Ward's architecture is governed by four mandatory threat-boundary outcomes from 
 | **4. Update service, dependency, signing credential, web delivery, or store package compromised** | Signed desktop releases and updater manifests (macOS `6KLGD3LLKF`, Windows `"Damned Ventures LLC"`), reproducible-build verification, SBOM/lockfile provenance (`DEPENDENCY-LICENCES.md`), and the compromised-signing-key revocation runbook (`README.md` §5). | Release signing keys cannot decrypt existing vaults on their own, **but** an installed compromised native binary or a malicious hosted web bundle can capture secrets immediately after unlock. Signed native apps remain the highest-trust path (§6). |
 
 ---
+
+**Limits that apply to every row below (30 December).** These describe branch source, not a release.
+
+* The signed-parent check in the desktop engine (S14) raises the bar but is not a security boundary against a same-user program, and Linux has no check. What protects items is the unlock and its Touch ID or Windows Hello prompt. S14 stays open.
+* Agents running as the same OS user are not isolated from each other; one can use another's grants. A separate OS user is the real separation and is not built (P6.1 stays open).
+* Ward does not print or return a value unless the owner allows output. A pinned command receives the secret in its environment, so an agent with a shell as the same user can read it.
+* Nothing stored by Orthic's service opens a vault. A compromised live service could serve altered web code or misuse a permission during setup.
 
 ## 3. Four Principal Identities (`WARD-FINAL-SHAPE.md` §4)
 
@@ -73,7 +82,7 @@ Ward's v1 browser integration (`extension/`, `@rightkit/vault-extension-core 0.3
   * Exact approved HTTPS origin and top-document/frame identity are checked before requesting fill and re-validated at delivery; redirects, cross-origin navigations, same-origin reloads after popup open, iframe mismatches, locked vault, revoked scope, missing native host, and active agent-session lockdown (`lockdown` fails closed) all refuse fill.
 * **Honest residual limits:**
   * **Destination website trust:** Once the user clicks fill, the destination HTTPS site legitimately receives its own password; Ward prevents wrong-origin or silent page-load leakage, not a compromised destination website.
-  * **Native-host launch assertion:** The browser passes the calling extension's origin on the native-host command line; as `rightkit-vault-native-host 0.2.0` `lib.rs:10-13` states, argv is an assertion by whoever launched the host, not an OS credential. Another local process that can invoke `ward-browser-host` is gated by the engine's release-signer peer policy (`6KLGD3LLKF` / `"Damned Ventures LLC"`) and lock/approval state, not by argv alone.
+  * **Which program may ask (corrected 30 December):** For the browser the intended boundary is pairing that the owner approves (plan step P0.3, contract C7), not a check of the parent process. That is not in a released or built version.
   * **Agent-session lockdown:** Fail-closed for observed brokered sessions, but cannot detect or govern every arbitrary browser-automation tool running as the same OS user.
   * **Firefox:** Unsupported for v1.
 
@@ -81,12 +90,12 @@ Ward's v1 browser integration (`extension/`, `@rightkit/vault-extension-core 0.3
 
 ## 6. Honest Web-Client Supply-Chain Disclosure
 
-Ward's optional web client (`web/`, `@rightkit/vault-web 0.5.1`, `rightkit-vault-wasm 0.3.2`) separates a **no-key account/device plane** (managing authorized sessions, revocation, and sealed backup retrieval without entering password or Secret Key) from an **opt-in local WASM vault plane** that decrypts only on explicit local unlock.
+Ward's optional web client (`web/`, `@rightkit/vault-web 0.6.2`, `rightkit-vault-wasm 0.4.0`; the live site still serves 0.5.1 and 0.3.2) separates a **no-key account/device plane** (managing authorized sessions, revocation, and sealed backup retrieval without entering password or Secret Key) from an **opt-in local WASM vault plane** that decrypts only on explicit local unlock.
 
 * **Hardening implemented (`web/vite.config.ts`):**
-  * Build-time-only `VITE_SYNC_ORIGIN` baked into `strictStaticPolicy` CSP (`connect-src` restricted to that single HTTPS origin; empty means zero network access).
+  * `connect-src` is fixed at build time by `strictStaticPolicy`. On this branch it is `'self'`, the optional `VITE_SYNC_ORIGIN` **and every `https://*.workers.dev` address**, so injected script would have a way out (audit finding S10). The live build allows `'self'` only.
   * Zero third-party scripts, zero inline assets (`assetsInlineLimit: 0`), SRI SHA-384 attributes on script/stylesheet tags, `_headers` security policy, and deterministic `build-manifest.json` with SHA-256 digests of every shipped file.
-  * Hosted on the user's own dedicated `vault.` origin (never sharing an origin with the sync API).
+  * Hosted by Orthic at `https://ward.orthiclabs.com`, not on an origin the user owns. The sync API is on the user's Worker, a different origin.
 * **Honest supply-chain limitation (must stay visible to users):**
   * Every browser-delivered web application re-downloads executable code from its hosting origin/CDN on load. **If the web hosting origin, DNS, TLS certificate, or CDN is compromised and serves a modified HTML/JS/WASM bundle, that bundle runs inside the browser tab and can read secrets immediately after the user unlocks the vault.**
   * Neither a same-origin JavaScript verifier nor a cosmetic UI badge can defend against a hostile host serving the verifier itself.

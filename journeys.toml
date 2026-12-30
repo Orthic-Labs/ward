@@ -2,12 +2,21 @@
 # runs the test program that the gate stored; it compiles nothing. QA informs the owner and never blocks a release.
 #
 #   gate build . --workspace ward-dev --workspace qa-go
-#   gate stored . --commit SHA --to build --workspace qa-go > stored.json
-#   WARD_QA_JOURNEYS=1 qa-journeys run --commit SHA --stored stored.json --out NEWDIR [--id J-001]
+#   gate stored . --commit SHA --to build --workspace qa-go > qa.json
+#   gate stored . --commit SHA --to build --workspace ward-dev > app.json
+#   gate stored RIGHTKIT --commit RIGHTKIT_SHA --to build --workspace rightkit-agent-tools > tools.json
+#   WARD_QA_JOURNEYS=1 WARD_QA_RIGHT_CTL=PATH qa-journeys run --commit SHA --stored qa.json --stored app.json \
+#     --stored tools.json --out NEWDIR [--id J-001]
 #
-# Every surface uses the Gate-held ward-dev tester and a fresh synthetic profile. No installed app is launched.
+# Every surface uses the Gate-held ward-dev tester and a fresh synthetic profile. No installed app is launched. A journey
+# that opens the window is its own managed batch; the others are read-only probes of the engine or the package.
 version = 1
 app = "ward"
+
+# The dev entry and the right-ctl that drives it. A session that ran any other file does not qualify.
+[programs]
+app = "ward-dev/release/ward-dev"
+controller = "rightkit-agent-tools/release/right-ctl"
 
 # Every test in the app is tagged (`// rk-test: pure` or `contract`); the count of untagged tests may only fall.
 [tests]
@@ -17,7 +26,9 @@ untagged_baseline = 0
 id = "J-001"
 title = "The candidate tester engine answers the real sidecar and CLI command table on a disposable synthetic profile"
 platforms = ["macos", "windows", "linux"]
-surface = "dev"
+surface = "engine"
+batch = "engine-commands"
+reset = "read-only"
 tier = "fast"
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTheSyntheticEngineAnswersAsASidecarAndAsACommandLine" }
 
@@ -26,6 +37,8 @@ id = "J-002"
 title = "The candidate tester app launches hidden, supervises its engine, and the health screen answers the doctor call"
 platforms = ["macos", "windows"]
 surface = "dev"
+batch = "launch"
+reset = "verified"
 tier = "fast"
 tokens = ["gui-session"]
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTheAppLaunchesSupervisesItsEngineAndAnswersTheDoctorCall" }
@@ -35,6 +48,8 @@ id = "J-003"
 title = "First run records the legal acceptance in the native receipt, keeps the setup progress in the settings document, and is not shown again on relaunch"
 platforms = ["macos", "windows"]
 surface = "dev"
+batch = "first-run"
+reset = "verified"
 tier = "fast"
 tokens = ["gui-session"]
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTheFirstRunAgreementIsRecordedAndNotShownAgain" }
@@ -44,6 +59,8 @@ id = "J-004"
 title = "A typed secret never reaches the window, the accessibility tree, the clipboard, the log or the data"
 platforms = ["macos", "windows"]
 surface = "dev"
+batch = "typed-secret"
+reset = "verified"
 tier = "fast"
 tokens = ["gui-session"]
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestATypedSecretNeverReachesTheWindowTheAccessibilityTreeTheClipboardTheLogOrTheData" }
@@ -53,6 +70,8 @@ id = "J-005"
 title = "The unlock form is reached by keyboard and every control has a name"
 platforms = ["macos", "windows"]
 surface = "dev"
+batch = "unlock-keyboard"
+reset = "verified"
 tier = "fast"
 tokens = ["gui-session"]
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTheUnlockFormIsReachableByKeyboardAndEveryControlIsNamed" }
@@ -61,7 +80,9 @@ go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTheUnlockFor
 id = "J-006"
 title = "A journey that writes refuses the installed app and a folder the tester does not serve"
 platforms = ["macos", "windows"]
-surface = "dev"
+surface = "engine"
+batch = "tester-refusals"
+reset = "read-only"
 tier = "fast"
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestAWritingJourneyRefusesTheInstalledAppAndAFolderTheTesterDoesNotServe" }
 
@@ -70,6 +91,8 @@ id = "J-007"
 title = "A copied password is cleared from the clipboard after 30 seconds, and only when it is still ours"
 platforms = ["macos", "windows"]
 surface = "dev"
+batch = "copied-password"
+reset = "verified"
 tier = "fast"
 tokens = ["gui-session"]
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestACopiedPasswordIsClearedAfterThirtySecondsAndOnlyWhenItIsStillOurs" }
@@ -79,6 +102,8 @@ id = "P46"
 title = "Ten thousand made-up items import, search and stay reachable by keyboard with named controls"
 platforms = ["macos", "windows"]
 surface = "dev"
+batch = "scale"
+reset = "verified"
 tier = "slow"
 tokens = ["gui-session"]
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTenThousandItemsImportSearchAndStayKeyboardReachableWithNamedControls" }
@@ -87,7 +112,9 @@ go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestTenThousandI
 id = "J-008"
 title = "A sealed backup drills without mutation, refuses wrong credentials, and restores an item and exact attachment bytes into a fresh synthetic profile"
 platforms = ["macos", "windows", "linux"]
-surface = "dev"
+surface = "engine"
+batch = "backup-restore"
+reset = "read-only"
 tier = "fast"
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestASyntheticBackupRestoresIntoAFreshProfileWithAttachments" }
 
@@ -95,7 +122,9 @@ go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestASyntheticBa
 id = "J-009"
 title = "The synthetic native record store survives a sealed backup and restores into a second native record store"
 platforms = ["macos", "windows", "linux"]
-surface = "dev"
+surface = "engine"
+batch = "record-store-restore"
+reset = "read-only"
 tier = "fast"
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestANativeRecordStoreBackupRestoresIntoANativeRecordStore" }
 
@@ -103,15 +132,19 @@ go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestANativeRecor
 id = "J-010"
 title = "Two synthetic tester instances enrol, pair via relay, edit concurrently, resolve a conflict, and converge through the sync server"
 platforms = ["macos", "windows"]
-surface = "dev"
+surface = "engine"
+batch = "sync-pairing"
+reset = "read-only"
 tier = "fast"
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestSyncEnrolPairTwoSyntheticInstancesEditAndResolveConflict" }
 
 [[journey]]
 id = "J-011"
-title = "Offline edits queue and reconcile on reconnect, device revocation rotates collection keys, and Recovery Kit recovers into a fresh profile"
+title = "Offline edits queue and reconcile on reconnect, device revocation rotates collection keys, and a sealed backup recovers into a fresh profile with the master password"
 platforms = ["macos", "windows"]
-surface = "dev"
+surface = "engine"
+batch = "sync-revocation"
+reset = "read-only"
 tier = "fast"
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestSyncOfflineQueueDeviceRevocationAndRecoveryKit" }
 
@@ -119,7 +152,9 @@ go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestSyncOfflineQ
 id = "J-012"
 title = "Daily use covers collections, generators, logins, TOTP, notes, cards, identities, search, edits, history, attachments, trash restore, and lock"
 platforms = ["macos", "windows", "linux"]
-surface = "dev"
+surface = "engine"
+batch = "daily-use"
+reset = "read-only"
 tier = "fast"
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestDailyUseItemsGeneratorTotpHistoryTrashAndAttachments" }
 
@@ -127,7 +162,9 @@ go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestDailyUseItem
 id = "J-013"
 title = "Attributable removable batch imports from 1Password, Bitwarden, NordPass, KeePass, and Chrome reconcile counts and leave zero plaintext temp files"
 platforms = ["macos", "windows", "linux"]
-surface = "dev"
+surface = "engine"
+batch = "batch-import"
+reset = "read-only"
 tier = "fast"
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestRemovableBatchImportAcrossManagerFormatsWithZeroPlaintextTempFiles" }
 
@@ -136,6 +173,8 @@ id = "J-014"
 title = "A sealed backup is configured, created, and drilled in the GUI, then restored through RestoreForm into a fresh synthetic profile"
 platforms = ["macos", "windows"]
 surface = "dev"
+batch = "gui-backup"
+reset = "verified"
 tier = "fast"
 tokens = ["gui-session"]
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestGuiSealedBackupAndRestoreIntoFreshProfile" }
@@ -145,6 +184,8 @@ id = "J-015"
 title = "Every active desktop screen stays keyboard reachable with accessible names on every control"
 platforms = ["macos", "windows"]
 surface = "dev"
+batch = "screens-keyboard"
+reset = "verified"
 tier = "fast"
 tokens = ["gui-session"]
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestDesktopScreensStayKeyboardReachableWithNamedControls" }
@@ -153,7 +194,9 @@ go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestDesktopScree
 id = "J-016"
 title = "The signed browser native host enforces explicit origin-matched login fill, allowlist and refusal boundaries, and zero secret logs"
 platforms = ["macos", "windows"]
-surface = "dev"
+surface = "engine"
+batch = "native-host"
+reset = "read-only"
 tier = "fast"
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestBrowserNativeHostExplicitFillAndRefusalContract" }
 
@@ -161,16 +204,29 @@ go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestBrowserNativ
 id = "J-017"
 title = "The unpacked MV3 extension in a disposable Chrome or Edge profile performs explicit user-gesture login fill, enforces all nine refusals, and leaves zero secrets in extension storage or logs"
 platforms = ["macos", "windows"]
-surface = "dev"
+surface = "web"
 tier = "fast"
 tokens = ["gui-session"]
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestBrowserExtensionDisposableProfileGestureFillAndAllNineRefusals" }
 
 [[journey]]
-id = "W-001"
-title = "Windows tester paths stay isolated from the installed data root, report Windows Hello status truthfully, and fall back to master password and Secret Key"
-platforms = ["windows"]
+id = "J-018"
+title = "Every desktop screen is photographed in the order a person meets it"
+platforms = ["macos", "windows"]
 surface = "dev"
+batch = "screens-tour"
+reset = "verified"
+tier = "fast"
+tokens = ["gui-session"]
+go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestEveryDesktopScreenHasAPicture" }
+
+[[journey]]
+id = "W-001"
+title = "Windows tester paths stay isolated from the installed data root, report Windows Hello status truthfully, and fall back to the master password"
+platforms = ["windows"]
+surface = "engine"
+batch = "windows-paths"
+reset = "read-only"
 tier = "fast"
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestWindowsPathsAndHelloStatusFallback" }
 
@@ -179,6 +235,8 @@ id = "W-002"
 title = "Windows tester forwards a second launch via single-instance arbitration, keeps shell paths isolated, and never alters HKCU Run autostart entries"
 platforms = ["windows"]
 surface = "dev"
+batch = "windows-shell"
+reset = "verified"
 tier = "fast"
 tokens = ["gui-session"]
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestWindowsSingleInstanceTrayAutostartAndShellPaths" }
@@ -188,6 +246,8 @@ id = "W-003"
 title = "Windows concealed clipboard clears a copied password after 30 seconds and on app exit while preserving user-owned text"
 platforms = ["windows"]
 surface = "dev"
+batch = "windows-clipboard"
+reset = "verified"
 tier = "fast"
 tokens = ["gui-session"]
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestWindowsConcealedClipboardClearingAndUserTextPreservation" }
@@ -196,6 +256,8 @@ go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestWindowsConce
 id = "W-004"
 title = "Windows 11 passkey provider CLSID and 10.0.26100.6725 manifest contract agree and host registration readiness is verified non-interactively"
 platforms = ["windows"]
-surface = "dev"
+surface = "package"
+batch = "windows-passkey"
+reset = "read-only"
 tier = "fast"
 go = { output = "qa-go/journeys-go", dir = "qa-e2e/go", test = "TestWindows11PasskeyProviderContractAndRegistrationCheck" }

@@ -7,16 +7,16 @@
 // (the tester identity, that folder, and apart from the owner's) before anything is typed, and the journey ends BLOCKED
 // when the folder already holds a vault.
 //
-// The canaries are: the typed secret of a wrong unlock, the vault password typed into the create form, the Emergency Kit
-// Secret Key the window shows, and the password of the login saved in the window. Every on-window surface (window text,
-// element attributes and values, the accessibility tree) is searched for all four, and so is the clipboard after the
+// The canaries are: the typed secret of a wrong unlock, the vault password typed into the create form, and the password
+// of the login saved in the window. A new vault shows no key of its own. Every on-window surface (window text, element
+// attributes and values, the accessibility tree) is searched for all three, and so is the clipboard after the
 // copy chord. The login's user name is not a canary: the window shows it by design.
 //
 // The window read cannot see what the page probe masks: the text and value of password fields, one-time-code fields and
 // anything under data-rk-secret. So it does not prove that a password field was emptied. The number masked is logged.
 //
 // The app log (the dev app's stdout and stderr, as right-ctl keeps them), the whole folder of the tester's run (the vault
-// file, the app's logs and its crash folder) and the session folder are searched for all four after the session closed; closing
+// file, the app's logs and its crash folder) and the session folder are searched for all three after the session closed; closing
 // removes none of them. The engine is started by the app, so the engine's stderr is searched only if the app's supervisor
 // sends it to one of these. Not covered here: export files, agent answers, the rp command line, the browser native messaging host,
 // the FFI boundary and the IPC boundary. Each needs its own surface.
@@ -110,18 +110,17 @@ func canaryJourney(t *testing.T, dev tester, before string) {
 	s := dev.open(t, "J-004")
 	passGate(t, s)
 	dev.emptyVault(t, s)
-	logPath := filepath.Join(rightctl.SessionFolder(t, appID), "app.log")
+	logPath := filepath.Join(dev.config.SessionFolder(t), "app.log")
 	_, err := os.Stat(logPath)
 	must(t, "find the app log before anything is typed", err)
 
-	// The vault password is typed into the create form; the Emergency Kit Secret Key is read from the window's kit step.
+	// The vault password is typed into the create form.
 	password := canary.New(canaryPrefix, "vault")
-	kit, err := vault.CreateVault(s, password.Text())
-	must(t, "create the vault in the window", err)
-	if strings.TrimSpace(kit) == "" {
-		t.Fatal("the window showed an empty Secret Key, so it cannot be searched for")
+	must(t, "create the vault in the window", createVault(s, password.Text()))
+	// A key shown after creation would be a secret this journey does not search for.
+	if s.Count(`[data-testid="secret-key"], [data-testid="recovery-code"]`) != 0 {
+		t.Fatal("the window shows a key or code after creation that is not among the canaries")
 	}
-	kitCanary := canary.FromText(kit)
 
 	// The login holds the canary values: its password is the canary. Its user name is shown by design, so it is no canary.
 	user := canary.New(canaryPrefix, "user")
@@ -129,7 +128,7 @@ func canaryJourney(t *testing.T, dev tester, before string) {
 	must(t, "save the login that holds the canary values",
 		vault.SaveLogin(s, "Canary login", user.Text(), "https://canary.invalid", login.Text()))
 	typed := canary.New(canaryPrefix, "unlock")
-	canaries := []*canary.Canary{typed, password, kitCanary, login}
+	canaries := []*canary.Canary{typed, password, login}
 
 	// The unlocked window, with the saved login on it, holds no canary.
 	windowClean(t, s, "the unlocked window holds no canary after the save", canaries)
@@ -213,9 +212,8 @@ func verifyInstalledBinaryRefusal(t *testing.T, config owner.QaConfig, engine st
 		must(t, "refuse the installed app",
 			refused("the installed app as the tester build", "the named binary is the installed app", err))
 		t.Run("installed-location-refusal", func(t *testing.T) {
-			t.Setenv(owner.StageEnv, "")
 			must(t, "refuse the installed app location",
-				refusedInstalled("the installed app path", "inside the installed-apps location",
+				refusedInstalled("the installed app path", "Use the private dev entry",
 					owner.RefuseInstalled(installed, "the tester build", productDirs)))
 			must(t, "accept the Gate-verified tester binary",
 				owner.RefuseInstalled(engine, "the tester build", productDirs))
@@ -237,14 +235,13 @@ func verifyInstalledBinaryRefusal(t *testing.T, config owner.QaConfig, engine st
 	if len(productDirs) > 0 && strings.TrimSpace(productDirs[0]) != "" {
 		productDir = strings.TrimSpace(productDirs[0])
 	}
-	// Run inside a subtest so t.Setenv restores HOME, LOCALAPPDATA and RIGHT_RELEASE_QA_STAGE before realDataRoot runs.
+	// Run inside a subtest so t.Setenv restores HOME and LOCALAPPDATA before realDataRoot runs.
 	t.Run("staged-installed-refusal", func(t *testing.T) {
-		t.Setenv(owner.StageEnv, "")
 		switch runtime.GOOS {
 		case "darwin":
 			canonical := filepath.Join("/Applications", productDir+".app", "Contents", "MacOS", "ward")
 			must(t, "refuse canonical /Applications target",
-				refusedInstalled("canonical /Applications target", "inside the installed-apps location",
+				refusedInstalled("canonical /Applications target", "Use the private dev entry",
 					owner.RefuseInstalled(canonical, "the tester build", productDirs)))
 
 			stagedHome := t.TempDir()
@@ -253,7 +250,7 @@ func verifyInstalledBinaryRefusal(t *testing.T, config owner.QaConfig, engine st
 			must(t, "write synthetic staged binary", os.WriteFile(stagedExe, []byte("#!/bin/sh\n"), 0o600))
 			t.Setenv("HOME", stagedHome)
 			must(t, "refuse staged ~/Applications binary",
-				refusedInstalled("staged ~/Applications binary", "inside the installed-apps location",
+				refusedInstalled("staged ~/Applications binary", "Use the private dev entry",
 					owner.RefuseInstalled(stagedExe, "the tester build", productDirs)))
 		case "windows":
 			stagedLocal := t.TempDir()
@@ -276,7 +273,7 @@ func verifyInstalledBinaryRefusal(t *testing.T, config owner.QaConfig, engine st
 			must(t, "refuse synthetic staged Windows installed binary",
 				refused("the staged installed app as the tester build", "the named binary is the installed app", err))
 			must(t, "refuse staged LOCALAPPDATA binary location",
-				refusedInstalled("staged LOCALAPPDATA binary", "inside the installed-apps location",
+				refusedInstalled("staged LOCALAPPDATA binary", "Use the private dev entry",
 					owner.RefuseInstalled(found, "the tester build", productDirs)))
 		default:
 			t.Fatalf("BLOCKED: J-006 installed-binary refusal applies on darwin and windows, not %s", runtime.GOOS)

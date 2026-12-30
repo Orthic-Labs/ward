@@ -1,0 +1,15 @@
+# /etc/systemd/system/wardd-creds.socket : the socket `LoadCredential=` asks. Root's alone; the daemon checks this.
+[Unit]
+Description=Ward credential socket for systemd units
+
+[Socket]
+ListenStream=/run/ward/creds.sock
+SocketUser=root
+SocketGroup=root
+SocketMode=0600
+DirectoryMode=0755
+RemoveOnStop=yes
+Service=wardd.service
+
+[Install]
+WantedBy=sockets.target

@@ -35,7 +35,8 @@ Updated 2026-12-28 (19:20 IST). Written solely by Lane H (coordinator). Pre-disp
 - **App-side files:** `web/vite.config.ts`, `qa-e2e/go/checks/web_test.go`, `web/scripts/local-https.mjs`, `web/scripts/verify-live.mjs`.
 
 ## Lane E — iOS app and AutoFill (read-only extension)
-- **Works now:** `RightKitSwift 0.16.0` (with sign-out fix) and `rightkit-vault-provider-ffi 0.3.1` (ABI 6) published and adopted on `main`; thin Ward SwiftUI views (`WardVaultAssembly.swift`, `WardRootView.swift`, `WardAutoFillStatusView.swift`) wired to `VaultPairingController`, `VaultRecoveryController`, `VaultSyncCoordinator`, and `VaultSyncFFI` (replaced stale pre-ABI-6 placeholder text).
+- **Works now:** `RightKitSwift 0.16.0` (with sign-out fix) and `rightkit-vault-provider-ffi 0.3.1` (ABI 6) published and adopted on `main`; thin Ward SwiftUI views (`WardVaultAssembly.swift`, `WardRootView.swift`, `WardAutoFillStatusView.swift`) wired to `VaultPairingController` and `VaultRecoveryController` (replaced stale pre-ABI-6 placeholder text).
+- **Correction (29 December, re-read 30 December):** iPhone sync is **not** wired. Nothing in `apple/Sources` creates or starts a `VaultSyncCoordinator`; `VaultSyncFFI` appears only in a comment. Pairing also drops the root key it receives (audit findings A1, A2). The branch now pins `RightKitSwift 0.17.0`; see `docs/security-review/WHAT-SHIPS.md`.
 - **Xcode 27.3 Simulator + macOS extension build & live launch PASS (28 Dec 2026):**
   - `.gate.toml` `[workspace.ward-apple-ffi]` builds and stores `libward_apple_ffi.a` via Gate for `aarch64-apple-ios` (`19.5 s`), `aarch64-apple-ios-sim` (`19.7 s`), and `aarch64-apple-darwin` (`16.3 s`).
   - `apple/scripts/build-xcframework.sh` verified all 16 required `rkvp_*` symbols in all 3 slices, assembled `apple/Artifacts/WardFFI.xcframework`, and generated `apple/Ward.xcodeproj` via `xcodegen`.

@@ -1,20 +1,28 @@
 @import "tailwindcss";
 @import "./brand.css";
 
-/* Ward brand on the RightKit shell: celadon actions, ink text. Unlayered so it wins over the shell defaults. */
+/* Ward brand on the RightKit shell (ward-identity.html): a plum accent, ink buttons, no green. Unlayered so it wins
+   over the shell defaults. */
 :root {
   color-scheme: light dark;
   scrollbar-color: var(--rk-scrollbar-thumb) transparent;
-  --rk-brand: #2F6B57;
-  --rk-brand-dark: #8FB9A8;
+  --rk-brand: #9A2463;
+  --rk-brand-dark: #F27DB5;
   --rk-ink-3: #6b655b;
   --rp-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 }
 /* The dark accent is pale, so its text is dark; the faint ink is raised to 4.5:1 on every surface. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --rk-accent-ink: #10231c; --rk-ink-3: #8a8783; }
+  :root:not([data-theme="light"]) { --rk-accent-ink: #2a0a1b; --rk-ink-3: #8a8783; }
 }
-:root[data-theme="dark"] { --rk-accent-ink: #10231c; --rk-ink-3: #8a8783; }
+:root[data-theme="dark"] { --rk-accent-ink: #2a0a1b; --rk-ink-3: #8a8783; }
+/* What is well is said in ink, not in a colour of its own: Ward shows no green. */
+:root, :root[data-theme], .rk-shell, .rk-shell[data-theme] {
+  --rk-ok: var(--rk-ink-2); --rk-ok-dot: var(--rk-ink-3); --rk-ok-soft: var(--rk-fill-2);
+  --rk-success: var(--rk-ink-2); --rk-success-border: var(--rk-line); --rk-success-soft: var(--rk-fill-2);
+}
+/* The accent marks where you are; it never fills a button. */
+.rk-shell .rk-btn--primary, .rk-btn.rk-btn--primary { background: var(--rk-ink); border-color: var(--rk-ink); color: var(--rk-win); }
 body { margin: 0; font-family: Inter, system-ui, sans-serif; }
 
 .rp-mono { font-family: var(--rp-mono); font-size: 0.92em; }
@@ -31,3 +39,30 @@ body { margin: 0; font-family: Inter, system-ui, sans-serif; }
 .rp-tag[data-tone="bad"] { background: var(--rk-bad-soft); color: var(--rk-bad); }
 .rp-tag[data-tone="idle"] { background: var(--rk-fill-2); color: var(--rk-ink-2); }
 .rp-panel { border: 1px solid var(--rk-line); border-radius: 14px; background: var(--rk-elevated); }
+
+/* Quick access (mockup D2): a panel over the window, the list first and the keys along the foot. */
+.qa-veil { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; background: rgb(0 0 0 / 0.28); }
+.qa-panel { width: min(640px, calc(100vw - 48px)); border-radius: 14px; overflow: hidden; background: var(--rk-elevated); border: 1px solid var(--rk-line); box-shadow: 0 24px 60px rgb(0 0 0 / 0.24); }
+.qa-input { width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--rk-line); background: transparent; color: inherit; font: inherit; font-size: 17px; padding: 16px 20px; outline: none; }
+.qa-list { padding: 8px; max-height: 50vh; overflow-y: auto; }
+.qa-heading { padding: 4px 14px; font-size: 12px; color: var(--rk-ink-3); }
+.qa-hint { margin-left: auto; font-size: 12px; color: var(--rk-ink-2); }
+.qa-keys { display: flex; flex-wrap: wrap; gap: 20px; padding: 10px 20px; border-top: 1px solid var(--rk-line); font-size: 13px; color: var(--rk-ink-2); }
+.qa-keys kbd { font: 12px var(--rp-mono); padding: 1px 6px; border: 1px solid var(--rk-line); border-radius: 6px; }
+/* The screens before the vault: the lock screen's mark, serif sentence and ward line (ward-mockups.html I1). */
+.wd-gate { box-sizing: border-box; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 24px 32px; text-align: center; background: var(--rk-win); color: var(--rk-ink); }
+.wd-gate h1 { margin: 20px 0 0; font: 400 34px/1.15 "Iowan Old Style", Charter, Georgia, serif; text-wrap: balance; }
+.wd-line { width: 200px; margin-top: 20px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.wd-gate-body { margin: 14px 0 0; max-width: 40ch; color: var(--rk-ink-2); text-wrap: pretty; }
+.wd-gate-act { width: min(340px, 100%); margin-top: 28px; display: flex; flex-direction: column; gap: 16px; }
+.wd-gate-act form { display: flex; flex-direction: column; gap: 10px; }
+.wd-gate-act input { height: 46px; padding: 0 20px; border-radius: 99px; border-color: var(--rk-ink-2); font-size: 15px; }
+.wd-gate-act form button, .wd-gate-act > button { height: 46px; border-radius: 99px; justify-content: center; font-size: 15px; }
+.wd-gate-others { margin-top: 40px; display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 52ch; }
+.wd-gate-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.wd-link { border: 0; padding: 0; background: none; font: inherit; color: var(--rk-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.wd-link:focus-visible { outline: 2px solid var(--rk-focus); outline-offset: 3px; border-radius: 4px; }
+/* The wordmark is one colour, ink: Ward has no "Right" to set apart. */
+.rk-shell .wd-wordmark.wd-wordmark, .wd-wordmark.wd-wordmark { font: 700 26px/1 "DIN Condensed", "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: 0.01em; text-transform: uppercase; color: var(--rk-ink); }
+/* Save and Cancel stay in sight, however long the form is. */
+.wd-form-foot { position: sticky; bottom: 0; padding: 12px 0; border-top: 1px solid var(--rk-line); background: var(--rk-win); }

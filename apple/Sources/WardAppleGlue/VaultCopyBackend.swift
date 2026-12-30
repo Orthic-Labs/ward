@@ -13,6 +13,7 @@ public extension VaultCopyReasons {
         createPasskey: { "Create a passkey for \($0)" },
         chooseFillItem: "Choose a card or address to fill",
         fillCard: "Fill a card",
-        fillAddress: "Fill an address"
+        fillAddress: "Fill an address",
+        oneTimeCode: "Fill a one-time code"
     )
 }

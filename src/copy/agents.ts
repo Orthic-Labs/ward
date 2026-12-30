@@ -1,6 +1,9 @@
 // Wording for agent access, pairing and the owner's request window. Plain words. No secret is ever shown here.
 
 export const AGENT_COPY = {
+  heldTitle: "What agents hold now", heldNone: "No agent holds a grant", heldRevoke: "Revoke", heldRevokeAll: "Revoke all",
+  heldUntil: (time: string) => `Until ${time}`,
+  heldUses: (n: number) => (n === 1 ? "1 use left" : `${n} uses left`),
   // Shared
   cancel: "Cancel",
   failed: "That did not go through. Try again.",
@@ -31,6 +34,15 @@ export const AGENT_COPY = {
   asked: "Asked for",
   expires: "Expires",
   claimNote: "The target and the reason are what the agent says. Ward does not check them.",
+  matchingCode: "Matching code",
+  checkedTitle: "Checked by Ward",
+  statedTitle: "Claimed by agent (unverified)",
+  command: "Pinned command",
+  commandDir: "Working folder",
+  commandVar: "Environment variable",
+  fillTarget: "Fill target",
+  tier2Cap: "Short-lived token (capped at 15 minutes)",
+  allowOutput: "Allow command output to return to the agent (off by default)",
   exactTitle: "Exact request",
   exactQuery: "Query",
   exactBody: "Body",

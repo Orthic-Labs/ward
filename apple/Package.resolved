@@ -1,13 +1,31 @@
 {
-  "originHash" : "5065dbc6fe374dd765c42aa738126c589f343c048896db8fc1e71ce01f57bb4d",
+  "originHash" : "32c5b946b847903ff772bee8dc42d1515d6e51d681f3a0397e46f1bec5786b72",
   "pins" : [
     {
       "identity" : "rightkit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Orthic-Labs/rightkit",
       "state" : {
-        "revision" : "1df8e6c28fbec7804ed0a9a1aa0a23399dbb06a7",
-        "version" : "0.16.0"
+        "revision" : "105f084bd967a7f9da858162a46656349142f156",
+        "version" : "0.22.0"
+      }
+    },
+    {
+      "identity" : "swift-argument-parser",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-argument-parser",
+      "state" : {
+        "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
+        "version" : "1.8.2"
+      }
+    },
+    {
+      "identity" : "swiftterm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/migueldeicaza/SwiftTerm",
+      "state" : {
+        "revision" : "ca6f80ef534248d2f65c1b640656e3c9a270bfeb",
+        "version" : "1.10.0"
       }
     }
   ],

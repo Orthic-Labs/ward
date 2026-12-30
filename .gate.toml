@@ -17,23 +17,63 @@ kind = "node"
 cmd = "pnpm exec node qa-e2e/window/run.ts"
 reads = ["src/lib", "src-tauri/src", "src-tauri/capabilities", "src-tauri/tauri.conf.json", "src/generated", "legal", "qa-e2e/window", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
 
-# The unsigned app with its four helper programs. right-package (RightKit) signs and packs what Gate stores, from right-package.json.
+# Frozen historical regression checks (regressions.json): zero-dep node assertions replayed against broken, fixed, and HEAD.
+[[check]]
+id = "regressions"
+workspace = "ward"
+kind = "node"
+cmd = "node --test qa-e2e/regressions/check.mjs"
+reads = ["regressions.json", "qa-e2e/regressions", "qa-e2e/extension/run.ts", "qa-e2e/go/checks/web_test.go", "web/vite.config.ts", "web/package.json", "web/src/ui/ItemView.tsx", "web/src/ui/VaultScreen.tsx", "src/views/UnlockView.tsx", "src-tauri/tauri.conf.json", "src-tauri/capabilities/default.json", "src-tauri/src/lib.rs", "src-tauri/src/services.rs", "apple/Sources", "apple/Extension"]
+
+# No logic in TypeScript (plan P1.9): RightKit's web-logic rule over the roots in rightkit-lint.json. Needs
+# @rightkit/lint 0.2.5 or later; 0.2.4, which package.json pins today, has no `web-logic` command and fails this check.
+[[check]]
+id = "web-logic"
+workspace = "ward"
+kind = "node"
+cmd = "pnpm exec rightkit-lint web-logic"
+reads = ["web/src", "src", "extension", "rightkit-lint.json", "package.json", "pnpm-lock.yaml"]
+
+# The unsigned app with its helper programs (engine, browser-host, cli, mcp, broker; plus passkey-provider on Windows). right-package (RightKit) signs and packs what Gate stores, from right-package.json.
 [workspace.ward]
 clear_tauri_bundle = true
-extra_reads = ["index.html", "src", "assets", "vite.config.ts", "tsconfig.json", "legal", "extension/native-host-manifests", "crates", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "right-package.json"]
+extra_reads = ["index.html", "src", "assets", "vite.config.ts", "tsconfig.json", "legal", "extension/native-host-manifests", "packaging/windows", "packaging/linux", "packaging/macos", "apple", "right-stage.json", "crates", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "right-package.json"]
 package = [
   { systems = ["macos"], outputs = ["app/Ward.app"], cmd = """
 set -e
 T=aarch64-apple-darwin
 pnpm install --frozen-lockfile
 pnpm exec tsc --noEmit
-cargo build --release --locked -p ward-engine -p ward-browser-host -p ward-cli -p ward-mcp --bin ward-engine --bin ward-browser-host --bin ward-cli --bin ward-mcp --target $T
-for h in ward-engine ward-browser-host ward-cli ward-mcp; do cp "$CARGO_TARGET_DIR/$T/release/$h" "src-tauri/binaries/$h-$T"; done
+cargo build --release --locked -p ward-engine -p ward-browser-host -p ward-cli -p ward-mcp -p ward-workload-broker --bin ward-engine --bin ward-browser-host --bin ward-cli --bin ward-mcp --bin ward-broker --target $T
+for h in ward-engine ward-browser-host ward-cli ward-mcp ward-broker; do cp "$CARGO_TARGET_DIR/$T/release/$h" "src-tauri/binaries/$h-$T"; done
 pnpm exec tauri build --target $T --bundles app --no-sign --config '{"bundle":{"createUpdaterArtifacts":false,"macOS":{"signingIdentity":null}}}' -- --locked
 mkdir -p "$GATE_TARGET_DIR/app"
 ditto "$CARGO_TARGET_DIR/$T/release/bundle/macos/Ward.app" "$GATE_TARGET_DIR/app/Ward.app"
+# Gate stores an unsigned app: the AutoFill extension goes in here, unsigned, and right-package signs it with the app
+# (right-package.json mac.entitlements). right-package refuses an app without the extension, so it cannot ship by accident.
+export HOST_PROFILE="${HOST_PROFILE:-apple/Artifacts/host.provisionprofile}"
+export APPEX_PROFILE="${APPEX_PROFILE:-apple/Artifacts/appex.provisionprofile}"
+missing=""
+for f in apple/Artifacts/WardFFI.xcframework "$HOST_PROFILE" "$APPEX_PROFILE"; do [ -e "$f" ] || missing="$missing $f"; done
+if [ -z "$missing" ]; then
+  apple/scripts/embed-macos-extension.sh "$GATE_TARGET_DIR/app/Ward.app"
+else
+  echo "WARNING: Mac AutoFill is ABSENT from this Ward.app. Missing:$missing. It is a local unsigned build only; right-package will refuse to sign it for release."
+fi
 """ },
-  { systems = ["windows"], outputs = ["app/ward.exe", "app/ward-engine.exe", "app/ward-browser-host.exe", "app/ward-cli.exe", "app/ward-mcp.exe"], cmd = "pnpm install --frozen-lockfile && pnpm exec tsc --noEmit && cargo build --release --locked -p ward-engine -p ward-browser-host -p ward-cli -p ward-mcp --bin ward-engine --bin ward-browser-host --bin ward-cli --bin ward-mcp --target x86_64-pc-windows-msvc && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-engine.exe\" src-tauri\\binaries\\ward-engine-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-browser-host.exe\" src-tauri\\binaries\\ward-browser-host-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-cli.exe\" src-tauri\\binaries\\ward-cli-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-mcp.exe\" src-tauri\\binaries\\ward-mcp-x86_64-pc-windows-msvc.exe && pnpm exec tauri build --no-bundle --no-sign --target x86_64-pc-windows-msvc -- --locked && (if not exist \"%GATE_TARGET_DIR%\\app\" mkdir \"%GATE_TARGET_DIR%\\app\") && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-engine.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-browser-host.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-cli.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-mcp.exe\" \"%GATE_TARGET_DIR%\\app\"" },
+  { systems = ["windows"], outputs = ["app/ward.exe", "app/ward-engine.exe", "app/ward-browser-host.exe", "app/ward-cli.exe", "app/ward-mcp.exe", "app/ward-broker.exe", "app/ward-passkey-provider.exe"], cmd = "pnpm install --frozen-lockfile && pnpm exec tsc --noEmit && cargo build --release --locked -p ward-engine -p ward-browser-host -p ward-cli -p ward-mcp -p ward-workload-broker -p ward-win-passkey --bin ward-engine --bin ward-browser-host --bin ward-cli --bin ward-mcp --bin ward-broker --bin ward-passkey-provider --target x86_64-pc-windows-msvc && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-engine.exe\" src-tauri\\binaries\\ward-engine-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-browser-host.exe\" src-tauri\\binaries\\ward-browser-host-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-cli.exe\" src-tauri\\binaries\\ward-cli-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-mcp.exe\" src-tauri\\binaries\\ward-mcp-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-broker.exe\" src-tauri\\binaries\\ward-broker-x86_64-pc-windows-msvc.exe && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-passkey-provider.exe\" src-tauri\\binaries\\ward-passkey-provider-x86_64-pc-windows-msvc.exe && right-stage right-stage.json && pnpm exec tauri build --no-bundle --no-sign --target x86_64-pc-windows-msvc --config src-tauri/tauri.windows.conf.json -- --locked && (if not exist \"%GATE_TARGET_DIR%\\app\" mkdir \"%GATE_TARGET_DIR%\\app\") && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-engine.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-browser-host.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-cli.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-mcp.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-broker.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\ward-passkey-provider.exe\" \"%GATE_TARGET_DIR%\\app\"" },
+  { systems = ["linux"], outputs = ["app/ward", "app/ward-engine", "app/ward-browser-host", "app/ward-cli", "app/ward-mcp", "app/ward-broker", "app/ward.desktop", "app/wardd.service", "app/wardd-creds.socket", "app/wardd.sysusers"], cmd = """
+set -e
+T=x86_64-unknown-linux-gnu
+pnpm install --frozen-lockfile
+pnpm exec tsc --noEmit
+cargo build --release --locked -p ward-engine -p ward-browser-host -p ward-cli -p ward-mcp -p ward-workload-broker --bin ward-engine --bin ward-browser-host --bin ward-cli --bin ward-mcp --bin ward-broker --target $T
+for h in ward-engine ward-browser-host ward-cli ward-mcp ward-broker; do cp "$CARGO_TARGET_DIR/$T/release/$h" "src-tauri/binaries/$h-$T"; done
+pnpm exec tauri build --target $T --no-bundle -- --locked
+mkdir -p "$GATE_TARGET_DIR/app"
+for b in ward ward-engine ward-browser-host ward-cli ward-mcp ward-broker; do cp "$CARGO_TARGET_DIR/$T/release/$b" "$GATE_TARGET_DIR/app/$b"; done
+cp packaging/linux/ward.desktop packaging/linux/wardd.service packaging/linux/wardd-creds.socket packaging/linux/wardd.sysusers "$GATE_TARGET_DIR/app/"
+""" },
 ]
 
 # The tester build carries no bundled helpers: it is its own engine. Without this, Tauri's build step asks for them.
@@ -55,10 +95,11 @@ build = [
 # The Apple credential provider static library. On macOS, compile the three Apple targets so
 # apple/scripts/build-xcframework.sh can package Gate's stored archives into WardFFI.xcframework.
 [workspace.ward-apple-ffi]
+# The oldest systems the app supports (apple/Package.swift): C parts are otherwise built for this Mac's own SDK only.
 build = [
-  { systems = ["macos"], cmd = "cargo build -p ward-apple-ffi --locked --release --target aarch64-apple-ios", outputs = ["aarch64-apple-ios/release/libward_apple_ffi.a"] },
-  { systems = ["macos"], cmd = "cargo build -p ward-apple-ffi --locked --release --target aarch64-apple-ios-sim", outputs = ["aarch64-apple-ios-sim/release/libward_apple_ffi.a"] },
-  { systems = ["macos"], cmd = "cargo build -p ward-apple-ffi --locked --release --target aarch64-apple-darwin", outputs = ["aarch64-apple-darwin/release/libward_apple_ffi.a"] },
+  { systems = ["macos"], cmd = "IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build -p ward-apple-ffi --locked --release --target aarch64-apple-ios", outputs = ["aarch64-apple-ios/release/libward_apple_ffi.a"] },
+  { systems = ["macos"], cmd = "IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build -p ward-apple-ffi --locked --release --target aarch64-apple-ios-sim", outputs = ["aarch64-apple-ios-sim/release/libward_apple_ffi.a"] },
+  { systems = ["macos"], cmd = "MACOSX_DEPLOYMENT_TARGET=14.0 cargo build -p ward-apple-ffi --locked --release --target aarch64-apple-darwin", outputs = ["aarch64-apple-darwin/release/libward_apple_ffi.a"] },
   { systems = ["linux", "windows"], cmd = "cargo build -p ward-apple-ffi --locked --release" },
 ]
 

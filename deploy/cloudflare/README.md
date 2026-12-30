@@ -2,9 +2,11 @@
 
 Orthic hosts no user vaults and no sync servers. If you want your devices (Mac, Windows, iPhone, and optional Web Vault) to sync encrypted vault changes, you deploy a personal, single-owner sync service into **your own free Cloudflare account**.
 
-Your sync service stores only end-to-end encrypted ciphertext and signed device-roster metadata. Cloudflare never receives your master password, Secret Key, or plaintext vault items.
+Your sync service stores only end-to-end encrypted ciphertext and signed device-roster metadata. Cloudflare never receives your master password or plaintext vault items.
 
 > All Worker source code, SQL migrations, and deployment automation live in RightKit's `rightkit-vault-sync-worker` crate (`crates/rightkit-vault-sync-worker`). This directory holds Ward's naming configuration (`ward-cloudflare.json`) and instructions only.
+
+> This is the **manual command-line deploy** only. Setup from the web vault does not use `ward-cloudflare.json`: it creates its own Worker on `workers.dev`, with no custom domain and none of the secrets below. The build pinned today names that Worker `ward-sync`.
 
 ## What gets created in your Cloudflare account
 
@@ -49,6 +51,10 @@ A fresh deployment refuses all sync traffic (`403 deployment_unclaimed`) until y
 - Unauthenticated visitors who discover your Worker URL cannot claim it (`401 claim_refused`).
 - Once your first device completes claiming, the deployment permanently locks to your account and root device in D1 (`v2_deployment_owner`). Any later claim attempt is rejected (`409 deployment_already_claimed`), even if someone later finds the claim secret.
 - After claiming, discard the one-time claim secret. Your devices automatically authenticate using short-lived (10-minute) bearer tokens signed via their enrolled Ed25519 keys (`/v2/device/challenge` and `/v2/device/session`). Cookies are never used.
+
+### Browser sign-in
+
+A browser with no enrolled device reads the vault only when it holds both an access ticket from the Ward account service and a proof made from the master password (`/v2/auth/challenge`, then `/v2/auth/prove`). Tickets are checked against the Worker var `ACCESS_TICKET_PUBLIC_KEY`, the account service's Ed25519 public key in hex. Without it this sign-in is off and devices are unaffected. A vault claimed before these routes existed registers its sign-in key from an enrolled device after the upgrade.
 
 ## 3. Separate origins for the optional Web Vault
 

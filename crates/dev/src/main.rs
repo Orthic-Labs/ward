@@ -1,13 +1,29 @@
 //! The app with tester controls attached, on the tester identity. With `--engine` first it is that app's engine.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-use ward::{Builder, StartupExtension};
+use ward::{Builder, Presentation, StartupExtension};
 
-struct DevEntry;
+struct DevEntry {
+    /// The tester works behind the person at this computer: no window, no Dock icon, and the focus stays theirs.
+    hidden: bool,
+}
 
 impl StartupExtension for DevEntry {
     fn attach(&self, builder: Builder) -> Builder {
-        builder.plugin(rightkit_control::builder::<tauri::Wry>("ward").build())
+        let tester_flag = tauri::plugin::Builder::<tauri::Wry>::new("ward-tester")
+            .js_init_script(
+                "Object.defineProperty(globalThis, '__WARD_TESTER__', { value: true, configurable: false, writable: false });",
+            )
+            .build();
+        // `attach` also keeps a hidden session behind the app the person is using.
+        rightkit_qa_host::builder::<tauri::Wry>("ward").attach(builder.plugin(tester_flag))
+    }
+
+    fn presentation(&self) -> Option<Presentation> {
+        Some(Presentation {
+            hidden: self.hidden,
+            pill_capturable: true,
+        })
     }
 }
 
@@ -19,11 +35,18 @@ fn main() {
         return;
     }
     let mut args = std::env::args().skip(1).peekable();
+    // This copy can be ended and started again inside one test session: its data is the run's own.
+    if args.peek().is_some_and(|arg| arg == "--qa-restart") {
+        println!(r#"{{"restart":true}}"#);
+        return;
+    }
     if args.next_if(|arg| arg == ward_dev::ENGINE_ARG).is_some() {
         ward_engine::run(args.collect());
     } else {
         // Held until the app ends: it is the tester's admission, for this launch only.
-        let _session = rightkit_qa_host::isolated::admit_or_exit("ward-dev");
-        ward::run(&DevEntry);
+        let session = rightkit_qa_host::isolated::admit_or_exit("ward-dev");
+        ward::run(&DevEntry {
+            hidden: session.hidden,
+        });
     }
 }

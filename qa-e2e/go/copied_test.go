@@ -51,8 +51,7 @@ func TestACopiedPasswordIsClearedAfterThirtySecondsAndOnlyWhenItIsStillOurs(t *t
 	s := dev.open(t, "J-007")
 	passGate(t, s)
 	dev.emptyVault(t, s)
-	_, err = vault.CreateVault(s, canary.New(canaryPrefix, "vault").Text())
-	must(t, "create the vault in the window", err)
+	must(t, "create the vault in the window", createVault(s, canary.New(canaryPrefix, "vault").Text()))
 	login := canary.New(canaryPrefix, "login")
 	must(t, "save the login",
 		vault.SaveLogin(s, "Copied login", canary.New(canaryPrefix, "user").Text(), "https://canary.invalid", login.Text()))

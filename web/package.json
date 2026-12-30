@@ -19,18 +19,20 @@
   },
   "dependencies": {
     "@rightkit/platform-ui": "0.4.9",
-    "@rightkit/vault-ui": "0.3.0",
-    "@rightkit/vault-web": "0.5.1",
+    "@rightkit/react-shell": "0.9.6",
+    "@rightkit/vault-ui": "0.6.0",
+    "@rightkit/vault-web": "0.12.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@rightkit/cloudflare-workers": "0.2.0",
     "@rightkit/theme": "0.4.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.4.6"
   }
 }

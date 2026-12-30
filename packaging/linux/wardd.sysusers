@@ -1,0 +1,2 @@
+# /usr/lib/sysusers.d/wardd.conf : the broker's own user. No program it serves may run as it.
+u wardd - "Ward server daemon" /var/lib/wardd /usr/sbin/nologin

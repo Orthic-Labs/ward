@@ -18,11 +18,11 @@ const EXTENSION = new URL("../../extension/", import.meta.url);
 for (const check of core.extensionPolicy({
   root: fileURLToPath(EXTENSION),
   sources: ["background.ts", "content.ts", "popup.ts"],
-  coreModules: ["background.js", "page.js", "wire.js", "popup.js"],
+  coreModules: ["background.js", "page.js", "pageJudge.js", "wire.js", "popup.js", "popupVault.js", "host.js", "fill.js", "loader.js"],
   permissions: ["activeTab", "scripting", "nativeMessaging", "webNavigation"],
-  extensionCsp: "default-src 'none'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
-  contentMatches: [],
-  contentMode: "gesture",
+  extensionCsp: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
+  contentMatches: ["https://*/*"],
+  contentMode: "capture",
   contentScript: "content.js",
   serviceWorker: "background.js",
   popupPage: "popup.html",
@@ -41,10 +41,11 @@ test("background: it only starts the core's background controller, with this app
   assert.equal(
     text,
     [
-      'import { extensionApi, startBackground } from "@rightkit/vault-extension-core";',
+      'import { extensionApi, startBackground, webCryptoSigner } from "@rightkit/vault-extension-core";',
       'import { ADDRESS_LABELS, CARD_LABELS } from "./copy.ts";',
       "const api = extensionApi<ExtApi>();",
       'startBackground(api, { hostName: "com.orthiclabs.ward.vault", popupPage: "popup.html",',
+      'signer: webCryptoSigner(), offers: { badge: "+" },',
       'gesturePageScript: "content.js", cardLabels: CARD_LABELS, addressLabels: ADDRESS_LABELS, });',
     ].join(" "),
   );

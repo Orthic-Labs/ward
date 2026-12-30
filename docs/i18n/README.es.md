@@ -12,8 +12,8 @@ Un gestor de contraseñas para escritorio, teléfono y navegador que también pe
 
 - **Una bóveda en tus propios dispositivos.** Crear, bloquear y desbloquear, buscar, importar accesos, hacer copias de seguridad y restaurarlas.
 - **Sincronización entre dispositivos vinculados.** Funciona sin conexión, resuelve conflictos y permite eliminar dispositivos.
-- **Credenciales para agentes de programación (sin revelar secretos).**
-  - El servidor MCP (`ward-mcp`) permite a un agente usar una credencial mediante un conector tipado autorizado tras aprobar la solicitud en Ward, y nunca entrega el secreto al agente.
+- **Credenciales para agentes de programación.**
+  - El servidor MCP (`ward-mcp`) permite a un agente usar una credencial mediante un conector tipado autorizado tras aprobar la solicitud en Ward, y no imprime ni devuelve el secreto salvo que permitas la salida. Esto no es aislamiento: los agentes que se ejecutan con el mismo usuario del sistema no están separados entre sí.
   - La línea de comandos (`ward-cli`) es deliberadamente no divulgativa: solo ofrece `ward-cli status`, `ward-cli lock`, `ward-cli generate` y `ward-cli completions`. Los comandos que imprimen secretos o listan elementos se eliminaron por diseño; abre Ward directamente para ver o copiar una credencial.
 
 ## Estado de cada parte

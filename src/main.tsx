@@ -6,6 +6,7 @@ import App from "./App";
 import { COPY } from "./copy";
 import { installLogs } from "./lib/logs";
 import { shellReady } from "./lib/shell";
+import { UnsavedProvider } from "./lib/unsaved";
 import "./styles.css";
 
 // getPlatform() returns the browser's report until the native platform loads, and the app reads its platform once at
@@ -20,7 +21,7 @@ async function start() {
       render: async () => {
         await loadPlatform();
         installLogs();
-        return <App />;
+        return <UnsavedProvider><App /></UnsavedProvider>;
       },
     },
   });

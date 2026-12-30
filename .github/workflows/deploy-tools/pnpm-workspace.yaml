@@ -1,0 +1,9 @@
+# Its own pnpm workspace root, so the publish job installs only what this lockfile names.
+packages:
+  - "."
+
+# No install script of any dependency runs: `wrangler pages deploy` needs none of them.
+allowBuilds:
+  esbuild: false
+  sharp: false
+  workerd: false

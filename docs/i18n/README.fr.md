@@ -12,8 +12,8 @@ Un gestionnaire de mots de passe pour ordinateur, téléphone et navigateur qui 
 
 - **Un coffre sur vos propres appareils.** Créer, verrouiller et déverrouiller, rechercher, importer des identifiants, sauvegarder et restaurer.
 - **Synchronisation entre appareils appairés.** Fonctionne hors ligne, résout les conflits et permet de révoquer un appareil.
-- **Identifiants pour agents de code (sans divulgation).**
-  - Le serveur MCP (`ward-mcp`) permet à un agent d'utiliser un identifiant via un connecteur typé autorisé après votre validation dans Ward, sans jamais lui remettre le secret.
+- **Identifiants pour agents de code.**
+  - Le serveur MCP (`ward-mcp`) permet à un agent d'utiliser un identifiant via un connecteur typé autorisé après votre validation dans Ward, sans afficher ni renvoyer le secret sauf si vous autorisez la sortie. Ce n'est pas un cloisonnement : les agents exécutés sous le même utilisateur du système ne sont pas isolés les uns des autres.
   - La ligne de commande (`ward-cli`) est conçue pour ne rien divulguer : seuls `ward-cli status`, `ward-cli lock`, `ward-cli generate` et `ward-cli completions` sont disponibles. Les commandes qui affichent des secrets ou listent des entrées sont supprimées par conception ; ouvrez Ward directement pour consulter ou copier un identifiant.
 
 ## État de chaque composant

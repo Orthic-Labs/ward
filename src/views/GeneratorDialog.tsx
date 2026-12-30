@@ -4,14 +4,15 @@ import { Button, Checkbox, Dialog, Field, Input, Notice, SegmentedControl, Slide
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
 import { copySecret, copyText } from "../lib/clipboard";
-import { useVaultGuard, type GeneratedKind, type UsernameStyle, useGenerator, DEFAULT_GENERATOR_SETTINGS, MAX_SEPARATOR_CHARS, PASSPHRASE_WORD_LIMITS, PASSWORD_LENGTH_LIMITS } from "@rightkit/vault-ui";
+import { useVaultGuard, type GeneratorMode, type UsernameStyle, useGenerator, DEFAULT_GENERATOR_SETTINGS, MAX_SEPARATOR_CHARS, PASSPHRASE_WORD_LIMITS, PASSWORD_LENGTH_LIMITS, PIN_LENGTH_LIMITS } from "@rightkit/vault-ui";
 import { generators, kept, vault } from "../lib/clients";
 
 const T = COPY.generator;
 const L = LIST.generator;
-const MODE_OPTIONS: readonly { value: GeneratedKind; label: string }[] = [
+const MODE_OPTIONS: readonly { value: GeneratorMode; label: string }[] = [
   { value: "password", label: L.modes.password },
   { value: "passphrase", label: L.modes.passphrase },
+  { value: "pin", label: L.modes.pin },
   { value: "username", label: L.modes.username },
 ];
 const STYLE_OPTIONS: readonly { value: UsernameStyle; label: string }[] = [
@@ -41,6 +42,7 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
   // The sliders move freely; the engine is asked once the gesture ends.
   const [draftLength, setDraftLength] = useState(DEFAULT_GENERATOR_SETTINGS.length);
   const [draftWords, setDraftWords] = useState(DEFAULT_GENERATOR_SETTINGS.words);
+  const [draftPinLength, setDraftPinLength] = useState(DEFAULT_GENERATOR_SETTINGS.pinLength ?? 6);
 
   return (
     <Dialog
@@ -56,7 +58,7 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
       }
     >
       <div className="flex flex-col gap-4" data-testid="generator">
-        <SegmentedControl<GeneratedKind> label={L.modeLabel} value={mode} options={MODE_OPTIONS} onChange={(mode) => change({ mode })} />
+        <SegmentedControl<GeneratorMode> label={L.modeLabel} value={mode} options={MODE_OPTIONS} onChange={(mode) => change({ mode })} />
 
         {mode === "password" ? (
           <>
@@ -79,6 +81,8 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
               <Checkbox label={L.addDigit} checked={addDigit} onChange={(addDigit) => change({ addDigit })} />
             </div>
           </>
+        ) : mode === "pin" ? (
+          <Slider label={L.pinLength} {...PIN_LENGTH_LIMITS} value={draftPinLength} onChange={setDraftPinLength} onChangeEnd={(pinLength) => change({ pinLength })} format={L.pinUnit} data-testid="generator-pin-length" />
         ) : (
           <>
             <SegmentedControl<UsernameStyle> label={L.styleLabel} value={style} options={STYLE_OPTIONS} onChange={(style) => change({ style })} />

@@ -20,6 +20,14 @@ func (s syntheticSidecar) ok(t testing.TB, method string, params map[string]any)
 	return out
 }
 
+// createEngineVault makes a vault from a master password alone, under the made-up account id the engine needs.
+func createEngineVault(t testing.TB, s syntheticSidecar, account, password string) {
+	t.Helper()
+	if got := s.ok(t, "vault.create", map[string]any{"account_id": account, "password": password}); got["account"] != account {
+		t.Fatal("vault.create did not report the account it was given")
+	}
+}
+
 func fixtureText(t testing.TB, body map[string]any, field string) string {
 	t.Helper()
 	value, _ := body[field].(string)
@@ -59,7 +67,7 @@ func syntheticBackupRestore(t *testing.T, journey string, requireNative bool) {
 		t.Fatal("the backup fixture is not a fresh tester vault")
 	}
 	password := canary.New(canaryPrefix, "backup").Text()
-	kit := fixtureText(t, producer.ok(t, "vault.create", map[string]any{"password": password}), "secret_key")
+	createEngineVault(t, producer, devIdentity, password)
 	if requireNative {
 		requireNativeRecordFile(t, source)
 	}
@@ -108,7 +116,7 @@ func syntheticBackupRestore(t *testing.T, journey string, requireNative bool) {
 	path := filepath.Join(backupDir, backupName)
 	before, err := os.ReadFile(path)
 	must(t, "read the sealed test backup", err)
-	if bytes.Contains(before, []byte(password)) || bytes.Contains(before, []byte(kit)) || bytes.Contains(before, []byte(login)) {
+	if bytes.Contains(before, []byte(password)) || bytes.Contains(before, []byte(login)) {
 		t.Fatal("a synthetic secret was present in the sealed backup")
 	}
 	producer.end(t)
@@ -125,7 +133,7 @@ func syntheticBackupRestore(t *testing.T, journey string, requireNative bool) {
 		}
 	}
 	wantEmpty()
-	request := map[string]any{"path": path, "password": password, "secret_key_kit": kit}
+	request := map[string]any{"path": path, "password": password}
 	checkBackupCounts(t, consumer.ok(t, "vault.backup.drill", request))
 	wantEmpty()
 	// The backup document alone must not be mistaken for a complete backup containing the external sealed file.
@@ -170,7 +178,7 @@ func syntheticBackupRestore(t *testing.T, journey string, requireNative bool) {
 	}
 
 	again := startSyntheticSidecarWithStore(t, engine, target, requireNative)
-	again.ok(t, "vault.unlock", map[string]any{"password": password, "secret_key": kit})
+	again.ok(t, "vault.unlock", map[string]any{"password": password})
 	witness := again.ok(t, "vault.get", map[string]any{"id": itemID})
 	if witness["title"] != title || again.ok(t, "vault.reveal", map[string]any{"id": itemID, "field": "password"})["value"] != login {
 		t.Fatal("the restored item's metadata or credential differs from the synthetic source")

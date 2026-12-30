@@ -41,3 +41,26 @@ Failures carry a fixed `error_code` such as `invalid`, `locked` or `service_unav
 ## Arguments
 
 Flags accept `--flag value` or `--flag=value`. An unknown command, an unknown or repeated flag, or a missing or malformed value is `invalid_request` (exit 14), and no connection is made.
+
+## Agent commands
+
+An agent in a shell (Muse, a script) asks for a grant and uses it. It is never shown a stored secret.
+
+```bash
+ward-cli agent register muse
+```
+
+prints the agent's public key, this program's path and the next step: the owner pairs the agent in Ward with that key.
+
+```bash
+ward-cli request --agent muse --needs github:pr.create --reason "open the release pull request" --wait
+```
+
+```bash
+ward-cli request --needs acme:proxy@api.acme.example --path '/v1/*' --reason "read orders" --wait
+```
+
+`--wait` prints a six-digit code on stderr; the prompt in Ward shows the same one. Then `proxy --grant ID`,
+`token ITEM --grant ID`, `run [ITEM] --grant ID`, `fill ITEM --grant ID --target FIELD`, `grant list|show|revoke`
+and `log [--verify]`. With Ward locked, every one is refused. The key is kept in this user's config folder
+(`ward-cli/agents/NAME/key`, mode 0600). For a real boundary between agents, run each as its own OS user.

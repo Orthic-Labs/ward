@@ -1,7 +1,9 @@
+import { useEffect, useState, type CSSProperties } from "react";
 import { Button, Checkbox, ConfirmDialog, Field, FormStack, Input, Notice, Select, Textarea } from "@rightkit/react-shell/react";
 import { useVaultGuard, fieldInputMode, fieldInputType, fieldLabel, recordTypeOptions, useItemForm, type Collection, type ItemEditError, type ItemSummary } from "@rightkit/vault-ui";
 import { defaults, checkItem, editItem, listTemplates, trashItem, vault } from "../lib/clients";
 import { FIELD_LABELS, FORM, TEMPLATE_LABELS } from "../copy/form";
+import { useUnsaved } from "../lib/unsaved";
 import GeneratorDialog from "./GeneratorDialog";
 
 /** The words for the first thing wrong with a form's field names. */
@@ -11,6 +13,13 @@ const EDIT_ERROR: Record<ItemEditError, string> = {
   reserved_name: FORM.engineFieldReserved,
 };
 
+/** Hides what is typed in a box of several lines, which no input type does. Both web views draw it. */
+const HIDDEN_TEXT = { WebkitTextSecurity: "disc" } as CSSProperties;
+const toggled = (set: ReadonlySet<string>, name: string): ReadonlySet<string> => {
+  const next = new Set(set);
+  if (!next.delete(name)) next.add(name);
+  return next;
+};
 const labelFor = (name: string): string => fieldLabel(name, FIELD_LABELS);
 const withRequired = (label: string, required: boolean): string => (required ? `${label} (${FORM.required})` : label);
 /**
@@ -21,6 +30,9 @@ const withRequired = (label: string, required: boolean): string => (required ? `
  */
 export default function ItemForm({ item, collections, onCancel, onSaved }: { item?: ItemSummary; collections: readonly Collection[]; onCancel: () => void; onSaved: (saved?: ItemSummary) => void }) {
   const guard = useVaultGuard();
+  const { touch, clear, leave } = useUnsaved();
+  // Nothing is unsaved once the form is gone, whatever closed it.
+  useEffect(() => clear, [clear]);
   // The typed values, the record types, the checked save and the move to trash are @rightkit/vault-ui's.
   const {
     templates, templateId, ready, loadError, title, username, origins, favorite, tagsText, folder, drafts, newSecretName,
@@ -40,28 +52,29 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
     words: { secretNameMissing: FORM.secretNameMissing, conflict: FORM.conflictError, edit: EDIT_ERROR },
   });
 
-  const templateOptions = recordTypeOptions(templates, templateId, TEMPLATE_LABELS, FORM.noRecordType);
+  // Notes, recovery codes and keys keep their line breaks: a one-line box would join them.
+  const manyLines = new Set(templates.find((t) => t.id === templateId)?.fields.filter((f) => f.secret && f.kind === "multiline").map((f) => f.name));
+  // A note is written in the open; the rest is hidden until it is asked for.
+  const [shown, setShown] = useState<ReadonlySet<string>>(new Set(["note"]));
+  // A passkey is made by a website or an app, never typed in.
+  const templateOptions = recordTypeOptions(templates, templateId, TEMPLATE_LABELS, FORM.noRecordType).filter((o) => o.value !== "passkey" || item?.kind === "passkey");
+  // Open at once where the item is filed already, so that nothing it holds is out of sight.
+  const [filed] = useState(() => item !== undefined && (favorite || tagsText !== "" || folder !== ""));
 
   return (
     <>
-      <form className="mx-auto flex max-w-xl flex-col gap-4" data-testid="item-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <form className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5" data-testid="item-form" onInput={touch} onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <h1 className="m-0 text-xl font-semibold">{item ? FORM.edit : FORM.newItem}</h1>
         {loadError ? <Notice tone="bad" data-testid="item-load-error">{FORM.loadError}</Notice> : null}
         {!ready && !loadError ? <p className="rp-muted m-0 text-sm" data-testid="item-loading">{FORM.loading}</p> : null}
         <FormStack>
-          <Field label={FORM.title}>{(f) => (<Input {...f} data-testid="item-title" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} />)}</Field>
           {ready ? (
             <Field label={FORM.recordType} note={FORM.recordTypeNote}>{(f) => (<Select<string> {...f} data-testid="item-template" label={FORM.recordType} value={templateId ?? ""} onChange={chooseTemplate} options={templateOptions} />)}</Field>
           ) : null}
-          <Field label={FORM.vault}>{(f) => (<Select {...f} data-testid="item-collection" label={FORM.vault} value={collection} onChange={setCollection} options={collections.map((c) => ({ value: c.id, label: c.name }))} />)}</Field>
-          <Field label={FORM.username}>{(f) => (<Input {...f} data-testid="item-username" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />)}</Field>
+          <Field label={withRequired(FORM.title, true)}>{(f) => (<Input {...f} data-testid="item-title" autoFocus required value={title} onChange={(e) => setTitle(e.target.value)} />)}</Field>
           <Field label={FORM.originsLabel} note={FORM.originsNote}>{(f) => (<Textarea {...f} data-testid="item-origins" rows={2} spellCheck={false} placeholder="https://" value={origins} onChange={(e) => setOrigins(e.target.value)} />)}</Field>
+          <Field label={FORM.username}>{(f) => (<Input {...f} data-testid="item-username" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />)}</Field>
         </FormStack>
-        <fieldset className="m-0 flex flex-col gap-3 border-0 p-0" data-testid="item-filing">
-          <div data-testid="item-favorite"><Checkbox label={FORM.favourite} checked={favorite} onChange={setFavorite} /></div>
-          <Field label={FORM.tags} note={FORM.tagsNote}>{(f) => (<Input {...f} data-testid="item-tags" autoComplete="off" value={tagsText} onChange={(e) => setTagsText(e.target.value)} />)}</Field>
-          <Field label={FORM.folder}>{(f) => (<Input {...f} data-testid="item-folder" autoComplete="off" value={folder} onChange={(e) => setFolder(e.target.value)} />)}</Field>
-        </fieldset>
         <fieldset className="m-0 flex flex-col gap-3 border-0 p-0" data-testid="item-secrets">
           <legend className="rp-muted p-0 text-sm font-medium">{FORM.secretsLabel}</legend>
           <p className="rp-faint m-0 text-sm">{FORM.secretsNote}</p>
@@ -72,7 +85,12 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
               <div key={name} className="flex flex-col gap-1" data-testid={`secret-edit-${name}`}>
                 <Field label={withRequired(labelFor(name), isRequiredSecret(name))} note={exists ? FORM.replaceNote : undefined}>{(f) => (
                   <div className="flex gap-2">
-                    <Input {...f} data-testid={`secret-input-${name}`} className="rp-mono min-w-0 flex-1" type="password" autoComplete="new-password" spellCheck={false} disabled={removed.has(name)} value={drafts[name] ?? ""} onChange={(e) => setDraft(name, e.target.value)} placeholder={exists ? FORM.unchanged : ""} />
+                    {manyLines.has(name) ? (
+                      <Textarea {...f} data-testid={`secret-input-${name}`} className="rp-mono min-w-0 flex-1" rows={5} style={shown.has(name) ? undefined : HIDDEN_TEXT} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} disabled={removed.has(name)} value={drafts[name] ?? ""} onChange={(e) => setDraft(name, e.target.value)} placeholder={exists ? FORM.unchanged : ""} />
+                    ) : (
+                      <Input {...f} data-testid={`secret-input-${name}`} className="rp-mono min-w-0 flex-1" type="password" autoComplete="new-password" spellCheck={false} disabled={removed.has(name)} value={drafts[name] ?? ""} onChange={(e) => setDraft(name, e.target.value)} placeholder={exists ? FORM.unchanged : ""} />
+                    )}
+                    {manyLines.has(name) && drafts[name] ? <Button variant="ghost" data-testid={`secret-show-${name}`} aria-pressed={shown.has(name)} onClick={() => setShown(toggled(shown, name))}>{shown.has(name) ? FORM.hide : FORM.show}</Button> : null}
                     {isGeneratable(name) ? <Button variant="secondary" data-testid={`secret-generate-${name}`} disabled={removed.has(name)} onClick={() => openGenerator(name)}>{FORM.generate}</Button> : null}
                   </div>
                 )}</Field>
@@ -106,14 +124,23 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
           ))}
           <div><Button variant="secondary" size="sm" data-testid="field-add" onClick={addRow}>{FORM.addField}</Button></div>
         </fieldset>
+        <details open={filed} data-testid="item-filing">
+          <summary className="rp-muted cursor-pointer text-sm font-medium">{FORM.filing}</summary>
+          <div className="flex flex-col gap-3 pt-3">
+            <Field label={FORM.vault}>{(f) => (<Select {...f} data-testid="item-collection" label={FORM.vault} value={collection} onChange={setCollection} options={collections.map((c) => ({ value: c.id, label: c.name }))} />)}</Field>
+            <div data-testid="item-favorite"><Checkbox label={FORM.favourite} checked={favorite} onChange={setFavorite} /></div>
+            <Field label={FORM.tags} note={FORM.tagsNote}>{(f) => (<Input {...f} data-testid="item-tags" autoComplete="off" value={tagsText} onChange={(e) => setTagsText(e.target.value)} />)}</Field>
+            <Field label={FORM.folder}>{(f) => (<Input {...f} data-testid="item-folder" autoComplete="off" value={folder} onChange={(e) => setFolder(e.target.value)} />)}</Field>
+          </div>
+        </details>
         {error ? <Notice tone="bad" data-testid="item-error">{error}</Notice> : null}
-        <div className="flex gap-2">
+        <div className="wd-form-foot flex gap-2">
           <Button variant="primary" type="submit" data-testid="item-save" disabled={!canSave}>{FORM.save}</Button>
-          <Button variant="ghost" data-testid="item-cancel" onClick={onCancel}>{FORM.cancel}</Button>
+          <Button variant="ghost" data-testid="item-cancel" onClick={() => leave(onCancel)}>{FORM.cancel}</Button>
           {item ? <Button variant="ghost" className="ml-auto" data-testid="item-delete" onClick={askDelete}>{FORM.moveToTrash}</Button> : null}
         </div>
       </form>
-      {generatingFor ? <GeneratorDialog onUse={(value) => setDraft(generatingFor, value)} onClose={closeGenerator} /> : null}
+      {generatingFor ? <GeneratorDialog onUse={(value) => { setDraft(generatingFor, value); touch(); }} onClose={closeGenerator} /> : null}
       {confirmDelete ? <ConfirmDialog title={FORM.trashTitle} description={FORM.trashBody} confirmLabel={FORM.moveToTrash} cancelLabel={FORM.cancel} onConfirm={() => void trash()} onCancel={cancelDelete} /> : null}
     </>
   );

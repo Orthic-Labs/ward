@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ward's Windows identity package: a signed MSIX that holds no program. It is registered over Ward's install folder
+  ("packaging with external location") by the NSIS installer, and gives ward-passkey-provider.exe the package identity
+  the passkey plugin registration needs, plus the COM server the OS starts for passkey requests.
+
+  right-stage packs it (right-stage.root.json), stamping the app's version over 0.0.0.0. passkey-hooks.nsh signs and
+  registers it. Name, Publisher and Application Id must stay equal to ward-passkey-provider.exe.manifest, and the class
+  id to ward_win_passkey::CLSID_TEXT (crates/win-passkey/tests/packaging.rs checks both). Publisher must be, character
+  for character, the subject of the certificate that signs the package.
+
+  There is deliberately no app execution alias: it put the provider's switches on every program's PATH (finding S24).
+
+  Sources:
+    https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/grant-identity-to-nonpackaged-apps
+    https://github.com/microsoft/Windows-classic-samples/blob/main/Samples/PasskeyManager/cpp/Package.appxmanifest
+  Nothing here has been packaged, signed or installed.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  IgnorableNamespaces="uap uap10 rescap com">
+
+  <Identity
+    Name="OrthicLabs.Ward"
+    Publisher="CN=Damned Ventures LLC, O=Damned Ventures LLC, L=new york, S=New York, C=US"
+    Version="0.0.0.0"
+    ProcessorArchitecture="neutral" />
+
+  <Properties>
+    <DisplayName>Ward</DisplayName>
+    <PublisherDisplayName>Rotten Hand LLC d/b/a Orthic Labs</PublisherDisplayName>
+    <Logo>Assets\WardStoreLogo.png</Logo>
+    <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+  </Properties>
+
+  <!-- Installs on any build with external-location packages. The plugin API needs 26100.6725; older builds get a
+       plain "unsupported" from the provider, not a failed install. -->
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.6725" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+
+  <Applications>
+    <Application
+      Id="WardPasskeyProvider"
+      Executable="ward-passkey-provider.exe"
+      uap10:TrustLevel="mediumIL"
+      uap10:RuntimeBehavior="win32App">
+      <uap:VisualElements
+        AppListEntry="none"
+        DisplayName="Ward passkey provider"
+        Description="Saves and uses Ward passkeys through Windows."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\WardSquare150x150Logo.png"
+        Square44x44Logo="Assets\WardSquare44x44Logo.png" />
+      <Extensions>
+        <!-- The COM server Windows starts for passkey requests. -->
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer
+              Executable="ward-passkey-provider.exe"
+              Arguments="-PluginActivated"
+              DisplayName="Ward passkey provider">
+              <com:Class Id="7c3e9a52-5b1d-4f0e-9a64-3d2b8e1f6c07" DisplayName="Ward passkey provider" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>

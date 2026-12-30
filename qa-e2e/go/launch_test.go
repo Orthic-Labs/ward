@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bogusyogi/rightkit/qa/go/legalgate"
+	"github.com/bogusyogi/rightkit/qa/go/canary"
 	"github.com/bogusyogi/rightkit/qa/go/vaultscreen"
 )
 
@@ -16,7 +16,7 @@ func TestTheAppLaunchesSupervisesItsEngineAndAnswersTheDoctorCall(t *testing.T) 
 	needsJourneys(t)
 	dev := startTester(t, "J-002")
 	s := dev.open(t, "J-002")
-	legalgate.EnterMainView(t, s, legal, setupFinish, platformText, ui)
+	enterMainView(t, s)
 
 	platform, err := vaultscreen.TextOf(s, platformText)
 	must(t, "read the platform", err)
@@ -30,6 +30,12 @@ func TestTheAppLaunchesSupervisesItsEngineAndAnswersTheDoctorCall(t *testing.T) 
 			text, err := vaultscreen.TextOf(s, doctorText)
 			return strings.Contains(text, "ward-engine") && strings.Contains(text, devIdentity), err
 		}))
+	// A restarted tester must not retain an unlocked synthetic vault.
+	dev.emptyVault(t, s)
+	must(t, "create the synthetic vault before restart", createVault(s, canary.New(canaryPrefix, "restart").Text()))
+	restart(t, s)
+	s.Wait(unlockPassword, "present", ui)
+	s.Wait(lockEnabled, "absent", ui)
 	closed(t, s)
 }
 
@@ -43,12 +49,12 @@ const (
 func TestTheFirstRunAgreementIsRecordedAndNotShownAgain(t *testing.T) {
 	needsJourneys(t)
 	dev := startTester(t, "J-003")
-	s := dev.open(t, "J-003 first run")
+	s := dev.open(t, "J-003")
 	receiptPath := filepath.Join(dev.data, receiptFile)
 	if _, err := os.Stat(receiptPath); !os.IsNotExist(err) {
 		t.Fatalf("the new tester profile does not start without an agreement receipt: %v", err)
 	}
-	if !legalgate.EnterMainView(t, s, legal, setupFinish, platformText, ui) {
+	if !enterMainView(t, s) {
 		t.Fatal("the agreement was not shown in a fresh synthetic profile")
 	}
 	receipt, err := os.ReadFile(receiptPath)
@@ -61,12 +67,10 @@ func TestTheFirstRunAgreementIsRecordedAndNotShownAgain(t *testing.T) {
 	if !(strings.Contains(string(settings), "onboarding.state") && strings.Contains(string(settings), "legal")) {
 		t.Fatalf("%s does not hold the onboarding progress with the legal step", settingsFile)
 	}
-	closed(t, s)
-
-	again := dev.open(t, "J-003 restart")
-	again.Wait(platformText, "present", ui)
-	if len(again.Texts(legal.Screen)) != 0 {
+	restart(t, s)
+	s.Wait(platformText, "present", ui)
+	if len(s.Texts(legal.Screen)) != 0 {
 		t.Fatal("the accepted agreement is shown again on relaunch")
 	}
-	closed(t, again)
+	closed(t, s)
 }

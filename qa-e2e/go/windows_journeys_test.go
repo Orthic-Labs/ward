@@ -22,9 +22,7 @@ import (
 
 	"github.com/bogusyogi/rightkit/qa/go/canary"
 	"github.com/bogusyogi/rightkit/qa/go/clipboard"
-	"github.com/bogusyogi/rightkit/qa/go/legalgate"
 	"github.com/bogusyogi/rightkit/qa/go/proc"
-	"github.com/bogusyogi/rightkit/qa/go/rightctl"
 	"github.com/bogusyogi/rightkit/qa/go/testrun"
 	"github.com/bogusyogi/rightkit/qa/go/vaultscreen"
 )
@@ -186,7 +184,7 @@ func TestWindowsPathsAndHelloStatusFallback(t *testing.T) {
 	}
 
 	password := canary.New(canaryPrefix, "win-hello").Text()
-	kit := fixtureText(t, s.ok(t, "vault.create", map[string]any{"password": password}), "secret_key")
+	createEngineVault(t, s, devIdentity, password)
 	vaultFile := filepath.Join(root, "vault", "vault.rkpv")
 	info, err := os.Stat(vaultFile)
 	must(t, "find synthetic vault under isolated Windows data root", err)
@@ -209,11 +207,11 @@ func TestWindowsPathsAndHelloStatusFallback(t *testing.T) {
 		t.Fatal("vault unlocked after refused vault.unlock_device")
 	}
 
-	// Master password + Secret Key fallback must always succeed.
-	s.ok(t, "vault.unlock", map[string]any{"password": password, "secret_key": kit})
+	// The master password fallback must always succeed.
+	s.ok(t, "vault.unlock", map[string]any{"password": password})
 	unlocked := s.ok(t, "vault.status", nil)
 	if unlocked["unlocked"] != true {
-		t.Fatal("password + Secret Key fallback did not unlock the Windows vault")
+		t.Fatal("the master password fallback did not unlock the Windows vault")
 	}
 }
 
@@ -233,7 +231,7 @@ func TestWindowsSingleInstanceTrayAutostartAndShellPaths(t *testing.T) {
 	must(t, "read HKCU Run entry for ward-dev before launch", err)
 
 	s := dev.open(t, "W-002")
-	legalgate.EnterMainView(t, s, legal, setupFinish, platformText, ui)
+	enterMainView(t, s)
 
 	platform, err := vaultscreen.TextOf(s, platformText)
 	must(t, "read rendered platform string", err)
@@ -250,7 +248,7 @@ func TestWindowsSingleInstanceTrayAutostartAndShellPaths(t *testing.T) {
 
 	// Single-instance check: launching a second copy of ward-dev.exe on the same WARD_DEV_RUN must forward to the
 	// running primary and exit 0 rather than staying resident as a second primary.
-	primaryPID := rightctl.AppPid(t, appID)
+	primaryPID := dev.config.AppPid(t)
 	secondCtx, secondCancel := context.WithTimeout(context.Background(), winProbeTimeout)
 	defer secondCancel()
 	second := exec.CommandContext(secondCtx, dev.exe)
@@ -266,7 +264,7 @@ func TestWindowsSingleInstanceTrayAutostartAndShellPaths(t *testing.T) {
 	// Primary instance must remain healthy with the same PID and still supervise its engine.
 	s.RequireHealth()
 	s.NoCrash()
-	if afterPID := rightctl.AppPid(t, appID); primaryPID != "" && !strings.HasPrefix(primaryPID, "unavailable") && afterPID != primaryPID {
+	if afterPID := dev.config.AppPid(t); primaryPID != "" && !strings.HasPrefix(primaryPID, "unavailable") && afterPID != primaryPID {
 		t.Fatalf("primary app PID changed after second-instance launch: before=%s after=%s", primaryPID, afterPID)
 	}
 	s.Click(runDoctor)
@@ -322,8 +320,7 @@ func TestWindowsConcealedClipboardClearingAndUserTextPreservation(t *testing.T) 
 	s := dev.open(t, "W-003")
 	passGate(t, s)
 	dev.emptyVault(t, s)
-	_, err = vault.CreateVault(s, canary.New(canaryPrefix, "win-clip-vault").Text())
-	must(t, "create the synthetic vault", err)
+	must(t, "create the synthetic vault", createVault(s, canary.New(canaryPrefix, "win-clip-vault").Text()))
 	login := canary.New(canaryPrefix, "win-clip-login")
 	must(t, "save the synthetic login",
 		vault.SaveLogin(s, "Windows Clipboard Login", canary.New(canaryPrefix, "user").Text(), "https://canary.invalid", login.Text()))
@@ -364,7 +361,9 @@ func TestWindowsConcealedClipboardClearingAndUserTextPreservation(t *testing.T) 
 
 	// 3. Exit clear: closing the app while our copied secret is still on the clipboard must clear it.
 	_ = copySecretInWindow(t, s, login.Text())
-	closed(t, s)
+	// A lock would clear the clipboard before the exit does, so the exit alone closes the vault here.
+	s.Wait(itemRow, "present", ui)
+	closeAsItIs(t, s)
 	must(t, "copied password cleared when Windows app closed",
 		vaultscreen.WaitUntil("clipboard cleared on exit", 10*time.Second, func() (bool, error) {
 			afterClose, err := clipboard.Read()
@@ -383,8 +382,8 @@ func TestWindows11PasskeyProviderContractAndRegistrationCheck(t *testing.T) {
 	root := repoRoot(t)
 	libSrc, err := os.ReadFile(filepath.Join(root, "crates", "win-passkey", "src", "lib.rs"))
 	must(t, "read crates/win-passkey/src/lib.rs", err)
-	manifestSrc, err := os.ReadFile(filepath.Join(root, "packaging", "windows", "AppxManifest.passkey-provider.fragment.xml"))
-	must(t, "read AppxManifest.passkey-provider.fragment.xml", err)
+	manifestSrc, err := os.ReadFile(filepath.Join(root, "packaging", "windows", "AppxManifest.xml"))
+	must(t, "read packaging/windows/AppxManifest.xml", err)
 
 	clsidMatch := regexp.MustCompile(`pub const CLSID_TEXT: &str = "([^"]+)"`).FindStringSubmatch(string(libSrc))
 	if clsidMatch == nil || clsidMatch[1] != winPasskeyCLSID {
@@ -398,15 +397,17 @@ func TestWindows11PasskeyProviderContractAndRegistrationCheck(t *testing.T) {
 	manifest := string(manifestSrc)
 	for _, required := range []string{
 		`Id="` + winPasskeyCLSID + `"`,
-		`MinVersion="` + winMinBuildText + `"`,
+		`MaxVersionTested="` + winMinBuildText + `"`,
 		`Executable="ward-passkey-provider.exe"`,
 		`Arguments="-PluginActivated"`,
-		`Alias="ward-passkey-provider.exe"`,
 		`Name="runFullTrust"`,
 	} {
 		if !strings.Contains(manifest, required) {
-			t.Fatalf("AppxManifest.passkey-provider.fragment.xml missing required token %q", required)
+			t.Fatalf("packaging/windows/AppxManifest.xml missing required token %q", required)
 		}
+	}
+	if strings.Contains(manifest, `Category="windows.appExecutionAlias"`) {
+		t.Fatalf("packaging/windows/AppxManifest.xml must not register windows.appExecutionAlias (S24)")
 	}
 
 	// Check host Windows 11 version (`CurrentBuildNumber` + `UBR`) and System32\webauthn.dll presence.

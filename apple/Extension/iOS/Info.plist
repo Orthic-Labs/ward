@@ -37,6 +37,16 @@
 				<true/>
 				<key>ProvidesPasskeys</key>
 				<true/>
+				<key>ProvidesOneTimeCodes</key>
+				<true/>
+				<key>ProvidesTextToInsert</key>
+				<true/>
+				<key>SupportsSavePasswordCredentials</key>
+				<true/>
+				<key>SupportsGeneratePasswordCredentials</key>
+				<true/>
+				<key>SupportsCredentialUpdate</key>
+				<true/>
 			</dict>
 		</dict>
 	</dict>

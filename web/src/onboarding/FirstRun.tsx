@@ -1,15 +1,10 @@
 import { useState } from "react";
-import { PRF_UNLOCK_WIRED } from "../enroll/config";
-import { WEB_IMPORT_WIRED } from "./config";
 import { O } from "./copy";
 
 const F = O.firstRun;
 
-/**
- * What is left to do after sign-up, shown above the vault while it is still empty. Only steps this build can carry out
- * are listed. Hiding it lasts until the page is reloaded: nothing about it is stored.
- */
-export default function FirstRun({ onApps, onImport, onPasskey }: { onApps: () => void; onImport: () => void; onPasskey: () => void }) {
+/** What is left to do, shown above the vault while it is still empty. Hiding it lasts until the page is reloaded. */
+export default function FirstRun({ onApps, onImport }: { onApps: () => void; onImport: () => void }) {
   const [hidden, setHidden] = useState(false);
   if (hidden) return null;
   return (
@@ -22,25 +17,16 @@ export default function FirstRun({ onApps, onImport, onPasskey }: { onApps: () =
         <button className="rp-btn rp-btn-sm" data-variant="ghost" onClick={() => setHidden(true)}>{F.dismiss}</button>
       </div>
       <div className="rp-cards">
-        {WEB_IMPORT_WIRED ? (
-          <div className="rp-card">
-            <h3 className="rp-h3">{F.importTitle}</h3>
-            <p className="rp-muted rp-small rp-grow">{F.importBody}</p>
-            <button className="rp-btn rp-btn-sm" data-variant="primary" data-testid="first-run-import" onClick={onImport}>{F.importAction}</button>
-          </div>
-        ) : null}
+        <div className="rp-card">
+          <h3 className="rp-h3">{F.importTitle}</h3>
+          <p className="rp-muted rp-small rp-grow">{F.importBody}</p>
+          <button className="rp-btn rp-btn-sm" data-variant="primary" data-testid="first-run-import" onClick={onImport}>{F.importAction}</button>
+        </div>
         <div className="rp-card">
           <h3 className="rp-h3">{F.appsTitle}</h3>
           <p className="rp-muted rp-small rp-grow">{F.appsBody}</p>
-          <button className="rp-btn rp-btn-sm" data-variant={WEB_IMPORT_WIRED ? undefined : "primary"} data-testid="first-run-apps" onClick={onApps}>{F.appsAction}</button>
+          <button className="rp-btn rp-btn-sm" data-testid="first-run-apps" onClick={onApps}>{F.appsAction}</button>
         </div>
-        {PRF_UNLOCK_WIRED ? (
-          <div className="rp-card">
-            <h3 className="rp-h3">{F.passkeyTitle}</h3>
-            <p className="rp-muted rp-small rp-grow">{F.passkeyBody}</p>
-            <button className="rp-btn rp-btn-sm" data-testid="first-run-passkey" onClick={onPasskey}>{F.passkeyAction}</button>
-          </div>
-        ) : null}
       </div>
     </section>
   );

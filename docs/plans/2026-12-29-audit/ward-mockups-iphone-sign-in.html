@@ -1,0 +1,52 @@
+<!doctype html><meta charset=utf-8><title>Ward iPhone sign-in</title><style>
+:root{--pl:#fdfdfb;--ch:#efefeb;--card:#fff;--ink:#212522;--i2:#515852;--ln:#212b2322;--fill:#231f1a0f;--ac:#9A2463;--bad:#C4001A;--ok:#1E7F3C;--kb:#d3d4d8;--key:#fff}
+.dark{--pl:#17171a;--ch:#0f0f10;--card:#1d1d20;--ink:#f2f0ec;--i2:#a5a19c;--ln:#f2f0ec24;--fill:#f2f0ec14;--ac:#F27DB5;--bad:#FF7A85;--ok:#5BD07E;--kb:#2a2a2d;--key:#4a4a4e}
+body{margin:0;background:#d7d7cf;font:400 17px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:20px;display:flex;flex-wrap:wrap;gap:26px}
+figure{margin:0}figcaption{font:600 15px -apple-system,sans-serif;margin-top:8px;color:#212522}
+.p{width:390px;height:844px;background:var(--pl);color:var(--ink);border-radius:46px;outline:9px solid #111;overflow:hidden;position:relative;display:flex;flex-direction:column;box-sizing:border-box;margin:9px}
+.sb{height:54px;flex:none;display:flex;justify-content:space-between;padding:18px 30px 0;box-sizing:border-box;font:600 16px -apple-system,sans-serif}
+.nav{height:44px;flex:none;padding:0 20px;display:flex;align-items:center;font-size:17px}
+.c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 32px}
+.l{padding:14px 24px 0;display:flex;flex-direction:column;flex:1}
+h1{font:400 34px/1.15 "Iowan Old Style",Charter,Georgia,serif;margin:0;letter-spacing:-.005em;text-wrap:balance}
+.s{color:var(--i2);font-size:16px;line-height:1.42;margin:10px 0 0;text-wrap:pretty}
+.b{height:52px;flex:none;border-radius:99px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:17px;background:var(--ink);color:var(--pl)}
+.b.w{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ln);font-weight:500}.b.t{background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-weight:500}.b.off{opacity:.35}
+.act{padding:0 24px 34px;display:flex;flex-direction:column;gap:10px}
+.f{height:54px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--ink);display:flex;align-items:center;padding:0 16px;font-size:17px;gap:10px}
+.f.q{box-shadow:inset 0 0 0 1px var(--ln)}.f .ph{color:var(--i2)}.f i{margin-left:auto;font-style:normal;color:var(--i2);font-weight:500;font-size:15px}
+.cur{width:2px;height:22px;background:var(--ac)}
+.lab{font-size:13px;font-weight:600;color:var(--i2);margin:0 0 7px}
+.kb{height:291px;flex:none;background:var(--kb);padding:10px 4px;box-sizing:border-box;display:flex;flex-direction:column;gap:11px}.kb div{display:flex;justify-content:center;gap:6px}.kb b{flex:0 0 32px;height:42px;border-radius:6px;background:var(--key);font:400 21px/42px -apple-system,sans-serif;text-align:center}
+.er{color:var(--bad);font-size:15px;margin-top:9px}
+svg.w{display:block}.code{font:600 44px/1 ui-monospace,Menlo;letter-spacing:.1em;margin:26px 0}
+.rc{font:500 20px/1.6 ui-monospace,Menlo;background:var(--fill);border-radius:16px;padding:16px 18px;margin-top:22px}
+.wm{font:700 46px/1 "DIN Condensed","Barlow Condensed";letter-spacing:.01em}
+.tick{display:flex;gap:10px;align-items:center;font-size:16px;margin-top:18px}.bx{width:24px;height:24px;border-radius:7px;box-shadow:inset 0 0 0 1.5px var(--ink)}
+</style><body><script>
+const M='M36 44L75 57V83L47 73L53 89L67 94V111L86 124V66L100 71L114 66V124L133 111V94L147 89L153 73L125 83V57L164 44V122Q164 130 157 135L117 162L100 150L83 162L43 135Q36 130 36 122Z';
+const mark=(s=64)=>`<svg width=${s} height=${s} viewBox="0 0 200 200"><defs><linearGradient id=g x2=0 y2=1><stop stop-color="#34363b"/><stop offset=1 stop-color="#07080a"/></linearGradient></defs><rect width=200 height=200 rx=45 fill="url(#g)"/><path d="${M}" fill="#fff"/></svg>`;
+// one tooth for each character typed; flat where nothing is typed yet
+const line=(n,w=200,sw=4)=>{const step=12,h=[9,4,12,4,7,4,10,4,12,4,8,4,11,4,9,4];let d='M3 4',x=3,k=Math.min(n,15);for(let i=0;i<k;i++){const y=h[(i*2)%16];d+=`H${x+3}L${x+5} ${y}H${x+9}L${x+11} 4`;x+=step}d+='H197';return `<svg class=w width=${w} height=${w*.09} viewBox="0 0 200 18" fill=none stroke=currentColor stroke-width=${sw} stroke-linecap=round stroke-linejoin=round><path d="${d}"/></svg>`};
+const kb=`<div class=kb>${['qwertyuiop','asdfghjkl','⇧zxcvbnm⌫'].map(r=>`<div>${[...r].map(c=>`<b>${c}</b>`).join('')}</div>`).join('')}<div><b style="flex-basis:88px;font-size:16px">123</b><b style="flex-basis:180px;font-size:16px">space</b><b style="flex-basis:92px;font-size:16px;background:var(--ink);color:var(--pl)">open</b></div></div>`;
+const S=(name,html,cls='')=>document.body.insertAdjacentHTML('beforeend',`<figure id="${name.split(' ')[0]}"><div class="p ${cls}"><div class=sb><span>9:41</span><span>▮▮ ▰</span></div>${html}</div><figcaption>${name}</figcaption></figure>`);
+const dots='•'.repeat(9);
+
+const go=on=>`<span class="b ${on?'':'off'}" style="margin-left:4px;width:42px;height:42px;flex:none"><svg width=18 height=18 viewBox="0 0 18 18" fill=none stroke=currentColor stroke-width=2.2 stroke-linecap=round stroke-linejoin=round><path d="M3 9H15M10 4L15 9L10 14"/></svg></span>`;
+const field=(v,ph,on=!!v,show=1)=>`<div class=f style="border-radius:99px;padding:0 6px 0 20px">${v||''}<span class=cur style="${v?'':'margin-right:-6px'}"></span>${v?'':`<span class=ph>${ph}</span>`}<i>${show&&v?'Show':''}</i>${go(on)}</div>`;
+const step=(title,sub,mid,foot,back='‹')=>`<div class=nav style="font-size:26px">${back}</div><div class=c style="padding-bottom:10px">${mark(56)}<h1 style="margin-top:16px">${title}</h1>${mid}<p class=s>${sub}</p></div><div style="padding:0 20px 14px">${foot}</div>`;
+const L=n=>`<div style="margin:22px 0 2px">${line(n,200,4)}</div>`;
+const welcome=`<div class=c>${mark(64)}<h1 style="margin-top:18px">Your vault, on this iPhone</h1>${L(0)}<p class=s>Your passwords and passkeys stay in your own Cloudflare account. Only you can open them.</p></div><div class=act><div class=b>Sign in</div><div class="b w">Pair with another device</div><div class="b t">I forgot my master password</div></div>`;
+S('1 Welcome',welcome);
+S('2 Website sheet, then back here: type',step('Open your vault','Your master password opens it. It never leaves this iPhone.',L(0),field('','Master password'))+kb);
+S('3 Typing',step('Open your vault','Your master password opens it. It never leaves this iPhone.',L(9),field(dots,''))+kb);
+S('4 Wrong password',step('Open your vault','<span style="color:var(--bad)">That is not your master password. Try again.</span>',L(0),field('','Master password'))+kb);
+S('5 Opening',`<div class=c>${mark(64)}<h1 style="margin-top:18px">Opening your vault</h1>${L(15)}<p class=s>This takes a few seconds the first time.</p></div><div class=act style="visibility:hidden"><div class=b>x</div><div class=b>x</div></div>`);
+S('6 Pair: invitation',step('Pair with your other device','Open Ward there, choose Add a device, then paste the invitation it shows.','<div style="height:14px"></div>',`<div class="b">Paste invitation</div>`)+'<div style="height:20px"></div>');
+S('7 Pair: code',step('Type the code from your other device','It shows six digits. If it shows none, stop: someone else may be trying to join.','',field('418 2','',true,0))+kb);
+S('8 Recover: step 1 of 3',step('Set a new master password','First, sign in to the Cloudflare account that holds your vault. Have your recovery code ready.',L(0),'<div class=b>Continue with Cloudflare</div>')+'<div style="height:20px"></div>');
+S('9 Recover: step 2 of 3',step('Enter your recovery code','It is on the recovery sheet you saved when you made your vault.','',field('','RPR1-',false,0))+kb);
+S('10 New recovery code',`<div class=nav></div><div class=l><h1>Save your new recovery code</h1><p class=s>The old one no longer works. This is shown once.</p><div class=rc>RPR1-7KQ2-M9XD<br>4TWV-H3NP-8RCA<br>J6YF-2BLE</div><div class="b w" style="margin-top:14px">Copy</div><div style="flex:1"></div><div class=tick><span class=bx></span>I have saved it</div></div><div class=act style="padding-top:18px"><div class="b off">Open my vault</div></div>`);
+S('D1 Dark',welcome,'dark');
+S('D3 Dark',step('Open your vault','Your master password opens it. It never leaves this iPhone.',L(9),field(dots,''))+kb,'dark');
+</script>

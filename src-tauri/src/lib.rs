@@ -7,20 +7,25 @@
 //! can move it in a release build). `services` registers the settings, legal-receipt, licence and HTTP owners under
 //! the shell's host caller policy.
 
+pub mod quickaccess;
 pub mod quickfill;
 pub mod services;
+#[cfg(any(target_os = "macos", windows, test))]
+mod shortcut;
 
 use std::path::PathBuf;
 use std::time::Duration;
 
+use rightkit_child_process::OwnedCommand;
 use rightkit_crash::{install_process_hook, CrashConfig, ProcessKind};
 use rightkit_credentials::{Config, Namespace, Store};
 use rightkit_tauri_shell::bundled_program::bundled_program_path;
 use rightkit_tauri_shell::engine::{EnginePolicy, EngineSpec, RestartMode, RestartPolicy};
 use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
 use rightkit_tauri_shell::relaunch::{self, Protocol};
+use rightkit_tauri_shell::tray::TraySpec;
 use rightkit_tauri_shell::Shell;
-use rightkit_vault_engine::assembly::window_methods;
+use rightkit_vault_engine::assembly::{new_launch_secret, window_methods, LAUNCH_SECRET_ENV};
 use tauri::Manager;
 use ward_protocol::{app_data_root, identity};
 
@@ -36,7 +41,17 @@ fn engine(program: PathBuf) -> Result<(EngineSpec, EnginePolicy), String> {
         Duration::from_secs(2),
     )
     .map_err(|e| e.to_string())?;
-    let mut spec = EngineSpec::stdio(program, ward_protocol::identity().engine_args);
+    let args = ward_protocol::identity().engine_args;
+    let mut spec = EngineSpec::new(move || {
+        let mut command = OwnedCommand::new(&program);
+        command.command_mut().args(args).arg("--stdio");
+        // The engine serves only a parent that hands it a secret made for this start. With none it refuses.
+        if let Ok(secret) = new_launch_secret() {
+            command.command_mut().env(LAUNCH_SECRET_ENV, secret);
+        }
+        command.windows_hide();
+        command
+    });
     spec.shutdown_grace = Duration::from_secs(2);
     spec.call_timeout = Some(Duration::from_secs(30));
     // No drain: on exit the engine, which holds the keys, stops at once rather than after calls in flight.
@@ -49,6 +64,16 @@ fn engine(program: PathBuf) -> Result<(EngineSpec, EnginePolicy), String> {
     Ok((spec, policy))
 }
 
+/// The menu-bar extra on macOS and the notification-area icon on Windows.
+fn tray() -> TraySpec {
+    TraySpec {
+        tooltip: "Ward".into(),
+        show_label: "Open Ward".into(),
+        quit_label: "Quit Ward".into(),
+        ..TraySpec::default()
+    }
+}
+
 /// The app's credential store (namespace = bundle identifier): the device identity and the licence record.
 fn credential_store() -> Result<Store, String> {
     let namespace =
@@ -56,8 +81,30 @@ fn credential_store() -> Result<Store, String> {
     Ok(Store::open(Config::new(namespace)))
 }
 
+/// The window of a development build that loads from the dev URL: it can be looked at and moved, and nothing else.
+/// No engine, no host service, no plugin and no command is registered, so whatever answered on that port is handed no
+/// part of this computer. Work that needs the vault runs a build with the pages packed in (`ward-dev`).
+fn open_without_commands(
+    context: tauri::Context<tauri::Wry>,
+    data_root: PathBuf,
+) -> Result<(), Box<dyn std::error::Error>> {
+    eprintln!(
+        "Ward: the pages come from the dev server, so the window has no commands and no vault"
+    );
+    let shell = Shell::builder(identity().name)
+        .app_name("Ward")
+        .frameless(true)
+        .state_dir(data_root.join("shell"))
+        .build()
+        .plugin();
+    tauri::Builder::default().plugin(shell).run(context)?;
+    Ok(())
+}
+
 /// What an entry point adds to the app before its window opens (`NoExtension`, the shipped one, adds nothing).
-pub use rightkit_tauri_shell::startup_extension::{Builder, NoExtension, StartupExtension};
+pub use rightkit_tauri_shell::startup_extension::{
+    Builder, NoExtension, Presentation, StartupExtension,
+};
 
 /// The private restart after an update: the helper is this program again, started with this flag.
 pub fn relaunch_protocol() -> Protocol {
@@ -79,16 +126,27 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
         ProcessKind::Window,
         CrashConfig::new("Ward", env!("CARGO_PKG_VERSION"), data_root.join("crashes")),
     );
+    // A test session is hidden from the person at this computer; the shipped app has none.
+    rightkit_tauri_shell::startup_extension::begin_session(extension);
     let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+    // A build without the `custom-protocol` feature loads its pages from the dev server's fixed local port, which any
+    // program on the machine may take first. That window is given nothing: see `open_without_commands`.
+    if tauri::is_dev() {
+        return open_without_commands(context, data_root);
+    }
     // The bundled engine, beside this executable or in the resource folder. There is one build, so QA launches the
     // installed app and its bundled engine; no environment variable names another engine.
     let engine_program = bundled_program_path(identity().engine, context.package_info())?;
     let (engine_spec, engine_policy) = engine(engine_program)?;
     // The shell plugin goes first of all that work at setup, so single-instance arbitration runs before any other.
+    // Ward stays when its window is closed: the engine lives in this process's child, and the browser extension and
+    // quick access need it. It leaves from the tray's Quit. A login launch (`--background`) starts with no window.
     let shell = Shell::builder(identity().name)
         .app_name("Ward")
         .frameless(true)
         .state_dir(data_root.join("shell"))
+        .tray(tray())
+        .close_to_tray(true)
         .engine_with_policy(engine_spec, engine_policy)
         .build()
         .plugin();
@@ -105,6 +163,7 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
+            rightkit_tauri_shell::startup_extension::apply_hidden_session(app);
             relaunch::install(app.handle(), relaunch_protocol(), None);
             // Settings, legal receipt and licence, under one caller policy (main window only). Installed before
             // the log commands, which then ask the same policy.
@@ -121,6 +180,7 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
             );
             logs.build = "release".into();
             logs_commands::install(app.handle(), logs)?;
+            quickaccess::install(app.handle(), &data_root);
             Ok(())
         })
         // The shell's handler! registers its own commands, the concealed clipboard pair among them, and, with the

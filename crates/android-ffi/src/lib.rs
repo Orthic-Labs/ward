@@ -15,6 +15,9 @@
 //! * The app's part is `layout`; `jni_boundary` expands the exports and is the only file without
 //!   `#![forbid(unsafe_code)]` besides this one.
 //!
-//! Compile status: written without a toolchain. Nothing here has been built or run. `android/README.md` lists what
-//! needs a device.
+//! Compile status: built for `arm64-v8a` and `x86_64` and tested on a Linux host; not run on a device. `android/README.md`
+//! lists what needs one.
 pub mod jni_boundary;
+
+#[cfg(test)]
+mod shipped_assets;

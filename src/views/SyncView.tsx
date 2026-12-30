@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, ConfirmDialog, DescriptionList, EmptyState, Field, FormStack, Input, Notice, SectionTitle, Textarea } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
@@ -19,6 +20,7 @@ const issueText = ({ id, count }: SyncIssue): string => {
     case "diverged_exports": return T.counts.diverged(count);
     case "rotation_owed": return T.counts.rotation(count);
     case "rejected_ops": return T.counts.rejected(count);
+    case "missing_items": return T.counts.missing(count);
     case "refused": return T.counts.refused(count);
   }
 };
@@ -64,6 +66,7 @@ function Status() {
             <Button variant="secondary" size="sm" data-testid="sync-now" disabled={!syncNowAllowed(status, busy)} onClick={() => void control.now()}>{busy ? T.syncing : T.now}</Button>
           </header>
           {rows.length ? <DescriptionList dense items={rows} /> : null}
+          {status.root_rotation_owed ? <Notice tone="warn" data-testid="sync-root-owed">{T.rootOwed}</Notice> : null}
           {status.problem ? <Notice tone="warn" data-testid="sync-problem">{T.problem}: {status.problem}</Notice> : null}
           {counts.map((line) => <Notice key={line} tone="info" data-testid="sync-count">{line}</Notice>)}
         </section>
@@ -153,7 +156,12 @@ function Conflicts() {
 function Devices() {
   const guard = useVaultGuard();
   const [{ list, loaded, off, notice, rotated }, devices] = useSyncDevices({ sync, guard, words: T });
-  const [{ pending: confirm }, revoking] = useConfirm<SyncDevice>((d) => void devices.revoke(d));
+  // The master password, typed in the removal question. Kept no longer than the question is open.
+  const [password, setPassword] = useState("");
+  const [{ pending: confirm }, revoking] = useConfirm<SyncDevice>((d) => {
+    void devices.revoke(d, password);
+    setPassword("");
+  });
   const info = rotated === undefined ? "" : T.revokeDone(rotated);
 
   return (
@@ -182,7 +190,15 @@ function Devices() {
           ))}
         </div>
       ) : null}
-      {confirm ? <ConfirmDialog danger title={T.revokeTitle} description={`${shortId(confirm.id)}. ${T.revokeBody}`} confirmLabel={T.revoke} cancelLabel={T.cancel} onConfirm={revoking.confirm} onCancel={revoking.cancel} /> : null}
+      {confirm ? <ConfirmDialog danger title={T.revokeTitle} description={
+        <span className="flex flex-col gap-3">
+          <span>{`${shortId(confirm.id)}. ${T.revokeBody}`}</span>
+          <label className="flex flex-col gap-1">
+            {T.revokePassword}
+            <Input data-testid="device-revoke-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+        </span>
+      } confirmLabel={T.revoke} cancelLabel={T.cancel} onConfirm={revoking.confirm} onCancel={() => { setPassword(""); revoking.cancel(); }} /> : null}
     </>
   );
 }

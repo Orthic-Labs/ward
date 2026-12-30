@@ -3,7 +3,11 @@
   "provider": "r2-rightapps",
   "mac": {
     "installer": "Ward_aarch64.dmg",
-    "updater": "Ward.app.tar.gz"
+    "updater": "Ward.app.tar.gz",
+    "entitlements": {
+      ".": "packaging/macos/Ward.entitlements",
+      "Contents/PlugIns/WardAutoFill-macOS.appex": "packaging/macos/WardAutoFill.entitlements"
+    }
   },
   "windows": {
     "installer": "Ward_x64-setup.exe",

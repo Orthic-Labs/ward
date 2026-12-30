@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- What right-package signs Ward.app with: the same keys as apple/App/macOS/Ward.host.entitlements. The restricted
+	     keys need the app's provisioning profile inside the bundle. -->
+	<key>com.apple.application-identifier</key>
+	<string>6KLGD3LLKF.com.orthiclabs.ward</string>
+	<key>com.apple.developer.team-identifier</key>
+	<string>6KLGD3LLKF</string>
+	<key>com.apple.developer.authentication-services.autofill-credential-provider</key>
+	<true/>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>6KLGD3LLKF.group.com.orthiclabs.ward</string>
+	</array>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>6KLGD3LLKF.com.orthiclabs.ward.shared</string>
+	</array>
+</dict>
+</plist>

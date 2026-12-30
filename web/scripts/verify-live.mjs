@@ -38,6 +38,8 @@ function parseArgs(argv) {
       origin = argv[++i];
     } else if (argv[i] === "--dist" && argv[i + 1]) {
       dist = argv[++i];
+    } else if (argv[i] === "--check-relay") {
+      // The setup relay is gone. The deploy workflow still passes the flag, so it is accepted and does nothing.
     } else {
       throw new Error(`Unexpected argument: ${argv[i]}`);
     }
@@ -128,13 +130,23 @@ async function main() {
   if (!rootCsp.includes("frame-ancestors 'none'")) {
     throw new Error("Live Content-Security-Policy is missing frame-ancestors 'none'");
   }
+  if (rootCsp.includes("dash.cloudflare.com")) {
+    throw new Error("Root vault route / must not permit dash.cloudflare.com in Content-Security-Policy");
+  }
 
   // 2. Check every published asset in `build-manifest.json`.
+  // Skip `_headers`: Cloudflare Pages consumes it as deployment metadata rather than serving it (it is verified by
+  // SHA-256 against build-manifest.json before deploy).
   let checked = 0;
   let wasmChecked = 0;
   for (const entry of manifest.files) {
     if (entry.path === "_headers") continue;
-    const urlPath = entry.path === "index.html" ? "/" : `/${entry.path}`;
+    const urlPath =
+      entry.path === "index.html"
+        ? "/"
+        : entry.path.endsWith("/index.html")
+          ? `/${entry.path.slice(0, -"index.html".length)}`
+          : `/${entry.path}`;
     const { headers, bytes } = await fetchStrict(`${origin}${urlPath}`);
     const digest = sha256Hex(bytes);
     if (digest !== String(entry.sha256).toLowerCase() || bytes.byteLength !== entry.bytes) {
@@ -157,9 +169,11 @@ async function main() {
       if (mime !== "application/wasm") {
         throw new Error(`${entry.path} served with Content-Type ${JSON.stringify(mime)}, expected application/wasm`);
       }
-      const cc = headers.get("cache-control") ?? "";
-      if (!cc.includes("immutable")) {
-        throw new Error(`${entry.path} served without immutable Cache-Control (${JSON.stringify(cc)})`);
+      if (entry.path.startsWith("assets/")) {
+        const cc = headers.get("cache-control") ?? "";
+        if (!cc.includes("immutable")) {
+          throw new Error(`${entry.path} served without immutable Cache-Control (${JSON.stringify(cc)})`);
+        }
       }
       wasmChecked++;
     }

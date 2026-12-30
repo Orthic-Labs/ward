@@ -2,10 +2,19 @@
 
 macOS 14+ and iOS 17+ are the intended provider targets. This source is not proof of a working installed provider.
 
-The native iOS host (`Ward-iOS`) is a thin SwiftUI assembly over `RightKitVaultProvider` (`WardVaultAssembly`, `WardRootView`, unlock, vault list/detail/create, generator, and AutoFill status; hub pairing, clean-device recovery, and sync await the `rightkit-vault-sync` FFI bridge). All vault view models, TOTP, biometric Keychain access (`.biometryCurrentSet`), and `ASCredentialIdentityStore` replacement live in `RightKitSwift`. `WardAutoFill-iOS` stays strictly read-only over the App Group store and hands off passkey registration (`RegistrationOnThisPath`) to the `Ward` host app. On macOS there is one product: the Tauri `Ward.app` (`com.orthiclabs.ward`).
-The Xcode project can build a macOS provider extension but no standalone macOS application. The current Tauri
-artifact does not contain that extension and must not advertise native macOS AutoFill. Xcode linking, signing and
-device behaviour remain unqualified.
+The iOS app (`Ward-iOS`) signs in to the Ward account, then opens the vault with the master password or pairs with
+another device, installs its own vault and syncs it. The steps and rules are in Rust behind the C ABI (version 7); Swift
+draws and calls the platform. Recovery of a forgotten password is in Rust and has no screen yet: it needs the Cloudflare
+client id and redirect address. Its AutoFill extension (`WardAutoFill-iOS`)
+fills passwords, passkeys and one-time codes, inserts text, creates passkeys, saves and generates passwords (iOS 26.2) and
+notes down website signals. It writes to the same vault file under a cross-process lock and never touches the network; the
+app's next pass sends what it wrote. The root key opens with Face ID or Touch ID, with the device passcode as fallback.
+
+On macOS there is one product, the Tauri `Ward.app`. `scripts/embed-macos-extension.sh` puts the AutoFill extension into
+it. The extension reads a vault copy in the App Group, **which the desktop app does not write yet**, and never writes it.
+
+Not done: automatic passkey upgrade (it runs with no UI, and the root key needs the person), reading a site's password
+rules.
 
 ## Layout
 
@@ -14,11 +23,11 @@ device behaviour remain unqualified.
 | `../crates/apple-ffi` | Rust static library the iOS path links (workspace member `ward-apple-ffi`): this app's vault layout over RightKit's `rightkit-vault-provider-ffi` |
 | `Sources/WardProviderCore` | This app's configuration values. The provider logic, status table and item models are in `RightKitVaultProvider` (RightKitSwift) |
 | `Sources/WardAppleGlue` | Thin SwiftUI assembly (`WardVaultAssembly`, `WardRootView`, `WardAutoFillStatusView`) and wording on `VaultProviderController` (`WardProviderController`) |
-| `scripts/build-xcframework.sh` | Cross-compiles `ward-apple-ffi` (`aarch64-apple-ios`, `aarch64-apple-ios-sim`, `aarch64-apple-darwin`), checks ABI 5 `rkvp_*` symbols via `xcrun nm -gU`, builds `Artifacts/WardFFI.xcframework`, and runs `xcodegen generate` |
-| `Extension/Shared` | The extension's principal class (one file, both platforms, strictly read-only on iOS) |
+| `scripts/build-xcframework.sh` | Cross-compiles `ward-apple-ffi` (`aarch64-apple-ios`, `aarch64-apple-ios-sim`, `aarch64-apple-darwin`), checks ABI 7 `rkvp_*` symbols via `xcrun nm -gU`, builds `Artifacts/WardFFI.xcframework`, and runs `xcodegen generate` |
+| `Extension/Shared` | The extension's principal class (one file, both platforms, writes only on iOS) |
 | `Extension/iOS`, `Extension/macOS` | `Info.plist` and entitlement templates for the extension targets |
 | `App/iOS` | The iPhone/iPad host app's `Info.plist` and entitlements |
-| `project.yml` | XcodeGen definition: iOS app + embedded iOS extension; separate macOS extension build target only |
+| `project.yml` | XcodeGen definition: iOS app + embedded iOS extension; macOS extension target |
 | `../src-tauri` and `../right-package.json` | The only macOS app and its existing updater/installer identity |
 ## Design
 
@@ -33,18 +42,16 @@ tens of megabytes. So:
   The extension reads the key (that read verifies the person, now, with a fresh `LAContext` that cannot reuse an earlier check),
   passes it to the Rust static library, which opens the file and answers. Every call opens the vault, does one thing and closes
   it. **No password KDF runs in the extension**: Argon2id would exceed the memory limit, which is why the key is the unwrapped
-  *root* key and not the password plus Secret Key; the app does the Argon2id once, at unlock.
+  *root* key and not the master password; the app does the Argon2id once, at unlock.
 * **macOS engine-first design (not wired).** The engine holds the unlocked vault and the keys; asking it means no second copy of
   the key is needed for that request, and a new passkey is written by the vault's one writer. The extension verifies the person
   (Touch ID or the account password), then calls the same `ward-passkey` service the Windows provider uses
   (`vault.passkey.status`, `.get`, `.create`), and checks every answer itself before releasing it. When the engine is not
   running or is locked, the request falls to the vault copy, so the extension still works cold on a Mac. A refusal is never
   retried on the other path (`FallbackBackend`).
-* **One writer.** The vault copy is read-only for the extension and the C ABI never writes the file; the app writes it
-  atomically. So a passkey is *created* only where the writer is: on a Mac through the engine; on iOS the extension answers
-  "open Ward" (`registrationOnThisPath`). A second writer would lose updates to a stale copy. For the same reason a
-  device-bound passkey (signature counter must be stored) is refused by the vault copy; Ward creates synced passkeys
-  (backup eligible, counter always 0), which is what the vault copy can sign.
+* **Writers.** On iOS the app and the extension both write the vault file, each write under `<vault>.lock`
+  (`rightkit-vault-provider`). The sync pass takes the lock one local step at a time, never across a request. On macOS the
+  extension refuses to write: the engine owns the vault. Device-bound passkeys are still refused by this path.
 
 ### What happens on a fill
 
@@ -228,11 +235,9 @@ In the order a first test should look at it.
 
 ## Known gaps
 
-* Passkey creation on iOS is not supported (answers "open Ward"); on macOS it needs the engine path.
-* No passkey picker for requests the identity store did not narrow; no excluded-credential list; no one-time codes.
-* Device-bound passkeys cannot be used on the vault copy.
-* Internationalised domains are matched in punycode form only: an `xn--` host that passes the vault's label checks is
-  accepted (`ServiceOrigin`); a raw non-ASCII host is refused, so a login whose saved origin is written that way is left out
-  of the identity store and the candidate list.
+* No passkey picker for requests the identity store did not narrow.
+* The sync pass finds removal only from the signed device list.
+* The sign-in and header routes are the ones in `rightkit-vault-sync`'s `account_device`; the Worker must serve them.
+* Internationalised domains are matched in punycode form only.
 * `userVerification: discouraged` is not honoured: verification is always required.
-* The password and passkey secrets pass through Swift `String`/`Data` values the runtime does not zero; the Rust buffers are zeroed.
+* Passwords and codes pass through Swift `String` values the runtime does not zero; the Rust buffers are zeroed.

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
+  <assemblyIdentity version="0.0.0.0" name="ward-passkey-provider"/>
+  <msix xmlns="urn:schemas-microsoft-com:msix.v1"
+        publisher="CN=Damned Ventures LLC, O=Damned Ventures LLC, L=new york, S=New York, C=US"
+        packageName="OrthicLabs.Ward"
+        applicationId="WardPasskeyProvider"/>
+</assembly>

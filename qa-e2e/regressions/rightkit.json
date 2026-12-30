@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "project": "rightkit",
+  "note": "Bugs that reach Ward users and are fixed or open in RightKit. Kept here until RightKit takes it; revisions are RightKit commits.",
+  "cases": [
+    {
+      "id": "RK1",
+      "cause": "An unlock started while a sign-out was finishing could write the vault copy and its key back",
+      "platform": "ios, macos",
+      "entry": "swift/RightKitSwift VaultSessionLockController",
+      "broken": "a8baca27dd32e70641c275803010e0a6d1508520~1",
+      "fixed": "a8baca27dd32e70641c275803010e0a6d1508520",
+      "check": { "command": ["node", "--test", "--test-name-pattern=^RK1:", "qa-e2e/regressions/rightkit.mjs"], "failure": "RK1:" }
+    },
+    {
+      "id": "RK2",
+      "cause": "CloudflareOAuth asked for colon-delimited scope names, which Cloudflare refuses",
+      "platform": "ios, macos",
+      "entry": "swift/RightKitSwift CloudflareOAuth",
+      "broken": "8602a97a3b2a1f2b1fdcab6abf09edb97345c6d7~1",
+      "fixed": "8602a97a3b2a1f2b1fdcab6abf09edb97345c6d7",
+      "check": { "command": ["node", "--test", "--test-name-pattern=^RK2:", "qa-e2e/regressions/rightkit.mjs"], "failure": "RK2:" }
+    }
+  ],
+  "open": [
+    {
+      "id": "RK3",
+      "cause": "The sync Worker's measured CPU (p75 11.73 ms, 28 December) is over the free plan's 10 ms limit",
+      "platform": "cloudflare",
+      "expected": "p75 under 10 ms on a free-plan account, or the product says a paid plan is needed",
+      "observed": "65ff5ae9e batched D1 reads and moved Ed25519 to WebCrypto; no measurement since is recorded",
+      "check": "a measured run on a scratch account; no source check can show it"
+    }
+  ]
+}
