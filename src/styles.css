@@ -63,4 +63,4 @@ body { margin: 0; font-family: Inter, system-ui, sans-serif; }
 .wd-link { border: 0; padding: 0; background: none; font: inherit; color: var(--rk-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .wd-link:focus-visible { outline: 2px solid var(--rk-focus); outline-offset: 3px; border-radius: 4px; }
 /* The wordmark is one colour, ink: Ward has no "Right" to set apart. */
-.wd-wordmark { font: 700 26px/1 "DIN Condensed", "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: 0.01em; text-transform: uppercase; color: var(--rk-ink); }
+.rk-shell .wd-wordmark.wd-wordmark, .wd-wordmark.wd-wordmark { font: 700 26px/1 "DIN Condensed", "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: 0.01em; text-transform: uppercase; color: var(--rk-ink); }

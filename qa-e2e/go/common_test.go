@@ -396,6 +396,22 @@ func answering(t testing.TB, s *rightctl.Session) {
 	t.Helper()
 	s.RequireHealth()
 	s.WaitFor(map[string]any{"selector": root, "state": "text", "nonEmpty": true}, ui)
+	staysBehind(t)
+}
+
+// staysBehind fails the run when the tester is the app in front: it works behind the person at this computer.
+func staysBehind(t testing.TB) {
+	t.Helper()
+	if runtime.GOOS != "darwin" {
+		return
+	}
+	front, err := exec.Command("lsappinfo", "front").Output()
+	must(t, "ask which app is in front", err)
+	name, err := exec.Command("lsappinfo", "info", "-only", "name", strings.TrimSpace(string(front))).Output()
+	must(t, "read the name of the app in front", err)
+	if strings.Contains(strings.ToLower(string(name)), "ward-dev") {
+		t.Fatalf("the tester came to the front of the person's screen: %s", name)
+	}
 }
 
 // restart quits the app and starts it again on the run folder the environment names now.

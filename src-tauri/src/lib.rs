@@ -102,7 +102,9 @@ fn open_without_commands(
 }
 
 /// What an entry point adds to the app before its window opens (`NoExtension`, the shipped one, adds nothing).
-pub use rightkit_tauri_shell::startup_extension::{Builder, NoExtension, StartupExtension};
+pub use rightkit_tauri_shell::startup_extension::{
+    Builder, NoExtension, Presentation, StartupExtension,
+};
 
 /// The private restart after an update: the helper is this program again, started with this flag.
 pub fn relaunch_protocol() -> Protocol {
@@ -124,6 +126,8 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
         ProcessKind::Window,
         CrashConfig::new("Ward", env!("CARGO_PKG_VERSION"), data_root.join("crashes")),
     );
+    // A test session is hidden from the person at this computer; the shipped app has none.
+    rightkit_tauri_shell::startup_extension::begin_session(extension);
     let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
     // A build without the `custom-protocol` feature loads its pages from the dev server's fixed local port, which any
     // program on the machine may take first. That window is given nothing: see `open_without_commands`.
@@ -159,6 +163,7 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
+            rightkit_tauri_shell::startup_extension::apply_hidden_session(app);
             relaunch::install(app.handle(), relaunch_protocol(), None);
             // Settings, legal receipt and licence, under one caller policy (main window only). Installed before
             // the log commands, which then ask the same policy.
