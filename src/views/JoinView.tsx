@@ -60,7 +60,7 @@ export default function JoinView({ onJoined, onCancel }: { onJoined: () => void;
             <Field label={T.account} note={T.accountNote}>{(f) => (<Input {...f} data-testid="join-account" className="rp-mono" autoComplete="off" spellCheck={false} value={account} onChange={(e) => setAccount(e.target.value)} />)}</Field>
           ) : null}
           <Field label={T.host} note={T.hostNote}>{(f) => (<Input {...f} data-testid="join-host" className="rp-mono" autoComplete="off" spellCheck={false} value={host} onChange={(e) => setHost(e.target.value)} />)}</Field>
-          <Field label={T.token} note={T.tokenNote}>{(f) => (<Input {...f} data-testid="join-token" className="rp-mono" type="password" autoComplete="off" spellCheck={false} value={token} onChange={(e) => setToken(e.target.value)} />)}</Field>
+          <details><summary className="rp-muted cursor-pointer text-sm">{T.ownServer}</summary><div className="pt-3"><Field label={T.token} note={T.tokenNote}>{(f) => (<Input {...f} data-testid="join-token" className="rp-mono" type="password" autoComplete="off" spellCheck={false} value={token} onChange={(e) => setToken(e.target.value)} />)}</Field></div></details>
           <div className="flex gap-2">
             <Button variant="secondary" data-testid="join-back" onClick={onCancel}>{T.back}</Button>
             <Button variant="primary" data-testid="join-begin" disabled={busy || !ready} onClick={begin}>{T.begin}</Button>

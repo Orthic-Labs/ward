@@ -91,10 +91,11 @@ function Settings() {
   const can = syncSettingsReady(state);
   const info = done ? DONE_TEXT[done] : "";
 
+  // Only for people who run a server; whoever signed in on the website never needs it.
   return (
-    <>
-      <SectionTitle>{T.settingsTitle}</SectionTitle>
-      <section className="rp-panel flex flex-col gap-4 p-5" data-testid="sync-settings" aria-label={T.settingsTitle}>
+    <details data-testid="sync-settings-open">
+      <summary className="cursor-pointer text-sm font-semibold">{T.settingsTitle}</summary>
+      <section className="rp-panel mt-3 flex flex-col gap-4 p-5" data-testid="sync-settings" aria-label={T.settingsTitle}>
         <p className="rp-muted m-0 text-sm">{T.settings.intro}</p>
         {notice ? <Notice tone="bad" data-testid="settings-notice">{notice}</Notice> : null}
         {info ? <Notice tone="info" data-testid="settings-info">{info}</Notice> : null}
@@ -109,7 +110,7 @@ function Settings() {
           </div>
         </FormStack>
       </section>
-    </>
+    </details>
   );
 }
 
@@ -222,6 +223,7 @@ function Pair() {
     copyText,
   });
   const { step, input, typed, out, code, busy, notice, copied } = state;
+  const [{ status }] = useSyncStatus({ sync, guard, words: T });
   const { reset, setInput, setTyped } = pairing;
   const ready = pairing.ready();
   const invite = () => void pairing.invite();
@@ -240,11 +242,15 @@ function Pair() {
 
         {step === "request" ? (
           <FormStack>
-            <div className="flex flex-col gap-2">
-              <div><Button variant="primary" data-testid="pair-invite" disabled={busy} onClick={invite}>{T.pair.viaServer}</Button></div>
-              <p className="rp-muted m-0 text-sm">{T.pair.serverNote}</p>
-            </div>
-            <p className="m-0">{T.pair.byHand}</p>
+            {status?.configured ? (
+              <>
+                <div className="flex flex-col gap-2">
+                  <div><Button variant="primary" data-testid="pair-invite" disabled={busy} onClick={invite}>{T.pair.viaServer}</Button></div>
+                  <p className="rp-muted m-0 text-sm">{T.pair.serverNote}</p>
+                </div>
+                <p className="m-0">{T.pair.byHand}</p>
+              </>
+            ) : status ? <p className="m-0" data-testid="pair-no-server">{T.pair.noServer}</p> : null}
             <p className="m-0">{T.pair.stepRequest}</p>
             <Field label={T.pair.request}>{(f) => (<Textarea {...f} data-testid="pair-request" className="rp-mono" rows={3} spellCheck={false} value={input} onChange={(e) => setInput(e.target.value)} />)}</Field>
             <div><Button variant="secondary" data-testid="pair-begin" disabled={busy || !ready} onClick={begin}>{T.pair.begin}</Button></div>

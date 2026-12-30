@@ -70,6 +70,7 @@ export const healthCopy = {
   devTitle: "Developer files",
   devBody: "Scans folders on this device for files that often hold secrets: .env files, private keys with no passphrase, private keys other users can read, credentials files, and expired tokens. Findings show the file path and the kind of finding. No file content is kept or sent.",
   devFolders: "Folders to scan",
+  devFoldersNone: "No folder chosen yet.",
   devFoldersNote: (max: number) => `Up to ${max} folders.`,
   devAdd: "Add folder",
   devRemove: "Remove",

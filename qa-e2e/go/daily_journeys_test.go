@@ -478,8 +478,8 @@ func TestDesktopScreensStayKeyboardReachableWithNamedControls(t *testing.T) {
 		focusCSS string
 	}{
 		{name: "All items", open: click(navAll), root: `[data-testid="vault-view"]`, focusCSS: vaultSearch},
-		{name: "Sync status", open: click(agents, `[data-testid="tab-sync"]`), root: `[data-testid="sync-sync"]`, focusCSS: `[data-testid="settings-host"]`},
-		{name: "Devices", open: click(agents, `[data-testid="tab-devices"]`), root: `[data-testid="sync-devices"]`, focusCSS: `[data-testid="pair-invite"]`},
+		{name: "Sync status", open: click(agents, `[data-testid="tab-sync"]`), root: `[data-testid="sync-sync"]`, focusCSS: `[data-testid="sync-settings-open"] > summary`},
+		{name: "Devices", open: click(agents, `[data-testid="tab-devices"]`), root: `[data-testid="sync-devices"]`, focusCSS: `[data-testid="pair-request"]`},
 		{name: "Recovery and backup", open: func() { openSettings(s, "recovery") }, root: `[data-testid="recovery-view"]`, focusCSS: `[data-testid="backup-folder"]`},
 		{name: "Password health", open: click(`button[data-nav-id="health"]`), root: `[data-testid="health-view"]`, focusCSS: `[data-testid="health-refresh"]`},
 		{name: "Import and export", open: func() { openSettings(s, "migration") }, root: `[data-testid="migration-view"]`, focusCSS: `[data-testid="import-path"]`},
