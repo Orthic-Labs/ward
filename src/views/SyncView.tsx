@@ -158,7 +158,7 @@ function Devices() {
   // The master password, typed in the removal question. Kept no longer than the question is open.
   const [password, setPassword] = useState("");
   const [{ pending: confirm }, revoking] = useConfirm<SyncDevice>((d) => {
-    void devices.revoke(d, password || undefined);
+    void devices.revoke(d, password);
     setPassword("");
   });
   const info = rotated === undefined ? "" : T.revokeDone(rotated);

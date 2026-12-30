@@ -3,6 +3,7 @@ package com.orthiclabs.ward.android
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
@@ -26,6 +27,7 @@ import com.orthiclabs.rightkit.android.launcher.LauncherMode
 import com.orthiclabs.rightkit.android.launcher.LauncherRow
 import com.orthiclabs.rightkit.android.launcher.UnlockPrompts
 import com.orthiclabs.rightkit.android.launcher.VaultLauncherActivity
+import com.orthiclabs.rightkit.android.provider.NativeCall
 import com.orthiclabs.rightkit.android.unlock.SecretFields
 import com.orthiclabs.rightkit.android.vault.NativeVaultEngine
 import org.json.JSONObject
@@ -42,15 +44,26 @@ import java.util.concurrent.Executors
  * Passwords are Java Strings: they cannot be wiped, a limit of the platform, said in the README.
  */
 internal class MainActivity : VaultLauncherActivity() {
-    private enum class OnboardingMode { CREATE, SIGN_IN, RECOVER }
+    private enum class OnboardingMode { CREATE, SIGN_IN, PAIR, RECOVER }
+
+    private companion object {
+        const val CF_CLIENT_ID = "3263a35d60a3f79480a79b8ad79e90bf"
+        const val CF_REDIRECT_URI = "ward://cloudflare"
+
+        // The pairing is Rust's and lives as long as the process, so what it last drew does too: a rotated screen is a
+        // new activity. Main thread only.
+        var pairScreen: String? = null
+        var pairCode = ""
+        var pairBusy = false
+    }
 
     private val accountWorker: ExecutorService = Executors.newSingleThreadExecutor()
     private val syncStore: AndroidSyncStore by lazy { AndroidSyncStore(applicationContext) }
     private var onboardingMode: OnboardingMode = OnboardingMode.CREATE
     private var accountNotice: String? = null
     private var syncStatusText: String? = null
-    private var pendingCfOauth: CloudflareOAuthPkce.Pending? = null
-    private var cfProof: CloudflareOAuthPkce.Proof? = null
+    private val cfPending: CloudflarePendingStore by lazy { CloudflarePendingStore(applicationContext) }
+    private var cfProof: String? = null
     private var rotatedRecoveryCode: String? = null
     private var submitButton: Button? = null
     private var countView: TextView? = null
@@ -58,6 +71,10 @@ internal class MainActivity : VaultLauncherActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (pairScreen != null) {
+            onboardingMode = OnboardingMode.PAIR
+            stateChanged()
+        }
         handleOAuthIntent(intent)
     }
 
@@ -70,14 +87,37 @@ internal class MainActivity : VaultLauncherActivity() {
     private fun handleOAuthIntent(intent: Intent?) {
         val uri = intent?.data ?: return
         if (uri.scheme != "ward" || uri.host != "cloudflare") return
-        val proved = CloudflareOAuthPkce.consumeCallback(uri, pendingCfOauth)
-        pendingCfOauth = null
+        // A recreated activity gets the same intent again.
+        intent?.data = null
+        val pending = cfPending.load() ?: return
+        val proof = NativeVaultEngine.cloudflareFinish(uri.toString(), pending).okText("proof")
         onboardingMode = OnboardingMode.RECOVER
-        if (proved != null) {
-            cfProof = proved
+        cfProof = proof
+        if (proof != null) {
+            // Kept after a refusal, so that another app's link cannot end a sign-in that is still open.
+            cfPending.clear()
             accountNotice = null
         } else {
             accountNotice = getString(R.string.cf_oauth_failed)
+        }
+        stateChanged()
+    }
+
+    private fun startCloudflareSignIn() {
+        cfProof = null
+        val begun = NativeVaultEngine.cloudflareBegin(CF_CLIENT_ID, CF_REDIRECT_URI)
+        val url = begun.okText("url")
+        val pending = begun.okText("pending")
+        if (url == null || pending == null || !cfPending.save(pending)) {
+            accountNotice = getString(R.string.cf_start_failed)
+        } else {
+            accountNotice = null
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (_: ActivityNotFoundException) {
+                cfPending.clear()
+                accountNotice = getString(R.string.cf_oauth_no_browser)
+            }
         }
         stateChanged()
     }
@@ -141,6 +181,7 @@ internal class MainActivity : VaultLauncherActivity() {
         when (onboardingMode) {
             OnboardingMode.CREATE -> createView()
             OnboardingMode.SIGN_IN -> signInView()
+            OnboardingMode.PAIR -> pairView()
             OnboardingMode.RECOVER -> recoverView()
         }
 
@@ -149,6 +190,7 @@ internal class MainActivity : VaultLauncherActivity() {
         val tabs = listOf(
             OnboardingMode.CREATE to R.string.tab_create,
             OnboardingMode.SIGN_IN to R.string.tab_sign_in,
+            OnboardingMode.PAIR to R.string.tab_pair,
             OnboardingMode.RECOVER to R.string.tab_recover,
         )
         for ((mode, label) in tabs) {
@@ -261,6 +303,149 @@ internal class MainActivity : VaultLauncherActivity() {
         return scrolling(col)
     }
 
+    /** Joining with another device's invitation: paste it, then compare the codes on the two screens. */
+    private fun pairView(): View {
+        val col = column()
+        col.addView(onboardingTabs(), matchWrap())
+        col.addRow(titleView(R.string.pair_title))
+        col.addRow(bodyView(R.string.pair_intro))
+        accountNotice?.let { col.addRow(textBodyView(it)) }
+        when (pairScreen) {
+            null -> col.addPairStartRows()
+            "confirm_code" -> {
+                col.addRow(
+                    TextView(this).apply {
+                        text = pairCode
+                        textSize = 28f
+                        typeface = Typeface.MONOSPACE
+                    },
+                )
+                val typed = EditText(this).apply {
+                    setHint(R.string.pair_code_hint)
+                    isSingleLine = true
+                    inputType = InputType.TYPE_CLASS_NUMBER
+                    setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
+                }
+                col.addRow(typed)
+                col.addRow(
+                    pairButton(R.string.pair_confirm) {
+                        val code = typed.text?.toString().orEmpty().trim()
+                        if (code.isNotEmpty()) stepPairing(code)
+                    },
+                )
+                col.addRow(pairButton(R.string.pair_cancel) { cancelPairing() })
+            }
+            else -> {
+                col.addRow(bodyView(R.string.pair_waiting))
+                col.addRow(pairButton(R.string.pair_check) { stepPairing(null) })
+                col.addRow(pairButton(R.string.pair_cancel) { cancelPairing() })
+            }
+        }
+        return scrolling(col)
+    }
+
+    private fun LinearLayout.addPairStartRows() {
+        val email = EditText(context).apply {
+            setHint(R.string.email_hint)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
+        }
+        val account = secretEdit(R.string.account_password_hint)
+        val totp = EditText(context).apply {
+            setHint(R.string.totp_hint)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
+        }
+        val invitation = EditText(context).apply {
+            setHint(R.string.pair_invitation_hint)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
+        }
+        for (field in listOf(email, account, totp, invitation)) addRow(field)
+        addRow(
+            pairButton(R.string.pair_start) {
+                val address = email.text?.toString().orEmpty().trim()
+                val pasted = invitation.text?.toString().orEmpty().trim()
+                if (address.isEmpty() || pasted.isEmpty()) {
+                    accountNotice = getString(R.string.pair_missing)
+                    stateChanged()
+                    return@pairButton
+                }
+                val accountPassword = SecretFields.take(account)
+                val code = totp.text?.toString().orEmpty()
+                runPairing { NativeVaultEngine.joinBegin(address, accountPassword, code, pasted) }
+            },
+        )
+    }
+
+    private fun pairButton(label: Int, press: () -> Unit): Button =
+        Button(this).apply {
+            setText(label)
+            isEnabled = !pairBusy
+            setOnClickListener { press() }
+        }
+
+    private fun stepPairing(code: String?) = runPairing { NativeVaultEngine.joinStep(code) }
+
+    private fun cancelPairing() {
+        pairScreen = null
+        accountNotice = null
+        accountWorker.execute { NativeVaultEngine.joinClose() }
+        stateChanged()
+    }
+
+    /**
+     * One pairing call off the main thread, then the screen Rust names. A refused step that names an `open_screen` is
+     * still open; anything else refused is over.
+     */
+    private fun runPairing(call: () -> NativeCall) {
+        if (pairBusy) return
+        pairBusy = true
+        accountNotice = null
+        stateChanged()
+        accountWorker.execute {
+            val reply = call()
+            val refused = reply.okText("screen") == "refused"
+            val shown = reply.okText(if (refused) "open_screen" else "screen")
+            if (shown == "done") {
+                // Kept before anything is drawn: this device is now on the account's list.
+                persistAndSyncEnrolled(reply.json, oldRecoveryCode = null, newRecoveryCode = null)
+            }
+            runOnUiThread {
+                pairBusy = false
+                pairScreen = shown.takeIf { it != "done" }
+                if (shown == "confirm_code") {
+                    pairCode = reply.okText(if (refused) "pairing_code" else "code").orEmpty()
+                }
+                if (gone) return@runOnUiThread
+                if (shown == "done") {
+                    onboardingMode = OnboardingMode.CREATE
+                    driver.start(libraryMatches = NativeVaultEngine.abiMatches)
+                } else {
+                    accountNotice = when {
+                        refused && shown == null -> getString(R.string.pair_failed)
+                        refused -> getString(pairFailure(reply.okText("code").orEmpty()))
+                        !reply.ok -> getString(pairFailure(reply.error))
+                        else -> null
+                    }
+                    stateChanged()
+                }
+            }
+        }
+    }
+
+    private fun pairFailure(error: String): Int =
+        when (error) {
+            "verification_required" -> R.string.pair_wrong_code
+            "unreachable" -> R.string.offline
+            "totp_required" -> R.string.totp_required
+            "vault_exists" -> R.string.create_exists
+            else -> R.string.pair_failed
+        }
+
     private fun recoverView(): View {
         val col = column()
         col.addView(onboardingTabs(), matchWrap())
@@ -269,53 +454,28 @@ internal class MainActivity : VaultLauncherActivity() {
         accountNotice?.let { col.addRow(textBodyView(it)) }
         val proveButton = Button(this).apply {
             setText(if (cfProof == null) R.string.cf_prove_button else R.string.cf_reprove_button)
-            setOnClickListener {
-                val pending = CloudflareOAuthPkce.start()
-                pendingCfOauth = pending
-                cfProof = null
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, pending.authorizeUri))
-                } catch (_: ActivityNotFoundException) {
-                    pendingCfOauth = null
-                    accountNotice = getString(R.string.cf_oauth_no_browser)
-                    stateChanged()
-                }
-            }
+            setOnClickListener { startCloudflareSignIn() }
         }
         col.addRow(proveButton)
         if (cfProof != null) {
             col.addRow(bodyView(R.string.cf_proved_status))
         }
-        val email = EditText(this).apply {
-            setHint(R.string.email_optional_hint)
-            isSingleLine = true
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
-        }
-        val account = secretEdit(R.string.account_password_optional_hint)
-        val totp = EditText(this).apply {
-            setHint(R.string.totp_hint)
-            isSingleLine = true
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
-        }
         val recoveryCode = secretEdit(R.string.recovery_code_hint)
         val newPassword = secretEdit(R.string.new_password_hint)
         val confirm = secretEdit(R.string.confirm_new_password_hint)
-        for (field in listOf(email, account, totp, recoveryCode, newPassword, confirm)) {
+        for (field in listOf(recoveryCode, newPassword, confirm)) {
             col.addRow(field)
         }
         val button = Button(this).apply {
             setText(R.string.recover_submit)
             isEnabled = cfProof != null
             setOnClickListener {
-                val currentProof = cfProof
-                if (currentProof == null) {
+                val proof = cfProof
+                if (proof == null) {
                     accountNotice = getString(R.string.cf_prove_required)
                     stateChanged()
                     return@setOnClickListener
                 }
-                val accountPassword = SecretFields.take(account)
                 val code = SecretFields.take(recoveryCode)
                 val nextPassword = SecretFields.take(newPassword)
                 val nextConfirm = SecretFields.take(confirm)
@@ -324,20 +484,11 @@ internal class MainActivity : VaultLauncherActivity() {
                     stateChanged()
                     return@setOnClickListener
                 }
-                val proof = JSONObject()
-                    .put("oauth_code", currentProof.oauthCode)
-                    .put("code_verifier", currentProof.codeVerifier)
-                    .put("redirect_uri", currentProof.redirectUri)
-                val requestJson = JSONObject()
-                    .put("email", email.text?.toString().orEmpty())
-                    .put("totp", totp.text?.toString().orEmpty())
-                    .put("proof", proof)
-                    .toString()
                 cfProof = null
                 isEnabled = false
                 accountWorker.execute {
-                    val reply = NativeVaultEngine.accountRecover(requestJson, accountPassword, code, nextPassword)
-                    val rotated = reply.json?.optString("new_recovery_code").orEmpty()
+                    val reply = NativeVaultEngine.accountRecover(proof, code, nextPassword)
+                    val rotated = reply.json.optString("new_recovery_code")
                     if (reply.ok) {
                         persistAndSyncEnrolled(
                             reply.json,
@@ -365,7 +516,51 @@ internal class MainActivity : VaultLauncherActivity() {
             }
         }
         col.addRow(button)
+        col.addReplaceLoginRows()
         return scrolling(col)
+    }
+
+    /** A forgotten Ward login, apart from the master password: the Cloudflare proof alone replaces it. */
+    private fun LinearLayout.addReplaceLoginRows() {
+        addRow(titleView(R.string.replace_login_title))
+        addRow(bodyView(R.string.replace_login_intro))
+        val email = EditText(context).apply {
+            setHint(R.string.new_email_hint)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
+        }
+        val account = secretEdit(R.string.new_account_password_hint)
+        addRow(email)
+        addRow(account)
+        val button = Button(context).apply {
+            setText(R.string.replace_login_submit)
+            isEnabled = cfProof != null
+            setOnClickListener {
+                val proof = cfProof ?: return@setOnClickListener
+                val address = email.text?.toString().orEmpty().trim()
+                val accountPassword = SecretFields.take(account)
+                if (address.isEmpty() || accountPassword.isEmpty()) {
+                    accountNotice = getString(R.string.replace_login_missing)
+                    stateChanged()
+                    return@setOnClickListener
+                }
+                // The proof's code is good once.
+                cfProof = null
+                isEnabled = false
+                accountWorker.execute {
+                    val reply = NativeVaultEngine.recoverBindEmail(proof, address, accountPassword)
+                    runOnUiThread {
+                        if (gone) return@runOnUiThread
+                        accountNotice = getString(
+                            if (reply.ok) R.string.replace_login_done else R.string.replace_login_failed,
+                        )
+                        stateChanged()
+                    }
+                }
+            }
+        }
+        addRow(button)
     }
 
     /** Save device sync credentials under AndroidKeyStore and run the first Mirror sync pass. */

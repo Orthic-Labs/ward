@@ -88,7 +88,9 @@ account's id (contract C1). It shows an `RPR1-` recovery code once, after device
 wrap of the root key beside the vault (`vault.rkpv.recovery`). Until you confirm you wrote the code down, a copy sealed
 under the root key stays on disk (`vault.rkpv.recovery-code`) and reappears after the next unlock. Sign-up goes to
 `https://ward.orthiclabs.com/api/account/v1` with no redirect followed; **it has not been run against the real service.**
-Using the code to recover, and sync, are not in this app.
+The other tabs sign in to a synced vault, join with another device's invitation (paste it, then compare the two
+screens' codes) and recover with the code after a Cloudflare sign-in, which also replaces a forgotten Ward login. Sync
+runs from the unlocked screen. None of this has been run on a device.
 
 The screen's state, its list and its search are Rust; `MainActivity` draws them.
 

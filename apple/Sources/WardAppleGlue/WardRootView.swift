@@ -128,7 +128,7 @@ private struct WardOnboardingView: View {
     @State private var masterPassword = ""
     @State private var invitation = ""
     @State private var typedCode = ""
-    @State private var cfProof: WardCloudflareOAuth.Proof?
+    @State private var cfProof: VaultCloudflareProof?
     @State private var cfAuthError: String?
     @State private var recoveryCode = ""
     @State private var newMasterPassword = ""
@@ -180,11 +180,18 @@ private struct WardOnboardingView: View {
                         .foregroundStyle(.secondary)
                     Button(cfProof == nil ? "Prove Ownership with Cloudflare" : "Re-verify Cloudflare Ownership") {
                         cfAuthError = nil
+                        cfProof = nil
+                        rebindDone = false
                         Task {
                             do {
-                                cfProof = try await WardCloudflareOAuth.authenticate()
+                                let signIn = try await account.beginCloudflareSignIn(
+                                    clientID: WardCloudflareOAuth.clientID,
+                                    redirectURI: WardCloudflareOAuth.redirectURI)
+                                let callback = try await WardCloudflareOAuth.open(signIn.url)
+                                cfProof = try await account.finishCloudflareSignIn(signIn, callbackURL: callback)
                             } catch {
-                                cfAuthError = error.localizedDescription
+                                cfAuthError = (error as? WardCloudflareOAuth.Failure)?.errorDescription
+                                    ?? "Cloudflare did not return a valid proof. Try again."
                             }
                         }
                     }
@@ -209,27 +216,21 @@ private struct WardOnboardingView: View {
                                 let newEmail = rebindEmail
                                 let newPass = rebindAccountPassword
                                 rebindAccountPassword = ""
+                                // The proof is good once.
+                                cfProof = nil
                                 Task {
-                                    await account.recoverBindEmail(
-                                        oauthCode: proof.oauthCode,
-                                        codeVerifier: proof.codeVerifier,
-                                        redirectURI: proof.redirectURI,
-                                        email: newEmail,
-                                        accountPassword: newPass
-                                    )
-                                    if account.error == nil {
-                                        rebindDone = true
-                                        cfProof = nil
-                                    }
+                                    await account.recoverBindEmail(proof: proof, email: newEmail,
+                                                                   accountPassword: newPass)
+                                    rebindDone = account.error == nil
                                 }
                             }
                             .disabled(rebindEmail.isEmpty || rebindAccountPassword.isEmpty)
-                            if rebindDone {
-                                Text("Ward login updated. Re-verify Cloudflare below if you also need to reset your master password.")
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
                         }
+                    }
+                    if rebindDone {
+                        Text("Ward login updated. Re-verify Cloudflare if you also need to reset your master password.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                     SecureField("Recovery Code (RPR1-...)", text: $recoveryCode)
                     SecureField("New Master Password", text: $newMasterPassword)
@@ -237,19 +238,11 @@ private struct WardOnboardingView: View {
                         guard let proof = cfProof else { return }
                         let code = recoveryCode
                         let nextPassword = newMasterPassword
-                        let optionalLogin: VaultAccountLogin? = login.email.isEmpty ? nil : login
                         recoveryCode = ""
                         newMasterPassword = ""
                         cfProof = nil
                         Task {
-                            await account.recover(
-                                optionalLogin,
-                                oauthCode: proof.oauthCode,
-                                codeVerifier: proof.codeVerifier,
-                                redirectURI: proof.redirectURI,
-                                recoveryCode: code,
-                                newPassword: nextPassword
-                            )
+                            await account.recover(proof: proof, recoveryCode: code, newPassword: nextPassword)
                         }
                     }
                     .disabled(cfProof == nil || recoveryCode.isEmpty || newMasterPassword.isEmpty)
@@ -269,12 +262,12 @@ private struct WardOnboardingView: View {
 
     @ViewBuilder
     private var pairing: some View {
-        switch account.screen?.screen {
+        switch account.pairing?.screen {
         case "waiting_offer", "waiting_bundle":
             Text("Waiting for your other device.")
             Button("Check Again") { Task { await account.step() } }
         case "confirm_code":
-            Text(account.screen?.code ?? "").font(.title.monospaced().bold())
+            Text(account.pairing?.code ?? "").font(.title.monospaced().bold())
             TextField("Code shown on the other device", text: $typedCode)
             Button("Confirm Code") {
                 Task {
