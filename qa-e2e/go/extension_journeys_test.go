@@ -1038,6 +1038,27 @@ func waitForPopupText(t testing.TB, cdp *cdpClient, popupSession, wantSubstring 
 	return last
 }
 
+// pairExtensionInTheApp opens the pop-up of an extension the app does not know, requires that it offers no login, and
+// approves the request that shows the same six digits, as the owner does in the app's window.
+func pairExtensionInTheApp(t testing.TB, engine syntheticSidecar, cdp *cdpClient, pageSession string) {
+	t.Helper()
+	popupID, popupSess := openExtensionPopupTarget(t, cdp, pageSession)
+	shown := waitForPopupText(t, cdp, popupSess, "Connect this browser to Ward.")
+	if strings.Contains(shown, "Ward Extension QA Login") {
+		t.Fatal("an extension that is not paired was offered a login")
+	}
+	pending, _ := engine.ok(t, "vault.browser.pairings", nil)["pending"].([]any)
+	if len(pending) != 1 {
+		t.Fatalf("the app lists %d pairing requests, expected 1", len(pending))
+	}
+	request := fixtureObject(t, pending[0], "pairing request")
+	if code := fixtureText(t, request, "code"); len(code) != 6 || !strings.Contains(shown, code) {
+		t.Fatal("the pop-up does not show the code the app shows")
+	}
+	engine.ok(t, "vault.browser.pair_decide", map[string]any{"key": fixtureText(t, request, "key"), "approve": true})
+	closeExtensionPopup(cdp, popupID, popupSess)
+}
+
 type pageFormState struct {
 	Username  string `json:"username"`
 	Password  string `json:"password"`
@@ -1231,6 +1252,8 @@ func TestBrowserExtensionDisposableProfileGestureFillAndAllNineRefusals(t *testi
 	if before.Username != "" || before.Password != "" || before.Mutations != 0 || before.WardNodes != 0 {
 		t.Fatalf("Decision 3 violation: page mutated or filled on load (mutations=%d wardNodes=%d)", before.Mutations, before.WardNodes)
 	}
+
+	pairExtensionInTheApp(t, engine, cdp, pageSess)
 
 	// Open trusted popup: still zero content-script injection before user clicks an item.
 	popupID, popupSess := openExtensionPopupTarget(t, cdp, pageSess)
