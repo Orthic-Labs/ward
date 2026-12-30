@@ -4168,9 +4168,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-provider"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b54026ce6cbf7d7690024d82d3f90dab17e7183ea26d2c305d5a2102b533a1b9"
+checksum = "685fd0ce03d9f257ee4bca9420005a7f44b30373f4aa361befa1bc6fae680c32"
 dependencies = [
  "base64ct",
  "psl",

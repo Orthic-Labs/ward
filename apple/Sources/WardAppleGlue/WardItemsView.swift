@@ -1001,6 +1001,7 @@ private struct WardImportSheet: View {
                 if preview.unreadable + preview.failed > 0 {
                     LabeledContent("Could not be read", value: "\(preview.unreadable + preview.failed)")
                 }
+                leftOut(preview.notes)
                 Button("Import") { save() }.buttonStyle(WardButtonStyle()).listRowSeparator(.hidden)
             } header: {
                 Text("In this file")
@@ -1015,6 +1016,7 @@ private struct WardImportSheet: View {
             LabeledContent("Imported", value: "\(result.saved)")
             if result.skipped > 0 { LabeledContent("Already in Ward", value: "\(result.skipped)") }
             if result.rejected > 0 { LabeledContent("Could not be read", value: "\(result.rejected)") }
+            leftOut(result.notes)
         } footer: {
             Text("Delete the exported file now: anyone who opens it can read your passwords.")
         }
@@ -1031,6 +1033,16 @@ private struct WardImportSheet: View {
             .wardCard()
         }
         Button("Done") { dismiss() }.buttonStyle(WardButtonStyle()).listRowBackground(Color.clear)
+    }
+
+    /// What the importer says it did not take over, in its own words.
+    @ViewBuilder
+    private func leftOut(_ notes: [String]?) -> some View {
+        if let notes, !notes.isEmpty {
+            DisclosureGroup("Left out (\(notes.count))") {
+                ForEach(notes, id: \.self) { Text($0.wardSentence).font(.footnote).foregroundStyle(WardColor.ink2) }
+            }
+        }
     }
 
     private func read(_ picked: Result<URL, Error>) {

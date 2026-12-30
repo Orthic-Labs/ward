@@ -19,7 +19,7 @@ crate-type = ["staticlib", "rlib"]
 # (an iOS extension has a small memory limit and no engine).
 rightkit-vault-provider-ffi = "=0.5.0"
 # The decisions both phone providers share: opening, fills, saves and passkeys.
-rightkit-vault-provider = "=0.2.0"
+rightkit-vault-provider = "=0.2.1"
 
 # This crate cannot take `[lints] workspace = true`: the workspace table sets `unsafe_code = "forbid"`, and a C ABI needs
 # unsafe code (raw pointers in, a buffer handed out). So the table is the workspace's own, without that one line (the
