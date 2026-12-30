@@ -1875,9 +1875,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-import"
-version = "0.2.4"
+version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf0fad4e52ea4ed73472bdff38e108e34709d52f29df6afc198c68515d3607fc"
+checksum = "89c945d1c055a6c7dfee6fd10ae2ee144d62775c94bd05d80d68583a642c8372"
 dependencies = [
  "aes",
  "argon2",
@@ -1907,9 +1907,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-sync"
-version = "0.3.1"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "435f7837c8019abefa44721208b0118127bc148330a227e836e1a4dde2181c12"
+checksum = "d131bafba4ecb3fc0235688662adc9196a6cca5a851d5b732979a0c8340546de"
 dependencies = [
  "chacha20poly1305",
  "ed25519-dalek",
