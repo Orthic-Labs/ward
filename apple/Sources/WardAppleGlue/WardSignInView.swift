@@ -59,6 +59,10 @@ struct WardStep<Middle: View, Foot: View>: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .sensoryFeedback(.error, trigger: problem) { _, now in now != nil }
+        // The words change in place, which VoiceOver does not notice by itself.
+        .onChange(of: problem) { _, now in
+            if let now { AccessibilityNotification.Announcement(now).post() }
+        }
     }
 }
 
@@ -170,6 +174,11 @@ struct WardWelcomeView: View {
     @State private var trip = WardBrowserTrip()
     /// The website's sign-in ran out while a password or an invitation was asked for.
     @State private var ranOut = false
+    /// The account that signed in has no vault: "Get started" makes one.
+    @State private var noVault = false
+    /// The way whose website is being opened.
+    @State private var opening: Page?
+    @State private var openingNew = false
 
     private var account: VaultPhoneAccount { assembly.account }
 
@@ -178,16 +187,17 @@ struct WardWelcomeView: View {
             WardStep(title: wasRevoked ? "This iPhone was removed" : "Your vault, on this iPhone",
                      detail: wasRevoked
                         ? "Another of your devices took it off your account, and the vault left this iPhone. Your items are safe in your Cloudflare account. If you did it, sign in to use this iPhone again. If you did not, change your master password on your other device first."
-                        : "Everything in it stays in your own Cloudflare account. Only you can open it.",
+                        : "Everything in it stays in your own Cloudflare account. Only you can open it. If you have no Cloudflare account yet, make a free one first.",
                      problem: trip.problem
-                        ?? (ranOut ? "Your sign-in at the website ran out. Sign in again and carry on." : nil)) {
+                        ?? (noVault ? "This account has no vault yet. Press Get started to make one."
+                            : ranOut ? "Your sign-in at the website ran out. Sign in again and carry on." : nil)) {
                 WardTitleLine()
             } foot: {
                 if !wasRevoked {
-                    Button(trip.running ? "Opening the website…" : "Get started") { signIn(then: .password, new: true) }
+                    Button(waiting(new: true) ? "Opening the website…" : "Get started") { signIn(then: .password, new: true) }
                         .buttonStyle(WardButtonStyle())
                 }
-                Button(wasRevoked ? "Sign in" : "I already use Ward") { signIn(then: .password) }
+                Button(waiting(new: false) ? "Opening the website…" : wasRevoked ? "Sign in" : "I already use Ward") { signIn(then: .password) }
                     .buttonStyle(WardButtonStyle(role: wasRevoked ? .go : .plain))
                 Menu("Other ways in") {
                     Button("Pair with another device") { signIn(then: .pair) }
@@ -198,7 +208,11 @@ struct WardWelcomeView: View {
             .disabled(trip.running)
             .navigationDestination(for: Page.self) { page in
                 switch page {
-                case .password: WardOpenVaultView(account: account, signedIn: $signedIn)
+                case .password:
+                    WardOpenVaultView(account: account, signedIn: $signedIn, noVault: $noVault) {
+                        account.cancel()
+                        path = [.recover]
+                    }
                 case .pair: WardPairView(account: account, signedIn: $signedIn)
                 case .recover: WardRecoverView(account: account)
                 }
@@ -218,15 +232,19 @@ struct WardWelcomeView: View {
         }
         .onChange(of: signedIn == nil) { _, gone in
             guard gone, path.last != .recover else { return }
-            ranOut = true
+            ranOut = !noVault
             path = []
         }
     }
+
+    private func waiting(new: Bool) -> Bool { trip.running && opening == .password && openingNew == new }
 
     /// `new`: the site shows "Create your account" first and leads through the vault's set-up before it comes back.
     private func signIn(then page: Page, new: Bool = false) {
         account.cancel()
         ranOut = false
+        noVault = false
+        (opening, openingNew) = (page, new)
         trip.start(failed: "The website did not finish. Try again.") {
             let begun = try await account.beginSiteSignIn()
             var address = begun.url
@@ -273,6 +291,8 @@ final class WardBrowserTrip {
 private struct WardOpenVaultView: View {
     @Bindable var account: VaultPhoneAccount
     @Binding var signedIn: VaultSignedIn?
+    @Binding var noVault: Bool
+    let forgot: () -> Void
     @State private var password = ""
 
     var body: some View {
@@ -289,9 +309,13 @@ private struct WardOpenVaultView: View {
                 Task {
                     await account.openVault(signedIn, masterPassword: typed)
                     if account.error != nil { password = "" }
-                    // The website's sign-in ran out: back to the first screen, where it starts.
-                    if account.screen?.code == "signed_out" { self.signedIn = nil }
+                    // Back to the first screen, where a sign-in starts and a vault is made.
+                    if account.screen?.code == "not_found" { noVault = true }
+                    if ["signed_out", "not_found"].contains(account.screen?.code) { self.signedIn = nil }
                 }
+            }
+            if !account.busy {
+                Button("I forgot my master password", action: forgot).buttonStyle(WardButtonStyle(role: .quiet))
             }
         }
         .navigationBarBackButtonHidden(account.busy)
@@ -353,7 +377,7 @@ private struct WardPairView: View {
             }
         case nil:
             WardStep(title: "Pair with your other device",
-                     detail: "In Ward on your computer: Agents and devices, Devices, Add a device. Then copy the invitation it shows.",
+                     detail: "In Ward on your computer: Agents and devices, Devices, Add a device, Use the sync server. Then copy the invitation it shows.",
                      problem: nothingCopied ? "Nothing is copied yet. Copy the invitation first." : account.error?.wardSentence) {
                 EmptyView()
             } foot: {

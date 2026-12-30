@@ -516,7 +516,8 @@ private struct WardItemForm: View {
     var body: some View {
         Form {
             Section {
-                TextField("Title", text: $title)
+                TextField("Title (required)", text: $title)
+                    .accessibilityLabel("Title, required")
                 if form.username, form.editable {
                     TextField("Username or email", text: $username)
                         .autocorrectionDisabled()
@@ -742,6 +743,8 @@ private struct WardItemForm: View {
             do {
                 _ = try await items.save(draft)
                 done()
+            } catch ProviderError.failed(let words) {
+                problem = "Not saved. \(words.wardSentence)"
             } catch {
                 problem = "Not saved. Check dates, numbers and codes, then try again."
             }
