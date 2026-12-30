@@ -397,6 +397,9 @@ func answering(t testing.TB, s *rightctl.Session) {
 	s.RequireHealth()
 	s.WaitFor(map[string]any{"selector": root, "state": "text", "nonEmpty": true}, ui)
 	staysBehind(t)
+	if s.WindowShown() {
+		t.Fatal("the tester showed its window on the person's screen")
+	}
 }
 
 // staysBehind fails the run when the tester is the app in front: it works behind the person at this computer.
