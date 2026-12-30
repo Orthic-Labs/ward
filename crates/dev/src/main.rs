@@ -26,6 +26,11 @@ fn main() {
         return;
     }
     let mut args = std::env::args().skip(1).peekable();
+    // This copy can be ended and started again inside one test session: its data is the run's own.
+    if args.peek().is_some_and(|arg| arg == "--qa-restart") {
+        println!(r#"{{"restart":true}}"#);
+        return;
+    }
     if args.next_if(|arg| arg == ward_dev::ENGINE_ARG).is_some() {
         ward_engine::run(args.collect());
     } else {

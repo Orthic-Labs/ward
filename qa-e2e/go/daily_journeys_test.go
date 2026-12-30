@@ -28,7 +28,7 @@ func TestDailyUseItemsGeneratorTotpHistoryTrashAndAttachments(t *testing.T) {
 	defer s.end(t)
 
 	password := canary.New(canaryPrefix, "daily").Text()
-	kit := fixtureText(t, s.ok(t, "vault.create", map[string]any{"password": password}), "secret_key")
+	createEngineVault(t, s, devIdentity, password)
 	personal := personalCollectionID(t, s)
 
 	// Add a second collection.
@@ -205,7 +205,7 @@ func TestDailyUseItemsGeneratorTotpHistoryTrashAndAttachments(t *testing.T) {
 			t.Fatalf("expected %s to fail with locked while vault is locked, got %q", method, code)
 		}
 	}
-	s.ok(t, "vault.unlock", map[string]any{"password": password, "secret_key": kit})
+	s.ok(t, "vault.unlock", map[string]any{"password": password})
 	if st := s.ok(t, "vault.status", nil); st["unlocked"] != true {
 		t.Fatal("vault did not re-unlock after lock on demand")
 	}
@@ -223,7 +223,7 @@ func TestRemovableBatchImportAcrossManagerFormatsWithZeroPlaintextTempFiles(t *t
 	s := startSyntheticSidecar(t, engine, root)
 
 	master := canary.New(canaryPrefix, "import-vault")
-	s.ok(t, "vault.create", map[string]any{"password": master.Text()})
+	createEngineVault(t, s, devIdentity, master.Text())
 	personal := personalCollectionID(t, s)
 
 	// Save one unrelated native item before any import to confirm batch removal leaves it untouched.
@@ -379,8 +379,7 @@ func TestGuiSealedBackupAndRestoreIntoFreshProfile(t *testing.T) {
 	dev1.emptyVault(t, s1)
 
 	password := canary.New(canaryPrefix, "gui-backup").Text()
-	kit, err := vault.CreateVault(s1, password)
-	must(t, "create vault in source GUI window", err)
+	must(t, "create vault in source GUI window", createVault(s1, password))
 
 	loginSecret := canary.New(canaryPrefix, "gui-backup-login").Text()
 	const witnessTitle = "GUI Sealed Backup Witness"
@@ -389,7 +388,7 @@ func TestGuiSealedBackupAndRestoreIntoFreshProfile(t *testing.T) {
 
 	// Open Recovery & backup screen, configure folder, run sealed backup, and drill it in-GUI.
 	backupDir := t.TempDir()
-	s1.Click(`button[data-nav-id="recovery"]`)
+	openSettings(s1, "recovery")
 	s1.Wait(`[data-testid="recovery-view"]`, "present", ui)
 	s1.Wait(`[data-testid="backup-panel"]`, "present", ui)
 	s1.TypeInto(`[data-testid="backup-folder"]`, backupDir)
@@ -409,18 +408,18 @@ func TestGuiSealedBackupAndRestoreIntoFreshProfile(t *testing.T) {
 	// Drill the backup inside the GUI without mutating anything.
 	s1.TypeInto(`[data-testid="backup-drill-path"]`, backupPath)
 	must(t, "type drill password", vaultscreen.TypeSecret(s1, `[data-testid="backup-drill-password"]`, password))
-	must(t, "type drill secret key", vaultscreen.TypeSecret(s1, `[data-testid="backup-drill-secret-key"]`, kit))
 	s1.Wait(`[data-testid="backup-drill-run"]:not([disabled])`, "present", ui)
 	s1.Click(`[data-testid="backup-drill-run"]`)
 	s1.WaitFor(map[string]any{"selector": `[data-testid="backup-drill-result"]`, "state": "text", "nonEmpty": true}, ui)
-	closed(t, s1)
 
-	// Restore into a fresh second synthetic profile through UnlockView -> RestoreForm.
-	dev2 := startTester(t, "J-014-restore")
+	// Restore into a fresh second synthetic profile through UnlockView -> RestoreForm. The batch has one session, so
+	// the app is started again on the new folder.
+	dev2 := newRunFolder(t)
 	if dev2.data == dev1.data {
 		t.Fatal("restore GUI profile reused source data folder")
 	}
-	s2 := dev2.open(t, "J-014-restore")
+	s2 := s1
+	restart(t, s2)
 	passGate(t, s2)
 	dev2.emptyVault(t, s2)
 
@@ -429,7 +428,6 @@ func TestGuiSealedBackupAndRestoreIntoFreshProfile(t *testing.T) {
 	s2.Wait(`[data-testid="restore-form"]`, "present", ui)
 	s2.TypeInto(`[data-testid="restore-path"]`, backupPath)
 	must(t, "type restore password", vaultscreen.TypeSecret(s2, `[data-testid="restore-password"]`, password))
-	must(t, "type restore secret key", vaultscreen.TypeSecret(s2, `[data-testid="restore-secret-key"]`, kit))
 	s2.Wait(`[data-testid="restore-run"]:not([disabled])`, "present", ui)
 	s2.Click(`[data-testid="restore-run"]`)
 	s2.Wait(`[data-testid="restore-done"]`, "present", ui)
@@ -438,9 +436,6 @@ func TestGuiSealedBackupAndRestoreIntoFreshProfile(t *testing.T) {
 	// Unlock the restored vault in the window and verify the witness login is listed.
 	s2.Wait(unlockPassword, "present", ui)
 	must(t, "type restored vault password", vaultscreen.TypeSecret(s2, unlockPassword, password))
-	if needKey, err := vaultscreen.Count(s2, `[data-testid="unlock-secret-key"]`); err == nil && needKey > 0 {
-		must(t, "type restored vault secret key", vaultscreen.TypeSecret(s2, `[data-testid="unlock-secret-key"]`, kit))
-	}
 	s2.Wait(unlockSubmit, "enabled", ui)
 	s2.Click(unlockSubmit)
 	s2.Wait(vaultSearch, "present", ui)
@@ -463,29 +458,39 @@ func TestDesktopScreensStayKeyboardReachableWithNamedControls(t *testing.T) {
 	dev.emptyVault(t, s)
 
 	password := canary.New(canaryPrefix, "a11y").Text()
-	_, err := vault.CreateVault(s, password)
-	must(t, "create vault for accessibility pass", err)
+	must(t, "create vault for accessibility pass", createVault(s, password))
 	must(t, "save login for accessibility pass",
 		vault.SaveLogin(s, "Accessible Witness", "a11y-user", "https://a11y.invalid", canary.New(canaryPrefix, "a11y-pw").Text()))
 
+	// Sync and Devices are tabs of "Agents and devices"; Recovery and backup, and Import and export, are in Settings.
+	click := func(selectors ...string) func() {
+		return func() {
+			for _, selector := range selectors {
+				s.Click(selector)
+			}
+		}
+	}
+	agents := `button[data-nav-id="approvals"]`
 	screens := []struct {
 		name     string
-		nav      string
+		open     func()
 		root     string
 		focusCSS string
 	}{
-		{name: "All items", nav: `button[data-nav-id="all"]`, root: `[data-testid="vault-view"]`, focusCSS: vaultSearch},
-		{name: "Sync status", nav: `button[data-nav-id="sync"]`, root: `[data-testid="sync-sync"]`, focusCSS: `[data-testid="settings-host"]`},
-		{name: "Devices", nav: `button[data-nav-id="devices"]`, root: `[data-testid="sync-devices"]`, focusCSS: `[data-testid="pair-invite"]`},
-		{name: "Recovery and backup", nav: `button[data-nav-id="recovery"]`, root: `[data-testid="recovery-view"]`, focusCSS: `[data-testid="backup-folder"]`},
-		{name: "Password health", nav: `button[data-nav-id="health"]`, root: `[data-testid="health-view"]`, focusCSS: `[data-testid="health-refresh"]`},
-		{name: "Import and export", nav: `button[data-nav-id="migration"]`, root: `[data-testid="migration-view"]`, focusCSS: `[data-testid="import-path"]`},
-		{name: "Trash", nav: `button[data-nav-id="trash"]`, root: `[data-testid="trash-view"]`, focusCSS: `[data-testid="trash-purge"]`},
+		{name: "All items", open: click(navAll), root: `[data-testid="vault-view"]`, focusCSS: vaultSearch},
+		{name: "Sync status", open: click(agents, `[data-testid="tab-sync"]`), root: `[data-testid="sync-sync"]`, focusCSS: `[data-testid="settings-host"]`},
+		{name: "Devices", open: click(agents, `[data-testid="tab-devices"]`), root: `[data-testid="sync-devices"]`, focusCSS: `[data-testid="pair-invite"]`},
+		{name: "Recovery and backup", open: func() { openSettings(s, "recovery") }, root: `[data-testid="recovery-view"]`, focusCSS: `[data-testid="backup-folder"]`},
+		{name: "Password health", open: click(`button[data-nav-id="health"]`), root: `[data-testid="health-view"]`, focusCSS: `[data-testid="health-refresh"]`},
+		{name: "Import and export", open: func() { openSettings(s, "migration") }, root: `[data-testid="migration-view"]`, focusCSS: `[data-testid="import-path"]`},
+		{name: "Trash", open: click(`button[data-nav-id="trash"]`), root: `[data-testid="trash-view"]`, focusCSS: `[data-testid="trash-purge"]`},
 	}
 
 	for _, sc := range screens {
-		s.Click(sc.nav)
+		sc.open()
 		s.Wait(sc.root, "present", ui)
+		// A control that is still loading is disabled, and so out of Tab's reach.
+		s.Wait(sc.focusCSS+":not([disabled])", "present", ui)
 		must(t, "every control named on "+sc.name, vaultscreen.AssertControlsNamed(s, sc.name))
 		must(t, "keyboard reaches "+sc.focusCSS+" on "+sc.name, vaultscreen.TabTo(s, sc.focusCSS, mainKeyboardStops))
 	}

@@ -32,10 +32,8 @@ func TestTheAppLaunchesSupervisesItsEngineAndAnswersTheDoctorCall(t *testing.T) 
 		}))
 	// A restarted tester must not retain an unlocked synthetic vault.
 	dev.emptyVault(t, s)
-	_, err = vault.CreateVault(s, canary.New(canaryPrefix, "restart").Text())
-	must(t, "create the synthetic vault before restart", err)
-	s.Wait(lockEnabled, "enabled", ui)
-	s.Restart()
+	must(t, "create the synthetic vault before restart", createVault(s, canary.New(canaryPrefix, "restart").Text()))
+	restart(t, s)
 	s.Wait(unlockPassword, "present", ui)
 	s.Wait(lockEnabled, "absent", ui)
 	closed(t, s)
@@ -51,7 +49,7 @@ const (
 func TestTheFirstRunAgreementIsRecordedAndNotShownAgain(t *testing.T) {
 	needsJourneys(t)
 	dev := startTester(t, "J-003")
-	s := dev.open(t, "J-003 first run")
+	s := dev.open(t, "J-003")
 	receiptPath := filepath.Join(dev.data, receiptFile)
 	if _, err := os.Stat(receiptPath); !os.IsNotExist(err) {
 		t.Fatalf("the new tester profile does not start without an agreement receipt: %v", err)
@@ -69,12 +67,10 @@ func TestTheFirstRunAgreementIsRecordedAndNotShownAgain(t *testing.T) {
 	if !(strings.Contains(string(settings), "onboarding.state") && strings.Contains(string(settings), "legal")) {
 		t.Fatalf("%s does not hold the onboarding progress with the legal step", settingsFile)
 	}
-	closed(t, s)
-
-	again := dev.open(t, "J-003 restart")
-	again.Wait(platformText, "present", ui)
-	if len(again.Texts(legal.Screen)) != 0 {
+	restart(t, s)
+	s.Wait(platformText, "present", ui)
+	if len(s.Texts(legal.Screen)) != 0 {
 		t.Fatal("the accepted agreement is shown again on relaunch")
 	}
-	closed(t, again)
+	closed(t, s)
 }

@@ -516,6 +516,7 @@ func startSignedDevEngine(t testing.TB, enginePath string) syntheticSidecar {
 	t.Helper()
 	cmd := proc.NewCommand(enginePath).
 		Args("--stdio").
+		Env(engineLaunchEnv, launchSecret(t)).
 		Stdin(proc.StdioPiped).
 		Stdout(proc.StdioPiped).
 		Stderr(proc.StdioNull)
@@ -540,10 +541,10 @@ func startSignedDevEngine(t testing.TB, enginePath string) syntheticSidecar {
 	return sidecar
 }
 
-func seedSyntheticLogin(t testing.TB, engine syntheticSidecar, origin string) (vaultPassword, secretKey, itemID, username string, loginPassword *canary.Canary) {
+func seedSyntheticLogin(t testing.TB, engine syntheticSidecar, origin string) (vaultPassword, itemID, username string, loginPassword *canary.Canary) {
 	t.Helper()
 	pw := canary.New(canaryPrefix, "ext-vault")
-	kitText := fixtureText(t, engine.ok(t, "vault.create", map[string]any{"password": pw.Text()}), "secret_key")
+	createEngineVault(t, engine, devIdentity, pw.Text())
 	collections, _ := engine.ok(t, "vault.collections", nil)["collections"].([]any)
 	var personalID string
 	for _, entry := range collections {
@@ -565,7 +566,7 @@ func seedSyntheticLogin(t testing.TB, engine syntheticSidecar, origin string) (v
 		"origins":    []string{origin},
 		"secrets":    map[string]any{"password": loginPassword.Text()},
 	})
-	return pw.Text(), kitText, fixtureText(t, saved, "id"), username, loginPassword
+	return pw.Text(), fixtureText(t, saved, "id"), username, loginPassword
 }
 
 func startActiveAgentLockdown(t testing.TB, engine syntheticSidecar, mcpPath string) func() {
@@ -715,8 +716,8 @@ func TestBrowserNativeHostExplicitFillAndRefusalContract(t *testing.T) {
 	engine := startSignedDevEngine(t, candidate.enginePath)
 	t.Cleanup(func() { engine.end(t) })
 
-	vaultPW, kitText, itemID, wantUser, loginPW := seedSyntheticLogin(t, engine, targetOrigin)
-	canaries := []*canary.Canary{canary.FromText(vaultPW), canary.FromText(kitText), loginPW}
+	vaultPW, itemID, wantUser, loginPW := seedSyntheticLogin(t, engine, targetOrigin)
+	canaries := []*canary.Canary{canary.FromText(vaultPW), loginPW}
 
 	host := startNativeHost(t, candidate.hostPath, allowedOrigin, stderrLog)
 	defer host.close(t)
@@ -807,7 +808,7 @@ func TestBrowserNativeHostExplicitFillAndRefusalContract(t *testing.T) {
 	}); fCode != "locked" {
 		t.Fatalf("fill while vault locked returned %q, expected locked", fCode)
 	}
-	engine.ok(t, "vault.unlock", map[string]any{"password": vaultPW, "secret_key": kitText})
+	engine.ok(t, "vault.unlock", map[string]any{"password": vaultPW})
 
 	// Refusal 8 (active agent-session lockdown): sibling signed ward-mcp triggers vault.browser.lockdown.
 	stopAgent := startActiveAgentLockdown(t, engine, candidate.mcpPath)
@@ -1474,8 +1475,8 @@ func TestBrowserExtensionDisposableProfileGestureFillAndAllNineRefusals(t *testi
 	engine := startSignedDevEngine(t, candidate.enginePath)
 	t.Cleanup(func() { engine.end(t) })
 
-	vaultPW, kitText, itemID, wantUser, loginPW := seedSyntheticLogin(t, engine, loginOrigin)
-	canaries := []*canary.Canary{canary.FromText(vaultPW), canary.FromText(kitText), loginPW}
+	vaultPW, itemID, wantUser, loginPW := seedSyntheticLogin(t, engine, loginOrigin)
+	canaries := []*canary.Canary{canary.FromText(vaultPW), loginPW}
 
 	userDataDir := t.TempDir()
 	browserLog := filepath.Join(t.TempDir(), "disposable-browser.log")
@@ -1590,7 +1591,7 @@ func TestBrowserExtensionDisposableProfileGestureFillAndAllNineRefusals(t *testi
 	lockedPopupID, lockedPopupSess := openExtensionPopupTarget(t, cdp, pageSess)
 	waitForPopupText(t, cdp, lockedPopupSess, "Ward is locked. Unlock it in the app.")
 	closeExtensionPopup(cdp, lockedPopupID, lockedPopupSess)
-	engine.ok(t, "vault.unlock", map[string]any{"password": vaultPW, "secret_key": kitText})
+	engine.ok(t, "vault.unlock", map[string]any{"password": vaultPW})
 
 	// Refusal 8 (active agent-session lockdown): popup reports agent lockdown and refuses fill.
 	stopAgent := startActiveAgentLockdown(t, engine, candidate.mcpPath)
