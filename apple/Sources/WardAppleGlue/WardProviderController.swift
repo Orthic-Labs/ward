@@ -27,19 +27,22 @@ open class WardProviderController: VaultProviderController {
 
     open override func presentNewPasskey(rpID: String, userName: String, onCreate: @escaping () -> Void,
                                          onCancel: @escaping () -> Void) {
-        host(ConfirmView(title: "Passkey", detail: "Create one for \(rpID) as \(userName)", action: "Create",
+        host(ConfirmView(rows: [("Passkey for", rpID), ("Account", userName)],
+                         note: "Ward keeps it and signs you in with it, on all your devices.", action: "Create passkey",
                          confirm: onCreate, cancel: onCancel))
     }
 
     open override func presentSavePassword(site: String, userName: String, onSave: @escaping () -> Void,
                                            onCancel: @escaping () -> Void) {
-        host(ConfirmView(title: "Save Login", detail: "\(userName) for \(site)", action: "Save to Ward",
+        host(ConfirmView(rows: [("Website", site), ("Username", userName)], note: nil, action: "Save to Ward",
                          confirm: onSave, cancel: onCancel))
     }
 
     open override func presentGeneratedPassword(_ password: String, onUse: @escaping () -> Void,
                                                 onCancel: @escaping () -> Void) {
-        host(ConfirmView(title: "Strong password", detail: password, action: "Use", confirm: onUse, cancel: onCancel))
+        host(ConfirmView(rows: [("Strong password", password)],
+                         note: "It goes into the page. Ward saves it when the page asks to save your login.",
+                         action: "Use this password", confirm: onUse, cancel: onCancel))
     }
 
     open override func presentEntries(_ entries: [LoginEntry], oneTimeCodesOnly: Bool,
@@ -80,76 +83,153 @@ open class WardProviderController: VaultProviderController {
 
     static func message(for reason: NeedsAppReason) -> String {
         switch reason {
-        case .notEnrolled: return "Open Ward and turn on AutoFill."
-        case .vaultKeyMismatch, .biometricsChanged: return "Open Ward and unlock it once to keep using AutoFill."
-        case .engineUnavailable: return "Open Ward and unlock it."
-        case .registrationOnThisPath: return "Ward cannot save from here on this device."
+        case .notEnrolled: return "There is no vault on this iPhone yet. Open Ward and sign in, then try again here."
+        case .vaultKeyMismatch, .biometricsChanged:
+            return "Face ID or your passcode changed. Open Ward, type your master password once, then try again here."
+        case .engineUnavailable: return "Open Ward and unlock it once, then try again here."
+        case .registrationOnThisPath: return "Ward cannot save here. Add this login in Ward itself."
         }
     }
 
     private func host<Content: View>(_ content: Content) {
-        embed(content, macOSContentSize: CGSize(width: 360, height: 240))
+        embed(content, macOSContentSize: CGSize(width: 420, height: 420))
     }
 }
 
 private struct Generated: Decodable { let password: String }
 
-struct ConfirmView: View {
-    let title: String
-    let detail: String
-    let action: String
-    let confirm: () -> Void
+/// The sheet of the approved AutoFill mockup (I4): Ward and Cancel at the top, white cards, one button at the foot.
+@available(iOS 17.0, macOS 14.0, *)
+struct WardFillSheet<Content: View, Foot: View>: View {
     let cancel: () -> Void
+    @ViewBuilder var content: Content
+    @ViewBuilder var foot: Foot
 
     var body: some View {
-        VStack(spacing: 16) {
-            Text(title).font(.headline)
-            Text(detail).font(.body.monospaced()).multilineTextAlignment(.center)
-            Button(action: confirm) { Text(action).frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-            Button("Cancel", action: cancel)
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                WardMark(size: 32)
+                Text(WardConstants.productName).font(.body.weight(.semibold))
+                Spacer()
+                Button("Cancel", action: cancel).font(.body.weight(.semibold)).buttonStyle(.plain).frame(minHeight: 44)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            content.frame(maxHeight: .infinity, alignment: .top)
+            VStack(spacing: 10) { foot }.padding(.horizontal, 20).padding(.vertical, 14)
         }
-        .padding(24)
+        .foregroundStyle(WardColor.ink)
+        .background(WardColor.chrome.ignoresSafeArea())
     }
 }
 
+@available(iOS 17.0, macOS 14.0, *)
+struct ConfirmView: View {
+    let rows: [(label: String, value: String)]
+    let note: String?
+    let action: String
+    let confirm: () -> Void
+    let cancel: () -> Void
+    @State private var pressed = false
+
+    var body: some View {
+        WardFillSheet(cancel: cancel) {
+            List {
+                Section {
+                    ForEach(rows, id: \.label) { row in
+                        WardValueRow(label: row.label) { Text(row.value).font(.body.monospaced()) } actions: { EmptyView() }
+                    }
+                } footer: {
+                    if let note { Text(note) }
+                }
+                .wardCard()
+            }
+            .wardList()
+        } foot: {
+            Button(action) {
+                pressed = true
+                confirm()
+            }
+            .buttonStyle(WardButtonStyle())
+            .disabled(pressed)
+        }
+    }
+}
+
+/// Logins to take one value from. Each row says whose it is.
+@available(iOS 17.0, macOS 14.0, *)
 struct EntryListView: View {
     let entries: [LoginEntry]
     let oneTimeCodesOnly: Bool
     let onSelect: (LoginEntry, VaultTextField) -> Void
     let onCancel: () -> Void
+    @State private var query = ""
+
+    private var shown: [LoginEntry] {
+        query.isEmpty ? entries : entries.filter { "\($0.title) \($0.user)".localizedCaseInsensitiveContains(query) }
+    }
 
     var body: some View {
-        VStack {
-            List(entries) { entry in
-                Section(entry.title) {
+        WardFillSheet(cancel: onCancel) {
+            WardFillSearch(query: $query, count: entries.count)
+            List(shown) { entry in
+                Section {
                     if !oneTimeCodesOnly, !entry.user.isEmpty {
-                        Button("Username: \(entry.user)") { onSelect(entry, .username) }
+                        row("Username", entry.user) { onSelect(entry, .username) }
                     }
-                    if !oneTimeCodesOnly, entry.hasPassword {
-                        Button("Password") { onSelect(entry, .password) }
-                    }
+                    if !oneTimeCodesOnly, entry.hasPassword { row("Password", nil) { onSelect(entry, .password) } }
                     if entry.hasOneTimeCode {
-                        Button("One-time code") { onSelect(entry, .oneTimeCode) }
+                        row("One-time code", oneTimeCodesOnly ? entry.user : nil) { onSelect(entry, .oneTimeCode) }
                     }
+                } header: {
+                    Text(entry.title)
                 }
+                .wardCard()
             }
-            Button("Cancel", action: onCancel).padding(.bottom)
+            .wardList()
+            .overlay { if shown.isEmpty { WardFillNothing(searching: !query.isEmpty) } }
+        } foot: {
+            EmptyView()
         }
+    }
+
+    private func row(_ label: String, _ value: String?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label).font(.body.weight(.semibold))
+                    if let value, !value.isEmpty { Text(value).font(.footnote).foregroundStyle(WardColor.ink2) }
+                }
+                Spacer()
+                Text("Fill").font(.body.weight(.semibold))
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Fill \(label), \(value ?? "")")
     }
 }
 
+@available(iOS 17.0, macOS 14.0, *)
 struct MessageView: View {
     let message: String
     let close: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 18) {
+            WardMark(size: 48)
             Text(message).multilineTextAlignment(.center)
-            if let close { Button("Close", action: close) } else { ProgressView() }
+            if let close {
+                Button("Close", action: close).buttonStyle(WardButtonStyle()).frame(maxWidth: 260)
+            } else {
+                ProgressView()
+            }
         }
-        .padding(24)
+        .foregroundStyle(WardColor.ink)
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(WardColor.plane.ignoresSafeArea())
     }
 }
 
@@ -160,21 +240,71 @@ struct CandidateListView: View {
     let onCancel: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text("Choose a login").font(.headline)
-            TextField("Filter logins", text: $model.searchQuery)
-                .textFieldStyle(.roundedBorder)
+        WardFillSheet(cancel: onCancel) {
+            WardFillSearch(query: $model.searchQuery, count: model.searchQuery.isEmpty ? model.filteredCandidates.count : .max)
             List(model.filteredCandidates, id: \.recordID) { candidate in
                 Button { onSelect(candidate) } label: {
-                    VStack(alignment: .leading) {
-                        Text(candidate.title)
-                        Text(candidate.user).font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        WardTile(title: candidate.title)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(candidate.user.isEmpty ? "No username" : candidate.user).font(.body.weight(.semibold))
+                            Text(Self.place(candidate)).font(.footnote).foregroundStyle(WardColor.ink2)
+                        }
+                        Spacer()
+                        Text("Fill").font(.body.weight(.semibold))
                     }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .wardCard()
             }
-            Button("Cancel", action: onCancel)
+            .wardList()
+            .overlay {
+                if model.filteredCandidates.isEmpty { WardFillNothing(searching: !model.searchQuery.isEmpty) }
+            }
+        } foot: {
+            EmptyView()
         }
-        .padding()
+    }
+
+    /// The title, and the site it fills on where the title does not say it.
+    private static func place(_ candidate: PasswordIdentityRecord) -> String {
+        let site = candidate.origins.first.flatMap { URL(string: $0)?.host() }
+        guard let site, site != candidate.title else { return candidate.title }
+        return "\(candidate.title) · \(site)"
+    }
+}
+
+/// Only where there is something to search.
+@available(iOS 17.0, macOS 14.0, *)
+private struct WardFillSearch: View {
+    @Binding var query: String
+    let count: Int
+
+    var body: some View {
+        if count > 6 {
+            TextField("Search your logins", text: $query)
+                .autocorrectionDisabled()
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(WardColor.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+        }
+    }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+private struct WardFillNothing: View {
+    let searching: Bool
+
+    var body: some View {
+        Text(searching ? "No login matches that." : "Ward has no login for this place yet. Sign in once, and Ward offers to save it.")
+            .font(.callout)
+            .foregroundStyle(WardColor.ink2)
+            .multilineTextAlignment(.center)
+            .padding(32)
     }
 }
 #endif
