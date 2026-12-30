@@ -15,12 +15,8 @@ impl StartupExtension for DevEntry {
                 "Object.defineProperty(globalThis, '__WARD_TESTER__', { value: true, configurable: false, writable: false });",
             )
             .build();
-        // macOS brings an app to the front when it starts, hidden window or not, unless it is told not to.
-        #[cfg(target_os = "macos")]
-        let builder = builder.activate_ignoring_other_apps(!self.hidden);
-        builder
-            .plugin(tester_flag)
-            .plugin(rightkit_qa_host::builder::<tauri::Wry>("ward").build())
+        // `attach` also keeps a hidden session behind the app the person is using.
+        rightkit_qa_host::builder::<tauri::Wry>("ward").attach(builder.plugin(tester_flag))
     }
 
     fn presentation(&self) -> Option<Presentation> {
