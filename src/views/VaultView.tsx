@@ -7,6 +7,7 @@ import { useVaultGuard, itemSubtitle, SORT_KEYS, useVaultList, vaultNameReady, t
 import { KIND_NAMES, search, vault } from "../lib/clients";
 import ItemDetail from "./ItemDetail";
 import ItemForm from "./ItemForm";
+import { useUnsaved } from "../lib/unsaved";
 import FirstItems from "./FirstItems";
 
 const T = COPY.vault;
@@ -38,6 +39,7 @@ export default function VaultView({ destination, items, collections, searchSlot,
   onChanged: () => void;
 }) {
   const guard = useVaultGuard();
+  const { leave } = useUnsaved();
   // The query, selection, editor and new-vault state, and what a capped or empty list says, are @rightkit/vault-ui's.
   const {
     query, sort, favoritesOnly, editing, newVault, addFailed, searchFailed, shown, current, searched, capped, empty,
@@ -51,7 +53,7 @@ export default function VaultView({ destination, items, collections, searchSlot,
     rowHeight: ROW_H,
     overscan: OVERSCAN,
     selectedIndex: shown.findIndex((i) => i.id === current?.id),
-    onSelect: (index) => { const item = shown[index]; if (item) choose(item.id); },
+    onSelect: (index) => { const item = shown[index]; if (item) leave(() => choose(item.id)); },
   });
 
   const windowed = shown.slice(list.first, list.last);
@@ -61,7 +63,7 @@ export default function VaultView({ destination, items, collections, searchSlot,
       {searchSlot ? createPortal(
         <>
           <Input type="search" data-testid="vault-search" autoComplete="off" spellCheck={false} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={T.search} aria-label={L.searchLabel} className="w-64" />
-          <Button variant="primary" size="sm" data-testid="new-item" onClick={newItem}>{T.newItem}</Button>
+          <Button variant="primary" size="sm" data-testid="new-item" onClick={() => leave(newItem)}>{T.newItem}</Button>
         </>,
         searchSlot,
       ) : null}
@@ -109,7 +111,7 @@ export default function VaultView({ destination, items, collections, searchSlot,
                     data-item-id={item.id}
                     className="rp-row"
                     style={{ position: "absolute", top: index * ROW_H, left: 0, right: 0, height: ROW_H - 4, boxSizing: "border-box" }}
-                    onClick={() => choose(item.id)}
+                    onClick={() => leave(() => choose(item.id))}
                   >
                     <span className="rp-glyph" aria-hidden="true">{item.title.slice(0, 1)}</span>
                     <span className="min-w-0 flex-1">
@@ -127,7 +129,7 @@ export default function VaultView({ destination, items, collections, searchSlot,
       {open ? (
       <aside className="rp-line flex min-h-0 flex-col overflow-y-auto border-l" aria-live="polite" data-testid="item-panel">
         <div className="flex justify-end px-3 pt-3">
-          <Button variant="ghost" size="sm" data-testid="close-item" aria-label={T.cancel} onClick={() => { cancelEdit(); choose(""); }}>✕</Button>
+          <Button variant="ghost" size="sm" data-testid="close-item" aria-label={T.cancel} onClick={() => leave(() => { cancelEdit(); choose(""); })}>✕</Button>
         </div>
         {editing ? (
           <ItemForm

@@ -21,6 +21,7 @@ import BrowsersPanel from "./views/BrowsersPanel";
 import MigrationView from "./views/MigrationView";
 import RecoveryView from "./views/RecoveryView";
 import SecuritySettings from "./views/SecuritySettings";
+import { useUnsaved } from "./lib/unsaved";
 import Workspace from "./views/Workspace";
 import { version } from "../package.json";
 
@@ -63,6 +64,8 @@ const MAIN_KINDS = ["login", "passkey", "card"] as const;
 export default function App() {
   const { phase, finish } = useStartupGate({ settings, licensingEnabled, requirements: { requiredVersion, requiredDocumentsHash } });
   const [active, setActive] = useState("all");
+  const { leave } = useUnsaved();
+  const goTo = (id: string) => leave(() => setActive(id));
   const [settingsSection, setSettingsSection] = useState<string>();
   const { reply: doctor, run: runDoctor } = useDoctor(doctorClient);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -103,7 +106,7 @@ export default function App() {
   const nav = navFor(collections, items, pending + (syncStatus?.conflicts ?? 0));
   const moreKinds = ITEM_KINDS.filter((k) => !(MAIN_KINDS as readonly string[]).includes(k));
   const tab = (id: string, label: string, badge?: string) => (
-    <Button key={id} variant={active === id ? "secondary" : "ghost"} size="sm" data-testid={`tab-${id}`} aria-current={active === id ? "page" : undefined} onClick={() => setActive(id)}>
+    <Button key={id} variant={active === id ? "secondary" : "ghost"} size="sm" data-testid={`tab-${id}`} aria-current={active === id ? "page" : undefined} onClick={() => goTo(id)}>
       {label}{badge ? <span className="rp-muted text-xs"> {badge}</span> : null}
     </Button>
   );
@@ -116,7 +119,7 @@ export default function App() {
         data-testid="kind-more"
         value={moreKinds.some((k) => active === `kind:${k}`) ? active : ""}
         options={[{ value: "", label: N.more }, ...moreKinds.map((k) => ({ value: `kind:${k}`, label: kindLabel(k, KIND_NAMES) }))]}
-        onChange={(value) => { if (value) setActive(value); }}
+        onChange={(value) => { if (value) goTo(value); }}
       />
     </div>
   ) : agentsTab ? (
@@ -130,7 +133,7 @@ export default function App() {
       title={navLabel(nav, place, COPY.app)}
       groups={nav}
       activeId={place}
-      onNavigate={(id) => { if (id === "generator") setGeneratorOpen(true); else setActive(id); }}
+      onNavigate={(id) => { if (id === "generator") setGeneratorOpen(true); else goTo(id); }}
       sidebarResizable={{ storageKey: "ward.sidebar" }}
       wordmark={<span className="wd-wordmark">{COPY.app}</span>}
       titlebarEnd={

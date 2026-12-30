@@ -1,8 +1,9 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Button, Checkbox, ConfirmDialog, Field, FormStack, Input, Notice, Select, Textarea } from "@rightkit/react-shell/react";
 import { useVaultGuard, fieldInputMode, fieldInputType, fieldLabel, recordTypeOptions, useItemForm, type Collection, type ItemEditError, type ItemSummary } from "@rightkit/vault-ui";
 import { defaults, checkItem, editItem, listTemplates, trashItem, vault } from "../lib/clients";
 import { FIELD_LABELS, FORM, TEMPLATE_LABELS } from "../copy/form";
+import { useUnsaved } from "../lib/unsaved";
 import GeneratorDialog from "./GeneratorDialog";
 
 /** The words for the first thing wrong with a form's field names. */
@@ -29,6 +30,9 @@ const withRequired = (label: string, required: boolean): string => (required ? `
  */
 export default function ItemForm({ item, collections, onCancel, onSaved }: { item?: ItemSummary; collections: readonly Collection[]; onCancel: () => void; onSaved: (saved?: ItemSummary) => void }) {
   const guard = useVaultGuard();
+  const { touch, clear, leave } = useUnsaved();
+  // Nothing is unsaved once the form is gone, whatever closed it.
+  useEffect(() => clear, [clear]);
   // The typed values, the record types, the checked save and the move to trash are @rightkit/vault-ui's.
   const {
     templates, templateId, ready, loadError, title, username, origins, favorite, tagsText, folder, drafts, newSecretName,
@@ -58,7 +62,7 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
 
   return (
     <>
-      <form className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5" data-testid="item-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <form className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5" data-testid="item-form" onInput={touch} onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <h1 className="m-0 text-xl font-semibold">{item ? FORM.edit : FORM.newItem}</h1>
         {loadError ? <Notice tone="bad" data-testid="item-load-error">{FORM.loadError}</Notice> : null}
         {!ready && !loadError ? <p className="rp-muted m-0 text-sm" data-testid="item-loading">{FORM.loading}</p> : null}
@@ -131,11 +135,11 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
         {error ? <Notice tone="bad" data-testid="item-error">{error}</Notice> : null}
         <div className="wd-form-foot flex gap-2">
           <Button variant="primary" type="submit" data-testid="item-save" disabled={!canSave}>{FORM.save}</Button>
-          <Button variant="ghost" data-testid="item-cancel" onClick={onCancel}>{FORM.cancel}</Button>
+          <Button variant="ghost" data-testid="item-cancel" onClick={() => leave(onCancel)}>{FORM.cancel}</Button>
           {item ? <Button variant="ghost" className="ml-auto" data-testid="item-delete" onClick={askDelete}>{FORM.moveToTrash}</Button> : null}
         </div>
       </form>
-      {generatingFor ? <GeneratorDialog onUse={(value) => setDraft(generatingFor, value)} onClose={closeGenerator} /> : null}
+      {generatingFor ? <GeneratorDialog onUse={(value) => { setDraft(generatingFor, value); touch(); }} onClose={closeGenerator} /> : null}
       {confirmDelete ? <ConfirmDialog title={FORM.trashTitle} description={FORM.trashBody} confirmLabel={FORM.moveToTrash} cancelLabel={FORM.cancel} onConfirm={() => void trash()} onCancel={cancelDelete} /> : null}
     </>
   );

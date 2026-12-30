@@ -40,7 +40,14 @@ func TestEveryDesktopScreenHasAPicture(t *testing.T) {
 	s.Click(`[data-testid="first-add"]`)
 	s.Wait(`[data-testid="item-form"]`, "present", ui)
 	shoot("new-item")
+	// What was typed is not thrown away by a click elsewhere without a question.
+	s.TypeInto(`[data-testid="item-title"]`, "Not saved")
+	s.Click(`button[data-nav-id="trash"]`)
+	shoot("unsaved")
+	s.ClickText("Keep editing")
+	s.Wait(`[data-testid="item-form"]`, "present", ui)
 	s.Click(`[data-testid="item-cancel"]`)
+	s.ClickText("Discard")
 	for _, item := range [][3]string{
 		{"GitHub (work)", "ward-dev", "https://github.invalid"},
 		{"Example mail", "pat@example.com", "https://mail.example.invalid"},
