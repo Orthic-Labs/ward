@@ -196,6 +196,7 @@ export default function App() {
         searchSlot={searchSlot}
         syncStatus={syncStatus}
         onImport={() => { setSettingsSection("migration"); setActive("settings"); }}
+        onBrowsers={() => { setSettingsSection("browsers"); setActive("settings"); }}
         onSync={() => setActive("sync")}
         onOpenItem={(id) => { setOpenItem(id); setActive("all"); }}
         openItem={openItem}

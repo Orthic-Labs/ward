@@ -4,6 +4,7 @@ export const migrationCopy = {
   importTitle: "Import from another password manager",
   importBody: "Preview the file first. The preview shows what will be saved, what is already in the vault, and what needs your attention. Nothing is written to your vault until you import.",
   format: "Source format",
+  formatChoose: "Choose where your passwords are now",
   formats: {
     nordpass_csv: "NordPass (CSV)",
     "1password_csv": "1Password (CSV)",

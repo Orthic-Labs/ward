@@ -34,6 +34,7 @@ export const DETAIL = {
     none: "No code made yet.",
     failed: "Could not make a code.",
   },
+  technical: "Technical details",
   history: {
     title: "Earlier versions",
     empty: "No earlier versions",

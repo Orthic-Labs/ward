@@ -92,6 +92,7 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
 
 export const FORM = {
   newItem: "New item",
+  madeElsewhere: "A website or an app made this passkey, and only it can change it. Here you can rename it and file it.",
   edit: "Edit item",
   title: "Title",
   recordType: "Record type",
