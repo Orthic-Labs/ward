@@ -1,56 +1,40 @@
-import asyncio, json
-from urllib.parse import urlparse, parse_qs
+"""The trip to Cloudflare and back. Run serve-with-isolation-headers.py first.
+
+There is no pop-up any more: the same tab leaves for consent and comes back to /start. Checks that no window opens, the
+code reaches the account service once, it leaves the address bar, and sign-up goes on to the first sync. The file keeps
+its old name because qa-e2e/regressions/version-2.json (R13) names it.
+
+The fakes and helpers are browser-check-setup.py's. Exit status 1 means a check failed.
+"""
+import asyncio, importlib.util, json, pathlib, sys
 from playwright.async_api import async_playwright
-BASE = "http://127.0.0.1:8795"; ACC = "a"*32
-async def snap(pg, label):
-    info = await pg.evaluate("""() => ({ path: location.pathname, h1: document.querySelector('h1')?.textContent ?? null,
-      notices: [...document.querySelectorAll('.rp-notice')].map(e => e.textContent.slice(0,110)).slice(0,3),
-      ids: [...document.querySelectorAll('[data-testid]')].slice(0,7).map(e => e.dataset.testid) })""")
-    print(label, json.dumps(info))
+
+spec = importlib.util.spec_from_file_location("setup_check", pathlib.Path(__file__).with_name("browser-check-setup.py"))
+ward = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ward)
+
+
 async def main():
-    async with async_playwright() as p:
-        b = await p.chromium.launch()
-        ctx = await b.new_context()
-        async def fake_cf(route, request):
-            u = request.url
-            if "/oauth2/token" in u:
-                return await route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": BASE},
-                    body=json.dumps({"access_token": "t"*40, "token_type": "bearer", "expires_in": 3600, "scope": "account-settings.read"}))
-            if "/oauth2/revoke" in u:
-                return await route.fulfill(status=200, headers={"access-control-allow-origin": BASE}, body="")
-            await route.fulfill(status=200, content_type="text/html", body="<html><body><h1>Fake Cloudflare consent</h1></body></html>")
-        async def relay(route, request):
-            path = request.url.split("/api/cf-setup",1)[1].split("?")[0]
-            ok = lambda r: route.fulfill(status=200, content_type="application/json", body=json.dumps({"success": True, "result": r}))
-            if path == "/user/tokens/verify": return await ok({"status": "active"})
-            if path == "/accounts": return await ok([{"id": ACC, "name": "Test account"}])
-            if path.endswith("/workers/subdomain"): return await ok({"subdomain": "example"})
-            return await route.fulfill(status=500, content_type="application/json", body=json.dumps({"success": False, "errors": [{"code": 1, "message": "forced failure for test"}]}))
-        await ctx.route("https://dash.cloudflare.com/**", fake_cf)
-        await ctx.route("**/api/cf-setup/**", relay)
-        pg = await ctx.new_page()
-        await pg.goto(BASE + "/"); await pg.wait_for_selector('[data-testid="enroll-create"]', timeout=30000)
-        await pg.click('[data-testid="enroll-create"]')
-        await pg.wait_for_selector('[data-testid="unlock-password"]', timeout=30000)
-        await pg.fill('[data-testid="unlock-password"]', "correct horse battery staple")
-        await pg.fill('[data-testid="unlock-confirm"]', "correct horse battery staple")
-        await pg.click('[data-testid="unlock-submit"]')
-        await pg.wait_for_selector('[data-testid="emergency-kit"]', timeout=90000)
-        await pg.click('[data-testid="kit-done"]'); await pg.wait_for_selector('[data-testid="cloudflare-start"]', timeout=20000)
-        async with ctx.expect_page(timeout=15000) as pop_info:
-            await pg.click('[data-testid="cloudflare-start"]')
-        pop = await pop_info.value
-        await pop.wait_for_url("https://dash.cloudflare.com/**", timeout=20000)
-        q = parse_qs(urlparse(pop.url).query)
-        print("redirect_uri:", q.get("redirect_uri"), "scope:", q.get("scope"))
-        await pg.wait_for_timeout(2500)   # give the opener's 600 ms close-poll time to run while popup is cross-origin
-        back = f"{q['redirect_uri'][0]}?code=fakecode123&state={q['state'][0]}"
-        await pop.goto(back)
-        await pop.wait_for_timeout(22000)   # popup RPC timeout is 15 s
-        if not pop.is_closed():
-            await snap(pop, "POPUP after return  ")
-        else:
-            print("POPUP closed itself")
-        await snap(pg, "OPENER after return ")
-        await b.close()
-asyncio.run(main())
+    async with async_playwright() as playwright:
+        browser = await ward.launch(playwright)
+        calls = []
+        context = await browser.new_context()
+        await ward.fakes(context, calls, 200)
+        page = await context.new_page()
+        await ward.to_sheet(page)
+        await ward.to_consent(page)
+        ward.check("the tab itself left for consent, no window opened", len(context.pages) == 1, len(context.pages))
+        await page.click("#allow")
+        ward.check("sign-up goes on to the first sync",
+                   await ward.shown(page, "setup-sync-done", "setup-provision-failed", "signup-error") == "setup-sync-done")
+        sent = [json.loads(body) for path, body in calls if path == "/cf/provision"]
+        ward.check("the code reached the account service once",
+                   len(sent) == 1 and sent[0].get("oauth_code") == "made-up-code", len(sent))
+        ward.check("the code left the address bar", "code=" not in page.url, page.url)
+        ward.check("the vault is opened again before it syncs", await page.query_selector(ward.test_id("unlock-view")) is not None)
+        await browser.close()
+    return 1 if ward.failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))

@@ -35,6 +35,13 @@ Ward's architecture is governed by four mandatory threat-boundary outcomes from 
 
 ---
 
+**Limits that apply to every row below (30 December).** These describe branch source, not a release.
+
+* The signed-parent check in the desktop engine (S14) raises the bar but is not a security boundary against a same-user program, and Linux has no check. What protects items is the unlock and its Touch ID or Windows Hello prompt. S14 stays open.
+* Agents running as the same OS user are not isolated from each other; one can use another's grants. A separate OS user is the real separation and is not built (P6.1 stays open).
+* Ward does not print or return a value unless the owner allows output. A pinned command receives the secret in its environment, so an agent with a shell as the same user can read it.
+* Nothing stored by Orthic's service opens a vault. A compromised live service could serve altered web code or misuse a permission during setup.
+
 ## 3. Four Principal Identities (`WARD-FINAL-SHAPE.md` §4)
 
 Ward enforces strict separation across four distinct principal classes:
@@ -75,7 +82,7 @@ Ward's v1 browser integration (`extension/`, `@rightkit/vault-extension-core 0.3
   * Exact approved HTTPS origin and top-document/frame identity are checked before requesting fill and re-validated at delivery; redirects, cross-origin navigations, same-origin reloads after popup open, iframe mismatches, locked vault, revoked scope, missing native host, and active agent-session lockdown (`lockdown` fails closed) all refuse fill.
 * **Honest residual limits:**
   * **Destination website trust:** Once the user clicks fill, the destination HTTPS site legitimately receives its own password; Ward prevents wrong-origin or silent page-load leakage, not a compromised destination website.
-  * **Native-host launch assertion (corrected 29 December):** The browser passes the calling extension's origin on the native-host command line, which is an assertion by whoever launched the host, not a credential. **Lock and approval state do not gate a password release.** While the vault is unlocked, any process running as the user can start the signed `ward-browser-host` with that origin, name a site and receive that login's password; only TOTP codes and cards ask for approval. The engine's signer policy admits the signed host, not the program that started it. This is audit finding S1, reproduced on built binaries on 29 December; plan step P0.3 and contract C7 are the fix.
+  * **Which program may ask (corrected 30 December):** For the browser the intended boundary is pairing that the owner approves (plan step P0.3, contract C7), not a check of the parent process. That is not in a released or built version.
   * **Agent-session lockdown:** Fail-closed for observed brokered sessions, but cannot detect or govern every arbitrary browser-automation tool running as the same OS user.
   * **Firefox:** Unsupported for v1.
 

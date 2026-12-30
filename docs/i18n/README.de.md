@@ -12,8 +12,8 @@ Ein Passwortmanager für Desktop, Smartphone und Browser, mit dem Coding-Agenten
 
 - **Ein Tresor auf deinen eigenen Geräten.** Erstellen, sperren und entsperren, durchsuchen, Logins importieren, Backups erstellen und wiederherstellen.
 - **Synchronisierung zwischen gekoppelten Geräten.** Funktioniert offline, löst Konflikte und erlaubt das Entfernen einzelner Geräte.
-- **Zugangsdaten für Coding-Agenten (ohne Preisgabe von Geheimnissen).**
-  - Der MCP-Server (`ward-mcp`) lässt einen Agenten nach deiner Freigabe in Ward eine Zugangsdatei über einen erlaubten, typisierten Connector nutzen und gibt niemals das Geheimnis selbst aus.
+- **Zugangsdaten für Coding-Agenten.**
+  - Der MCP-Server (`ward-mcp`) lässt einen Agenten nach deiner Freigabe in Ward eine Zugangsdatei über einen erlaubten, typisierten Connector nutzen und gibt das Geheimnis weder aus noch zurück, solange du die Ausgabe nicht erlaubst. Das ist keine Isolation: Agenten unter demselben Betriebssystembenutzer sind nicht voneinander getrennt.
   - Die Kommandozeile (`ward-cli`) ist bewusst nicht-offenlegend: sie bietet nur `ward-cli status`, `ward-cli lock`, `ward-cli generate` und `ward-cli completions`. Befehle zum Ausgeben von Geheimnissen oder Auflisten von Einträgen sind absichtlich entfernt; öffne Ward direkt, um Zugangsdaten anzuzeigen oder zu kopieren.
 
 ## Stand der einzelnen Teile

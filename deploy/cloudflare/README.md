@@ -6,6 +6,8 @@ Your sync service stores only end-to-end encrypted ciphertext and signed device-
 
 > All Worker source code, SQL migrations, and deployment automation live in RightKit's `rightkit-vault-sync-worker` crate (`crates/rightkit-vault-sync-worker`). This directory holds Ward's naming configuration (`ward-cloudflare.json`) and instructions only.
 
+> This is the **manual command-line deploy** only. Setup from the web vault does not use `ward-cloudflare.json`: it creates its own Worker on `workers.dev`, with no custom domain and none of the secrets below. The build pinned today names that Worker `ward-sync`.
+
 ## What gets created in your Cloudflare account
 
 The one-command deployment creates a single-owner, free-plan-sized footprint:

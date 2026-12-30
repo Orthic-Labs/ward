@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- apple/Extension/macOS/WardAutoFill.entitlements with the team prefix written out, plus the two identifiers,
+	     for right-package. -->
+	<key>com.apple.application-identifier</key>
+	<string>6KLGD3LLKF.com.orthiclabs.ward.autofill</string>
+	<key>com.apple.developer.team-identifier</key>
+	<string>6KLGD3LLKF</string>
+	<key>com.apple.developer.authentication-services.autofill-credential-provider</key>
+	<true/>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>6KLGD3LLKF.group.com.orthiclabs.ward</string>
+	</array>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>6KLGD3LLKF.com.orthiclabs.ward.shared</string>
+	</array>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+</dict>
+</plist>

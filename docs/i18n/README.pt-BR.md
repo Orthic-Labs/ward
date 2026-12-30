@@ -12,8 +12,8 @@ Um gerenciador de senhas para desktop, celular e navegador que também permite q
 
 - **Um cofre nos seus próprios dispositivos.** Criar, bloquear e desbloquear, pesquisar, importar logins, fazer backups e restaurá-los.
 - **Sincronização entre dispositivos pareados.** Funciona offline, resolve conflitos e permite remover dispositivos.
-- **Credenciais para agentes de programação (sem revelar segredos).**
-  - O servidor MCP (`ward-mcp`) permite que um agente use uma credencial por meio de um conector tipado autorizado após você aprovar o pedido no Ward, sem nunca entregar o segredo ao agente.
+- **Credenciais para agentes de programação.**
+  - O servidor MCP (`ward-mcp`) permite que um agente use uma credencial por meio de um conector tipado autorizado após você aprovar o pedido no Ward, sem exibir nem devolver o segredo, a menos que você permita a saída. Isso não é isolamento: agentes executados pelo mesmo usuário do sistema não são separados entre si.
   - A linha de comando (`ward-cli`) não divulga segredos por design: oferece apenas `ward-cli status`, `ward-cli lock`, `ward-cli generate` e `ward-cli completions`. Comandos que imprimem segredos ou listam itens foram removidos; abra o Ward diretamente para ver ou copiar uma credencial.
 
 ## Onde cada parte está

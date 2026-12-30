@@ -1,83 +1,145 @@
-import asyncio, json
+"""Web sign-up with Cloudflare setup forced to fail. Run serve-with-isolation-headers.py first.
+
+Checks: the recovery sheet appears before anything reaches Cloudflare; a failed provision shows the failure screen and
+asks for the account password before trying again; a reload keeps the person's place; "later" leaves sign-up.
+
+The account service and Cloudflare are faked here and every other host is blocked. Exit status 1 means a check failed.
+A review aid, not part of the test suite.
+"""
+import asyncio, json, sys, time
+from urllib.parse import parse_qs, urlparse
 from playwright.async_api import async_playwright
-ACC = "a"*32; BASE = "http://127.0.0.1:8792"
-calls = []
-async def relay(route, request):
-    path = request.url.split("/api/cf-setup",1)[1].split("?")[0]
-    calls.append(f"{request.method} {path}")
-    def ok(result): return route.fulfill(status=200, content_type="application/json", body=json.dumps({"success": True, "result": result}))
-    if path == "/user/tokens/verify": return await ok({"status": "active"})
-    if path == "/accounts": return await ok([{"id": ACC, "name": "Test account"}])
-    if path.endswith("/workers/subdomain"): return await ok({"subdomain": "example"})
-    return await route.fulfill(status=500, content_type="application/json", body=json.dumps({"success": False, "errors": [{"code": 1, "message": "forced failure for test"}]}))
-async def state(pg, label):
-    info = await pg.evaluate("""() => { const q = (t) => !!document.querySelector(`[data-testid="${t}"]`); return {
-      h1: document.querySelector('h1')?.textContent ?? null, kit: q('emergency-kit'), secretKey: document.querySelector('[data-testid="secret-key"]')?.textContent?.slice(0,6) ?? null,
-      failed: q('setup-provision-failed'), unlockExisting: q('setup-unlock-existing'), startOver: q('start-over') || q('start-over-offer'), passwordForm: q('unlock-view'),
-      err: (document.querySelector('[data-testid="unlock-error"],[data-testid="setup-unlock-error"],[data-testid="provision-error"]')?.textContent ?? null) }; }""")
-    print(label, json.dumps(info)); return info
-async def connect_and_password(pg):
-    await pg.goto(BASE + "/setup/")
-    await pg.wait_for_selector('[data-testid="cloudflare-connect"]', timeout=30000)
-    await pg.click('[data-testid="cloudflare-token-toggle"]')
-    await pg.fill('[data-testid="cloudflare-token"]', "test-token-not-real-0123456789")
-    await pg.click('[data-testid="cloudflare-token-form"] button[type="submit"]')
-    await pg.wait_for_selector('[data-testid="unlock-view"]', timeout=30000)
-    await pg.fill('[data-testid="unlock-password"]', "correct horse battery staple")
-    await pg.fill('[data-testid="unlock-confirm"]', "correct horse battery staple")
-    await pg.click('[data-testid="unlock-submit"]')
-    await pg.wait_for_selector('[data-testid="emergency-kit"], [data-testid="setup-provision-failed"], [data-testid="unlock-error"]', timeout=90000)
+
+BASE = "http://127.0.0.1:8795"
+ACCOUNT = "https://ward.orthiclabs.com/api/account/v1"
+PASSWORD = "correct horse battery staple"
+SHEET_SAVED = '[data-testid="signup-sheet"] input[type="checkbox"]'
+SHEET_NEXT = '[data-testid="signup-sheet"] section:nth-of-type(2) > .rp-row-plain > button'
+failures = []
+
+
+def check(label, passed, seen=""):
+    print("pass" if passed else "FAIL", label, seen)
+    if not passed:
+        failures.append(label)
+
+
+def test_id(name):
+    return f'[data-testid="{name}"]'
+
+
+async def shown(page, *names, timeout=90000):
+    """The first of these screens to appear, or None with what is on the page instead."""
+    try:
+        await page.wait_for_selector(", ".join(map(test_id, names)), timeout=timeout)
+    except Exception:
+        ids = await page.eval_on_selector_all("[data-testid]", "all => all.map(e => e.dataset.testid)")
+        print("      on screen instead:", ids)
+        return None
+    for name in names:
+        if await page.query_selector(test_id(name)):
+            return name
+
+
+async def launch(playwright):
+    # No name resolves, so a request the fakes below miss fails here and never reaches the live service.
+    return await playwright.chromium.launch(args=["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
+
+
+async def fakes(context, calls, provision_status):
+    """The account service and Cloudflare's consent page. `calls` collects every request made to them."""
+
+    async def account(route, request):
+        path = request.url[len(ACCOUNT):]
+        calls.append((path, request.post_data or ""))
+        soon = int(time.time()) + 600
+        status, body = 200, {}
+        if path == "/signup/email":
+            body = {"account_id": "acct_0000000000000001"}
+        elif path == "/login/email":
+            body = {"account_id": "acct_0000000000000001", "access_ticket": "made-up-ticket", "ticket_expires_at": soon,
+                    "level1_session": "made-up-session", "session_expires_at": soon}
+        elif path == "/cf/provision" and provision_status == 200:
+            body = {"sync_worker_url": "https://ward-check.example.workers.dev"}
+        else:
+            status, body = 500, {"error": {"code": "service_error"}}
+        await route.fulfill(status=status, content_type="application/json", body=json.dumps(body),
+                            headers={"access-control-allow-origin": BASE})
+
+    async def consent(route, request):
+        query = parse_qs(urlparse(request.url).query)
+        calls.append(("consent", request.url))
+        back = f"{query['redirect_uri'][0]}?code=made-up-code&state={query['state'][0]}"
+        await route.fulfill(status=200, content_type="text/html",
+                            body=f'<html><body><h1>Fake Cloudflare consent</h1><a id="allow" href="{back}">Allow</a></body></html>')
+
+    await context.route(f"{ACCOUNT}/**", account)
+    await context.route("https://dash.cloudflare.com/**", consent)
+
+
+async def to_sheet(page):
+    await page.goto(BASE + "/")
+    await page.click(test_id("enroll-create"), timeout=30000)
+    fields = f'{test_id("signup-account")} input'
+    await page.fill(f'{fields}[type="email"]', "ward-dev@example.com")
+    for index in (0, 1):
+        await page.locator(f'{fields}[type="password"]').nth(index).fill(PASSWORD)
+    await page.click(f'{test_id("signup-account")} button[type="submit"]')
+    master = f'{test_id("signup-master")} input[type="password"]'
+    await page.wait_for_selector(master, timeout=30000)
+    for index in (0, 1):
+        await page.locator(master).nth(index).fill(PASSWORD)
+    await page.click(f'{test_id("signup-master")} button[type="submit"]')
+    return await shown(page, "signup-sheet", "signup-error")
+
+
+async def to_consent(page):
+    await page.check(SHEET_SAVED)
+    await page.click(SHEET_NEXT)
+    await page.click(test_id("connect-cloudflare"), timeout=30000)
+    await page.wait_for_url("https://dash.cloudflare.com/**", timeout=30000)
+
+
 async def main():
-    async with async_playwright() as p:
-        b = await p.chromium.launch()
-        # S1: kit must appear before provisioning; then failure; then continue
-        ctx = await b.new_context(); pg = await ctx.new_page(); await ctx.route("**/api/cf-setup/**", relay)
-        await connect_and_password(pg)
-        n_before = len(calls)
-        s = await state(pg, "S1a after password    ")
-        print("   relay calls made before kit acknowledged:", calls[3:] if len(calls) > 3 else "none beyond connect")
-        sk = await pg.evaluate("() => document.querySelector('[data-testid=\"secret-key\"]')?.textContent ?? ''")
-        await pg.click('[data-testid="kit-done"]')
-        await pg.wait_for_selector('[data-testid="setup-provision-failed"], [data-testid="setup-sync-done"]', timeout=60000)
-        await state(pg, "S1b after 'saved'     ")
-        await pg.click('[data-testid="provision-continue-without-sync"]'); await pg.wait_for_timeout(4000)
-        info = await pg.evaluate("() => ({path: location.pathname, h1: document.querySelector('h1')?.textContent ?? null, ids: [...document.querySelectorAll('[data-testid]')].slice(0,6).map(e=>e.dataset.testid)})")
-        print("S1c continue w/o sync ", json.dumps(info))
-        await ctx.close()
-        # S2: reload while the kit is on screen, before clicking saved
-        ctx = await b.new_context(); pg = await ctx.new_page(); await ctx.route("**/api/cf-setup/**", relay)
-        await connect_and_password(pg)
-        await pg.goto(BASE + "/setup/"); await pg.wait_for_timeout(6000)
-        await state(pg, "S2a reload at kit     ")
-        await pg.screenshot(path="/tmp/s5-2a.png")
-        so = await pg.query_selector('[data-testid="start-over"], [data-testid="start-over-offer"]')
-        if so:
-            await so.click(); await pg.wait_for_timeout(1500)
-            c = await pg.query_selector('[data-testid="start-over-confirm"]')
-            if c: await c.click()
-            await pg.wait_for_timeout(6000)
-            await state(pg, "S2b after start over  ")
-            dbs = await pg.evaluate("async () => (await indexedDB.databases()).map(d => d.name)")
-            print("   databases left:", dbs)
-        await ctx.close()
-        # S3: reload on the failure screen (user has seen and saved the key) -> can they get back in with it?
-        ctx = await b.new_context(); pg = await ctx.new_page(); await ctx.route("**/api/cf-setup/**", relay)
-        await connect_and_password(pg)
-        sk = await pg.evaluate("() => document.querySelector('[data-testid=\"secret-key\"]')?.textContent ?? ''")
-        await pg.click('[data-testid="kit-done"]')
-        await pg.wait_for_selector('[data-testid="setup-provision-failed"]', timeout=60000)
-        await pg.goto(BASE + "/"); await pg.wait_for_timeout(6000)
-        await state(pg, "S3a reopened / after failure")
-        txt = await pg.evaluate("() => document.body.innerText.slice(0, 260)")
-        print("   text:", json.dumps(txt))
-        pwd = await pg.query_selector('[data-testid="unlock-password"]')
-        skf = await pg.query_selector('[data-testid="unlock-secret-key"], input[autocomplete="off"]')
-        if pwd:
-            await pwd.fill("correct horse battery staple")
-            inputs = await pg.query_selector_all('input')
-            if len(inputs) >= 2: await inputs[1].fill(sk)
-            await pg.click('[data-testid="unlock-submit"]'); await pg.wait_for_timeout(8000)
-            info = await pg.evaluate("() => ({h1: document.querySelector('h1')?.textContent ?? null, err: document.querySelector('[data-testid=\"unlock-error\"]')?.textContent ?? null, ids: [...document.querySelectorAll('[data-testid]')].slice(0,6).map(e=>e.dataset.testid)})")
-            print("S3b unlock with saved key", json.dumps(info))
-        await ctx.close(); await b.close()
-asyncio.run(main())
+    async with async_playwright() as playwright:
+        browser = await launch(playwright)
+
+        calls = []
+        context = await browser.new_context()
+        await fakes(context, calls, 500)
+        page = await context.new_page()
+        check("S1 recovery sheet appears", await to_sheet(page) == "signup-sheet")
+        await page.wait_for_selector(f'{test_id("recovery-code")}:not(:empty)', timeout=30000)
+        early = [path for path, _ in calls if path in ("consent", "/cf/provision")]
+        check("S1 nothing reached Cloudflare before the sheet was kept", not early, early)
+        await to_consent(page)
+        await page.click("#allow")
+        check("S1 failed provision shows the failure screen",
+              await shown(page, "setup-provision-failed", "setup-sync-done") == "setup-provision-failed")
+        await page.click(test_id("provision-retry"))
+        again = page.locator('input[autocomplete="current-password"]')
+        await again.wait_for(timeout=30000)
+        check("S1 retry asks for the account password again", await again.is_visible())
+        await page.goto(BASE + "/")
+        check("S2 reload after the failure returns to the Cloudflare step",
+              await shown(page, "signup-connect", "enroll-choose", "unlock-view") == "signup-connect")
+        await page.locator(f'{test_id("signup-connect")} button[data-variant="ghost"]').click()
+        left = await shown(page, "signup-passkey", "first-run", "vault-search", "unlock-view")
+        check("S2 'later' leaves sign-up", left is not None, left)
+        await context.close()
+
+        calls = []
+        context = await browser.new_context()
+        await fakes(context, calls, 500)
+        page = await context.new_page()
+        await to_sheet(page)
+        await page.goto(BASE + "/")
+        after = await shown(page, "signup-sheet", "unlock-view", "signup-connect", "enroll-choose")
+        check("S3 reload at the sheet keeps the person in sign-up", after in ("signup-sheet", "unlock-view"), after)
+        await context.close()
+        await browser.close()
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))

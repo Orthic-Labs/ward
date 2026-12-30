@@ -23,7 +23,16 @@ It can withhold or delete your data. The apps detect a server that rewinds or re
 
 ## What Orthic receives
 
-No vault contents, master password, Secret Key or vault key. The desktop app asks `api.orthiclabs.com` for updates. Its licence client is switched off, so it makes no licence call, and its crash records are written to a folder on your computer, not uploaded. The planned Ward account will store a login and your server's address, and for email sign-in a password check value and an optional authenticator seed; it is not built yet. During one-click Cloudflare setup, also not yet live, your temporary Cloudflare permission will pass through Orthic's server.
+No vault contents, master password, Secret Key or vault key. The desktop app asks `api.orthiclabs.com` for updates. Its licence client is switched off, so it makes no licence call, and its crash records are written to a folder on your computer, not uploaded. The planned Ward account will store a login and your server's address, and for email sign-in a password check value and an optional authenticator seed; it is not built yet. During one-click Cloudflare setup, also not yet live, your temporary Cloudflare permission will pass through Orthic's server. Nothing Orthic stores can open a vault. A compromised live service could still serve altered web code, or misuse that permission during setup.
+
+## Programs and agents running as you
+
+These describe the branch in development. None of it is released.
+
+- The desktop engine checks the signature of the program that started a helper. This raises the bar. It is **not** a boundary against another program running as you, and Linux has no such check. What protects your items is the unlock and its Touch ID or Windows Hello prompt. The finding (S14) stays open.
+- For the browser, the boundary is the pairing you approve, not that signature check.
+- Agents running as the same operating system user are **not** isolated from each other: one can use another's grants. A separate operating system user is the real separation, and it is not built yet (plan step P6.1).
+- Ward does not print or return a secret to an agent unless you allow output. A pinned command still receives the secret in its environment, so an agent with a shell as the same user can read it.
 
 ## Other connections
 

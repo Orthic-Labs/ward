@@ -10,8 +10,8 @@ This paper says what Ward is meant to protect, how, and against whom. Each part 
 |---|---|---|
 | The owner's devices | The keys, the decrypted vault while unlocked | Everything |
 | The owner's Worker, in the owner's Cloudflare account | Sealed data and protocol metadata | Availability only |
-| Orthic | The web page's code, the app and update downloads; designed: a login and the Worker's address | Serving honest code |
-| Agents and programs on a device | Nothing by design | Nothing |
+| Orthic | The web page's code, the app and update downloads; designed: a login and the Worker's address | Serving honest code. Nothing it stores opens a vault; a compromised live service could serve altered web code or misuse a permission during setup |
+| Agents and programs on a device | No vault keys. A pinned command receives the secret it was approved for | Nothing. Those running as the same OS user are not isolated from each other (P6.1, open) |
 
 ## 2. Keys
 

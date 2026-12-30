@@ -17,7 +17,7 @@ No Rust builds, compilations, or test executions were run to produce this pack. 
   * `RightKitSwift 0.17.0` (pinned in `apple/Package.resolved` at `56a5df599cf1b445a4626ac4d93137370e7edc1d`).
 * **Length-prefixed encodings:**
   * **Vault `Aad` / `RevAad` framing (`rightkit-password-vault 0.3.7`, `keys.rs:250-267, 295-311`):** Each string field is encoded as a **4-byte big-endian `u32` byte length** followed by raw UTF-8 bytes, followed by a final **8-byte big-endian `u64`** (`revision` or `epoch`).
-  * **Sync / Workload / Web PRF `Enc` framing (`rightkit-vault-sync 0.2.0`, `codec.rs`; `rightkit-vault-workload 0.1.2`, `text.rs`; `rightkit-vault-wasm 0.3.2`, `crypt.rs`):** Domain string first, then each string/byte field as an **8-byte big-endian `u64` byte length** followed by its bytes; integer fields are **8-byte big-endian `u64`**.
+  * **Sync / Workload / Web PRF `Enc` framing (`rightkit-vault-sync 0.2.0`, `codec.rs`; `rightkit-vault-workload 0.1.2`, `text.rs`; `rightkit-vault-wasm 0.4.0`, `crypt.rs`):** Domain string first, then each string/byte field as an **8-byte big-endian `u64` byte length** followed by its bytes; integer fields are **8-byte big-endian `u64`**.
 * **Primitives in use:**
   * Password stretching: **Argon2id v0x13** (`argon2` crate).
   * Key derivation: **HKDF-SHA-256** (`hkdf`, `sha2`).
@@ -125,7 +125,7 @@ All vault envelopes serialize as `{ "n": "<48-hex-char 24-byte nonce>", "c": "<h
 | **Sync Collection Key Wrap** | Ephemeral X25519 HKDF key | Raw SHA-256 digest | `SHA-256(wrap.transcript())` where transcript uses `Enc("rightkit-vault-sync/wrap/1", ...)` | `keydist.rs:35, 256, 307` |
 | **Sync Collection Metadata** | Collection Epoch Key | `Enc` (u64 BE lengths + u64 BE) | `Enc("rightkit-vault-sync/collection-meta/1", account, collection_id, u64 epoch)` | `keydist.rs:38, 52-58` |
 | **Web Enrollment Bundle** | Ephemeral X25519 HKDF key | Raw SHA-256 digest | `transcript = SHA-256(Enc("rightpass-web/enroll-transcript/1", slot, account, approver_id, new_device_id, root_device_id, nonce_new(16B), nonce_approver(16B), u64 roster_seq, roster_hash(32B)))` | `enroll.rs:7-16, 33-34` |
-| **Web PRF Root/Canary Wrap** | WebAuthn PRF HKDF key | `Enc` | `Enc("rightpass-web/prf-wrap/1", u64 1, account, device_id, credential_id, "vault"\|"canary")` | `rightkit-vault-wasm 0.3.2` `prf.rs:5-8, 26` |
+| **Web PRF Root/Canary Wrap** | WebAuthn PRF HKDF key | `Enc` | `Enc("rightpass-web/prf-wrap/1", u64 1, account, device_id, credential_id, "vault"\|"canary")` | `rightkit-vault-wasm 0.4.0` `prf.rs:5, 26` |
 | **Workload Share** *(parked)* | Ephemeral X25519 HKDF key | `Enc` | `Enc("rightpass-workload/share/1", credential_id, share_id, workload_device_id)` | `rightkit-vault-workload 0.1.2` `seal.rs:7, 26` |
 | **Workload Secret Key Wrap** *(parked)* | Workload local wrap key | Raw literal bytes | `b"rightpass-workload/vault-secret-key/1"` | `broker/mod.rs:81` |
 

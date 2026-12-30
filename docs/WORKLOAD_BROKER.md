@@ -6,7 +6,7 @@ system user of its own, holds only a key generated on that machine and the crede
 serves them in two ways:
 
 * **Server programs** are given their own keys in memory and no others (Linux). See "Server programs" below.
-* **Agents** use a credential through a typed action and never read it (`vault.agent.call` runs the connector inside the
+* **Agents** use a credential through a typed action, and Ward does not print or return the value unless the owner allows output (this is not isolation between programs of one OS user) (`vault.agent.call` runs the connector inside the
   broker). **On a current build this is refused**, because an agent would have to run as the broker's user and could then
   read the machine key (see "The broker has its own user").
 

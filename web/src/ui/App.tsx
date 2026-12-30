@@ -24,7 +24,7 @@ const FOLDER = "folder:";
 function FrontDoor() {
   const { opened } = useSession();
   const [screen, setScreen] = useState<"welcome" | "create" | "signin">(() =>
-    signUpStore.recoveryRedirect() ? "signin" : signUpStore.pending() ? "create" : "welcome",
+    signUpStore.recoveryRedirect() || signUpStore.providerReturn() ? "signin" : signUpStore.pending() ? "create" : "welcome",
   );
   const done = useCallback(() => opened(undefined), [opened]);
   if (screen === "create") return <SignUpFlow onBack={() => setScreen("welcome")} onDone={done} />;

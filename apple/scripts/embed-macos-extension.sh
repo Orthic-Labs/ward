@@ -1,23 +1,20 @@
 #!/usr/bin/env bash
-# Puts the macOS AutoFill extension into a built Tauri Ward.app (Contents/PlugIns) and signs both, so Safari on a Mac can
-# offer Ward. Run after the Tauri build and before notarisation and packaging: the DMG and the updater archive must be
-# made from the app this leaves behind.
+# Puts the macOS AutoFill extension and both provisioning profiles into a built, unsigned Tauri Ward.app
+# (Contents/PlugIns), so Safari on a Mac can offer Ward. It signs nothing: right-package signs the extension and the app
+# with the entitlements right-package.json names (packaging/macos), then makes the DMG and the updater archive.
 #
 #   scripts/embed-macos-extension.sh <Ward.app>
 #
 # Environment:
-#   SIGN_IDENTITY     Developer ID Application identity (required).
-#   HOST_PROFILE      provisioning profile of com.orthiclabs.ward with AutoFill, App Group and keychain group (required).
-#   APPEX_PROFILE     the same for com.orthiclabs.ward.autofill (required).
-#   HOST_ENTITLEMENTS the app's complete entitlements, holding at least App/macOS/Ward.host.entitlements (default: that file).
+#   HOST_PROFILE    provisioning profile of com.orthiclabs.ward with AutoFill, App Group and keychain group (required).
+#   APPEX_PROFILE   the same for com.orthiclabs.ward.autofill (required).
 #
 # Requires Artifacts/WardFFI.xcframework (scripts/build-xcframework.sh).
 set -euo pipefail
 
 APPLE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="${1:?usage: embed-macos-extension.sh <Ward.app>}"
-: "${SIGN_IDENTITY:?}" "${HOST_PROFILE:?}" "${APPEX_PROFILE:?}"
-HOST_ENTITLEMENTS="${HOST_ENTITLEMENTS:-${APPLE_DIR}/App/macOS/Ward.host.entitlements}"
+: "${HOST_PROFILE:?}" "${APPEX_PROFILE:?}"
 
 [[ -d "${APP}/Contents" ]] || { echo "error: not an app bundle: ${APP}" >&2; exit 1; }
 [[ -d "${APPLE_DIR}/Artifacts/WardFFI.xcframework" ]] || { echo "error: build the xcframework first" >&2; exit 1; }
@@ -44,17 +41,4 @@ ditto "${WORK}/build/Release/WardAutoFill-macOS.appex" "${APPEX}"
 cp "${APPEX_PROFILE}" "${APPEX}/Contents/embedded.provisionprofile"
 cp "${HOST_PROFILE}" "${APP}/Contents/embedded.provisionprofile"
 
-# The checked-in entitlements use $(AppIdentifierPrefix), which only Xcode expands.
-sed 's/\$(AppIdentifierPrefix)/6KLGD3LLKF./g' "${APPLE_DIR}/Extension/macOS/WardAutoFill.entitlements" \
-  > "${WORK}/appex.entitlements"
-/usr/libexec/PlistBuddy -c "Add :com.apple.application-identifier string 6KLGD3LLKF.com.orthiclabs.ward.autofill" \
-  "${WORK}/appex.entitlements"
-/usr/libexec/PlistBuddy -c "Add :com.apple.developer.team-identifier string 6KLGD3LLKF" "${WORK}/appex.entitlements"
-
-codesign --force --timestamp --options runtime --sign "${SIGN_IDENTITY}" \
-  --entitlements "${WORK}/appex.entitlements" "${APPEX}"
-codesign --force --timestamp --options runtime --sign "${SIGN_IDENTITY}" \
-  --entitlements "${HOST_ENTITLEMENTS}" "${APP}"
-codesign --verify --deep --strict --verbose=2 "${APP}"
-codesign --display --entitlements - "${APPEX}"
-echo "==> embedded ${APPEX}"
+echo "==> embedded ${APPEX} (unsigned; right-package signs it)"

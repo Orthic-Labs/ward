@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { VaultCallError, webauthnAvailable } from "@rightkit/vault-web";
+import { assertRecoveryPasskey, VaultCallError, webauthnAvailable } from "@rightkit/vault-web";
 import { signUpStore } from "../lib/signup-store";
 import { copySecret } from "../ui/clipboard";
 import { COPY } from "../ui/copy";
+import { passkeyMessage } from "../ui/PasskeyPanels";
 import { messageOf, useSession } from "../ui/session";
 import { WardMark } from "../ui/WardChrome";
 import { APPLE_CLIENT_ID, GOOGLE_CLIENT_ID, redirectUri } from "./config";
@@ -13,54 +14,6 @@ const T = O.signIn;
 const said = (error: unknown): string =>
   error instanceof VaultCallError && ["sign_in", "throttled", "sync", "invalid", "conflict", "format"].includes(error.code) ? error.message : messageOf(error);
 const S = O.signUp;
-
-interface PrfResults {
-  prf?: { results?: { first?: ArrayBuffer } };
-}
-
-function randomHex(byteCount: number): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(byteCount));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function hexToBytes(hex: string): Uint8Array {
-  const clean = hex.trim();
-  const out = new Uint8Array(clean.length / 2);
-  for (let i = 0; i < out.length; i += 1) {
-    out[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);
-  }
-  return out;
-}
-
-async function assertRecoveryPrfHex(prfSaltHex: string): Promise<string> {
-  if (!webauthnAvailable() || prfSaltHex.length !== 64) {
-    throw new Error(T.prfUnsupported);
-  }
-  const challenge = crypto.getRandomValues(new Uint8Array(32));
-  const salt = hexToBytes(prfSaltHex);
-  const credential = await navigator.credentials.get({
-    publicKey: {
-      challenge: challenge.buffer as ArrayBuffer,
-      rpId: window.location.hostname,
-      userVerification: "required",
-      timeout: 60_000,
-      extensions: { prf: { eval: { first: salt.buffer as ArrayBuffer } } } as AuthenticationExtensionsClientInputs,
-    },
-  });
-  if (!(credential instanceof PublicKeyCredential)) {
-    throw new Error(T.prfUnsupported);
-  }
-  const first = (credential.getClientExtensionResults() as PrfResults).prf?.results?.first;
-  if (!(first instanceof ArrayBuffer) || first.byteLength !== 32) {
-    throw new Error(T.prfUnsupported);
-  }
-  const view = new Uint8Array(first);
-  try {
-    return Array.from(view, (b) => b.toString(16).padStart(2, "0")).join("");
-  } finally {
-    view.fill(0);
-  }
-}
 
 /** W4 + R9: two-level sign-in (email/TOTP or OAuth redirect) and Contracts v1.4 recovery with RPR1- code rotation. */
 export default function SignIn({
@@ -84,6 +37,7 @@ export default function SignIn({
   const [rebindPassword, setRebindPassword] = useState("");
   const [rebindTotp, setRebindTotp] = useState("");
   const [notice, setNotice] = useState("");
+  const canUsePasskey = webauthnAvailable();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [found, setFound] = useState<{ syncAddress: string | null }>();
@@ -122,55 +76,31 @@ export default function SignIn({
       return;
     }
 
-    const pendingOAuth = signUpStore.oauthPending();
-    const hash = window.location.hash;
-    if (pendingOAuth && hash.startsWith("#")) {
+    const returned = signUpStore.providerReturn();
+    if (returned) {
       window.history.replaceState(null, "", window.location.pathname);
-      signUpStore.forgetOAuthPending();
-      const params = new URLSearchParams(hash.slice(1));
-      const returnedState = params.get("state");
-      const idToken = params.get("id_token");
-      if (returnedState !== pendingOAuth.state || !idToken) {
-        setError(T.oauthMismatch);
-        return;
-      }
+      signUpStore.forgetProviderRedirect();
       setBusy(true);
       setError("");
-      void call("sign_in_oauth", {
-        provider: pendingOAuth.provider,
-        idToken,
-        nonce: pendingOAuth.nonce,
-      }).then(
+      void call("sign_in_provider_returned", returned).then(
         (res) => setFound(res),
         (refused: unknown) => setError(said(refused)),
       ).finally(() => setBusy(false));
     }
   }, [call]);
 
-  const startOAuthProvider = (provider: "google" | "apple") => {
+  const startProvider = async (provider: "google" | "apple", clientId: string) => {
+    setBusy(true);
     setError("");
     setNotice("");
-    const clientId = provider === "google" ? GOOGLE_CLIENT_ID : APPLE_CLIENT_ID;
-    const label = provider === "google" ? "Google" : "Apple";
-    if (!clientId) {
-      setNotice(T.oauthUnconfigured(label));
-      return;
+    try {
+      const begun = await call("sign_in_provider_begin", { provider, clientId, redirectUri: redirectUri(window.location.origin) });
+      signUpStore.keepProviderRedirect(begun.tabKey, begun.sealed);
+      window.location.assign(begun.url);
+    } catch (refused) {
+      setError(said(refused));
+      setBusy(false);
     }
-    const state = randomHex(16);
-    const nonce = randomHex(16);
-    signUpStore.keepOAuthPending(provider, state, nonce);
-    const callback = redirectUri(window.location.origin);
-    const authUrl = provider === "google"
-      ? new URL("https://accounts.google.com/o/oauth2/v2/auth")
-      : new URL("https://appleid.apple.com/auth/authorize");
-    authUrl.searchParams.set("client_id", clientId);
-    authUrl.searchParams.set("redirect_uri", callback);
-    authUrl.searchParams.set("response_type", "id_token");
-    if (provider === "apple") authUrl.searchParams.set("response_mode", "fragment");
-    authUrl.searchParams.set("scope", provider === "google" ? "openid email" : "email");
-    authUrl.searchParams.set("state", state);
-    authUrl.searchParams.set("nonce", nonce);
-    window.location.assign(authUrl.toString());
   };
 
   const prove = async (e: FormEvent) => {
@@ -252,13 +182,14 @@ export default function SignIn({
     setBusy(true);
     setError("");
     try {
-      const secret = recoverMethod === "prf"
-        ? await assertRecoveryPrfHex(prfSaltHex)
-        : typedCode;
-      const done = await call("recover_complete", { method: recoverMethod, secret, newPassword: nextPassword });
-      setRotated(done);
+      if (recoverMethod === "prf") {
+        const output = await assertRecoveryPasskey(prfSaltHex);
+        setRotated(await call("recover_complete", { method: "prf", output, newPassword: nextPassword }, [output]));
+      } else {
+        setRotated(await call("recover_complete", { method: "code", secret: typedCode, newPassword: nextPassword }));
+      }
     } catch (refused) {
-      setError(refused instanceof VaultCallError ? said(refused) : refused instanceof Error ? refused.message : said(refused));
+      setError(passkeyMessage(refused, T.prfUnsupported, said));
     } finally {
       setBusy(false);
     }
@@ -308,25 +239,30 @@ export default function SignIn({
               <button className="rp-btn" data-variant="ghost" type="button" onClick={() => { if (onBack) onBack(); else { setMode("signin"); setError(""); } }}>{T.backToSignIn}</button>
             </div>
             {cfProved ? (
-              <form className="rp-panel rp-stack" data-testid="recovery-bind-email" onSubmit={(e) => void submitRebind(e)}>
-                <h2>{T.recoverBindTitle}</h2>
-                <label className="rp-field">{S.email}<input type="email" autoComplete="username" value={rebindEmail} onChange={(e) => setRebindEmail(e.target.value)} /></label>
-                <label className="rp-field">{S.accountPassword}<input type="password" autoComplete="new-password" value={rebindPassword} onChange={(e) => setRebindPassword(e.target.value)} /></label>
-                <label className="rp-field">{S.totp}<input autoComplete="off" value={rebindTotp} onChange={(e) => setRebindTotp(e.target.value)} /></label>
-                <button className="rp-btn" type="submit" disabled={busy || rebindEmail === "" || rebindPassword === ""}>{T.recoverBindSubmit}</button>
-              </form>
+              <div className="rp-stack">
+                <button className="rp-link" type="button" data-testid="recovery-bind-toggle" aria-expanded={rebindOpen} onClick={() => setRebindOpen((v) => !v)}>{T.recoverBindTitle}</button>
+                {rebindOpen ? (
+                  <form className="rp-panel rp-stack" data-testid="recovery-bind-email" aria-label={T.recoverBindTitle} onSubmit={(e) => void submitRebind(e)}>
+                    <p className="rp-muted rp-small">{T.recoverBindBody}</p>
+                    <label className="rp-field">{S.email}<input type="email" autoComplete="username" autoFocus value={rebindEmail} onChange={(e) => setRebindEmail(e.target.value)} /></label>
+                    <label className="rp-field">{S.accountPassword}<input type="password" autoComplete="new-password" value={rebindPassword} onChange={(e) => setRebindPassword(e.target.value)} /></label>
+                    <label className="rp-field">{T.rebindTotp}<input autoComplete="off" value={rebindTotp} onChange={(e) => setRebindTotp(e.target.value)} /></label>
+                    <button className="rp-btn" type="submit" disabled={busy || rebindEmail === "" || rebindPassword === ""}>{T.recoverBindSubmit}</button>
+                  </form>
+                ) : null}
+              </div>
             ) : null}
           </section>
           <form className="rp-panel rp-stack" data-testid="recovery-complete" onSubmit={(e) => void submitRecover(e)}>
             <h2>{T.recoverVaultTitle}</h2>
-            <div className="rp-row-plain">
-              <label className="rp-row-plain"><input type="radio" name="recover-method" checked={recoverMethod === "code"} onChange={() => setRecoverMethod("code")} />{T.methodCode}</label>
-              <label className="rp-row-plain"><input type="radio" name="recover-method" checked={recoverMethod === "prf"} onChange={() => setRecoverMethod("prf")} />{T.methodPrf}</label>
+            <div className="rp-row-plain" role="radiogroup" aria-label={T.methodLabel}>
+              <label className="rp-row-plain"><input type="radio" data-testid="recovery-method-passkey" name="recover-method" disabled={!canUsePasskey} checked={recoverMethod === "prf"} onChange={() => setRecoverMethod("prf")} />{T.methodPrf}</label>
+              <label className="rp-row-plain"><input type="radio" data-testid="recovery-method-code" name="recover-method" checked={recoverMethod === "code"} onChange={() => setRecoverMethod("code")} />{T.methodCode}</label>
             </div>
             {recoverMethod === "code" ? (
               <label className="rp-field">
                 {T.recoveryCode}
-                <input type="password" autoComplete="off" value={recoverCode} onChange={(e) => setRecoverCode(e.target.value)} />
+                <input type="password" autoComplete="off" data-testid="recovery-code-input" value={recoverCode} onChange={(e) => setRecoverCode(e.target.value)} />
               </label>
             ) : (
               <p className="rp-muted rp-small" data-testid="recovery-prf-note">{T.prfNote}</p>
@@ -357,8 +293,8 @@ export default function SignIn({
           <form className="rp-stack" data-testid="sign-in" onSubmit={(e) => void submit(e)}>
             <p className="rp-faint rp-small">{T.level1}</p>
             <h1>{T.title}</h1>
-            <button className="rp-btn rp-btn-full" type="button" onClick={() => startOAuthProvider("google")}>{T.google}</button>
-            <button className="rp-btn rp-btn-full" type="button" onClick={() => startOAuthProvider("apple")}>{T.apple}</button>
+            {GOOGLE_CLIENT_ID ? <button className="rp-btn rp-btn-full" type="button" data-testid="sign-in-google" disabled={busy} onClick={() => void startProvider("google", GOOGLE_CLIENT_ID)}>{T.google}</button> : null}
+            {APPLE_CLIENT_ID ? <button className="rp-btn rp-btn-full" type="button" data-testid="sign-in-apple" disabled={busy} onClick={() => void startProvider("apple", APPLE_CLIENT_ID)}>{T.apple}</button> : null}
             <button className="rp-btn rp-btn-full" type="button" onClick={() => { setMode("recover"); setError(""); }}>{T.cloudflare}</button>
             <p className="rp-muted rp-small">{T.orEmail}</p>
             <label className="rp-field">{S.email}<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>

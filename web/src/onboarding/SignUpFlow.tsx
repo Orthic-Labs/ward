@@ -3,6 +3,7 @@ import type { SignUpAction, SignUpReply, SignUpView } from "@rightkit/vault-web"
 import { signUpStore } from "../lib/signup-store";
 import { COPY } from "../ui/copy";
 import { copySecret } from "../ui/clipboard";
+import { RecoveryPasskey } from "../ui/PasskeyPanels";
 import { messageOf, useSession } from "../ui/session";
 import UnlockScreen from "../ui/UnlockScreen";
 import { WardMark } from "../ui/WardChrome";
@@ -64,6 +65,8 @@ export default function SignUpFlow({ onDone, onBack, turnOnSync = false, upgrade
     onDone();
   }, [send, onDone]);
   const asked = useRef(false);
+  // A vault that has just got its home is offered a recovery passkey before it is opened.
+  const offer = view?.stage === "done" && !view.localOnly && !upgradeWorker && phase === "unlocked";
   useEffect(() => {
     if (view?.stage !== "done") return;
     // "Turn on sync" opens a device-only sign-up again; "Upgrade worker" re-provisions an existing Worker once.
@@ -73,8 +76,8 @@ export default function SignUpFlow({ onDone, onBack, turnOnSync = false, upgrade
     } else if (turnOnSync && view.localOnly && !asked.current) {
       asked.current = true;
       void send({ kind: "turn_on_sync" });
-    } else void leave();
-  }, [view, turnOnSync, upgradeWorker, send, leave]);
+    } else if (!offer) void leave();
+  }, [view, offer, turnOnSync, upgradeWorker, send, leave]);
 
   // The first sync needs the vault open; it runs once it is.
   const synced = useRef(false);
@@ -92,7 +95,9 @@ export default function SignUpFlow({ onDone, onBack, turnOnSync = false, upgrade
       </header>
       <main className="wd-start-main">
         {problem || view?.error ? <p className="rp-notice" data-tone="bad" role="alert" data-testid="signup-error">{problem || view?.error}</p> : null}
-        {view ? <Stage view={view} busy={busy} send={send} onBack={onBack} leave={() => void leave()} /> : <p className="rp-muted" role="status">{S.working}</p>}
+        {offer ? (
+          <PasskeyOffer busy={busy} leave={() => void leave()} />
+        ) : view ? <Stage view={view} busy={busy} send={send} onBack={onBack} leave={() => void leave()} /> : <p className="rp-muted" role="status">{S.working}</p>}
       </main>
     </div>
   );
@@ -142,6 +147,19 @@ function Stage(props: StageProps) {
     case "done":
       return null;
   }
+}
+
+/** Offered once, at the end of sign-up. Skipping is always possible; it can be set up later under Devices. */
+function PasskeyOffer({ busy, leave }: { busy: boolean; leave: () => void }) {
+  const [enabled, setEnabled] = useState(false);
+  return (
+    <section className="rp-stack wd-narrow" data-testid="signup-passkey">
+      <RecoveryPasskey onEnabled={setEnabled} />
+      <div>
+        <button className="rp-btn" data-variant={enabled ? "primary" : "ghost"} type="button" data-testid="passkey-skip" disabled={busy} onClick={leave}>{enabled ? S.open : COPY.web.passkeySkip}</button>
+      </div>
+    </section>
+  );
 }
 
 /** The vault's home is made. After the trip to Cloudflare the vault is opened again first; then it syncs. */

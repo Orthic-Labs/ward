@@ -2,12 +2,14 @@ import { useState, type FormEvent } from "react";
 import { VaultCallError } from "@rightkit/vault-web";
 import { O } from "../onboarding/copy";
 import { copySecret } from "./clipboard";
+import { RecoveryPasskey, UnlockPasskey } from "./PasskeyPanels";
+import QrCode from "./QrCode";
 import { COPY } from "./copy";
 import { messageOf, useSession } from "./session";
 
 const T = COPY.web;
 
-/** What this browser is, whether it syncs, plus master-password rotation and TOTP authenticator enrolment. */
+/** What this browser is, whether it syncs, plus passkeys, the master password and the authenticator app. */
 export default function DevicesPage({ onTurnOnSync, onUpgradeWorker }: { onTurnOnSync: () => void; onUpgradeWorker: () => void }) {
   const { account, syncAddress, call } = useSession();
 
@@ -122,6 +124,18 @@ export default function DevicesPage({ onTurnOnSync, onUpgradeWorker }: { onTurnO
         )}
       </div>
 
+      <section className="rp-stack" aria-label={T.securityTitle} data-testid="security-section">
+        {syncAddress ? (
+          <RecoveryPasskey />
+        ) : (
+          <div className="rp-panel rp-stack">
+            <h2>{T.recoveryPasskeyTitle}</h2>
+            <p className="rp-muted rp-small">{T.recoveryPasskeyNeedsSync}</p>
+          </div>
+        )}
+        <UnlockPasskey />
+      </section>
+
       <form className="rp-panel rp-stack" data-testid="change-password-form" onSubmit={(e) => void submitChangePassword(e)}>
         <h2>{T.changePasswordTitle}</h2>
         <label className="rp-field">{T.currentPassword}
@@ -156,6 +170,7 @@ export default function DevicesPage({ onTurnOnSync, onUpgradeWorker }: { onTurnO
           </div>
         ) : (
           <form className="rp-stack" data-testid="totp-enroll-confirm" onSubmit={(e) => void verifyAndEnableTotp(e)}>
+            <QrCode text={totpSetup.uri} label={T.totpQrLabel} />
             <div className="rp-kit-row">
               <div className="rp-muted rp-small">{T.totpSeedLabel}</div>
               <div className="rp-mono rp-break" data-testid="totp-seed">{totpSetup.seed}</div>

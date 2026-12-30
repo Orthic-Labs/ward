@@ -11,6 +11,7 @@
 - A submitted password is held in the background's memory only until answered, for two minutes at most, and dropped sooner on a lockdown.
 - Fill is a deliberate click, never on load, into the same checked document.
 - Firefox is not claimed for this candidate.
+- `pnpm run build` also writes `dist-firefox/` and `dist-safari/` (same files, adjusted manifest). Neither has been run in its browser, and neither is claimed.
 
 ### Build order and qualification
 

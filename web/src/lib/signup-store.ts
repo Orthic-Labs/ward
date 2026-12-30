@@ -1,13 +1,14 @@
 import { sign_up_pending, sign_up_takes_over } from "rp-wasm";
 
-// What a reload keeps of sign-up: the record the Rust machine asked to be stored, and the sealed record and tab key of a
-// Cloudflare redirect. All three are opaque here.
+// What a reload keeps of sign-up and sign-in: the record the Rust machine asked to be stored, and the sealed record and
+// tab key of a redirect to Cloudflare, Google or Apple. All are opaque here.
 const CHECKPOINT = "ward-signup";
 const SEALED = "ward-signup-redirect";
 const TAB_KEY = "ward-signup-tab-key";
 const RECOVERY_SEALED = "ward-recovery-redirect";
 const RECOVERY_TAB_KEY = "ward-recovery-tab-key";
-const OAUTH_PENDING = "ward-oauth-pending";
+const PROVIDER_SEALED = "ward-provider-redirect";
+const PROVIDER_TAB_KEY = "ward-provider-tab-key";
 
 export const signUpStore = {
   checkpoint: (): string | undefined => localStorage.getItem(CHECKPOINT) ?? undefined,
@@ -26,6 +27,7 @@ export const signUpStore = {
     return sealed === null ? undefined : { tabKey: tabKey ?? "", sealed };
   },
   keepRedirect(tabKey: string, sealed: string): void {
+    this.forgetProviderRedirect();
     sessionStorage.setItem(TAB_KEY, tabKey);
     localStorage.setItem(SEALED, sealed);
   },
@@ -39,6 +41,7 @@ export const signUpStore = {
     return sealed === null ? undefined : { tabKey: tabKey ?? "", sealed };
   },
   keepRecoveryRedirect(tabKey: string, sealed: string): void {
+    this.forgetProviderRedirect();
     sessionStorage.setItem(RECOVERY_TAB_KEY, tabKey);
     localStorage.setItem(RECOVERY_SEALED, sealed);
   },
@@ -46,11 +49,22 @@ export const signUpStore = {
     sessionStorage.removeItem(RECOVERY_TAB_KEY);
     localStorage.removeItem(RECOVERY_SEALED);
   },
-  oauthPending(): { provider: "google" | "apple"; state: string; nonce: string } | undefined {
-    const raw = sessionStorage.getItem(OAUTH_PENDING);
-    if (!raw) return undefined;
-    try {
-      const parsed = JSON.parse(raw) as { provider?: unknown; state?: unknown; nonce?: unknown };
+  /** The kept record of a trip to Google or Apple, once the address bar holds what they sent back. */
+  providerReturn(): { callback: string; tabKey: string; sealed: string } | undefined {
+    const sealed = localStorage.getItem(PROVIDER_SEALED);
+    if (sealed === null || (window.location.hash === "" && window.location.search === "")) return undefined;
+    return { callback: window.location.href, tabKey: sessionStorage.getItem(PROVIDER_TAB_KEY) ?? "", sealed };
+  },
+  keepProviderRedirect(tabKey: string, sealed: string): void {
+    this.forgetRecoveryRedirect();
+    sessionStorage.setItem(PROVIDER_TAB_KEY, tabKey);
+    localStorage.setItem(PROVIDER_SEALED, sealed);
+  },
+  forgetProviderRedirect(): void {
+    sessionStorage.removeItem(PROVIDER_TAB_KEY);
+    localStorage.removeItem(PROVIDER_SEALED);
+  },
+};
       if ((parsed.provider === "google" || parsed.provider === "apple") && typeof parsed.state === "string" && typeof parsed.nonce === "string") {
         return { provider: parsed.provider, state: parsed.state, nonce: parsed.nonce };
       }
