@@ -1,31 +1,23 @@
 import { Button, EmptyState } from "@rightkit/react-shell/react";
-import type { SyncStatus } from "@rightkit/vault-ui";
+import { syncShownState, type SyncStatus } from "@rightkit/vault-ui";
 import { COPY } from "../copy";
 
 const T = COPY.vault;
 
-/** `arriving`: an account's items are on their way for the first time. `away`: they cannot be fetched now. */
-export type FirstItemsState = "empty" | "arriving" | "away";
-
-/** Why a vault without a single item has none. A vault that has synced once, or syncs with nothing, is empty. */
-export function firstItemsState(count: number, sync: SyncStatus | undefined): FirstItemsState | undefined {
-  if (count > 0) return undefined;
-  if (!sync?.configured || (sync.last_sync_at ?? null) !== null) return "empty";
-  return sync.state === "starting" || sync.state === "syncing" ? "arriving" : "away";
-}
-
-/** What a vault without items shows in place of the list. */
-export default function FirstItems({ state, onAdd, onImport, onSync }: {
-  state: FirstItemsState;
+/** What a vault without a single item shows in place of the list. One that syncs and never has yet is waiting for them. */
+export default function FirstItems({ sync, onAdd, onImport, onSync }: {
+  sync: SyncStatus | undefined;
   onAdd: () => void;
   onImport: () => void;
   onSync: () => void;
 }) {
-  if (state === "arriving") return <div role="status" data-testid="first-arriving"><EmptyState title={T.arriving}>{T.arrivingBody}</EmptyState></div>;
-  if (state === "away") {
+  if (sync?.configured && !sync.last_sync_at) {
+    const shown = syncShownState(sync);
     return (
-      <div data-testid="first-away">
-        <EmptyState title={T.notArrived} action={<Button data-testid="first-sync" onClick={onSync}>{T.notArrivedAction}</Button>}>{T.notArrivedBody}</EmptyState>
+      <div role="status" data-testid="first-waiting">
+        <EmptyState title={T.arriving} action={<Button data-testid="first-sync" onClick={onSync}>{T.arrivingAction}</Button>}>
+          {T.arrivingBody} {shown ? (COPY.sync.states as Record<string, string>)[shown] : null}
+        </EmptyState>
       </div>
     );
   }

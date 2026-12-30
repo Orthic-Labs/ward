@@ -3,11 +3,11 @@ import { Button, Checkbox, EmptyState, Input, Notice, PromptDialog, Select } fro
 import { useWindowedList } from "@rightkit/platform-ui/headless";
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
-import { useVaultGuard, itemSubtitle, SORT_KEYS, useVaultList, vaultNameReady, type SortKey, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, itemSubtitle, SORT_KEYS, useVaultList, vaultNameReady, type SortKey, type Collection, type ItemSummary, type SyncStatus } from "@rightkit/vault-ui";
 import { KIND_NAMES, search, vault } from "../lib/clients";
 import ItemDetail from "./ItemDetail";
 import ItemForm from "./ItemForm";
-import FirstItems, { type FirstItemsState } from "./FirstItems";
+import FirstItems from "./FirstItems";
 
 const T = COPY.vault;
 const L = LIST.list;
@@ -25,13 +25,14 @@ const SORT_OPTIONS = SORT_KEYS.map((key) => ({ value: key, label: L.sort[key] })
  * `items` is the vault's item summaries. The list does not come from it: a new array means the vault changed, so the
  * search is asked again.
  */
-export default function VaultView({ destination, items, collections, searchSlot, first, onImport, onSync, onChanged }: {
+export default function VaultView({ destination, items, collections, searchSlot, bare, syncStatus, onImport, onSync, onChanged }: {
   destination: string;
   items: readonly ItemSummary[];
   collections: readonly Collection[];
   searchSlot: HTMLElement | null;
-  /** Why the whole vault has no items; undefined once it has one. */
-  first: FirstItemsState | undefined;
+  /** The whole vault has no items. */
+  bare: boolean;
+  syncStatus: SyncStatus | undefined;
   onImport: () => void;
   onSync: () => void;
   onChanged: () => void;
@@ -65,11 +66,11 @@ export default function VaultView({ destination, items, collections, searchSlot,
         searchSlot,
       ) : null}
       <section className="flex min-h-0 flex-col" aria-label={L.searchLabel}>
-        {first ? null : <div className="flex flex-wrap items-center gap-2 p-3 pb-2">
+        {bare ? null : <div className="flex flex-wrap items-center gap-2 p-3 pb-2">
           <Select<SortKey> label={L.sortLabel} value={sort} options={SORT_OPTIONS} onChange={setSort} data-testid="vault-sort" />
           <Checkbox label={L.favorites} checked={favoritesOnly} onChange={setFavoritesOnly} />
         </div>}
-        {first ? null : <div className="flex items-center gap-2 px-3 pb-2">
+        {bare ? null : <div className="flex items-center gap-2 px-3 pb-2">
           <Button variant="ghost" size="sm" data-testid="new-vault" onClick={askVault}>{T.newVault}</Button>
           <span className="rp-muted ml-auto text-xs" data-testid="item-count" role="status">{searched ? L.count(shown.length) : L.searching}</span>
         </div>}
@@ -77,7 +78,7 @@ export default function VaultView({ destination, items, collections, searchSlot,
         {searchFailed ? <div className="px-3 pb-2"><Notice tone="bad" data-testid="vault-search-error">{L.failed}</Notice></div> : null}
         {capped ? <div className="rp-muted px-3 pb-2 text-xs">{L.capped}</div> : null}
         {!searched ? null : empty ? (
-          first && empty === "no-items" ? <FirstItems state={first} onAdd={newItem} onImport={onImport} onSync={onSync} />
+          bare && empty === "no-items" ? <FirstItems sync={syncStatus} onAdd={newItem} onImport={onImport} onSync={onSync} />
           : empty === "no-items" ? <EmptyState title={T.empty}>{T.emptyBody}</EmptyState> : <EmptyState title={T.noResults}>{T.noResultsBody}</EmptyState>
         ) : (
           <div
