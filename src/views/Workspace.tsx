@@ -47,6 +47,8 @@ export interface WorkspaceProps {
   onDismissCapture: (id: string) => void;
   vaultError: string;
   notice: string;
+  /** The window answers its own Quick Access keys, as no system-wide shortcut does. */
+  ownShortcut: boolean;
   quickOpen: boolean;
   onQuickOpen: (open: boolean) => void;
   onRefresh: () => void;
@@ -62,7 +64,7 @@ export interface WorkspaceProps {
 export default function Workspace(p: WorkspaceProps) {
   const content = contentView(p.active === "settings", p.phase, p.status);
   const { unlocked } = content;
-  useShortcuts([{ id: "ward.quick-access", chord: QUICK_ACCESS_CHORD, label: COPY.quick.title, group: COPY.app, allowInInput: true, when: () => unlocked, run: () => p.onQuickOpen(true) }]);
+  useShortcuts([{ id: "ward.quick-access", chord: QUICK_ACCESS_CHORD, label: COPY.quick.title, group: COPY.app, allowInInput: true, when: () => unlocked && p.ownShortcut, run: () => p.onQuickOpen(true) }]);
 
   const agentsSection = AGENT_SECTIONS.find((x) => x === p.active);
   const syncSection = SYNC_SECTIONS.find((x) => x === p.active);

@@ -27,9 +27,9 @@ export const ADDRESS_LABELS: AddressLabels = {
 
 export const TEXT = {
   noPage: "No page to fill.",
-  pair: "Connect this browser to Ward. In the Ward app, open Browser extension and approve the request with this code:",
+  pair: "Connect this browser to Ward. In the Ward app, open Settings, Browser extension, and approve the request with this code:",
   pairDone: "I approved it",
-  noVault: "No vault yet. Create one in the Ward app.",
+  noVault: "No vault on this computer yet. Open the Ward app and sign in there first.",
   appLocked: "Ward is locked. Unlock it here, or with your master password in the app.",
   noLogins: "No saved login for this site.",
   forSite: (site: string) => `For ${site}`,
@@ -67,6 +67,7 @@ export const TEXT = {
   oneTimeCode: "One-time code",
   secondsLeft: (n: number) => `${n} s left`,
   waiting: "Checking the page and Ward. If the app asks for approval, confirm there.",
+  saved: "Saved to Ward.",
   fillOnly: "Fills only when you choose an item here.",
   back: "Back",
   saveLogin: "Save this login to Ward?",
@@ -123,7 +124,7 @@ const REFUSALS: Record<string, string> = {
   no_secret: "This item has nothing to fill.",
   approval_timeout: "Nobody approved it in Ward in time. Try again.",
   denied: "You refused this in Ward. Nothing is filled.",
-  no_vault: "No vault yet. Create one in the Ward app.",
+  no_vault: "No vault on this computer yet. Open the Ward app and sign in there first.",
   engine_unavailable: "Ward could not reach the vault. Try again.",
   engine_refused: "Ward refused this browser request. Check browser access in Ward.",
   engine_identity: "Ward could not verify the local vault engine. Open Ward and try again.",

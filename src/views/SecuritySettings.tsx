@@ -1,20 +1,17 @@
 import { useEffect, useState } from "react";
-import { emit, listen } from "@tauri-apps/api/event";
 import { Button, Field, FormStack, Input, Notice, Select, SectionTitle } from "@rightkit/react-shell/react";
 import { securityCopy } from "../copy/recovery";
-import { useVaultGuard, deviceUnlockAction, unlockEligibility, useAccountDefaults, useDeviceUnlock, usePasswordChange, useViewGuard, type VaultStatus } from "@rightkit/vault-ui";
+import { useVaultGuard, deviceUnlockAction, useAccountDefaults, useDeviceUnlock, usePasswordChange, useViewGuard, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
 import { shell } from "../lib/shell";
+import { useShortcut } from "../lib/shortcut";
+import { surfacesCopy } from "../copy/surfaces";
 import EventsPanel from "./EventsPanel";
 import KeepUnlocked from "./KeepUnlocked";
 import TravelPanel from "./TravelPanel";
 
 const T = securityCopy;
 
-interface ShortcutState {
-  chord: string;
-  problem: string | null;
-}
 
 const DEVICE_WORDS = { failed: T.failed, done: (enabled: boolean) => (enabled ? T.deviceEnabledDone : T.deviceDisabledDone) };
 const PASSWORD_WORDS = { failed: T.failed, mismatch: T.passwordMismatch, changed: T.passwordChanged };
@@ -41,7 +38,7 @@ export default function SecuritySettings({
 
   const unlocked = status?.unlocked === true;
   const device = status?.device_unlock;
-  const mechanism = unlockEligibility(status, { password: "", busy: false, deviceBusy: false }).mechanism || "biometrics";
+  const mechanism = surfacesCopy.methods[device?.method ?? ""] ?? T.deviceTitle;
 
   if (!unlocked) {
     return (
@@ -80,7 +77,7 @@ export default function SecuritySettings({
             </Button>
           ) : deviceAction === "enroll" ? (
             <Button variant="primary" type="button" data-testid="device-enroll" disabled={deviceBusy} onClick={() => void deviceUnlock.toggle(true)}>
-              {deviceBusy ? T.deviceWorking : T.deviceEnable}
+              {deviceBusy ? T.deviceWorking : T.deviceEnable(mechanism)}
             </Button>
           ) : null}
         </div>
@@ -148,22 +145,15 @@ function BackgroundPanel() {
 
 /** The quick access shortcut. The app process registers it and says whether it could. */
 function ShortcutField() {
-  const [state, setState] = useState<ShortcutState>();
+  const [state, move] = useShortcut();
   const [typed, setTyped] = useState("");
-  // The app process answers each question with how things stand; a refused choice stays typed, to be corrected.
-  const ask = (chord: string | null) => void emit("ward://shortcut-ask", chord === null ? {} : { chord });
+  // A refused choice stays typed, to be corrected.
   useEffect(() => {
-    if (!shell) return;
-    const stop = listen<ShortcutState>("ward://shortcut", ({ payload }) => {
-      setState(payload);
-      setTyped((typed) => (payload.problem && typed ? typed : payload.chord));
-    });
-    void stop.then(() => ask(null));
-    return () => void stop.then((unlisten) => unlisten());
-  }, []);
+    if (state) setTyped((typed) => (state.problem && typed ? typed : state.chord));
+  }, [state]);
   if (!state) return null;
   return (
-    <form className="flex flex-col gap-2" data-testid="quick-access-shortcut" onSubmit={(e) => { e.preventDefault(); ask(typed); }}>
+    <form className="flex flex-col gap-2" data-testid="quick-access-shortcut" onSubmit={(e) => { e.preventDefault(); move(typed); }}>
       <Field label={T.background.shortcut}>{(f) => <Input {...f} data-testid="shortcut-chord" value={typed} onChange={(e) => setTyped(e.target.value)} />}</Field>
       {state.problem ? <Notice tone={state.problem === "unsupported" ? "info" : "bad"}>{T.background.shortcutProblem[state.problem]}</Notice> : null}
       <div>
