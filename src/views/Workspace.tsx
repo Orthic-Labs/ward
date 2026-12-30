@@ -75,11 +75,11 @@ export default function Workspace(p: WorkspaceProps) {
   else if (agentsSection) body = <AgentsView section={agentsSection} />;
   else if (syncSection) body = <SyncView section={syncSection} />;
   else if (p.active === "health") body = <HealthView items={p.allItems} onOpen={p.onOpenItem} />;
-  else if (p.active === "trash") body = <TrashView onChanged={p.onRefresh} />;
+  else if (p.active === "trash") body = <TrashView onChanged={p.onRefresh} onOpen={p.onOpenItem} />;
   else body = (
     <div className="flex h-full min-h-0 flex-col">
       <DeviceUnlockOffer status={p.status} onChanged={p.onRefresh} onLocked={p.onLocked} />
-      <div className="min-h-0 flex-1"><VaultView key={p.active} first={p.openItem} destination={p.active} items={p.items} collections={p.collections} searchSlot={p.searchSlot} bare={p.allItems.length === 0} syncStatus={p.syncStatus} onImport={p.onImport} onSync={p.onSync} onChanged={p.onRefresh} /></div>
+      <div className="min-h-0 flex-1"><VaultView key={p.active} first={p.openItem} destination={p.active} items={p.items} collections={p.collections} searchSlot={p.searchSlot} bare={p.allItems.length === 0} syncStatus={p.syncStatus} onImport={p.onImport} onSync={p.onSync} onOpenItem={p.onOpenItem} onChanged={p.onRefresh} /></div>
     </div>
   );
 

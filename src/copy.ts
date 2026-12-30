@@ -184,7 +184,7 @@ export const COPY = {
   generator: {
     title: "Password generator", length: "Length", lower: "Lowercase", upper: "Uppercase", digits: "Digits", symbols: "Symbols",
     regenerate: "Generate again", use: "Use this password", close: "Close", show: "Show", hide: "Hide", copy: "Copy",
-    note: "Generated in the vault engine. Hidden by default and cleared when this window closes.",
+    note: "Generated in the vault engine. Hidden until you press Show, and gone when this window closes unless you keep it.",
   },
   workloads: {
     title: "Workloads",

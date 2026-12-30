@@ -1,6 +1,6 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Button, Checkbox, ConfirmDialog, Field, FormStack, Input, Notice, Select, Textarea } from "@rightkit/react-shell/react";
-import { useVaultGuard, fieldInputMode, fieldInputType, fieldLabel, recordTypeOptions, useItemForm, type Collection, type FormDescription, type ItemEditError, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, fieldInputMode, fieldInputType, fieldLabel, recordTypeOptions, scopeFor, useItemForm, type Collection, type FormDescription, type ItemEditError, type ItemSummary } from "@rightkit/vault-ui";
 import { defaults, checkItem, editItem, listForms, listTemplates, trashItem, vault } from "../lib/clients";
 import { FIELD_LABELS, FORM, TEMPLATE_LABELS } from "../copy/form";
 import { useUnsaved } from "../lib/unsaved";
@@ -28,11 +28,12 @@ const withRequired = (label: string, required: boolean): string => (required ? `
  * to drop it). Typed values are state of this form only and go away with it, including when the vault locks.
  * Delete moves the item to Trash; it can be restored from there.
  */
-export default function ItemForm({ item, collections, onCancel, onSaved }: { item?: ItemSummary; collections: readonly Collection[]; onCancel: () => void; onSaved: (saved?: ItemSummary) => void }) {
+export default function ItemForm({ item, collections, destination = "", onCancel, onSaved }: { item?: ItemSummary; collections: readonly Collection[]; /** The list a new item is made from: it starts with that type or in that vault. */ destination?: string; onCancel: () => void; onSaved: (saved?: ItemSummary) => void }) {
   const guard = useVaultGuard();
   const { touch, clear, leave } = useUnsaved();
   // Nothing is unsaved once the form is gone, whatever closed it.
   useEffect(() => clear, [clear]);
+  const scope = useMemo(() => scopeFor(destination), [destination]);
   // The typed values, the record types, the checked save and the move to trash are @rightkit/vault-ui's.
   const {
     templates, templateId, ready, loadError, title, username, origins, favorite, tagsText, folder, drafts, newSecretName,
@@ -45,12 +46,22 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
     guard,
     client: { listTemplates, checkItem, editItem, trashItem },
     save: vault.save,
-    defaults,
+    defaults: scope.collection === undefined ? defaults : { ...defaults, newItemCollection: () => Promise.resolve(scope.collection) },
     collections,
     item,
     onSaved,
     words: { secretNameMissing: FORM.secretNameMissing, conflict: FORM.conflictError, edit: EDIT_ERROR },
   });
+
+  // Once the record types are read, and before anything is typed.
+  const started = useRef(item !== undefined);
+  useEffect(() => {
+    if (started.current || !ready) return;
+    started.current = true;
+    // A passkey cannot be made by hand, so its list starts an ordinary login.
+    const type = templates.find((t) => t.kind !== "passkey" && scope.kinds?.includes(t.kind));
+    if (type) chooseTemplate(type.id);
+  }, [ready, templates, scope, chooseTemplate]);
 
   // Whether this type of record has a user name or websites is the core's to say. What an item holds is always shown.
   const [forms, setForms] = useState<readonly FormDescription[]>([]);

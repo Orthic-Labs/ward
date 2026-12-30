@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { formatUnixDate } from "@rightkit/platform-ui";
-import { Button, DescriptionList } from "@rightkit/react-shell/react";
+import { Button, ConfirmDialog, DescriptionList, Notice } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
-import { useVaultGuard, collectionName, revealKeys, shownSecrets, useCopyAction, useHotp, useItemAgents, type Collection, type ItemSummary } from "@rightkit/vault-ui";
-import { agents, records, REFUSAL_WORDS } from "../lib/clients";
+import { FIELD_LABELS, FORM } from "../copy/form";
+import { useVaultGuard, collectionName, fieldLabel, revealKeys, shownSecrets, useConfirm, useCopyAction, useHotp, useItemAgents, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { agents, records, REFUSAL_WORDS, trashItem } from "../lib/clients";
 import { copySecret, copyText } from "../lib/clipboard";
 import Attachments from "./Attachments";
 import ItemHistory from "./ItemHistory";
@@ -21,6 +23,12 @@ export default function ItemDetail({ item, collections, onEdit, onChanged }: { i
   const nameOf = (id: string) => collectionName(collections, id);
   const plainSecrets = shownSecrets(item.secret_fields, item.hidden_fields);
   const keys = revealKeys(item);
+  const guard = useVaultGuard();
+  const [problem, setProblem] = useState("");
+  const [{ pending: askingTrash }, toTrash] = useConfirm(() => {
+    setProblem("");
+    void guard(() => trashItem(item.id), setProblem).then((done) => { if (done) onChanged(); });
+  });
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-6" data-testid="item-detail">
@@ -31,7 +39,9 @@ export default function ItemDetail({ item, collections, onEdit, onChanged }: { i
           <p className="rp-muted m-0 text-sm">{nameOf(item.collection)} · {T.updated} {formatUnixDate(item.updated_at)}</p>
         </div>
         <Button variant="secondary" size="sm" data-testid="item-edit" onClick={onEdit}>{T.edit}</Button>
+        <Button variant="ghost" size="sm" data-testid="detail-trash" onClick={() => toTrash.ask(true)}>{FORM.moveToTrash}</Button>
       </header>
+      {problem ? <Notice tone="bad" data-testid="detail-problem">{problem}</Notice> : null}
 
       <div className="rp-panel divide-y" style={{ borderColor: "var(--rk-line)" }}>
         {item.username ? <UsernameRow value={item.username} /> : null}
@@ -47,13 +57,14 @@ export default function ItemDetail({ item, collections, onEdit, onChanged }: { i
           { label: T.fillsOn, value: item.origins.length ? <span>{item.origins.map((o) => <span key={o} className="rp-mono">{o} </span>)}<span className="rp-tag" data-tone="idle">{T.exactOnly}</span></span> : <span className="rp-muted">{T.noOrigin}</span> },
           { label: T.agentUse, value: <AgentUse itemId={item.id} /> },
           { label: T.vault, value: nameOf(item.collection) },
-          ...Object.entries(item.fields).map(([name, value]) => ({ label: name, value })),
+          ...Object.entries(item.fields).map(([name, value]) => ({ label: fieldLabel(name, FIELD_LABELS), value })),
         ]}
       />
 
       {item.codes.recovery ? <RecoveryCodes key={`recovery:${item.id}`} item={item} onChanged={onChanged} /> : null}
       <Attachments key={`files:${item.id}`} item={item} onChanged={onChanged} />
       <ItemHistory key={`history:${item.id}`} item={item} onChanged={onChanged} />
+      {askingTrash ? <ConfirmDialog title={FORM.trashTitle} description={FORM.trashBody} confirmLabel={FORM.moveToTrash} cancelLabel={FORM.cancel} onConfirm={toTrash.confirm} onCancel={toTrash.cancel} /> : null}
     </div>
   );
 }
