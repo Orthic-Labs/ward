@@ -4283,9 +4283,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-logs"
-version = "0.4.11"
+version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5eac8b758e3ea3bfd3272d4c5fc3aa017d6c6b60da5f4553be6533dac2c282d1"
+checksum = "003dd8473887718f0103c836dd34043e74d3b99f9aa6fea9d6b0db8d9f24830f"
 dependencies = [
  "getrandom 0.4.3",
  "libc",
