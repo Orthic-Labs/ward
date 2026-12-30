@@ -52,7 +52,10 @@ open class WardProviderController: VaultProviderController {
                            onCancel: onCancel))
     }
 
-    open override func generatePassword(rules: String?) -> String? {
+    open override func generatePassword(rules: String?) -> String? { Self.newPassword(rules: rules) }
+
+    /// Made by the core, with no vault open. nil when it cannot.
+    static func newPassword(rules: String?) -> String? {
         let optionsJSON: String
         if let rules, !rules.isEmpty,
            let encoded = try? JSONSerialization.data(withJSONObject: ["rules": rules]),
@@ -64,6 +67,16 @@ open class WardProviderController: VaultProviderController {
         guard let json = try? VaultCopyFFI().generatePassword(optionsJSON: optionsJSON),
               let reply = try? JSONDecoder().decode(Generated.self, from: json) else { return nil }
         return reply.password
+    }
+
+    open override func presentNoMatch(sites: [String], oneTimeCodesOnly: Bool, onClose: @escaping () -> Void) {
+        let place = sites.first ?? "this app"
+        host(MessageView(
+            message: oneTimeCodesOnly
+                ? "Ward has no one-time code for \(place). Add its setup key to the login in Ward."
+                : "Ward has no login for \(place) yet. Sign in once and Ward offers to save it, or add it in Ward.",
+            close: onClose
+        ))
     }
 
     open override func presentCandidates(_ candidates: [PasswordIdentityRecord],

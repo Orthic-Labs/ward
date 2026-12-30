@@ -168,6 +168,8 @@ struct WardWelcomeView: View {
     @State private var path: [Page] = []
     @State private var signedIn: VaultSignedIn?
     @State private var trip = WardBrowserTrip()
+    /// The website's sign-in ran out while a password or an invitation was asked for.
+    @State private var ranOut = false
 
     private var account: VaultPhoneAccount { assembly.account }
 
@@ -175,9 +177,10 @@ struct WardWelcomeView: View {
         NavigationStack(path: $path) {
             WardStep(title: wasRevoked ? "This iPhone was removed" : "Your vault, on this iPhone",
                      detail: wasRevoked
-                        ? "Another of your devices took it off your account. Sign in to use it again."
+                        ? "Another of your devices took it off your account, and the vault left this iPhone. Your items are safe in your Cloudflare account. If you did it, sign in to use this iPhone again. If you did not, change your master password on your other device first."
                         : "Everything in it stays in your own Cloudflare account. Only you can open it.",
-                     problem: trip.problem) {
+                     problem: trip.problem
+                        ?? (ranOut ? "Your sign-in at the website ran out. Sign in again and carry on." : nil)) {
                 WardTitleLine()
             } foot: {
                 if !wasRevoked {
@@ -213,12 +216,17 @@ struct WardWelcomeView: View {
         .onChange(of: path) { old, new in
             if new.isEmpty, !old.isEmpty, !account.busy, account.screen?.newRecoveryCode == nil { account.cancel() }
         }
-        .onChange(of: signedIn == nil) { _, gone in if gone, path.last != .recover { path = [] } }
+        .onChange(of: signedIn == nil) { _, gone in
+            guard gone, path.last != .recover else { return }
+            ranOut = true
+            path = []
+        }
     }
 
     /// `new`: the site shows "Create your account" first and leads through the vault's set-up before it comes back.
     private func signIn(then page: Page, new: Bool = false) {
         account.cancel()
+        ranOut = false
         trip.start(failed: "The website did not finish. Try again.") {
             let begun = try await account.beginSiteSignIn()
             var address = begun.url
@@ -373,6 +381,9 @@ private struct WardRecoverView: View {
     @State private var codeDone = false
     @State private var codeProblem: String?
     @State private var newPassword = ""
+    /// The first of the two times it is typed. Nobody can reset it, so a slip must not become the password.
+    @State private var firstTyped: String?
+    @State private var mismatch = false
 
     var body: some View {
         if proof == nil {
@@ -407,13 +418,30 @@ private struct WardRecoverView: View {
                 }
             }
         } else {
-            WardStep(title: account.busy ? "Opening your vault" : "Choose a new master password",
+            WardStep(title: account.busy ? "Opening your vault"
+                        : firstTyped == nil ? "Choose a new master password" : "Type it once more",
                      detail: account.busy
                         ? "This takes a few seconds."
-                        : "Make it long, and use it nowhere else. Nobody can reset it for you.") {
+                        : firstTyped == nil
+                        ? "Make it long, and use it nowhere else. Nobody can reset it for you."
+                        : "Only what you type the same way twice is set.",
+                     problem: mismatch ? "The two were not the same. Choose it again." : nil) {
                 if account.busy { WardWorkingLine() } else { WardTitleLine(teeth: newPassword.count) }
             } foot: {
-                WardField(label: "New master password", kind: .newPassword, text: $newPassword, busy: account.busy) {
+                WardField(label: firstTyped == nil ? "New master password" : "The same password again",
+                          kind: .newPassword, text: $newPassword, busy: account.busy) {
+                    guard let first = firstTyped else {
+                        firstTyped = newPassword
+                        newPassword = ""
+                        mismatch = false
+                        return
+                    }
+                    firstTyped = nil
+                    guard first == newPassword else {
+                        newPassword = ""
+                        mismatch = true
+                        return
+                    }
                     guard let once = proof else { return }
                     let (code, password) = (recoveryCode, newPassword)
                     Task {
@@ -439,13 +467,24 @@ struct WardNewRecoveryCodeView: View {
     @State private var saved = false
     @State private var copied = false
 
+    private static func sheet(_ code: String) -> String {
+        """
+        Ward recovery code
+
+        \(code)
+
+        Use it with your Cloudflare account to set a new master password, in Ward or at ward.orthiclabs.com. \
+        Keep it on paper, away from your devices. Anyone who has both can open your vault.
+        Made \(Date.now.formatted(date: .long, time: .omitted)). Older codes no longer work.
+        """
+    }
+
     var body: some View {
         WardStep(title: "Save your new recovery code",
                  detail: "The old one no longer works. This one is shown once.") {
             Text(code)
                 .font(.title3.monospaced().weight(.medium))
                 .foregroundStyle(WardColor.ink)
-                .textSelection(.enabled)
                 .padding(18)
                 .frame(maxWidth: .infinity)
                 .background(WardColor.fill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -456,11 +495,13 @@ struct WardNewRecoveryCodeView: View {
                 .foregroundStyle(WardColor.ink)
                 .padding(.horizontal, 6)
                 .frame(minHeight: 44)
-            Button(copied ? "Copied" : "Copy") {
+            ShareLink(item: Self.sheet(code), subject: Text("Ward recovery code")) { Text("Print or save to Files") }
+                .buttonStyle(WardButtonStyle(role: .plain))
+            Button(copied ? "Copied for one minute" : "Copy") {
                 WardClipboard.copy(code)
                 copied = true
             }
-            .buttonStyle(WardButtonStyle(role: .plain))
+            .buttonStyle(WardButtonStyle(role: .quiet))
             Button("Open my vault", action: onSaved)
                 .buttonStyle(WardButtonStyle())
                 .disabled(!saved)
@@ -475,7 +516,6 @@ struct WardUnlockView: View {
     @Bindable var session: VaultSessionLockController
     var phoneSync: VaultPhoneSync?
     var onForgot: () -> Void = {}
-    let onUnlocked: () -> Void
     @State private var showPassword = false
     @State private var askForgot = false
 
@@ -486,9 +526,7 @@ struct WardUnlockView: View {
             WardTitleLine()
         } foot: {
             Button("Unlock with \(session.biometryKind.systemName)") {
-                Task {
-                    if await session.unlockWithBiometry(reason: WardConstants.unlockPrompt) { onUnlocked() }
-                }
+                Task { await session.unlockWithBiometry(reason: WardConstants.unlockPrompt) }
             }
             .buttonStyle(WardButtonStyle())
             .disabled(session.phase == .unlocking)
@@ -504,7 +542,7 @@ struct WardUnlockView: View {
             Text("You need your recovery code and your Cloudflare account. Ward takes the vault off this iPhone and brings it back from your Cloudflare account with the new password. \(phoneSync?.lastSyncWords ?? "")")
         }
         .sheet(isPresented: $showPassword) {
-            WardReenrolView(session: session, detail: "Your master password opens it.", onUnlocked: onUnlocked)
+            WardReenrolView(session: session, detail: "Your master password opens it.")
         }
     }
 }
@@ -513,7 +551,6 @@ struct WardUnlockView: View {
 struct WardReenrolView: View {
     @Bindable var session: VaultSessionLockController
     var detail = "Face ID changed on this iPhone. Your master password turns it back on."
-    let onUnlocked: () -> Void
     @State private var password = ""
 
     private var busy: Bool { session.phase == .unlocking }
@@ -525,7 +562,7 @@ struct WardReenrolView: View {
             WardField(label: "Master password", kind: .password, text: $password, busy: busy) {
                 let typed = password
                 password = ""
-                Task { if await session.enrolWithPassphrase(password: typed) { onUnlocked() } }
+                Task { await session.enrolWithPassphrase(password: typed) }
             }
         }
     }

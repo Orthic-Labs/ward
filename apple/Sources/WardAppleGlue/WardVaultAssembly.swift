@@ -23,7 +23,7 @@ public enum WardConstants {
 public final class WardVaultAssembly {
     public let configuration: ProviderConfiguration
     public let session: VaultSessionLockController
-    public let browser: VaultBrowserViewModel<VaultCopyFFI>
+    public let items: VaultItemsModel<VaultCopyFFI>
     public let generator: VaultPasswordGeneratorViewModel<VaultCopyFFI>
     public let phoneSync: VaultPhoneSync
     public let account: VaultPhoneAccount
@@ -50,13 +50,10 @@ public final class WardVaultAssembly {
             enrolLibrary: library,
             mustLock: { VaultCopyFFI.mustLock(now: $0, lastActivity: $1, backgroundedAt: $2) }
         )
-        let writer = vaultURL.map {
-            VaultWriter(library: library, vaultURL: $0, rootKeys: rootKeys, reasons: .ward)
-        }
         self.phoneSync = VaultPhoneSync(library: library, vaultURL: vaultURL, session: session, deviceKeys: deviceKeys)
         self.account = VaultPhoneAccount(library: library, vaultURL: vaultURL, phone: phoneSync)
         self.session = session
-        self.browser = VaultBrowserViewModel(library: library, vaultURL: vaultURL, session: session, writer: writer)
+        self.items = VaultItemsModel(library: library, vaultURL: vaultURL, session: session)
         let generator = VaultPasswordGeneratorViewModel(library: library)
         self.generator = generator
         // A password made in one sitting is not there in the next, nor for the next account.
