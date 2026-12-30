@@ -138,7 +138,7 @@ export default function HealthView({ items, onOpen }: { items: readonly ItemSumm
           </div>
           <div className="flex flex-col gap-2">
             <div className="text-sm font-medium">{T.devFolders} <span className="rp-muted font-normal">{T.devFoldersNote(MAX_DEV_FOLDERS)}</span></div>
-            {folders.length === 0 ? <div className="rp-muted text-sm">{T.devFoldersNote(MAX_DEV_FOLDERS)}</div> : null}
+            {folders.length === 0 ? <div className="rp-muted text-sm">{T.devFoldersNone}</div> : null}
             <ul className="m-0 flex list-none flex-col gap-1.5 p-0" data-testid="dev-folder-list">
               {folders.map((folder) => (
                 <li key={folder} className="flex items-center justify-between gap-2">

@@ -44,7 +44,7 @@ export default function SecuritySettings({
   if (!unlocked) {
     return (
       <div className="flex flex-col gap-3" data-testid="security-settings-locked">
-        <Notice tone="info">{T.lockedNote}</Notice>
+        <p className="rp-muted m-0 text-sm">{T.lockedNote}</p>
         <BackgroundPanel />
       </div>
     );

@@ -2,7 +2,7 @@
 // asked and what each answer means are the core's (startPopup, createPopupVault); this file draws and words them. Text is
 // set with textContent, never as HTML.
 import { createPopupVault, extensionApi, startPopup, type PopupItem, type PopupView } from "@rightkit/vault-extension-core";
-import { refusalText, TEXT, LOCK_TEXT } from "./copy.ts";
+import { fieldName, refusalText, TEXT, LOCK_TEXT } from "./copy.ts";
 
 const api = extensionApi<ExtApi>();
 const vault = createPopupVault(api);
@@ -47,7 +47,7 @@ let currentOrigin: string | undefined;
 /** The logins that fit this page, by item: an item found by a search fills as well as one from the list. */
 let fills = new Map<string, () => void>();
 /** The person chose to save, so what comes next is about that. */
-let saving = false;
+let saving: "save" | "update" | undefined;
 
 function show(...nodes: HTMLElement[]): void {
   content.replaceChildren(...nodes);
@@ -92,14 +92,27 @@ function row(title: string, detail: string, onOpen: () => void, ...actions: HTML
   return box("row", open, ...actions);
 }
 
+/** A row that opens nothing: only its buttons act. */
+function plainRow(title: string, detail: string, ...actions: HTMLElement[]): HTMLElement {
+  return box("row", box("value", el("strong", title), el("span", detail, { class: "muted" })), ...actions);
+}
+
 function field(label: string, value: HTMLElement, ...actions: HTMLElement[]): HTMLElement {
   return box("field", box("value", el("span", label, { class: "muted" }), value), ...actions);
 }
 
+const HIDDEN = "••••••••";
+
 function showGenerated(value: string): void {
+  const shown = el("p", HIDDEN, { class: "secret" });
+  const toggle = button(TEXT.show, () => {
+    const hidden = shown.textContent === HIDDEN;
+    shown.textContent = hidden ? value : HIDDEN;
+    toggle.textContent = hidden ? TEXT.hide : TEXT.show;
+  });
   show(
     el("h2", TEXT.generated),
-    el("p", value, { class: "secret" }),
+    field("", shown, toggle),
     box("actions", copyAction(() => vault.copyGenerated(value)), button(TEXT.back, () => show(...pageView))),
   );
 }
@@ -112,20 +125,33 @@ function drawItem(item: PopupItem): void {
   const nodes: HTMLElement[] = [el("h1", item.title || TEXT.unknownAccount)];
   if (item.username) nodes.push(field(TEXT.username, el("span", item.username), copyAction(() => vault.copy(item.id, "username"))));
   for (const name of item.secret_fields.filter((one) => !item.hidden_fields.includes(one))) {
-    const shown = el("span", "••••••••", { class: "secret" });
+    const shown = el("span", HIDDEN, { class: "secret" });
     const reveal = button(TEXT.show, () => void attempt(async () => {
       const hidden = reveal.textContent === TEXT.show;
-      shown.textContent = hidden ? await vault.reveal(item.id, name) : "••••••••";
+      shown.textContent = hidden ? await vault.reveal(item.id, name) : HIDDEN;
       reveal.textContent = hidden ? TEXT.hide : TEXT.show;
     }));
-    nodes.push(field(name === "password" ? TEXT.password : name, shown, reveal, copyAction(() => vault.copy(item.id, name))));
+    nodes.push(field(fieldName(name), shown, reveal, copyAction(() => vault.copy(item.id, name))));
   }
   if (item.codes.totp) {
-    const code = el("span", "••••••", { class: "secret" });
-    nodes.push(field(TEXT.oneTimeCode, code, button(TEXT.show, () => void attempt(async () => {
+    const code = el("span", HIDDEN, { class: "secret" });
+    const left = el("span", "", { class: "muted" });
+    let timer = 0;
+    // A code is shown while it works, then hidden: the next one takes another press.
+    const see = button(TEXT.show, () => void attempt(async () => {
       const now = await vault.totp(item.id);
-      code.textContent = `${now.code}  ${TEXT.secondsLeft(now.valid_for_seconds)}`;
-    }))));
+      const ends = Date.now() + now.valid_for_seconds * 1000;
+      clearInterval(timer);
+      const draw = (): void => {
+        const seconds = Math.ceil((ends - Date.now()) / 1000);
+        code.textContent = seconds > 0 ? now.code : HIDDEN;
+        left.textContent = seconds > 0 ? TEXT.secondsLeft(seconds) : "";
+        if (seconds <= 0 || !code.isConnected) clearInterval(timer);
+      };
+      draw();
+      timer = window.setInterval(draw, 1000);
+    }));
+    nodes.push(field(TEXT.oneTimeCode, code, left, see, copyAction(async () => vault.copyGenerated((await vault.totp(item.id)).code))));
   }
   const site = item.origins[0];
   if (site) nodes.push(field(TEXT.website, el("span", site)));
@@ -258,7 +284,7 @@ function draw(view: PopupView): void {
     case "noPage": return say(TEXT.noPage);
     case "waiting": return drawWaiting();
     // It follows only what Ward has done.
-    case "sent": return say(saving ? TEXT.saved : TEXT.fillOnly);
+    case "sent": return say(saving === "update" ? TEXT.updated : saving ? TEXT.saved : TEXT.fillOnly);
     // A refusal is shown with a way back to the list. The message is the words for the reason code, never the code itself.
     case "refused": return say(refusalText(view.code), button(TEXT.back, view.back));
   }
@@ -275,7 +301,7 @@ function draw(view: PopupView): void {
         "actions",
         ...(offered.never ? [button(TEXT.never, offered.never, "link")] : []),
         button(TEXT.notNow, offered.dismiss),
-        button(offered.update ? TEXT.update : TEXT.save, () => { saving = true; offered.save(); }, "primary"),
+        button(offered.update ? TEXT.update : TEXT.save, () => { saving = offered.update ? "update" : "save"; offered.save(); }, "primary"),
       ),
     ));
   }
@@ -294,13 +320,13 @@ function draw(view: PopupView): void {
 
   if (view.cards.length > 0) nodes.push(el("h2", TEXT.cards));
   for (const card of view.cards) {
-    nodes.push(row(card.title, card.label, () => card.fill(false), button(TEXT.fill, () => card.fill(false)),
+    nodes.push(plainRow(card.title, card.label, button(TEXT.fill, () => card.fill(false)),
       button(TEXT.withCode, () => card.fill(true))));
   }
 
   if (view.addresses.length > 0) nodes.push(el("h2", TEXT.addresses));
   for (const address of view.addresses) {
-    nodes.push(row(address.title, address.label, address.fill, button(TEXT.fill, address.fill)));
+    nodes.push(plainRow(address.title, address.label, button(TEXT.fill, address.fill)));
   }
   const recentSlot = box("recent");
   nodes.push(recentSlot);

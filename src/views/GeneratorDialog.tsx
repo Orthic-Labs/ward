@@ -4,7 +4,7 @@ import { Button, Checkbox, Dialog, Field, Input, Notice, SegmentedControl, Slide
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
 import { copySecret, copyText } from "../lib/clipboard";
-import { useVaultGuard, type GeneratorMode, type UsernameStyle, useGenerator, DEFAULT_GENERATOR_SETTINGS, MAX_SEPARATOR_CHARS, PASSPHRASE_WORD_LIMITS, PASSWORD_LENGTH_LIMITS, PIN_LENGTH_LIMITS } from "@rightkit/vault-ui";
+import { useVaultGuard, useCopyAction, type GeneratorMode, type UsernameStyle, useGenerator, DEFAULT_GENERATOR_SETTINGS, MAX_SEPARATOR_CHARS, PASSPHRASE_WORD_LIMITS, PASSWORD_LENGTH_LIMITS, PIN_LENGTH_LIMITS } from "@rightkit/vault-ui";
 import { generators, kept, vault } from "../lib/clients";
 
 const T = COPY.generator;
@@ -147,6 +147,7 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
                       {open ? <div className="rp-mono break-all text-sm" data-testid="generator-kept-value">{shownKept}</div> : null}
                     </div>
                     <Button variant="ghost" size="sm" onClick={() => (open ? hideKept() : void show(entry.id))}>{open ? L.hide : L.show}</Button>
+                    <CopyKept id={entry.id} />
                     <Button variant="ghost" size="sm" onClick={() => forget(entry.id)}>{L.forget}</Button>
                   </li>
                 );
@@ -157,6 +158,13 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
       </div>
     </Dialog>
   );
+}
+
+/** Copies one kept value without showing it. */
+function CopyKept({ id }: { id: string }) {
+  const guard = useVaultGuard();
+  const { copied, problem, run } = useCopyAction(guard);
+  return <Button variant="ghost" size="sm" data-testid="generator-kept-copy" title={problem || undefined} onClick={() => void run(() => copySecret(() => kept.reveal(id)))}>{copied ? NOTES.copied : T.copy}</Button>;
 }
 
 /** The slider's name and value in sight. The slider itself says both to a screen reader. */

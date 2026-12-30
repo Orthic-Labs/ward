@@ -39,11 +39,11 @@ const pickBackupTarget = () => pickSave({ title: T.backupSaveTitle, defaultPath:
  * holds every key and makes every check. A new recovery code stays on
  * screen until the person confirms it is written down; leaving before that asks first, and a lock drops it.
  */
-export default function RecoveryView() {
+export default function RecoveryView({ onSync }: { onSync: () => void }) {
   return (
     <div className="h-full overflow-y-auto p-6" data-testid="recovery-view">
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
-        <Code />
+        <Code onSync={onSync} />
         <Kit />
         <Backup />
         <BackupPanel />
@@ -52,7 +52,7 @@ export default function RecoveryView() {
   );
 }
 
-function Code() {
+function Code({ onSync }: { onSync: () => void }) {
   const guard = useVaultGuard();
   const [{ status, issued, busy, notice }, code] = useAccessCode({ recovery, guard, words: CODE_WORDS });
   const [{ pending: confirm }, rotation] = useConfirm(() => void code.issue(true));
@@ -99,7 +99,7 @@ function Code() {
             </header>
             {staleReasons(status).map((r) => <Notice key={r} tone="warn" data-testid="recovery-reason">{reasonText(r)}</Notice>)}
             {rows.length ? <DescriptionList dense items={rows} /> : null}
-            {ready ? null : <Notice tone="info" data-testid="recovery-need-server">{T.needServer}</Notice>}
+            {ready ? null : <Notice tone="info" data-testid="recovery-need-server" action={<Button variant="secondary" size="sm" data-testid="recovery-to-sync" onClick={onSync}>{T.toSync}</Button>}>{T.needServer}</Notice>}
             <div className="flex gap-2">
               {recoveryAction(status) === "setup" ? (
                 <Button variant="primary" data-testid="recovery-setup" disabled={busy || !ready} onClick={() => void code.issue(false)}>{busy ? T.working : T.setup}</Button>

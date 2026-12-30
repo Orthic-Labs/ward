@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Input, Notice } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
 import { recoveryCopy } from "../copy/recovery";
@@ -43,6 +43,10 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
     setPassword, setConfirm, submit, unlockWithDevice,
   } = useUnlock({ vault, status, keepTypedOnFailure: true, onUnlocked, ...(isTesterBuild() ? { accountId: TESTER_ACCOUNT } : {}) });
   const forgot = useAccountForm({ vault, open: (page) => shell?.openExternal(page), onUnlocked });
+  // The refusal goes once the person types again, and the wrong password is selected to be typed over.
+  const [corrected, setCorrected] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => { setCorrected(false); if (error?.reason === "wrong") box.current?.select(); }, [error]);
   const way = surfacesCopy.methods[status.device_unlock?.method ?? ""];
   const [joining, setJoining] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -84,9 +88,9 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
             {deviceBusy ? T.deviceUnlocking : way ? T.deviceUnlock(way) : T.deviceUnlockDefault}
           </Button>
         ) : null}
-        <Input data-testid="unlock-password" type="password" aria-label={T.password} placeholder={T.password} autoFocus={!canDeviceUnlock} autoComplete={creating ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Input ref={box} data-testid="unlock-password" type="password" aria-label={T.password} placeholder={T.password} autoFocus={!canDeviceUnlock} autoComplete={creating ? "new-password" : "current-password"} value={password} onChange={(e) => { setCorrected(true); setPassword(e.target.value); }} />
         {creating ? <Input data-testid="unlock-confirm" type="password" aria-label={T.confirm} placeholder={T.confirm} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /> : null}
-        {error ? <Notice tone="bad" data-testid="unlock-error">{errorWords(error)}</Notice> : null}
+        {error && !corrected ? <Notice tone="bad" data-testid="unlock-error">{errorWords(error)}</Notice> : null}
         <Button variant={canDeviceUnlock ? "secondary" : "primary"} type="submit" data-testid="unlock-submit" disabled={!canSubmit}>{creating ? T.create : T.unlock}</Button>
       </form>
       {creating ? null : <Button variant="ghost" type="button" data-testid="forgot-link" onClick={() => void forgot.resetPassword()}>{forgotCopy.link}</Button>}

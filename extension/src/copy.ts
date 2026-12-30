@@ -68,6 +68,7 @@ export const TEXT = {
   secondsLeft: (n: number) => `${n} s left`,
   waiting: "Checking the page and Ward. If the app asks for approval, confirm there.",
   saved: "Saved to Ward.",
+  updated: "Updated in Ward. The old password is kept under Earlier versions there.",
   fillOnly: "Fills only when you choose an item here.",
   back: "Back",
   saveLogin: "Save this login to Ward?",
@@ -78,6 +79,13 @@ export const TEXT = {
   failed: "Ward could not do that.",
   unknownAccount: "Ward",
 };
+
+/** Names of the other secrets an item can hold. One that is missing here shows its own name as words. */
+const FIELDS: Record<string, string> = {
+  number: "Card number", cvc: "Security code", pin: "PIN", note: "Note", token: "Token", private_key: "Private key", recovery_codes: "Recovery codes",
+};
+export const fieldName = (name: string): string =>
+  name === "password" ? TEXT.password : FIELDS[name] ?? name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 export const LOCK_TEXT = {
   locked: "An agent is using this browser. Ward won’t fill anything while it’s active.",

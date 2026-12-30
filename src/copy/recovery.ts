@@ -21,6 +21,7 @@ export const recoveryCopy = {
     header: "Your password changed after the server last saw your vault's header.",
     unconfirmed: "A new code was sent but the server's answer never arrived, so the old code may no longer work.",
   },
+  toSync: "Set up sync",
   needServer: "This vault is only on this computer so far. A recovery code opens the copy on your server, so there has to be one first.",
   generation: "Recovery generation",
   confirmedAt: "Confirmed by the server",

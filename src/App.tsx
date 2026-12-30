@@ -146,6 +146,7 @@ export default function App() {
     </div>
   ) : null;
   const syncState = syncShownState(syncStatus);
+  const toUnlock = <Notice tone="info" action={<Button variant="secondary" size="sm" data-testid="settings-unlock" onClick={() => goTo("all")}>{COPY.unlock.unlock}</Button>}>{COPY.unlock.unlockTitle}</Notice>;
   return (
     <AppShell
       title={navLabel(nav, place, COPY.app)}
@@ -221,21 +222,21 @@ export default function App() {
                 label: N.migration,
                 order: 40,
                 keywords: ["import", "export", "csv"],
-                render: () => unlocked ? <MigrationView collections={collections} onImported={() => void refresh()} /> : <Notice tone="info">{COPY.unlock.unlockTitle}</Notice>,
+                render: () => unlocked ? <MigrationView collections={collections} onImported={() => void refresh()} /> : toUnlock,
               } satisfies SettingsSection,
               {
                 id: "recovery",
                 label: N.recoveryBackup,
                 order: 45,
                 keywords: ["backup", "restore", "recovery code"],
-                render: () => unlocked ? <RecoveryView /> : <Notice tone="info">{COPY.unlock.unlockTitle}</Notice>,
+                render: () => unlocked ? <RecoveryView onSync={() => goTo("sync")} /> : toUnlock,
               } satisfies SettingsSection,
               {
                 id: "security",
                 label: securityCopy.sectionLabel,
                 order: 50,
                 keywords: ["biometric", "touch id", "windows hello", "password", "master password"],
-                render: () => <SecuritySettings status={status} onChanged={() => void refresh()} onLocked={locked} />,
+                render: () => unlocked ? <SecuritySettings status={status} onChanged={() => void refresh()} onLocked={locked} /> : <div className="flex flex-col gap-3">{toUnlock}<SecuritySettings status={status} onChanged={() => void refresh()} onLocked={locked} /></div>,
               } satisfies SettingsSection,
               {
                 id: "browsers",
