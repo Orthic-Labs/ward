@@ -217,7 +217,7 @@ func verifyGestureExtensionDist(t testing.TB, distDir string) {
 		}
 	}
 	slices.Sort(perms)
-	wantPerms := []string{"activeTab", "nativeMessaging", "scripting", "webNavigation"}
+	wantPerms := []string{"activeTab", "alarms", "nativeMessaging", "scripting", "storage", "webNavigation"}
 	if !slices.Equal(perms, wantPerms) {
 		t.Fatalf("extension permissions are %v, expected %v", perms, wantPerms)
 	}
@@ -1059,6 +1059,34 @@ func pairExtensionInTheApp(t testing.TB, engine syntheticSidecar, cdp *cdpClient
 	closeExtensionPopup(cdp, popupID, popupSess)
 }
 
+// unlockExtensionInTheApp opens the pop-up of a paired extension that is locked, although the app is open, requires that
+// it offers no login, and types the master password in the app for the request that shows the same six digits.
+func unlockExtensionInTheApp(t testing.TB, engine syntheticSidecar, cdp *cdpClient, pageSession, password string) {
+	t.Helper()
+	popupID, popupSess := openExtensionPopupTarget(t, cdp, pageSession)
+	if shown := waitForPopupText(t, cdp, popupSess, "Use master password"); strings.Contains(shown, "Ward Extension QA Login") {
+		t.Fatal("a locked extension was offered a login")
+	}
+	must(t, "ask to unlock in the app", cdp.evalJSON(popupSess, `(() => {
+		const btn = [...document.querySelectorAll("button")].find(b => b.textContent.includes("Use master password"));
+		if (!btn) throw new Error("unlock button missing");
+		btn.click();
+		return true;
+	})()`, nil))
+	shown := waitForPopupText(t, cdp, popupSess, "Type your master password in the Ward window.")
+	waiting, _ := engine.ok(t, "vault.status", nil)["extension_requests"].([]any)
+	if len(waiting) != 1 {
+		t.Fatalf("the app lists %d extensions that ask to be unlocked, expected 1", len(waiting))
+	}
+	request := fixtureObject(t, waiting[0], "extension request")
+	if code := fixtureText(t, request, "code"); len(code) != 6 || !strings.Contains(shown, code) {
+		t.Fatal("the pop-up does not show the code the app shows")
+	}
+	engine.ok(t, "vault.extension.unlock", map[string]any{"request": fixtureText(t, request, "request"), "password": password})
+	waitForPopupText(t, cdp, popupSess, "Ward Extension QA Login")
+	closeExtensionPopup(cdp, popupID, popupSess)
+}
+
 type pageFormState struct {
 	Username  string `json:"username"`
 	Password  string `json:"password"`
@@ -1254,6 +1282,7 @@ func TestBrowserExtensionDisposableProfileGestureFillAndAllNineRefusals(t *testi
 	}
 
 	pairExtensionInTheApp(t, engine, cdp, pageSess)
+	unlockExtensionInTheApp(t, engine, cdp, pageSess, vaultPW)
 
 	// Open trusted popup: still zero content-script injection before user clicks an item.
 	popupID, popupSess := openExtensionPopupTarget(t, cdp, pageSess)
@@ -1325,13 +1354,21 @@ func TestBrowserExtensionDisposableProfileGestureFillAndAllNineRefusals(t *testi
 		closeExtensionPopup(cdp, pID, pSess)
 	}
 
-	// Refusal 6 (locked vault): popup reports appLocked and offers zero logins.
+	// Refusal 6 (locked extension): locking the app leaves the open extension open; its own Lock button locks it, and then it
+	// offers no login until the master password is typed in the app.
 	navigateAndWaitComplete(t, cdp, pageSess, loginOrigin+"/login")
 	engine.ok(t, "vault.lock", nil)
 	lockedPopupID, lockedPopupSess := openExtensionPopupTarget(t, cdp, pageSess)
-	waitForPopupText(t, cdp, lockedPopupSess, "Ward is locked. Unlock it in the app.")
+	waitForPopupText(t, cdp, lockedPopupSess, "Ward Extension QA Login")
+	must(t, "press Lock in the popup", cdp.evalJSON(lockedPopupSess, `(() => {
+		const btn = [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Lock" || b.title === "Lock" || b.ariaLabel === "Lock");
+		if (!btn) throw new Error("lock button missing");
+		btn.click();
+		return true;
+	})()`, nil))
 	closeExtensionPopup(cdp, lockedPopupID, lockedPopupSess)
 	engine.ok(t, "vault.unlock", map[string]any{"password": vaultPW})
+	unlockExtensionInTheApp(t, engine, cdp, pageSess, vaultPW)
 
 	// Refusal 8 (active agent-session lockdown): popup reports agent lockdown and refuses fill.
 	stopAgent := startActiveAgentLockdown(t, engine, candidate.mcpPath)

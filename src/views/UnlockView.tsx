@@ -2,9 +2,12 @@ import { useState } from "react";
 import { Button, Input, Notice } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
 import { recoveryCopy } from "../copy/recovery";
-import { useUnlock, type DeviceRefusal, type UnlockError, type VaultStatus } from "@rightkit/vault-ui";
+import { useAccountForm, useUnlock, type DeviceRefusal, type UnlockError, type VaultStatus } from "@rightkit/vault-ui";
+import { forgotCopy } from "../copy/surfaces";
 import { vault } from "../lib/clients";
+import { shell } from "../lib/shell";
 import AccountForm from "./AccountForm";
+import ForgotPassword from "./ForgotPassword";
 import Gate from "./Gate";
 import JoinView from "./JoinView";
 import RestoreForm from "./RestoreForm";
@@ -39,6 +42,7 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
     creating, deviceOffered: canDeviceUnlock, mechanism, canSubmit, deviceInvalidated, joinOffered, restoreOffered,
     setPassword, setConfirm, submit, unlockWithDevice,
   } = useUnlock({ vault, status, keepTypedOnFailure: true, onUnlocked, ...(isTesterBuild() ? { accountId: TESTER_ACCOUNT } : {}) });
+  const forgot = useAccountForm({ vault, open: (page) => shell?.openExternal(page), onUnlocked });
   const [joining, setJoining] = useState(false);
   const [restoring, setRestoring] = useState(false);
 
@@ -68,6 +72,8 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
   // The isolated `ward-dev` tester build injects `__WARD_TESTER__` so QA journeys can still create fresh test vaults.
   if (creating && !isTesterBuild()) return <AccountForm onUnlocked={onUnlocked} others={ways} />;
 
+  if (forgot.step !== "start") return <ForgotPassword form={forgot} />;
+
   return (
     <Gate testId="unlock-gate" title={creating ? T.createTitle : T.unlockTitle} body={creating ? T.createBody : T.unlockBody} teeth={password.length} others={ways}>
       {deviceInvalidated ? <Notice tone="warn" data-testid="device-unlock-invalidated">{T.deviceInvalidated}</Notice> : null}
@@ -82,6 +88,7 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
         {error ? <Notice tone="bad" data-testid="unlock-error">{errorWords(error)}</Notice> : null}
         <Button variant={canDeviceUnlock ? "secondary" : "primary"} type="submit" data-testid="unlock-submit" disabled={!canSubmit}>{creating ? T.create : T.unlock}</Button>
       </form>
+      {creating ? null : <Button variant="ghost" type="button" data-testid="forgot-link" onClick={() => void forgot.resetPassword()}>{forgotCopy.link}</Button>}
       {canDeviceUnlock && status.device_unlock?.less_protected ? <Notice tone="info" data-testid="device-unlock-less-protected">{T.deviceLessProtected}</Notice> : null}
     </Gate>
   );

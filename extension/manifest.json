@@ -10,7 +10,9 @@
     "nativeMessaging",
     "activeTab",
     "webNavigation",
-    "scripting"
+    "scripting",
+    "storage",
+    "alarms"
   ],
   "content_scripts": [
     {

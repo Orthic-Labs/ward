@@ -6,6 +6,7 @@ import { useVaultGuard, deviceUnlockAction, unlockEligibility, useAccountDefault
 import { defaults, vault } from "../lib/clients";
 import { shell } from "../lib/shell";
 import EventsPanel from "./EventsPanel";
+import KeepUnlocked from "./KeepUnlocked";
 import TravelPanel from "./TravelPanel";
 
 const T = securityCopy;
@@ -63,6 +64,7 @@ export default function SecuritySettings({
 
   return (
     <div className="flex flex-col gap-6" data-testid="security-settings">
+      <KeepUnlocked status={status} onChanged={onChanged} />
       <section className="flex flex-col gap-3" data-testid="security-device-unlock">
         <SectionTitle>{T.deviceTitle}</SectionTitle>
         <p className="rp-muted m-0 text-sm">{T.deviceBody}</p>

@@ -12,6 +12,7 @@ import SyncView, { type SyncSection } from "./SyncView";
 import TrashView from "./TrashView";
 import UnlockView from "./UnlockView";
 import VaultView from "./VaultView";
+import ExtensionAsks from "./ExtensionAsks";
 import DeviceUnlockOffer from "./DeviceUnlockOffer";
 
 export const QUICK_ACCESS_CHORD = "mod+shift+k";
@@ -63,7 +64,8 @@ export default function Workspace(p: WorkspaceProps) {
   const agentsSection = AGENT_SECTIONS.find((x) => x === p.active);
   const syncSection = SYNC_SECTIONS.find((x) => x === p.active);
   let body: ReactNode;
-  if (content.view === "settings") body = p.settings;
+  if (p.status?.extension_requests?.length || p.status?.extension_approvals?.length) body = <ExtensionAsks status={p.status} onDone={p.onRefresh} />;
+  else if (content.view === "settings") body = p.settings;
   else if (content.view === "error") body = <p className="p-4" role="alert" data-testid="vault-error">{p.vaultError}</p>;
   else if (content.view === "loading") body = <p className="p-4">{COPY.loading}</p>;
   else if (content.view === "locked") body = <UnlockView status={content.status} onUnlocked={p.onRefresh} />;
