@@ -141,6 +141,7 @@ export const O = {
     title: "Bring your passwords over",
     body: "Pick where they are now. Ward reads the export file in this browser and never uploads it.",
     sourcesLabel: "Where your passwords are now",
+    tooLarge: "That file is larger than 32 MB. Choose the export file itself.",
     // `id` is the name the vault core knows the export by.
     sources: [
       { id: "1password_1pux", label: "1Password (.1pux)" },

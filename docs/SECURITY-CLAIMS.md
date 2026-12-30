@@ -49,9 +49,8 @@ A breached-password check exists and runs only when you ask for it; it sends the
 
 ## Audits
 
-None by an outside party. An internal read of the source on 29 December 2026 found problems, several still open; its formal verdict was "unknown, not a pass". Two that matter to you now:
+None by an outside party. An internal read of the source on 29 December 2026 found problems, several still open; its formal verdict was "unknown, not a pass". It also found that another program running as you could ask the browser helper for a password. The helper now answers only a browser, every request must be signed by an extension you paired, and a fill needs a fresh click; this is tested in the packages, and the test against the built helper has not been run yet. One that matters to you now:
 
-- While the desktop vault is unlocked, another program running as you can get a saved password through the browser helper.
 - Someone who can change your local vault file can remove or restore items without Ward noticing.
 
 A review by Daybreak is planned before the format is frozen. Its report will be published.

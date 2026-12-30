@@ -71,7 +71,6 @@ const (
 	unlistedExtensionID  = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	expectedMacTeamID    = "6KLGD3LLKF"
 	expectedWinSubjectCN = "Damned Ventures LLC"
-	maxNativeFrameBytes  = 256 * 1024
 )
 
 type signedDevCandidate struct {
@@ -254,17 +253,6 @@ func chromiumIDFromKey(der []byte) string {
 	return b.String()
 }
 
-// nativeHostClient speaks Chromium's 4-byte native-endian length-prefixed JSON framing over stdio.
-type nativeHostClient struct {
-	child      *proc.Child
-	in         io.WriteCloser
-	out        io.ReadCloser
-	stderrPath string
-	stderrDone <-chan error
-	closeOnce  sync.Once
-	nextID     int
-}
-
 // drainPipeToFile owns the read end and reports copy and close failures.
 func drainPipeToFile(r io.ReadCloser, logPath string) <-chan error {
 	done := make(chan error, 1)
@@ -347,115 +335,6 @@ func registrationIsAbsent(hostPath string) error {
 	return nil
 }
 
-func startNativeHost(t testing.TB, hostPath, callerOrigin, stderrPath string) *nativeHostClient {
-	t.Helper()
-	cmd := proc.NewCommand(hostPath).
-		Args(callerOrigin).
-		Stdin(proc.StdioPiped).
-		Stdout(proc.StdioPiped).
-		Stderr(proc.StdioPiped)
-	child, err := proc.Owned(cmd).KillOnParentExit(true).Spawn(t)
-	must(t, "spawn signed ward-browser-host", err)
-	host := &nativeHostClient{
-		child:      child,
-		in:         child.TakeStdin(),
-		out:        child.TakeStdout(),
-		stderrPath: stderrPath,
-		stderrDone: drainPipeToFile(child.TakeStderr(), stderrPath),
-	}
-	t.Cleanup(func() { host.close(t) })
-	return host
-}
-
-func (c *nativeHostClient) call(t testing.TB, method string, params map[string]any) (map[string]any, string, string) {
-	t.Helper()
-	c.nextID++
-	reqID := fmt.Sprintf("qa-%d", c.nextID)
-	req := map[string]any{
-		"v":      1,
-		"id":     reqID,
-		"method": method,
-	}
-	if params != nil {
-		req["params"] = params
-	}
-	payload, err := json.Marshal(req)
-	must(t, "marshal native host request "+method, err)
-	raw, err := exchangeNativeFrame(c.in, c.out, payload, 15*time.Second)
-	if err != nil {
-		t.Fatalf("%s native host exchange failed: %v", method, err)
-	}
-
-	var envelope struct {
-		V      int            `json:"v"`
-		ID     string         `json:"id"`
-		OK     bool           `json:"ok"`
-		Result map[string]any `json:"result"`
-		Error  *struct {
-			Code   string `json:"code"`
-			Reason string `json:"reason"`
-		} `json:"error"`
-	}
-	if err := json.Unmarshal(raw, &envelope); err != nil {
-		t.Fatalf("%s returned unreadable native host frame (%T)", method, err)
-	}
-	if envelope.V != 1 || envelope.ID != reqID {
-		t.Fatalf("%s reply header mismatch: v=%d id=%q (want 1, %q)", method, envelope.V, envelope.ID, reqID)
-	}
-	if envelope.OK {
-		return envelope.Result, "", ""
-	}
-	if envelope.Error == nil {
-		t.Fatalf("%s returned ok=false with no error object", method)
-	}
-	return nil, envelope.Error.Code, envelope.Error.Reason
-}
-
-// exchangeNativeFrame bounds both writes and reads. Closing the pipes on timeout
-// releases the exchange goroutine before the owned child is cleaned up.
-func exchangeNativeFrame(in io.WriteCloser, out io.ReadCloser, payload []byte, limit time.Duration) ([]byte, error) {
-	if len(payload) == 0 || len(payload) > maxNativeFrameBytes {
-		return nil, errors.New("invalid native request length")
-	}
-	type result struct {
-		raw []byte
-		err error
-	}
-	done := make(chan result, 1)
-	go func() {
-		packet := make([]byte, 4+len(payload))
-		binary.NativeEndian.PutUint32(packet[:4], uint32(len(payload)))
-		copy(packet[4:], payload)
-		if _, err := io.Copy(in, bytes.NewReader(packet)); err != nil {
-			done <- result{err: err}
-			return
-		}
-		var header [4]byte
-		if _, err := io.ReadFull(out, header[:]); err != nil {
-			done <- result{err: err}
-			return
-		}
-		n := binary.NativeEndian.Uint32(header[:])
-		if n == 0 || n > maxNativeFrameBytes {
-			done <- result{err: errors.New("invalid native response length")}
-			return
-		}
-		raw := make([]byte, n)
-		_, err := io.ReadFull(out, raw)
-		done <- result{raw: raw, err: err}
-	}()
-	timer := time.NewTimer(limit)
-	defer timer.Stop()
-	select {
-	case r := <-done:
-		return r.raw, r.err
-	case <-timer.C:
-		_ = in.Close()
-		_ = out.Close()
-		return nil, errors.New("native host exchange timed out")
-	}
-}
-
 // exchangeMCPLine bounds the synthetic agent's request and reply without
 // leaving a blocked reader after timeout.
 func exchangeMCPLine(in io.WriteCloser, out io.ReadCloser, reader *bufio.Reader, request []byte, limit time.Duration) ([]byte, error) {
@@ -486,30 +365,6 @@ func exchangeMCPLine(in io.WriteCloser, out io.ReadCloser, reader *bufio.Reader,
 
 func revokedReply(reply map[string]any, code, principalID string) bool {
 	return code == "" && reply["status"] == "revoked" && reply["principal_id"] == principalID && principalID != ""
-}
-
-func waitDrainsAfterHost(child *proc.Child, drain <-chan error, t testing.TB) error {
-	status := installed.EndedClean(t, child, "ward-browser-host end of input", 5*time.Second)
-	err := waitDrains(5*time.Second, drain)
-	if !status.Success() {
-		return errors.Join(err, errors.New("native host exited unsuccessfully"))
-	}
-	return err
-}
-
-func (c *nativeHostClient) close(t testing.TB) {
-	t.Helper()
-	c.closeOnce.Do(func() {
-		if err := c.in.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
-			t.Errorf("close native host input: %v", err)
-		}
-		if err := waitDrainsAfterHost(c.child, c.stderrDone, t); err != nil {
-			t.Errorf("drain native host stderr: %v", err)
-		}
-		if err := c.out.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
-			t.Errorf("close native host output: %v", err)
-		}
-	})
 }
 
 func startSignedDevEngine(t testing.TB, enginePath string) syntheticSidecar {
@@ -663,191 +518,53 @@ func startActiveAgentLockdown(t testing.TB, engine syntheticSidecar, mcpPath str
 	return stop
 }
 
-// J-010: exercises Lane G's signed ward-browser-host + sibling ward-engine over Chromium's real 4-byte framed native
-// messaging protocol on a disposable isolated user/profile, proving explicit origin-matched login fill, allowlist
-// enforcement, fail-closed lockdown, missing-host/locked/iframe/origin/subdomain/redirect/agent-lockdown/revoked-scope
-// refusals, and zero secret bytes in host stderr logs.
+// J-016: a program that is no browser starts the signed ward-browser-host itself, with the extension's own origin on the
+// command line, while the vault is open and holds a login for the page it names. It gets nothing: the host checks the
+// process that started it before it reads a request, and a request of an unpaired caller would be refused after that
+// (rightkit-vault-native-host and rightkit-vault-engine test both). What a paired extension in a real browser may do is J-017.
 // rk-test: contract
-func TestBrowserNativeHostExplicitFillAndRefusalContract(t *testing.T) {
+func TestAProgramThatIsNoBrowserGetsNothingFromTheNativeHost(t *testing.T) {
 	needsJourneys(t)
-	testrun.HoldLock(t, runLock, appID+":J-010")
+	testrun.HoldLock(t, runLock, appID+":J-016")
 	candidate := requireSignedDevCandidate(t)
 
-	scratch := t.TempDir()
-	stderrLog := filepath.Join(scratch, "native-host-stderr.log")
-
-	// Refusal 7a (unallowlisted caller): an extension origin outside com.orthiclabs.ward.vault.json exits 2 with zero frames.
-	{
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, candidate.hostPath, "chrome-extension://"+unlistedExtensionID+"/")
-		var stdout bytes.Buffer
-		cmd.Stdout = &stdout
-		err := cmd.Run()
-		var exitErr *exec.ExitError
-		if !errors.As(err, &exitErr) || exitErr.ExitCode() != 2 {
-			t.Fatalf("unallowlisted extension caller exited with %v, expected exit code 2", err)
-		}
-		if stdout.Len() != 0 {
-			t.Fatal("unallowlisted extension caller wrote bytes to stdout")
-		}
-	}
-
-	// Refusal 7b (missing host / unreachable engine): host fails closed on lockdown and returns engine_unavailable on status.
-	allowedOrigin := "chrome-extension://" + expectedExtensionID + "/"
-	{
-		downHost := startNativeHost(t, candidate.hostPath, allowedOrigin, stderrLog)
-		hello, code, _ := downHost.call(t, "hello", nil)
-		if code != "" || hello["host"] != expectedHostID || hello["browser"] != "chromium" || hello["extension_id"] != expectedExtensionID {
-			t.Fatalf("hello against stopped engine failed: code=%q reply=%v", code, hello)
-		}
-		lockdown, code, _ := downHost.call(t, "lockdown", nil)
-		if code != "" || lockdown["locked"] != true {
-			t.Fatalf("missing-engine lockdown must fail closed (locked=true), got code=%q reply=%v", code, lockdown)
-		}
-		if _, statusCode, _ := downHost.call(t, "status", nil); statusCode != "engine_unavailable" {
-			t.Fatalf("status against stopped engine returned %q, expected engine_unavailable", statusCode)
-		}
-		downHost.close(t)
-	}
-
-	// Start signed dev engine in the clean isolated test user profile and create synthetic vault + canary login.
 	const targetOrigin = "https://login.ward-qa.invalid"
 	engine := startSignedDevEngine(t, candidate.enginePath)
 	t.Cleanup(func() { engine.end(t) })
-
-	vaultPW, itemID, wantUser, loginPW := seedSyntheticLogin(t, engine, targetOrigin)
+	vaultPW, itemID, _, loginPW := seedSyntheticLogin(t, engine, targetOrigin)
 	canaries := []*canary.Canary{canary.FromText(vaultPW), loginPW}
+	page := map[string]any{"origin": targetOrigin, "top_origin": targetOrigin, "frame_id": 0}
+	fill := map[string]any{"origin": targetOrigin, "top_origin": targetOrigin, "frame_id": 0, "item_id": itemID}
 
-	host := startNativeHost(t, candidate.hostPath, allowedOrigin, stderrLog)
-	defer host.close(t)
+	for _, caller := range []string{expectedExtensionID, unlistedExtensionID} {
+		for _, ask := range []struct {
+			method string
+			params map[string]any
+		}{{"hello", nil}, {"status", nil}, {"matches", page}, {"fill", fill}} {
+			request, err := json.Marshal(map[string]any{"v": 1, "id": "qa-1", "method": ask.method, "params": ask.params})
+			must(t, "marshal the "+ask.method+" request", err)
+			var framed, stdout, stderr bytes.Buffer
+			must(t, "frame the request", binary.Write(&framed, binary.NativeEndian, uint32(len(request))))
+			framed.Write(request)
 
-	// Happy path: lockdown open, vault unlocked, matches returns summaries only (zero secrets), fill returns exact canary.
-	lockdown, code, _ := host.call(t, "lockdown", nil)
-	if code != "" || lockdown["locked"] != false || lockdown["agent_sessions"] != float64(0) {
-		t.Fatalf("open lockdown check failed: code=%q reply=%v", code, lockdown)
-	}
-	status, code, _ := host.call(t, "status", nil)
-	if code != "" || status["exists"] != true || status["unlocked"] != true {
-		t.Fatalf("unlocked status check failed: code=%q reply=%v", code, status)
-	}
-	page := func(origin, topOrigin string, frameID int) map[string]any {
-		return map[string]any{"origin": origin, "top_origin": topOrigin, "frame_id": frameID}
-	}
-	matches, code, _ := host.call(t, "matches", page(targetOrigin, targetOrigin, 0))
-	if code != "" {
-		t.Fatalf("matches on exact origin refused: %s", code)
-	}
-	matchesJSON, _ := json.Marshal(matches)
-	if canary.AnyIn(canaries, string(matchesJSON)) {
-		t.Fatal("matches response leaked a secret canary")
-	}
-	items, _ := matches["items"].([]any)
-	if len(items) != 1 || fixtureText(t, fixtureObject(t, items[0], "match"), "id") != itemID {
-		t.Fatalf("matches on exact origin returned unexpected count/item: %d", len(items))
-	}
-	filled, code, _ := host.call(t, "fill", map[string]any{
-		"origin": targetOrigin, "top_origin": targetOrigin, "frame_id": 0, "item_id": itemID,
-	})
-	if code != "" || filled["username"] != wantUser || filled["password"] != loginPW.Text() {
-		t.Fatalf("explicit fill on exact origin failed: code=%q", code)
-	}
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			cmd := exec.CommandContext(ctx, candidate.hostPath, "chrome-extension://"+caller+"/")
+			cmd.Stdin, cmd.Stdout, cmd.Stderr = &framed, &stdout, &stderr
+			err = cmd.Run()
+			cancel()
 
-	// Refusals 1, 2, 3 (wrong origin, subdomain mismatch, cross-origin redirect target).
-	for _, tc := range []struct {
-		name   string
-		origin string
-	}{
-		{"wrong origin", "https://other.ward-qa.invalid"},
-		{"subdomain mismatch", "https://sub.login.ward-qa.invalid"},
-		{"sibling host mismatch", "https://evil-login.ward-qa.invalid"},
-		{"cross-origin redirect target", "https://redirect.ward-qa.invalid"},
-	} {
-		m, mCode, _ := host.call(t, "matches", page(tc.origin, tc.origin, 0))
-		if mCode != "" {
-			t.Fatalf("%s matches returned unexpected error %q", tc.name, mCode)
-		}
-		if list, _ := m["items"].([]any); len(list) != 0 {
-			t.Fatalf("%s matches offered %d item(s), expected 0", tc.name, len(list))
-		}
-		if _, fCode, _ := host.call(t, "fill", map[string]any{
-			"origin": tc.origin, "top_origin": tc.origin, "frame_id": 0, "item_id": itemID,
-		}); fCode != "no_match" {
-			t.Fatalf("%s fill returned %q, expected no_match", tc.name, fCode)
+			var exitErr *exec.ExitError
+			if !errors.As(err, &exitErr) || exitErr.ExitCode() != 2 {
+				t.Fatalf("%s from %s: the host ended with %v, expected exit code 2", ask.method, caller, err)
+			}
+			if stdout.Len() != 0 {
+				t.Fatalf("%s from %s: the host answered %d bytes, expected none", ask.method, caller, stdout.Len())
+			}
+			if canary.AnyIn(canaries, stderr.String()) {
+				t.Fatalf("%s from %s: the host's error text holds a secret", ask.method, caller)
+			}
 		}
 	}
-
-	// Refusal 5 (iframe mismatch: non-zero frame_id AND origin != top_origin).
-	for _, tc := range []struct {
-		name      string
-		origin    string
-		topOrigin string
-		frameID   int
-	}{
-		{"same-origin subframe", targetOrigin, targetOrigin, 1},
-		{"cross-origin iframe", targetOrigin, "https://outer.ward-qa.invalid", 0},
-	} {
-		if _, mCode, _ := host.call(t, "matches", page(tc.origin, tc.topOrigin, tc.frameID)); mCode != "frame_refused" {
-			t.Fatalf("%s matches returned %q, expected frame_refused", tc.name, mCode)
-		}
-		if _, fCode, _ := host.call(t, "fill", map[string]any{
-			"origin": tc.origin, "top_origin": tc.topOrigin, "frame_id": tc.frameID, "item_id": itemID,
-		}); fCode != "frame_refused" {
-			t.Fatalf("%s fill returned %q, expected frame_refused", tc.name, fCode)
-		}
-	}
-
-	// Refusal 6 (locked vault): vault.lock refuses matches and fill with locked.
-	engine.ok(t, "vault.lock", nil)
-	lockedStatus, code, _ := host.call(t, "status", nil)
-	if code != "" || lockedStatus["exists"] != true || lockedStatus["unlocked"] != false {
-		t.Fatalf("status while locked unexpected: code=%q reply=%v", code, lockedStatus)
-	}
-	if _, fCode, _ := host.call(t, "fill", map[string]any{
-		"origin": targetOrigin, "top_origin": targetOrigin, "frame_id": 0, "item_id": itemID,
-	}); fCode != "locked" {
-		t.Fatalf("fill while vault locked returned %q, expected locked", fCode)
-	}
-	engine.ok(t, "vault.unlock", map[string]any{"password": vaultPW})
-
-	// Refusal 8 (active agent-session lockdown): sibling signed ward-mcp triggers vault.browser.lockdown.
-	stopAgent := startActiveAgentLockdown(t, engine, candidate.mcpPath)
-	lockedDown, code, _ := host.call(t, "lockdown", nil)
-	if code != "" || lockedDown["locked"] != true {
-		stopAgent()
-		t.Fatalf("lockdown during active agent session must report locked=true, got code=%q reply=%v", code, lockedDown)
-	}
-	if _, fCode, _ := host.call(t, "fill", map[string]any{
-		"origin": targetOrigin, "top_origin": targetOrigin, "frame_id": 0, "item_id": itemID,
-	}); fCode != "engine_refused" {
-		stopAgent()
-		t.Fatalf("fill during active agent lockdown returned %q, expected engine_refused", fCode)
-	}
-	stopAgent()
-
-	// Refusal 9 (revoked scope): disallowed methods refused AND removing the origin scope revokes fill immediately.
-	if _, uCode, _ := host.call(t, "vault.list", nil); uCode != "unknown_method" {
-		t.Fatalf("disallowed native-host method returned %q, expected unknown_method", uCode)
-	}
-	current := engine.ok(t, "vault.get", map[string]any{"id": itemID})
-	engine.ok(t, "vault.save", map[string]any{
-		"id":                itemID,
-		"collection":        fixtureText(t, current, "collection"),
-		"kind":              "login",
-		"title":             "Ward Extension QA Login (Scope Revoked)",
-		"username":          wantUser,
-		"origins":           []string{"https://revoked-other.ward-qa.invalid"},
-		"expected_revision": current["revision"],
-		"secrets":           map[string]any{"password": loginPW.Text()},
-	})
-	if _, fCode, _ := host.call(t, "fill", map[string]any{
-		"origin": targetOrigin, "top_origin": targetOrigin, "frame_id": 0, "item_id": itemID,
-	}); fCode != "no_match" {
-		t.Fatalf("fill after origin scope revocation returned %q, expected no_match", fCode)
-	}
-
-	// Zero secrets in native-host stderr logs.
-	must(t, "scan native-host stderr for secret canaries", canary.ScanSurface("native-host stderr", stderrLog, canaries))
 }
 
 // ---- Disposable Chrome / Edge CDP driver (stdlib RFC 6455, macOS + Windows) ----------------------------------------

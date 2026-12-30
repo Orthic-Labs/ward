@@ -91,25 +91,6 @@ func TestAConditionRequiresMatchingRevocation(t *testing.T) {
 }
 
 // rk-test: pure
-func TestAConditionBoundsNativeExchange(t *testing.T) {
-	requestReader, requestWriter, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer requestReader.Close()
-	defer requestWriter.Close()
-	responseReader, responseWriter, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer responseReader.Close()
-	defer responseWriter.Close()
-	if _, err = exchangeNativeFrame(requestWriter, responseReader, []byte("{}"), 20*time.Millisecond); err == nil {
-		t.Fatal("a silent native host was accepted")
-	}
-}
-
-// rk-test: pure
 func TestAConditionBoundsMCPExchange(t *testing.T) {
 	requestReader, requestWriter, err := os.Pipe()
 	if err != nil {
