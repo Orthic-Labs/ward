@@ -3,7 +3,7 @@ import { Button, Input, Notice } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
 import { recoveryCopy } from "../copy/recovery";
 import { useAccountForm, useUnlock, type DeviceRefusal, type UnlockError, type VaultStatus } from "@rightkit/vault-ui";
-import { forgotCopy } from "../copy/surfaces";
+import { forgotCopy, surfacesCopy } from "../copy/surfaces";
 import { vault } from "../lib/clients";
 import { shell } from "../lib/shell";
 import AccountForm from "./AccountForm";
@@ -39,10 +39,11 @@ const TESTER_ACCOUNT = "ward-dev";
 export default function UnlockView({ status, onUnlocked }: { status: VaultStatus; onUnlocked: () => void }) {
   const {
     password, confirm, error, busy, deviceBusy,
-    creating, deviceOffered: canDeviceUnlock, mechanism, canSubmit, deviceInvalidated, joinOffered, restoreOffered,
+    creating, deviceOffered: canDeviceUnlock, canSubmit, deviceInvalidated, joinOffered, restoreOffered,
     setPassword, setConfirm, submit, unlockWithDevice,
   } = useUnlock({ vault, status, keepTypedOnFailure: true, onUnlocked, ...(isTesterBuild() ? { accountId: TESTER_ACCOUNT } : {}) });
   const forgot = useAccountForm({ vault, open: (page) => shell?.openExternal(page), onUnlocked });
+  const way = surfacesCopy.methods[status.device_unlock?.method ?? ""];
   const [joining, setJoining] = useState(false);
   const [restoring, setRestoring] = useState(false);
 
@@ -80,7 +81,7 @@ export default function UnlockView({ status, onUnlocked }: { status: VaultStatus
       <form data-testid="unlock-view" onSubmit={(e) => { e.preventDefault(); void submit(creating); }}>
         {canDeviceUnlock ? (
           <Button variant="primary" type="button" data-testid="unlock-device" disabled={busy || deviceBusy} onClick={() => void unlockWithDevice()}>
-            {deviceBusy ? T.deviceUnlocking : (mechanism ? T.deviceUnlock(mechanism) : T.deviceUnlockDefault)}
+            {deviceBusy ? T.deviceUnlocking : way ? T.deviceUnlock(way) : T.deviceUnlockDefault}
           </Button>
         ) : null}
         <Input data-testid="unlock-password" type="password" aria-label={T.password} placeholder={T.password} autoFocus={!canDeviceUnlock} autoComplete={creating ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />

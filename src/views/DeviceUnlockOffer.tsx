@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, Notice } from "@rightkit/react-shell/react";
-import { deviceUnlockAction, unlockEligibility, useDeviceUnlock, useViewGuard, type VaultStatus } from "@rightkit/vault-ui";
+import { deviceUnlockAction, useDeviceUnlock, useViewGuard, type VaultStatus } from "@rightkit/vault-ui";
 import { securityCopy as T } from "../copy/recovery";
 import { surfacesCopy } from "../copy/surfaces";
 import { vault } from "../lib/clients";
@@ -20,11 +20,10 @@ export default function DeviceUnlockOffer({ status, onChanged, onLocked }: { sta
     settings.load().then((s) => setClosed(s.values[CLOSED] === true), () => undefined);
   }, []);
   if (closed || !status?.unlocked || deviceUnlockAction(status.device_unlock?.state) !== "enroll") return null;
-  const { mechanism } = unlockEligibility(status, { password: "", busy: false, deviceBusy: false });
   return (
     <div className="rp-panel m-3 flex flex-wrap items-center gap-3 p-3" data-testid="device-unlock-offer">
       <div className="min-w-0 flex-1">
-        <div className="font-medium">{T.offerTitle(surfacesCopy.methods[status.device_unlock?.method ?? ""] ?? (mechanism || T.deviceTitle))}</div>
+        <div className="font-medium">{T.offerTitle(surfacesCopy.methods[status.device_unlock?.method ?? ""] ?? T.deviceTitle)}</div>
         <div className="rp-muted text-sm">{T.offerBody}</div>
         {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
       </div>
