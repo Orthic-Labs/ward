@@ -4,7 +4,7 @@ set -euo pipefail
 # Assembles apple/Artifacts/WardFFI.xcframework from crates/apple-ffi (ward-apple-ffi)
 # for iOS device (aarch64-apple-ios), iOS simulator (aarch64-apple-ios-sim), and macOS
 # (aarch64-apple-darwin, optionally universal with x86_64-apple-darwin), verifies exported
-# ABI 7 `rkvp_*` symbols in every platform archive, and runs `xcodegen generate`.
+# ABI 8 `rkvp_*` symbols in every platform archive, and runs `xcodegen generate`.
 #
 # Run on a Mac primary checkout (never inside an edit-only worktree under OD-21/Decision 9).
 
@@ -107,7 +107,7 @@ verify_symbols() {
     echo "error: missing archive for ${label}: ${archive}" >&2
     exit 1
   fi
-  echo "==> Verifying exported ABI 7 rkvp_* symbols in ${label}"
+  echo "==> Verifying exported ABI 8 rkvp_* symbols in ${label}"
   local exported
   exported="$(xcrun nm -gU --no-llvm-bc "${archive}")"
   for sym in "${REQUIRED_SYMBOLS[@]}"; do
