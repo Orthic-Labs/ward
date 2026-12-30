@@ -245,8 +245,10 @@ private struct WardSettingsView: View {
         signOutProblem = nil
         Task {
             if syncFirst {
+                // An answer from before now says nothing: a pass that did not run leaves the last one standing.
+                let asked = Date()
                 await assembly.phoneSync.sync(manual: true)
-                guard case .synced = assembly.phoneSync.state else {
+                guard case .synced(let at) = assembly.phoneSync.state, at >= asked else {
                     signOutProblem = "The sync did not finish, so nothing was removed. Try again, or sign out now."
                     return
                 }
@@ -279,7 +281,7 @@ extension VaultPhoneSync {
 
     var lastSyncWords: String {
         guard case .synced(let at) = state else { return "The last sync did not finish: changes made here may be lost." }
-        return "Last synced \(at.formatted(date: .abbreviated, time: .shortened))."
+        return "Last synced \(at.formatted(date: .abbreviated, time: .shortened)). What changed here since then is only on this iPhone."
     }
 }
 
