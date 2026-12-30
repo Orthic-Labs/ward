@@ -28,7 +28,7 @@
     "@rightkit/tauri": "0.4.10",
     "@rightkit/tauri-shell": "0.1.7",
     "@rightkit/theme": "0.4.0",
-    "@rightkit/vault-ui": "0.4.0",
+    "@rightkit/vault-ui": "0.5.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",
     "@tauri-apps/plugin-os": "2.4.0",

@@ -49,3 +49,16 @@ body { margin: 0; font-family: Inter, system-ui, sans-serif; }
 .qa-hint { margin-left: auto; font-size: 12px; color: var(--rk-ink-2); }
 .qa-keys { display: flex; flex-wrap: wrap; gap: 20px; padding: 10px 20px; border-top: 1px solid var(--rk-line); font-size: 13px; color: var(--rk-ink-2); }
 .qa-keys kbd { font: 12px var(--rp-mono); padding: 1px 6px; border: 1px solid var(--rk-line); border-radius: 6px; }
+/* The screens before the vault: the lock screen's mark, serif sentence and ward line (ward-mockups.html I1). */
+.wd-gate { box-sizing: border-box; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 24px 32px; text-align: center; background: var(--rk-win); color: var(--rk-ink); }
+.wd-gate h1 { margin: 20px 0 0; font: 400 34px/1.15 "Iowan Old Style", Charter, Georgia, serif; text-wrap: balance; }
+.wd-line { width: 200px; margin-top: 20px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.wd-gate-body { margin: 14px 0 0; max-width: 40ch; color: var(--rk-ink-2); text-wrap: pretty; }
+.wd-gate-act { width: min(340px, 100%); margin-top: 28px; display: flex; flex-direction: column; gap: 16px; }
+.wd-gate-act form { display: flex; flex-direction: column; gap: 10px; }
+.wd-gate-act input { height: 46px; padding: 0 20px; border-radius: 99px; border-color: var(--rk-ink-2); font-size: 15px; }
+.wd-gate-act form button { height: 46px; border-radius: 99px; justify-content: center; font-size: 15px; }
+.wd-gate-others { margin-top: 40px; display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 52ch; }
+.wd-gate-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.wd-link { border: 0; padding: 0; background: none; font: inherit; color: var(--rk-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.wd-link:focus-visible { outline: 2px solid var(--rk-focus); outline-offset: 3px; border-radius: 4px; }

@@ -1626,9 +1626,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-account-client"
-version = "0.1.2"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "18809158009fec919f3e191e61599edbf7ec6d51dd28e34ad7931124f1939a94"
+checksum = "4d30eef02a71e598393d6c05fcb73e4440ff74cfcf8e240eb496fd6eb9b8462e"
 dependencies = [
  "argon2",
  "data-encoding",
@@ -1690,9 +1690,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-daemon"
-version = "0.9.17"
+version = "0.9.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9802d4a4376dc4efc3a1f56c3a236c9b041320b385da65263cbb93ab9b07293e"
+checksum = "01857d1d67f6d3d7d93a5e9b1d6b371b87c242fa47797071748ea8a8560440b2"
 dependencies = [
  "rightkit-app-cli",
  "rightkit-child-process",
@@ -1930,9 +1930,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-wasm"
-version = "0.8.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b06b5993faf699078bc85faa27b6edca23e585bf17e13acd5ad152b46e313ec0"
+checksum = "20799a69760e1237a5065a9e97185e60b85a880e002478ced86bc68eababdd5c"
 dependencies = [
  "chacha20poly1305",
  "data-encoding",

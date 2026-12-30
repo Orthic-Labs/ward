@@ -2156,7 +2156,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.61.2",
+ "windows-core 0.62.2",
 ]
 
 [[package]]
@@ -3847,9 +3847,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-account-client"
-version = "0.1.2"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "18809158009fec919f3e191e61599edbf7ec6d51dd28e34ad7931124f1939a94"
+checksum = "4d30eef02a71e598393d6c05fcb73e4440ff74cfcf8e240eb496fd6eb9b8462e"
 dependencies = [
  "argon2",
  "data-encoding",
@@ -4070,9 +4070,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-daemon"
-version = "0.9.17"
+version = "0.9.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9802d4a4376dc4efc3a1f56c3a236c9b041320b385da65263cbb93ab9b07293e"
+checksum = "01857d1d67f6d3d7d93a5e9b1d6b371b87c242fa47797071748ea8a8560440b2"
 dependencies = [
  "rightkit-app-cli",
  "rightkit-child-process",
@@ -4599,9 +4599,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-engine"
-version = "0.6.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f6b1ea6221feb3c7768815ff3f59dbd9f024e9548b15c6ad6ec8a832f3cfa76f"
+checksum = "2fe3162dfb91b2df697adb105d550b1fb4467590e1db3535ac931f572e569937"
 dependencies = [
  "base64ct",
  "getrandom 0.4.3",
@@ -4618,6 +4618,7 @@ dependencies = [
  "rightkit-fs",
  "rightkit-http",
  "rightkit-job-queue",
+ "rightkit-oauth",
  "rightkit-passkeys",
  "rightkit-password-vault",
  "rightkit-power",
