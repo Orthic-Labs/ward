@@ -2,6 +2,7 @@ package journeys
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -43,7 +44,7 @@ func TestEveryDesktopScreenHasAPicture(t *testing.T) {
 	}
 	s.Click(navAll)
 	shoot("vault")
-	s.Click(itemRow)
+	s.ClickShown(itemRow, "the GitHub row", func(text string) bool { return strings.Contains(text, "GitHub") })
 	s.Wait(`[data-testid="item-detail"]`, "present", ui)
 	shoot("item")
 	s.Click(`[data-testid="item-edit"]`)
