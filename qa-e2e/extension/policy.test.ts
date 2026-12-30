@@ -19,7 +19,7 @@ for (const check of core.extensionPolicy({
   root: fileURLToPath(EXTENSION),
   sources: ["background.ts", "content.ts", "popup.ts"],
   coreModules: ["background.js", "page.js", "pageJudge.js", "wire.js", "popup.js", "popupVault.js", "host.js", "fill.js", "loader.js"],
-  permissions: ["activeTab", "scripting", "nativeMessaging", "webNavigation"],
+  permissions: ["activeTab", "scripting", "nativeMessaging", "webNavigation", "storage", "alarms"],
   extensionCsp: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
   contentMatches: ["https://*/*"],
   contentMode: "capture",

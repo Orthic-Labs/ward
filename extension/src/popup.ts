@@ -198,6 +198,36 @@ search.addEventListener("input", () => {
 
 // ---- the page -------------------------------------------------------------------------------------------------------
 
+// The master password is typed in the app's window, never here. The code says which browser the window asks for.
+async function askApp(): Promise<void> {
+  const answer = await vault.unlockInApp();
+  switch (answer.state) {
+    case "open": return location.reload();
+    case "refused": return say(TEXT.unlockRefused, button(TEXT.tryAgain, () => void attempt(askApp), "primary"));
+    case "waiting":
+      say(TEXT.unlockWaiting, el("p", answer.code, { class: "code" }));
+      setTimeout(() => void attempt(askApp), 1500);
+  }
+}
+
+function drawWaiting(): void {
+  const code = el("p", "", { class: "code" });
+  say(TEXT.waiting, code);
+  void vault.code().then((digits) => { code.textContent = digits; }, () => code.remove());
+}
+
+// Off until the person turns it on. The app keeps the setting.
+function keepUnlocked(): HTMLElement {
+  const tick = el("input", undefined, { type: "checkbox" }) as HTMLInputElement;
+  const wrap = el("label", undefined, { class: "keep" });
+  wrap.append(tick, el("span", TEXT.keepUnlocked));
+  wrap.title = TEXT.keepUnlockedNote;
+  tick.disabled = true;
+  void vault.keepUnlocked().then((on) => { tick.checked = on; tick.disabled = false; }, () => wrap.remove());
+  tick.addEventListener("change", () => void attempt(async () => { tick.checked = await vault.setKeepUnlocked(tick.checked); }));
+  return wrap;
+}
+
 function draw(view: PopupView): void {
   frame(view.kind === "ready" || view.kind === "waiting" || view.kind === "refused");
   switch (view.kind) {
@@ -205,12 +235,14 @@ function draw(view: PopupView): void {
     case "unconfirmed": return say(LOCK_TEXT.unconfirmed);
     case "unpaired": return say(TEXT.pair, el("p", view.code, { class: "code" }), button(TEXT.pairDone, view.retry, "primary"));
     case "noVault": return say(TEXT.noVault);
-    case "appLocked": return say(TEXT.appLocked, button(TEXT.unlock, () => void attempt(async () => {
-      await vault.unlock();
-      location.reload();
-    }), "primary"));
+    case "appLocked": return say(TEXT.appLocked,
+      button(TEXT.unlockWithApp, () => void attempt(askApp), "primary"),
+      button(TEXT.unlockWithDevice, () => void attempt(async () => {
+        await vault.unlock();
+        location.reload();
+      })));
     case "noPage": return say(TEXT.noPage);
-    case "waiting": return say(TEXT.waiting);
+    case "waiting": return drawWaiting();
     case "sent": return say(TEXT.fillOnly);
     // A refusal is shown with a way back to the list. The message is the words for the reason code, never the code itself.
     case "refused": return say(refusalText(view.code), button(TEXT.back, view.back));
@@ -256,6 +288,7 @@ function draw(view: PopupView): void {
   }
   const recentSlot = box("recent");
   nodes.push(recentSlot);
+  nodes.push(keepUnlocked());
   pageView = nodes;
   if (!search.value.trim()) {
     show(...pageView);

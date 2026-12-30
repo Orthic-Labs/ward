@@ -28,3 +28,4 @@ label.edit input { border-radius: 8px; color: var(--ink); }
 .offer { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .offer .actions { justify-content: flex-end; }
 button.link { border: 0; background: none; text-decoration: underline; }
+label.keep { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; }

@@ -72,17 +72,18 @@ Ward enforces strict separation across four distinct principal classes:
 
 Ward's v1 browser integration (`extension/`, `@rightkit/vault-extension-core 0.3.2`, `rightkit-vault-native-host 0.2.0`) is strictly scoped to **explicit user-gesture fill only** in Chrome and Chromium Edge:
 
-* **Keyless & stateless:** The extension holds **zero** cryptographic keys, **zero** vault data, and **zero** cached passwords (`extension/manifest.json` description; `rightkit-vault-native-host 0.2.0` `lib.rs`).
+* **What the extension keeps:** one ECDSA P-256 signing key the browser will not export, made at its first start, a request counter, and, while it is unlocked, a session name that dies with the browser. No vault data, no vault key and no password (`rightkit-vault-extension-wasm`, `rightkit-vault-native-host 0.3.1`).
 * **Least-privilege MV3 surface (`extension/manifest.json`):**
   * `incognito: "not_allowed"` (private windows unsupported in v1).
-  * `permissions`: `nativeMessaging`, `activeTab`, `webNavigation`, `scripting`. No `<all_urls>` host permissions, no remote scripts, strict extension CSP (`default-src 'none'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`).
+  * `permissions`: `nativeMessaging`, `activeTab`, `webNavigation`, `scripting`, `storage`, `alarms` (the last two for the extension's own lock). No `<all_urls>` host permissions, no remote scripts, strict extension CSP (`default-src 'none'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`).
   * `capture: false` for v1: zero page-load content-script injection, zero passive prompts, zero inline page-drawn credential picker, zero post-fill save UI, and zero auto-submit.
 * **Delivery & refusal guarantees:**
   * Fill runs **only** when the user explicitly clicks a candidate in the trusted browser popup.
   * Exact approved HTTPS origin and top-document/frame identity are checked before requesting fill and re-validated at delivery; redirects, cross-origin navigations, same-origin reloads after popup open, iframe mismatches, locked vault, revoked scope, missing native host, and active agent-session lockdown (`lockdown` fails closed) all refuse fill.
 * **Honest residual limits:**
   * **Destination website trust:** Once the user clicks fill, the destination HTTPS site legitimately receives its own password; Ward prevents wrong-origin or silent page-load leakage, not a compromised destination website.
-  * **Which program may ask (corrected 30 December):** For the browser the intended boundary is pairing that the owner approves (plan step P0.3, contract C7), not a check of the parent process. That is not in a released or built version.
+  * **Which program may ask (corrected 31 December):** The boundary is the pairing the owner approves by comparing six digits (plan step P0.3, contract C7): every request but `hello` and `pair` must be signed by a paired extension's key, and a fill spends a token made by one click. The helper also refuses a parent process that is no browser. A program running as the same OS user that drives the paired browser itself, or takes the browser's own profile, is not stopped by this.
+  * **Separate locks:** The extension and the app window lock on their own. An open extension fills while the window is locked; a code or a card then needs the owner's "Allow" in the window. With "Keep unlocked" on, a copy of the browser profile on the same computer could go on with that session.
   * **Agent-session lockdown:** Fail-closed for observed brokered sessions, but cannot detect or govern every arbitrary browser-automation tool running as the same OS user.
   * **Firefox:** Unsupported for v1.
 

@@ -30,7 +30,7 @@ No vault contents, master password, Secret Key or vault key. The desktop app ask
 These describe the branch in development. None of it is released.
 
 - The desktop engine checks the signature of the program that started a helper. This raises the bar. It is **not** a boundary against another program running as you, and Linux has no such check. What protects your items is the unlock and its Touch ID or Windows Hello prompt. The finding (S14) stays open.
-- For the browser, the boundary is the pairing you approve, not that signature check.
+- For the browser, the boundary is the pairing you approve, not that signature check. The browser extension has a lock of its own: it can stay open and fill while the app window is locked. It locks with its own Lock button, when the browser closes, and when the computer locks or sleeps, unless you turn on "Keep unlocked".
 - Agents running as the same operating system user are **not** isolated from each other: one can use another's grants. A separate operating system user is the real separation, and it is not built yet (plan step P6.1).
 - Ward does not print or return a secret to an agent unless you allow output. A pinned command still receives the secret in its environment, so an agent with a shell as the same user can read it.
 
