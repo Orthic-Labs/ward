@@ -518,8 +518,29 @@ struct WardUnlockView: View {
     var onForgot: () -> Void = {}
     @State private var showPassword = false
     @State private var askForgot = false
+    @State private var password = ""
 
     var body: some View {
+        if session.deviceUnlockIsOn { withDevice } else { withPassword }
+    }
+
+    /// Nothing is stored on this iPhone: the master password opens the vault each time.
+    private var withPassword: some View {
+        WardStep(title: "Ward is locked", detail: "Your master password opens it.", problem: session.lastError?.wardSentence) {
+            if session.phase == .unlocking { WardWorkingLine() } else { WardTitleLine(teeth: password.count) }
+        } foot: {
+            WardField(label: "Master password", kind: .password, text: $password, busy: session.phase == .unlocking) {
+                let typed = password
+                password = ""
+                Task { await session.enrolWithPassphrase(password: typed) }
+            }
+            Button("I forgot my master password") { askForgot = true }
+                .buttonStyle(WardButtonStyle(role: .quiet))
+        }
+        .modifier(WardForgot(asked: $askForgot, words: phoneSync?.lastSyncWords ?? "", onForgot: onForgot))
+    }
+
+    private var withDevice: some View {
         // The system prompt offers the iPhone passcode when Face ID or Touch ID does not succeed.
         WardStep(title: "Ward is locked", detail: "Use \(session.biometryKind.systemName), or your iPhone passcode if it does not know you.",
                  problem: showPassword ? nil : session.lastError?.wardSentence) {
@@ -535,14 +556,25 @@ struct WardUnlockView: View {
             Button("I forgot my master password") { askForgot = true }
                 .buttonStyle(WardButtonStyle(role: .quiet))
         }
-        .confirmationDialog("Set a new master password", isPresented: $askForgot, titleVisibility: .visible) {
+        .modifier(WardForgot(asked: $askForgot, words: phoneSync?.lastSyncWords ?? "", onForgot: onForgot))
+        .sheet(isPresented: $showPassword) {
+            WardReenrolView(session: session, detail: "Your master password opens it.")
+        }
+    }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+private struct WardForgot: ViewModifier {
+    @Binding var asked: Bool
+    let words: String
+    let onForgot: () -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog("Set a new master password", isPresented: $asked, titleVisibility: .visible) {
             Button("Remove the vault here and recover it", role: .destructive, action: onForgot)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("You need your recovery code and your Cloudflare account. Ward takes the vault off this iPhone and brings it back from your Cloudflare account with the new password. \(phoneSync?.lastSyncWords ?? "")")
-        }
-        .sheet(isPresented: $showPassword) {
-            WardReenrolView(session: session, detail: "Your master password opens it.")
+            Text("You need your recovery code and your Cloudflare account. Ward takes the vault off this iPhone and brings it back from your Cloudflare account with the new password. \(words)")
         }
     }
 }

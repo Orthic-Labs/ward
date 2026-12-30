@@ -79,6 +79,11 @@ open class WardProviderController: VaultProviderController {
         ))
     }
 
+    open override func presentMasterPassword(wrongPassword: Bool, onSubmit: @escaping (String) -> Void,
+                                             onCancel: @escaping () -> Void) {
+        host(MasterPasswordView(wrong: wrongPassword, submit: onSubmit, cancel: onCancel))
+    }
+
     open override func presentCandidates(_ candidates: [PasswordIdentityRecord],
                                          onSelect: @escaping (PasswordIdentityRecord) -> Void,
                                          onCancel: @escaping () -> Void) {
@@ -96,9 +101,14 @@ open class WardProviderController: VaultProviderController {
 
     static func message(for reason: NeedsAppReason) -> String {
         switch reason {
+        case .deviceUnlockOff: return "Open Ward and unlock it, then try again here."
+        case .tooManyWrongPasswords: return "Too many wrong passwords. Open Ward and unlock it there, then try again here."
+        case .passwordNeedsApp:
+            return "This vault needs more memory than AutoFill has. Turn on Face ID or Touch ID in Ward, then try again here."
         case .notEnrolled: return "There is no vault on this iPhone yet. Open Ward and sign in, then try again here."
         case .vaultKeyMismatch, .biometricsChanged:
             return "Face ID or your passcode changed. Open Ward, type your master password once, then try again here."
+        case .vaultUnreadable: return "The vault on this iPhone cannot be read. Open Ward, then try again here."
         case .engineUnavailable: return "Open Ward and unlock it once, then try again here."
         case .registrationOnThisPath: return "Ward cannot save here. Add this login in Ward itself."
         }
@@ -165,6 +175,37 @@ struct ConfirmView: View {
             }
             .buttonStyle(WardButtonStyle())
             .disabled(pressed)
+        }
+    }
+}
+
+/// Nothing is stored on this iPhone: the master password, for this one request.
+@available(iOS 17.0, macOS 14.0, *)
+struct MasterPasswordView: View {
+    let wrong: Bool
+    let submit: (String) -> Void
+    let cancel: () -> Void
+    @State private var password = ""
+    @State private var busy = false
+
+    var body: some View {
+        WardFillSheet(cancel: cancel) {
+            VStack(spacing: 14) {
+                Text("Open your vault").font(.wardTitle)
+                Text(wrong ? "That password did not open it. Try again." : "Ward asks this once, for what you are filling now.")
+                    .font(.callout)
+                    .foregroundStyle(wrong ? WardColor.bad : WardColor.ink2)
+                    .multilineTextAlignment(.center)
+                WardField(label: "Master password", kind: .password, text: $password, busy: busy) {
+                    let typed = password
+                    password = ""
+                    busy = true
+                    submit(typed)
+                }
+            }
+            .padding(24)
+        } foot: {
+            EmptyView()
         }
     }
 }

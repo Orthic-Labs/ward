@@ -44,6 +44,8 @@ public struct WardRootView: View {
                 if ticks % 12 == 0, scenePhase == .active { await assembly.phoneSync.sync() }
             }
         }
+        // Earlier test versions stored the key without asking. Cleared once, so that the choice is the person's.
+        .task { try? await assembly.session.turnOffDeviceUnlockOnce() }
         // A pass runs each time the vault opens.
         .task(id: assembly.session.isUnlocked) {
             guard assembly.session.isUnlocked else { return }
@@ -198,11 +200,7 @@ private struct WardSettingsView: View {
                 Section("AutoFill") {
                     WardAutoFillStatusView()
                 }
-                Section {
-                    LabeledContent("Unlock with \(assembly.session.biometryKind.systemName)", value: "On")
-                } footer: {
-                    Text("It is on from the moment your vault is on this iPhone. Your iPhone passcode and your master password open Ward too.")
-                }
+                WardDeviceUnlockSection(session: assembly.session)
                 Section("This iPhone") {
                     Button("Lock now") {
                         Task { await assembly.session.lock() }

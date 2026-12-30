@@ -49,7 +49,10 @@ struct WardItemsView: View {
     var body: some View {
         NavigationStack {
             List {
-                if !narrowed { WardAutoFillOffer() }
+                if !narrowed {
+                    WardDeviceUnlockOffer(session: session)
+                    WardAutoFillOffer()
+                }
                 ForEach(rows) { row in
                     NavigationLink {
                         WardItemView(id: row.id, title: row.title, kind: row.kind, items: items, session: session,
