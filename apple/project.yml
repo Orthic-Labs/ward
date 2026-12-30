@@ -64,6 +64,8 @@ targets:
     platform: iOS
     sources:
       - path: Extension/Shared
+      - path: Extension/iOS/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: Extension/iOS/Info.plist

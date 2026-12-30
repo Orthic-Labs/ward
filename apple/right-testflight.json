@@ -1,0 +1,12 @@
+{
+  "project": "Ward.xcodeproj",
+  "projectSpec": "project.yml",
+  "scheme": "Ward-iOS",
+  "team": "6KLGD3LLKF",
+  "bundleId": "com.orthiclabs.ward",
+  "swiftPackage": "Package.resolved",
+  "groups": [
+    "Internal"
+  ],
+  "betaReview": false
+}
