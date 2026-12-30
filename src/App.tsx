@@ -131,7 +131,7 @@ export default function App() {
       activeId={place}
       onNavigate={(id) => { if (id === "generator") setGeneratorOpen(true); else setActive(id); }}
       sidebarResizable={{ storageKey: "ward.sidebar" }}
-      wordmark={<span>{COPY.app}</span>}
+      wordmark={<span className="wd-wordmark">{COPY.app}</span>}
       titlebarEnd={
         <div className="flex items-center gap-2">
           <div ref={setSearchSlot} className="flex items-center gap-2" data-testid="titlebar-search" />
