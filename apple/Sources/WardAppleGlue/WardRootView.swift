@@ -81,7 +81,7 @@ public struct WardRootView: View {
     private var content: some View {
         switch assembly.session.phase {
         case .unpaired, .revoked:
-            WardOnboardingView(assembly: assembly, wasRevoked: assembly.session.phase == .revoked)
+            WardWelcomeView(assembly: assembly, wasRevoked: assembly.session.phase == .revoked)
         case .locked, .unlocking:
             WardUnlockView(session: assembly.session, onUnlocked: {
                 Task { await assembly.browser.reload() }
@@ -100,30 +100,57 @@ public struct WardRootView: View {
 private struct WardPrivacyVeil: View {
     var body: some View {
         ZStack {
-            backgroundColor.ignoresSafeArea()
-            VStack(spacing: 12) {
-                Image(systemName: "lock.shield.fill").font(.system(size: 44))
-                Text(WardConstants.productName).font(.title2.bold())
-            }
+            WardColor.plane.ignoresSafeArea()
+            WardMark(size: 72)
         }
         .accessibilityHidden(true)
     }
+}
 
-    private var backgroundColor: Color {
-        #if canImport(UIKit)
-        return Color(uiColor: .systemBackground)
-        #elseif canImport(AppKit)
-        return Color(nsColor: .windowBackgroundColor)
-        #else
-        return Color.black
-        #endif
+/// A phone without a vault: the ways in, each on a page of its own.
+@available(iOS 17.0, macOS 14.0, *)
+private struct WardWelcomeView: View {
+    @Bindable var assembly: WardVaultAssembly
+    let wasRevoked: Bool
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                Spacer()
+                WardMark(size: 72)
+                WardWordmark(size: 52).padding(.top, 18)
+                Text(wasRevoked
+                    ? "This iPhone was removed from your account. Sign in to use it again."
+                    : "Your passwords and passkeys, kept in your own Cloudflare account.")
+                    .font(.callout)
+                    .foregroundStyle(wasRevoked ? WardColor.bad : WardColor.ink2)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 10)
+                Spacer()
+                VStack(spacing: 10) {
+                    NavigationLink("Sign in") { WardOnboardingView(assembly: assembly, part: .signIn) }
+                        .buttonStyle(WardButtonStyle())
+                    NavigationLink("Pair with another device") { WardOnboardingView(assembly: assembly, part: .pair) }
+                        .buttonStyle(WardButtonStyle(role: .plain))
+                    NavigationLink("I forgot my master password") { WardOnboardingView(assembly: assembly, part: .recover) }
+                        .buttonStyle(WardButtonStyle(role: .quiet))
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
+            .background(WardColor.plane.ignoresSafeArea())
+        }
+        .tint(WardColor.ink)
     }
 }
 
 @available(iOS 17.0, macOS 14.0, *)
 private struct WardOnboardingView: View {
+    enum Part: String { case signIn = "Sign in", pair = "Pair", recover = "Recover" }
+
     @Bindable var assembly: WardVaultAssembly
-    let wasRevoked: Bool
+    let part: Part
     @State private var login = VaultAccountLogin()
     @State private var masterPassword = ""
     @State private var invitation = ""
@@ -139,46 +166,43 @@ private struct WardOnboardingView: View {
     private var account: VaultPhoneAccount { assembly.account }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if wasRevoked {
-                    Text("This device was removed from your account.").foregroundStyle(.red)
-                }
-                Section("Ward Account") {
+        Form {
+            Group {
+                if part != .recover { Section("Ward account") {
                     TextField("Email", text: $login.email)
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.emailAddress)
                         #endif
-                    SecureField("Account Password", text: $login.accountPassword)
-                    TextField("Authenticator Code (if you use one)", text: $login.totp)
-                    Button("Create Account") {
+                    SecureField("Account password", text: $login.accountPassword)
+                    TextField("Authenticator code, if you use one", text: $login.totp)
+                    Button("Create account") {
                         Task { await account.signUp(email: login.email, accountPassword: login.accountPassword) }
                     }
-                }
-                Section("Open Your Vault") {
-                    SecureField("Master Password", text: $masterPassword)
-                    Button("Sign In") {
+                } }
+                if part == .signIn { Section("Open your vault") {
+                    SecureField("Master password", text: $masterPassword)
+                    Button("Sign in") {
                         Task {
                             await account.signIn(login, masterPassword: masterPassword)
                             masterPassword = ""
                         }
                     }
                     .disabled(masterPassword.isEmpty)
-                }
-                Section("Pair With Another Device") {
-                    TextField("Pairing Invitation (RPI1~...)", text: $invitation)
+                } }
+                if part == .pair { Section("Pair with another device") {
+                    TextField("Pairing invitation", text: $invitation)
                         .autocorrectionDisabled()
-                    Button("Start Pairing") { Task { await account.pair(login, invitation: invitation) } }
+                    Button("Start pairing") { Task { await account.pair(login, invitation: invitation) } }
                         .disabled(invitation.isEmpty)
                     pairing
-                }
-                Section("Forgot Master Password") {
-                    Text("Prove Cloudflare ownership in the system sign-in sheet, then enter your recovery code and a new master password. Your previous code will be retired and replaced.")
+                } }
+                if part == .recover { Section("Forgot your master password") {
+                    Text("Sign in to the Cloudflare account that holds your vault. Then enter your recovery code and a new master password. You get a new code; the old one stops working.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    Button(cfProof == nil ? "Prove Ownership with Cloudflare" : "Re-verify Cloudflare Ownership") {
+                        .foregroundStyle(WardColor.ink2)
+                    Button(cfProof == nil ? "Sign in to Cloudflare" : "Sign in to Cloudflare again") {
                         cfAuthError = nil
                         cfProof = nil
                         rebindDone = false
@@ -196,23 +220,23 @@ private struct WardOnboardingView: View {
                         }
                     }
                     if cfProof != nil {
-                        Label("Cloudflare ownership confirmed", systemImage: "checkmark.shield.fill")
+                        Label("Cloudflare account confirmed", systemImage: "checkmark.shield.fill")
                             .font(.footnote)
-                            .foregroundStyle(.green)
+                            .foregroundStyle(WardColor.ok)
                     }
                     if let cfAuthError {
-                        Text(cfAuthError).font(.footnote).foregroundStyle(.red)
+                        Text(cfAuthError).font(.footnote).foregroundStyle(WardColor.bad)
                     }
                     if let proof = cfProof {
-                        DisclosureGroup("Optional: Replace Ward Email Login") {
-                            TextField("New Email", text: $rebindEmail)
+                        DisclosureGroup("Change your Ward sign-in too") {
+                            TextField("New email", text: $rebindEmail)
                                 .autocorrectionDisabled()
                                 #if os(iOS)
                                 .textInputAutocapitalization(.never)
                                 .keyboardType(.emailAddress)
                                 #endif
-                            SecureField("New Account Password", text: $rebindAccountPassword)
-                            Button("Update Ward Login") {
+                            SecureField("New account password", text: $rebindAccountPassword)
+                            Button("Change sign-in") {
                                 let newEmail = rebindEmail
                                 let newPass = rebindAccountPassword
                                 rebindAccountPassword = ""
@@ -228,13 +252,13 @@ private struct WardOnboardingView: View {
                         }
                     }
                     if rebindDone {
-                        Text("Ward login updated. Re-verify Cloudflare if you also need to reset your master password.")
+                        Text("Your Ward sign-in is changed. Sign in to Cloudflare again to set a new master password too.")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(WardColor.ink2)
                     }
-                    SecureField("Recovery Code (RPR1-...)", text: $recoveryCode)
-                    SecureField("New Master Password", text: $newMasterPassword)
-                    Button("Recover Vault") {
+                    SecureField("Recovery code", text: $recoveryCode)
+                    SecureField("New master password", text: $newMasterPassword)
+                    Button("Recover vault") {
                         guard let proof = cfProof else { return }
                         let code = recoveryCode
                         let nextPassword = newMasterPassword
@@ -246,18 +270,22 @@ private struct WardOnboardingView: View {
                         }
                     }
                     .disabled(cfProof == nil || recoveryCode.isEmpty || newMasterPassword.isEmpty)
-                }
+                } }
                 if let error = account.error {
-                    Section { Text(error).foregroundStyle(.red) }
+                    Section { Text(error).foregroundStyle(WardColor.bad) }
                 }
                 if account.busy {
                     Section { ProgressView() }
                 }
-                Section { WardAutoFillStatusView() }
             }
-            .disabled(account.busy)
-            .navigationTitle(WardConstants.productName)
+            .wardCard()
         }
+        .wardList()
+        .disabled(account.busy)
+        .navigationTitle(part.rawValue)
+        // Leaving a page ends what was begun on it, so another way in starts clean. A new recovery code stays until the
+        // person has saved it: the root shows it when this page goes.
+        .onDisappear { if !account.busy, account.screen?.newRecoveryCode == nil { account.cancel() } }
     }
 
     @ViewBuilder
@@ -265,11 +293,11 @@ private struct WardOnboardingView: View {
         switch account.pairing?.screen {
         case "waiting_offer", "waiting_bundle":
             Text("Waiting for your other device.")
-            Button("Check Again") { Task { await account.step() } }
+            Button("Check again") { Task { await account.step() } }
         case "confirm_code":
             Text(account.pairing?.code ?? "").font(.title.monospaced().bold())
             TextField("Code shown on the other device", text: $typedCode)
-            Button("Confirm Code") {
+            Button("Confirm code") {
                 Task {
                     await account.step(code: typedCode)
                     typedCode = ""
@@ -291,22 +319,23 @@ private struct WardRotatedRecoverySheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("New Recovery Code") {
+                Section("Your new recovery code") {
                     Text("Your previous recovery code has been retired. Save this new code somewhere safe; it is shown once.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(WardColor.ink2)
                     Text(code)
                         .font(.body.monospaced().bold())
                         .textSelection(.enabled)
-                    Button("Copy Recovery Code") { WardClipboard.copy(code) }
+                    Button("Copy recovery code") { WardClipboard.copy(code) }
                 }
                 Section {
                     Toggle("I have saved this new recovery code", isOn: $confirmed)
-                    Button("Continue to Vault") { onSaved() }
+                    Button("Open my vault") { onSaved() }
                         .disabled(!confirmed)
                 }
             }
-            .navigationTitle("Recovery Complete")
+            .wardList()
+            .navigationTitle("Vault recovered")
         }
     }
 }
@@ -318,36 +347,44 @@ private struct WardUnlockView: View {
     @State private var showPassword = false
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 0) {
             Spacer()
-            Image(systemName: "lock.shield.fill").font(.system(size: 52))
-            Text("Ward is locked").font(.title2.bold())
+            WardMark(size: 64)
+            Text("Ward is locked")
+                .font(.wardTitle)
+                .foregroundStyle(WardColor.ink)
+                .padding(.top, 18)
+                .accessibilityAddTraits(.isHeader)
+            WardLine(flat: true)
+                .stroke(WardColor.ink, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                .frame(width: 200, height: 40)
+                .padding(.top, 14)
+                .accessibilityHidden(true)
             if let error = session.lastError {
-                Text(error).foregroundStyle(.red).multilineTextAlignment(.center)
+                Text(error)
+                    .font(.callout)
+                    .foregroundStyle(WardColor.bad)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 14)
             }
             Spacer()
-            // The system prompt offers the iPhone passcode when Face ID or Touch ID does not succeed.
-            Button {
-                Task {
-                    if await session.unlockWithBiometry(reason: WardConstants.unlockPrompt) {
-                        onUnlocked()
+            VStack(spacing: 10) {
+                // The system prompt offers the iPhone passcode when Face ID or Touch ID does not succeed.
+                Button("Unlock with \(session.biometryKind.systemName)") {
+                    Task {
+                        if await session.unlockWithBiometry(reason: WardConstants.unlockPrompt) { onUnlocked() }
                     }
                 }
-            } label: {
-                Text("Unlock with \(session.biometryKind.systemName)").frame(maxWidth: .infinity)
+                .buttonStyle(WardButtonStyle())
+                .disabled(session.phase == .unlocking)
+                Button("Use master password") { showPassword = true }
+                    .buttonStyle(WardButtonStyle(role: .quiet))
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(session.phase == .unlocking)
-            Button {
-                showPassword = true
-            } label: {
-                Text("Use master password").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
         }
         .padding(24)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
+        .background(WardColor.plane.ignoresSafeArea())
         .sheet(isPresented: $showPassword) {
             WardReenrolView(session: session, reason: "Open your vault with your master password.",
                             onUnlocked: onUnlocked)
@@ -361,32 +398,44 @@ private struct WardReenrolView: View {
     var reason = "Enter your master password once to turn Face ID and AutoFill back on."
     let onUnlocked: () -> Void
     @State private var password = ""
+    @FocusState private var typing: Bool
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Master Password") {
-                    Text(reason)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    SecureField("Master Password", text: $password)
-                }
-                if let error = session.lastError {
-                    Section { Text(error).foregroundStyle(.red) }
-                }
-                Section {
-                    Button("Unlock") {
-                        Task {
-                            if await session.enrolWithPassphrase(password: password) {
-                                password = ""
-                                                    onUnlocked()
-                            }
-                        }
-                    }
-                    .disabled(password.isEmpty)
-                }
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Master password").font(.wardTitle).accessibilityAddTraits(.isHeader)
+            Text(reason).font(.callout).foregroundStyle(WardColor.ink2)
+            SecureField("Master password", text: $password)
+                .textContentType(.password)
+                .focused($typing)
+                .submitLabel(.go)
+                .onSubmit(unlock)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 50)
+                .background(WardColor.fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            if let error = session.lastError {
+                Text(error).font(.callout).foregroundStyle(WardColor.bad)
             }
-            .navigationTitle(WardConstants.productName)
+            Button("Unlock", action: unlock)
+                .buttonStyle(WardButtonStyle())
+                .disabled(password.isEmpty || session.phase == .unlocking)
+            Spacer()
+        }
+        .foregroundStyle(WardColor.ink)
+        .padding(24)
+        .padding(.top, 12)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
+        .background(WardColor.plane.ignoresSafeArea())
+        .onAppear { typing = true }
+    }
+
+    private func unlock() {
+        guard !password.isEmpty else { return }
+        Task {
+            if await session.enrolWithPassphrase(password: password) {
+                password = ""
+                onUnlocked()
+            }
         }
     }
 }
@@ -398,12 +447,13 @@ private struct WardMainTabsView: View {
     var body: some View {
         TabView {
             WardVaultListView(browser: assembly.browser, session: assembly.session)
-                .tabItem { Label("Vault", systemImage: "key.fill") }
+                .tabItem { Label("Vault", systemImage: "lock") }
             WardGeneratorView(generator: assembly.generator)
-                .tabItem { Label("Generator", systemImage: "wand.and.stars") }
+                .tabItem { Label("Generator", systemImage: "arrow.triangle.2.circlepath") }
             WardSettingsView(assembly: assembly)
                 .tabItem { Label("Settings", systemImage: "slider.horizontal.3") }
         }
+        .tint(WardColor.accent)
         .task { await assembly.browser.reload() }
     }
 }
@@ -422,32 +472,82 @@ private struct WardVaultListView: View {
                         await WardOneTimeCode.read(item, session: session)
                     })
                 } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title).font(.headline)
-                        Text(item.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        WardTile(title: item.title, symbol: item.kind.wardSymbol)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title).font(.body.weight(.semibold)).foregroundStyle(WardColor.ink)
+                            if !item.subtitle.isEmpty {
+                                Text(item.subtitle).font(.footnote).foregroundStyle(WardColor.ink2)
+                            }
+                        }
+                        .lineLimit(1)
                     }
+                    .frame(minHeight: 44)
+                    .accessibilityElement(children: .combine)
                 }
+                .wardCard()
             }
-            .searchable(text: $browser.searchQuery, prompt: "Search vault")
+            .wardList()
+            .searchable(text: $browser.searchQuery, prompt: "Search \(browser.items.count) items")
             .overlay {
                 if browser.isLoading {
                     ProgressView()
                 } else if browser.filteredItems.isEmpty {
-                    ContentUnavailableView("No Items", systemImage: "key", description: Text("Add a login or passkey to get started."))
+                    empty
                 }
             }
-            .navigationTitle(WardConstants.productName)
+            .navigationTitle("Vault")
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Button("New Login", systemImage: "plus") { showNewLogin = true }
-                    Button("Lock", systemImage: "lock.fill") {
-                        Task { await session.lock() }
-                    }
+                    Button("Lock", systemImage: "lock.open") { Task { await session.lock() } }
+                    Button("New login", systemImage: "plus") { showNewLogin = true }
                 }
             }
-            .sheet(isPresented: $showNewLogin) {
-                WardNewLoginSheet(browser: browser)
+            .tint(WardColor.ink)
+            .sheet(isPresented: $showNewLogin) { WardNewLoginSheet(browser: browser) }
+        }
+    }
+
+    @ViewBuilder
+    private var empty: some View {
+        if browser.searchQuery.isEmpty {
+            VStack(spacing: 14) {
+                Text("Nothing here yet").font(.wardTitle)
+                Text("Add a login, or let Ward save one the next time you sign in somewhere.")
+                    .font(.callout)
+                    .foregroundStyle(WardColor.ink2)
+                    .multilineTextAlignment(.center)
+                Button("Add a login") { showNewLogin = true }
+                    .buttonStyle(WardButtonStyle())
+                    .frame(maxWidth: 220)
             }
+            .foregroundStyle(WardColor.ink)
+            .padding(32)
+        } else {
+            ContentUnavailableView.search(text: browser.searchQuery)
+        }
+    }
+}
+
+private extension VaultItemKind {
+    /// The sign before an item; a login shows its first letter.
+    var wardSymbol: String? {
+        switch self {
+        case .login: return nil
+        case .passkey: return "person.badge.key"
+        case .card: return "creditcard"
+        case .address: return "person"
+        case .note: return "doc.text"
+        }
+    }
+
+    var wardName: String {
+        switch self {
+        case .login: return "Login"
+        case .passkey: return "Passkey"
+        case .card: return "Card"
+        case .address: return "Address"
+        case .note: return "Note"
         }
     }
 }
@@ -458,67 +558,136 @@ private struct WardItemDetailView: View {
     @Bindable var browser: VaultBrowserViewModel<VaultCopyFFI>
     let code: () async -> String?
     @State private var oneTimeCode: String?
+    @State private var noCode = false
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Form {
-            Section("Details") {
-                LabeledContent("Title", value: item.title)
-                if !item.subtitle.isEmpty {
-                    LabeledContent("Username", value: item.subtitle)
-                    Button("Copy Username") { WardClipboard.copy(item.subtitle) }
+        List {
+            Section {
+                VStack(spacing: 8) {
+                    WardTile(title: item.title, symbol: item.kind.wardSymbol, size: 52)
+                    Text(item.title).font(.title2.bold()).multilineTextAlignment(.center)
+                    Text(item.kind.wardName).font(.footnote).foregroundStyle(WardColor.ink2)
                 }
-                ForEach(item.origins, id: \.self) { origin in
-                    LabeledContent("Site", value: origin)
-                }
-                if let rpID = item.rpID {
-                    LabeledContent("Relying Party", value: rpID)
-                }
+                .frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
-            if item.kind == .login {
-                Section("Password") {
-                    if let revealed = browser.revealedPassword {
-                        Text(revealed.password).font(.body.monospaced()).textSelection(.enabled)
-                        Button("Copy Password") { WardClipboard.copy(revealed.password) }
-                        Button("Hide Password") { browser.hideSecrets() }
-                    } else {
-                        Button("Reveal Password") {
-                            Task { await browser.revealPassword(for: item) }
+            Group {
+                if item.kind == .login { login }
+                if item.kind == .card { card }
+                if !item.origins.isEmpty || item.rpID != nil {
+                    Section {
+                        ForEach(item.origins, id: \.self) { origin in
+                            WardValueRow(label: "Website") { Text(host(origin)) } actions: {
+                                if let url = URL(string: origin), url.scheme == "https" {
+                                    Button("Open") { openURL(url) }
+                                }
+                            }
+                        }
+                        if let rpID = item.rpID {
+                            WardValueRow(label: "Passkey for") { Text(rpID) } actions: { EmptyView() }
                         }
                     }
                 }
-                Section("One-Time Code") {
-                    if let oneTimeCode {
-                        LabeledContent("Code", value: oneTimeCode)
-                        Button("Copy Code") { WardClipboard.copy(oneTimeCode) }
-                    } else {
-                        Button("Show Code") { Task { oneTimeCode = await code() } }
-                    }
-                }
-            } else if item.kind == .card {
-                Section("Card") {
-                    if let card = browser.revealedCard {
-                        LabeledContent("Cardholder", value: card.cardholder)
-                        LabeledContent("Number", value: card.number)
-                        LabeledContent("Expiry", value: card.expiry)
-                        if let cvc = card.cvc { LabeledContent("CVC", value: cvc) }
-                        Button("Hide Card") { browser.hideSecrets() }
-                    } else {
-                        Button("Reveal Card") {
-                            Task { await browser.revealCard(for: item) }
+                if !item.addressLines.isEmpty {
+                    Section {
+                        WardValueRow(label: "Address") { Text(item.addressLines.joined(separator: "\n")) } actions: {
+                            Button("Copy") { WardClipboard.copy(item.addressLines.joined(separator: "\n")) }
                         }
                     }
                 }
+                if let error = browser.lastError {
+                    Section { Text(error).foregroundStyle(WardColor.bad) }
+                }
             }
-            if let error = browser.lastError {
-                Section { Text(error).foregroundStyle(.red) }
-            }
+            .wardCard()
         }
-        .navigationTitle(item.title)
+        .wardList()
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .navigationTitle("")
         .onDisappear {
             browser.hideSecrets()
             oneTimeCode = nil
         }
     }
+
+    private var login: some View {
+        Section {
+            if !item.subtitle.isEmpty {
+                WardValueRow(label: "Username") { Text(item.subtitle) } actions: {
+                    Button("Copy") { WardClipboard.copy(item.subtitle) }
+                }
+            }
+            WardValueRow(label: "Password") {
+                if let revealed = browser.revealedPassword {
+                    Text(revealed.password).font(.body.monospaced()).textSelection(.enabled)
+                } else {
+                    hidden
+                }
+            } actions: {
+                if let revealed = browser.revealedPassword {
+                    Button("Hide") { browser.hideSecrets() }
+                    Button("Copy") { WardClipboard.copy(revealed.password) }
+                } else {
+                    Button("Show") { Task { await browser.revealPassword(for: item) } }
+                }
+            }
+            WardValueRow(label: "One-time code") {
+                if let oneTimeCode {
+                    Text(oneTimeCode).font(.wardCode)
+                } else if noCode {
+                    Text("None saved").foregroundStyle(WardColor.ink2)
+                } else {
+                    hidden
+                }
+            } actions: {
+                if let oneTimeCode {
+                    Button("Copy") { WardClipboard.copy(oneTimeCode) }
+                } else if !noCode {
+                    Button("Show") {
+                        Task {
+                            oneTimeCode = await code()
+                            noCode = oneTimeCode == nil
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var card: some View {
+        Section {
+            if let card = browser.revealedCard {
+                WardValueRow(label: "Name on card") { Text(card.cardholder) } actions: { EmptyView() }
+                WardValueRow(label: "Number") { Text(card.number).font(.body.monospaced()) } actions: {
+                    Button("Copy") { WardClipboard.copy(card.number) }
+                }
+                WardValueRow(label: "Expires") { Text(card.expiry) } actions: { EmptyView() }
+                if let cvc = card.cvc {
+                    WardValueRow(label: "Security code") { Text(cvc).font(.body.monospaced()) } actions: {
+                        Button("Copy") { WardClipboard.copy(cvc) }
+                    }
+                }
+                Button("Hide card") { browser.hideSecrets() }
+            } else {
+                WardValueRow(label: "Card number") { hidden } actions: {
+                    Button("Show") { Task { await browser.revealCard(for: item) } }
+                }
+            }
+        }
+    }
+
+    private var hidden: some View {
+        WardLine()
+            .stroke(WardColor.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            .frame(width: 96, height: 18)
+            .accessibilityLabel("Hidden")
+    }
+
+    private func host(_ origin: String) -> String { URL(string: origin)?.host() ?? origin }
 }
 
 @available(iOS 17.0, macOS 14.0, *)
@@ -540,10 +709,11 @@ private struct WardNewLoginSheet: View {
                     SecureField("Password", text: $draft.password)
                 }
                 if let errorText {
-                    Section { Text(errorText).foregroundStyle(.red) }
+                    Section { Text(errorText).foregroundStyle(WardColor.bad) }
                 }
             }
-            .navigationTitle("New Login")
+            .wardList()
+            .navigationTitle("New login")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -553,7 +723,7 @@ private struct WardNewLoginSheet: View {
                                 _ = try await browser.saveNewLogin(draft)
                                 dismiss()
                             } catch {
-                                errorText = "Could not save login."
+                                errorText = "The login was not saved. Try again."
                             }
                         }
                     }
@@ -570,30 +740,43 @@ private struct WardGeneratorView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Generated Password") {
-                    if generator.generatedPassword.isEmpty {
-                        Text("Tap Generate to create a password.").foregroundStyle(.secondary)
-                    } else {
+            List {
+                Group {
+                    Section {
                         Text(generator.generatedPassword)
-                            .font(.body.monospaced())
+                            .font(.title3.monospaced())
                             .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+                            .accessibilityLabel("Password")
+                            .accessibilityValue(generator.generatedPassword)
+                        HStack {
+                            Button("Copy") { WardClipboard.copy(generator.generatedPassword) }
+                                .disabled(generator.generatedPassword.isEmpty)
+                            Spacer()
+                            Button("New password", systemImage: "arrow.triangle.2.circlepath") { generator.generate() }
+                        }
+                        .buttonStyle(.borderless)
+                        .font(.body.weight(.semibold))
+                        .tint(WardColor.ink)
+                        .frame(minHeight: 44)
                     }
-                    Button("Generate Password") { generator.generate() }
+                    Section {
+                        Stepper("\(generator.length) characters", value: $generator.length, in: 8...64)
+                        Toggle("Small letters", isOn: $generator.includeLower)
+                        Toggle("Capital letters", isOn: $generator.includeUpper)
+                        Toggle("Digits", isOn: $generator.includeDigits)
+                        Toggle("Symbols", isOn: $generator.includeSymbols)
+                        Toggle("Leave out look-alikes", isOn: $generator.avoidAmbiguous)
+                    }
+                    if let error = generator.lastError {
+                        Section { Text(error).foregroundStyle(WardColor.bad) }
+                    }
                 }
-                Section("Options") {
-                    Stepper("Length: \(generator.length)", value: $generator.length, in: 8...64)
-                    Toggle("Lowercase", isOn: $generator.includeLower)
-                    Toggle("Uppercase", isOn: $generator.includeUpper)
-                    Toggle("Digits", isOn: $generator.includeDigits)
-                    Toggle("Symbols", isOn: $generator.includeSymbols)
-                    Toggle("Avoid Ambiguous", isOn: $generator.avoidAmbiguous)
-                }
-                if let error = generator.lastError {
-                    Section { Text(error).foregroundStyle(.red) }
-                }
+                .wardCard()
             }
+            .wardList()
             .navigationTitle("Generator")
+            .onAppear { if generator.generatedPassword.isEmpty { generator.generate() } }
         }
     }
 }
@@ -604,27 +787,36 @@ private struct WardSettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            List {
+                Group {
                 Section("Sync") {
                     LabeledContent("Status", value: status)
                     if assembly.phoneSync.rootRotationOwed {
                         Text("A removed device's key is replaced when you unlock the other device with your password.")
                             .font(.footnote)
                     }
-                    Button("Sync Now") { Task { await assembly.phoneSync.sync(manual: true) } }
+                    Button("Sync now") { Task { await assembly.phoneSync.sync(manual: true) } }
                 }
                 Section("AutoFill") {
                     WardAutoFillStatusView()
                 }
-                Section("Session") {
-                    Button("Lock Now") {
+                Section("This iPhone") {
+                    Button("Lock now") {
                         Task { await assembly.session.lock() }
                     }
-                    Button("Sign Out on This Device", role: .destructive) {
+                    Button("Sign out on this iPhone", role: .destructive) {
                         Task { try? await assembly.phoneSync.forget() }
                     }
                 }
+                }
+                .wardCard()
+                Section {
+                    WardWordmark(size: 30)
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                }
             }
+            .wardList()
             .navigationTitle("Settings")
         }
     }

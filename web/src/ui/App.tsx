@@ -76,7 +76,7 @@ function Vault() {
       groups={groups}
       activeId={mode.kind === "generator" ? "generator" : place}
       onNavigate={go}
-      wordmark={<span className="wd-wordmark">WA<b>RD</b></span>}
+      wordmark={<span className="wd-wordmark">WARD</span>}
       titlebarEnd={
         <div className="wd-titlebar">
           {inVault ? (

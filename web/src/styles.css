@@ -756,7 +756,6 @@ a.rp-btn { text-decoration: none; }
 
 /* The vault (frame W3): tabs above one list, the open item in a panel on the right. */
 .wd-wordmark { font-weight: 800; letter-spacing: -0.02em; }
-.wd-wordmark b { color: var(--rk-accent); }
 .wd-titlebar { display: flex; align-items: center; gap: 0.5rem; }
 .wd-search { width: min(19rem, 32vw); padding: 0.35rem 0.75rem; border: 1px solid var(--rk-line); border-radius: 9px; background: var(--rk-fill); }
 .wd-vault { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; height: 100%; }

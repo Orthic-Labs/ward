@@ -18,11 +18,11 @@ public struct WardAutoFillStatusView: View {
             #if os(iOS)
             Text("Enable Ward in Settings → General → AutoFill & Passwords to fill logins and passkeys in Safari and apps.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(WardColor.ink2)
             #else
             Text("Enable Ward in System Settings → General → AutoFill & Passwords.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(WardColor.ink2)
             #endif
         }
         .frame(maxWidth: .infinity, alignment: .leading)
