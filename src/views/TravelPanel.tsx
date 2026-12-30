@@ -1,7 +1,7 @@
-import { Button, Checkbox, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
+import { Button, Checkbox, ConfirmDialog, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { securityCopy } from "../copy/recovery";
 import { pickFolder } from "../lib/files";
-import { useVaultGuard, useTravelPanel, type TravelWords } from "@rightkit/vault-ui";
+import { useConfirm, useVaultGuard, useTravelPanel, type TravelWords } from "@rightkit/vault-ui";
 import { travel, vault } from "../lib/clients";
 
 const T = securityCopy.travel;
@@ -23,6 +23,7 @@ const pickTravelFolder = () => pickFolder({ title: T.folder });
 export default function TravelPanel() {
   const guard = useVaultGuard();
   const [{ chosen, leaveFolder, returnFolder, busy, notice }, panel] = useTravelPanel({ travel, vault, guard, pickFolder: pickTravelFolder, words: WORDS });
+  const [{ pending: confirm }, leaving] = useConfirm(() => void panel.leave());
 
   const awayIds = panel.awayIds();
   const available = panel.available();
@@ -64,7 +65,7 @@ export default function TravelPanel() {
           </div>
         </FormStack>
         <div>
-          <Button variant="primary" data-testid="travel-leave" disabled={busy || !panel.leaveReady()} onClick={() => void panel.leave()}>{busy ? T.leaving : T.leave}</Button>
+          <Button variant="primary" data-testid="travel-leave" disabled={busy || !panel.leaveReady()} onClick={() => leaving.ask(true)}>{busy ? T.leaving : T.leave}</Button>
         </div>
 
         <div className="flex flex-col gap-3 border-t pt-4" data-testid="travel-return">
@@ -83,6 +84,7 @@ export default function TravelPanel() {
           </div>
         </div>
       </section>
+      {confirm ? <ConfirmDialog title={T.confirmTitle} description={T.confirmBody(available.filter((c) => chosen.includes(c.id)).map((c) => c.name).join(", "), leaveFolder)} confirmLabel={T.leave} cancelLabel={T.cancel} onConfirm={leaving.confirm} onCancel={leaving.cancel} /> : null}
     </>
   );
 }

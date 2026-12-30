@@ -1,12 +1,15 @@
+import { useEffect } from "react";
 import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, Checkbox, ConfirmDialog, DescriptionList, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { recoveryCopy } from "../copy/recovery";
 import { BACKUP_EXTENSION, errorText, useVaultGuard, recoveryAction, recoveryReady, recoverySeverity, staleReasons, useAccessCode, useBackupExport, useConfirm, useEmergencyKit, type RecoveryRefusal, type RecoveryStatus } from "@rightkit/vault-ui";
 import { recovery } from "../lib/clients";
 import { pickSave } from "../lib/files";
+import { useUnsaved } from "../lib/unsaved";
 import BackupPanel from "./BackupPanel";
 
 const T = recoveryCopy;
+const LEAVE_CODE = { title: T.leaveTitle, body: T.leaveBody, leave: T.leaveAnyway, stay: T.leaveStay };
 
 const codeText = (status: RecoveryStatus): string => (T.codes as Record<string, string>)[status.code] ?? status.code;
 const stateText = (status: RecoveryStatus): string => (T.states as Record<string, string>)[status.state] ?? status.state;
@@ -34,7 +37,7 @@ const pickBackupTarget = () => pickSave({ title: T.backupSaveTitle, defaultPath:
  * The recovery view: the access recovery code, the account, the encrypted backup and the automatic backups. A
  * restore is not here: it is only possible on a device with no vault, so it is offered from the unlock screen. The engine
  * holds every key and makes every check. A new recovery code stays on
- * screen until the person confirms it is written down, and is gone when the view unmounts.
+ * screen until the person confirms it is written down; leaving before that asks first, and a lock drops it.
  */
 export default function RecoveryView() {
   return (
@@ -53,6 +56,13 @@ function Code() {
   const guard = useVaultGuard();
   const [{ status, issued, busy, notice }, code] = useAccessCode({ recovery, guard, words: CODE_WORDS });
   const [{ pending: confirm }, rotation] = useConfirm(() => void code.issue(true));
+  const { touch, clear } = useUnsaved();
+  const shown = issued !== undefined;
+  useEffect(() => {
+    if (!shown) return;
+    touch(LEAVE_CODE);
+    return clear;
+  }, [shown, touch, clear]);
 
   const rows = status ? [
     { label: T.generation, value: String(status.generation) },

@@ -22,6 +22,7 @@ use rightkit_credentials::{Config, Namespace, Store};
 use rightkit_tauri_shell::bundled_program::bundled_program_path;
 use rightkit_tauri_shell::engine::{EnginePolicy, EngineSpec, RestartMode, RestartPolicy};
 use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
+use rightkit_tauri_shell::menu::MenuEntry;
 use rightkit_tauri_shell::relaunch::{self, Protocol};
 use rightkit_tauri_shell::tray::TraySpec;
 use rightkit_tauri_shell::Shell;
@@ -70,6 +71,13 @@ fn tray() -> TraySpec {
         tooltip: "Ward".into(),
         show_label: "Open Ward".into(),
         quit_label: "Quit Ward".into(),
+        // The window answers it (`src/App.tsx`), also while it is hidden.
+        items: vec![MenuEntry::Item {
+            id: "lock".into(),
+            label: "Lock Ward".into(),
+            accelerator: None,
+            enabled: true,
+        }],
         ..TraySpec::default()
     }
 }

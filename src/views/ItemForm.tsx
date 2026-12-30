@@ -63,7 +63,7 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
 
   return (
     <>
-      <form className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5" data-testid="item-form" onInput={touch} onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <form className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5" data-testid="item-form" onInput={() => touch()} onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <h1 className="m-0 text-xl font-semibold">{item ? FORM.edit : FORM.newItem}</h1>
         {loadError ? <Notice tone="bad" data-testid="item-load-error">{FORM.loadError}</Notice> : null}
         {!ready && !loadError ? <p className="rp-muted m-0 text-sm" data-testid="item-loading">{FORM.loading}</p> : null}

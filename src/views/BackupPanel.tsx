@@ -1,7 +1,7 @@
 import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, DescriptionList, Field, FormStack, Input, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { recoveryCopy } from "../copy/recovery";
-import { BACKUP_EXTENSION, errorText, useVaultGuard, useBackupPanel, type BackupPanelWords } from "@rightkit/vault-ui";
+import { BACKUP_EXTENSION, backupForm, errorText, useVaultGuard, useBackupPanel, type BackupPanelWords } from "@rightkit/vault-ui";
 import { backup } from "../lib/clients";
 import { pickFile, pickFolder } from "../lib/files";
 
@@ -32,6 +32,9 @@ export default function BackupPanel() {
   const guard = useVaultGuard();
   const [state, panel] = useBackupPanel({ backup, guard, pickFolder: pickBackupFolder, pickFile: pickBackupFile, words: WORDS });
   const { status, folder, everyHours, keep, busy, notice, ran, drillPath, drillPassword, drillBusy, drillNotice, drillResult } = state;
+
+  const kept = status ? backupForm(status) : undefined;
+  const edited = kept !== undefined && (folder !== kept.folder || everyHours !== kept.everyHours || keep !== kept.keep);
 
   const rows = status?.configured ? [
     { label: A.folderLabel, value: <span className="rp-mono break-all" data-testid="backup-status-folder">{status.folder}</span> },
@@ -79,8 +82,9 @@ export default function BackupPanel() {
         </FormStack>
         <div className="flex flex-wrap gap-2">
           <Button variant="primary" data-testid="backup-save" disabled={busy} onClick={() => void panel.save()}>{busy ? T.working : A.save}</Button>
-          <Button variant="secondary" data-testid="backup-run" disabled={busy || !status?.configured} onClick={() => void panel.runNow()}>{busy ? A.running : A.runNow}</Button>
+          <Button variant="secondary" data-testid="backup-run" disabled={busy || edited || !status?.configured} onClick={() => void panel.runNow()}>{busy ? A.running : A.runNow}</Button>
         </div>
+        {edited && status?.configured ? <p className="rp-muted m-0 text-sm" data-testid="backup-save-first">{A.saveFirst}</p> : null}
         {ran ? <p className="rp-muted m-0 text-sm" data-testid="backup-ran">{ran.file}</p> : null}
 
         <div className="flex flex-col gap-3 border-t pt-4" data-testid="backup-drill">

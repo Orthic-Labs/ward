@@ -3,6 +3,7 @@ export const COPY = {
   app: "Ward",
   loading: "Loading…",
   startFailed: "Ward could not start. Quit it and open it again.",
+  startAgain: "Try again",
   nav: {
     vaults: "Vaults", all: "All items", personal: "Personal", work: "Work", agentVault: "Agent vault", newVault: "New vault",
     types: "Types", login: "Logins", passkey: "Passkeys", api_credential: "API credentials", ssh_key: "SSH keys", card: "Cards", note: "Secure notes", identity: "Identities", password: "Passwords", record: "Records",
@@ -125,15 +126,15 @@ export const COPY = {
     },
     settingsTitle: "Sync server",
     settings: {
-      intro: "The server only ever holds sealed data. The host is a plain name such as sync.example.com.", host: "Server host", hostNote: "No https:// and no path. Leave empty to turn sync off.",
-      save: "Save", saved: "Saved.", token: "Sync token", tokenSet: "A token is stored on this device.", tokenNone: "No token is stored on this device.",
+      intro: "If you signed in on the website, this is filled in already and needs no change. It is for people who run a sync server of their own. The server only ever holds sealed data; its host is a plain name such as sync.example.com.", host: "Server host", hostNote: "No https:// and no path. Leave empty to turn sync off.",
+      save: "Save", saved: "Saved.", token: "Sync token", tokenSet: "A token is stored on this device.", tokenNone: "No token is stored on this device. Only a server of your own may ask for one.",
       tokenNote: "Stored in the system key store. It is never shown again and cannot be read back.", tokenNew: "New token", tokenSave: "Store token", tokenClear: "Remove token", tokenStored: "Token stored.", tokenCleared: "Token removed.",
     },
   },
   join: {
     link: "Join an existing account instead", back: "Back",
     title: "Join an existing account", intro: "Add this device to an account you already use. You approve it on a device that is already signed in, and compare a six-digit code.",
-    invitation: "Invitation from the other device", invitationNote: "On the other device open Sync, Devices, Add a device, and choose Use the sync server. Leave this empty to carry the messages by hand.",
+    invitation: "Invitation from the other device", invitationNote: "On the other device open Agents and devices, then Devices, and choose Use the sync server under Add a device. Leave this empty to carry the messages by hand.",
     account: "Account", accountNote: "Shown on the other device. Needed only when carrying the messages by hand.",
     host: "Sync server host", hostNote: "A plain name such as sync.example.com. Needed to use an invitation.", token: "Sync token", tokenNote: "Stored in the system key store; never shown again.",
     begin: "Start", cancel: "Cancel",
