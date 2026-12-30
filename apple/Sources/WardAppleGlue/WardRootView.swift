@@ -86,13 +86,22 @@ public struct WardRootView: View {
 
     @ViewBuilder
     private var content: some View {
+        if assembly.phoneSync.signOutUnfinished {
+            WardSignOutUnfinishedView(assembly: assembly)
+        } else {
+            phases
+        }
+    }
+
+    @ViewBuilder
+    private var phases: some View {
         switch assembly.session.phase {
         case .unpaired, .revoked:
             WardWelcomeView(assembly: assembly, wasRevoked: assembly.session.phase == .revoked)
         case .locked, .unlocking:
             WardUnlockView(session: assembly.session, phoneSync: assembly.phoneSync, onForgot: {
                 assembly.recoverNext = true
-                Task { try? await assembly.phoneSync.forget() }
+                Task { try? await assembly.signOut(sendFirst: false) }
             })
         case .biometricsInvalidated:
             WardReenrolView(session: assembly.session)
@@ -244,18 +253,12 @@ private struct WardSettingsView: View {
     private func signOut(syncFirst: Bool) {
         signOutProblem = nil
         Task {
-            if syncFirst {
-                // An answer from before now says nothing: a pass that did not run leaves the last one standing.
-                let asked = Date()
-                await assembly.phoneSync.sync(manual: true)
-                guard case .synced(let at) = assembly.phoneSync.state, at >= asked else {
-                    signOutProblem = "The sync did not finish, so nothing was removed. Try again, or sign out now."
-                    return
-                }
-            }
             do {
-                try await assembly.phoneSync.forget()
+                try await assembly.signOut(sendFirst: syncFirst)
+            } catch VaultSignOutError.notSent {
+                signOutProblem = "Not everything reached your account, so nothing was removed. Try again, or sign out now."
             } catch {
+                // What is left has a screen of its own, over everything else.
                 signOutProblem = "Signing out did not finish. Try again."
             }
         }
@@ -282,6 +285,34 @@ extension VaultPhoneSync {
     var lastSyncWords: String {
         guard case .synced(let at) = state else { return "The last sync did not finish: changes made here may be lost." }
         return "Last synced \(at.formatted(date: .abbreviated, time: .shortened)). What changed here since then is only on this iPhone."
+    }
+}
+
+/// A sign-out that could not remove everything, also after a restart. Nothing else is shown until it is done.
+@available(iOS 17.0, macOS 14.0, *)
+struct WardSignOutUnfinishedView: View {
+    let assembly: WardVaultAssembly
+
+    private var working: Bool { assembly.signingOut }
+
+    private var left: String {
+        guard case .incomplete(let steps) = assembly.phoneSync.signOutError, steps == [.autoFillNames] else {
+            return "Something of your vault is still on this iPhone."
+        }
+        return "The names of your logins are still in the iPhone's AutoFill list."
+    }
+
+    var body: some View {
+        WardStep(title: working ? "Signing out" : "Signing out did not finish",
+                 detail: working ? "This can take a minute." : "\(left) Try again. If it keeps failing, restart the iPhone first.") {
+            if working { WardWorkingLine() } else { WardTitleLine() }
+        } foot: {
+            Button("Finish signing out") {
+                Task { try? await assembly.signOut(sendFirst: false) }
+            }
+            .buttonStyle(WardButtonStyle())
+            .disabled(working)
+        }
     }
 }
 
