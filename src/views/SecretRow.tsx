@@ -1,8 +1,8 @@
 import { Button } from "@rightkit/react-shell/react";
-import { COPY } from "../copy";
 import { DETAIL } from "../copy/detail";
+import { FIELD_LABELS } from "../copy/form";
 import { clipboard } from "../lib/clipboard";
-import { useVaultGuard, secretLabel, useSecretField } from "@rightkit/vault-ui";
+import { useVaultGuard, fieldLabel, useSecretField } from "@rightkit/vault-ui";
 import { records } from "../lib/clients";
 
 const T = DETAIL;
@@ -16,7 +16,7 @@ export default function SecretRow({ id, field }: { id: string; field: string }) 
   const guard = useVaultGuard();
   const { value, secondsLeft, revealed, toggle, copy, copied, problem } = useSecretField(() => records.reveal(id, field), clipboard, guard);
   const note = problem || (copied ? T.copySecretNote : "");
-  const label = secretLabel(field, COPY.vault.password);
+  const label = fieldLabel(field, FIELD_LABELS);
 
   return (
     <div className="rp-line flex items-center gap-3 px-4 py-3" data-testid={`secret-row-${field}`}>

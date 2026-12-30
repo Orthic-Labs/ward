@@ -8,10 +8,11 @@ import { SettingsPanel, standardSections, type SettingsSection } from "@rightkit
 import "@rightkit/settings-ui/settings.css";
 import { clipboard } from "./lib/clipboard";
 import { errorText, itemsIn, kindLabel, syncSeverity, syncShownState, useDoctor, useVaultSession, ITEM_KINDS, type Collection, type ItemSummary } from "@rightkit/vault-ui";
-import { doctorClient, KIND_NAMES, agents, sync, vault } from "./lib/clients";
+import { defaults, doctorClient, KIND_NAMES, agents, sync, vault } from "./lib/clients";
 import { legalDocuments, requiredDocumentsHash, requiredVersion } from "./lib/legal";
 import { license, licensingEnabled, settings } from "./lib/services";
 import { shell, shellBridge } from "./lib/shell";
+import { usePresence } from "./lib/presence";
 import { restartForUpdate, updates } from "./lib/updates";
 import Setup from "./Setup";
 import { browsersCopy } from "./copy/browsers";
@@ -86,6 +87,7 @@ export default function App() {
     onDrop: () => setQuickOpen(false),
   });
   const unlocked = status?.unlocked === true;
+  usePresence({ enabled: unlocked, mark: syncStatus?.head_seq, refresh: () => void refresh(), tell: () => void defaults.get().catch(() => undefined) });
   // The system-wide shortcut (the app process's) opens the same search as the titlebar button.
   useEffect(() => {
     if (!shell) return;

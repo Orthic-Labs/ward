@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { formatUnixDate } from "@rightkit/platform-ui";
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { LIST } from "../copy/list";
@@ -11,9 +12,10 @@ const T = LIST.trash;
  * items whose 30 days in the trash have ended (the engine has no purge for one item); it asks first. Names and dates
  * only: no secret value is read here.
  */
-export default function TrashView({ onChanged }: { onChanged: () => void }) {
+export default function TrashView({ onChanged, onOpen }: { onChanged: () => void; onOpen: (id: string) => void }) {
   const guard = useVaultGuard();
   const { entries, problem, notice: outcome, busy, purgeAsk, restore, askPurge, cancelPurge, purge } = useTrash({ trash, guard, onChanged });
+  const [restored, setRestored] = useState<string>();
   const error = problem === "load" ? T.loadFailed : problem === "action" ? T.actionFailed : "";
   const notice = !outcome ? "" : outcome.kind === "restored" ? T.restored : T.purged(outcome.count);
 
@@ -26,10 +28,10 @@ export default function TrashView({ onChanged }: { onChanged: () => void }) {
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="rp-muted text-sm" data-testid="trash-count" role="status">{entries ? T.count(entries.length) : ""}</span>
-        <Button variant="secondary" size="sm" data-testid="trash-purge" disabled={busy || entries === undefined} onClick={askPurge}>{T.purge}</Button>
+        {entries?.length ? <Button variant="secondary" size="sm" data-testid="trash-purge" disabled={busy} onClick={askPurge}>{T.purge}</Button> : null}
       </div>
 
-      {notice ? <Notice tone="ok" data-testid="trash-notice">{notice}</Notice> : null}
+      {notice ? <Notice tone="ok" data-testid="trash-notice" action={outcome?.kind === "restored" && restored ? <Button variant="ghost" size="sm" data-testid="trash-open" onClick={() => onOpen(restored)}>{T.open}</Button> : undefined}>{notice}</Notice> : null}
       {error ? <Notice tone="bad" data-testid="trash-error">{error}</Notice> : null}
 
       {entries === undefined ? (
@@ -47,7 +49,7 @@ export default function TrashView({ onChanged }: { onChanged: () => void }) {
                   {itemSubtitle(item, KIND_NAMES)} · {T.deletedOn(formatUnixDate(trashed_at))}
                 </div>
               </div>
-              <Button variant="ghost" size="sm" data-testid="trash-restore" aria-label={`${T.restore}: ${item.title}`} disabled={busy} onClick={() => void restore(item.id)}>{T.restore}</Button>
+              <Button variant="ghost" size="sm" data-testid="trash-restore" aria-label={`${T.restore}: ${item.title}`} disabled={busy} onClick={() => { setRestored(item.id); void restore(item.id); }}>{T.restore}</Button>
             </li>
           ))}
         </ul>

@@ -15,6 +15,8 @@ const MODE_OPTIONS: readonly { value: GeneratorMode; label: string }[] = [
   { value: "pin", label: L.modes.pin },
   { value: "username", label: L.modes.username },
 ];
+/** What a password box can take. */
+const SECRET_MODES = MODE_OPTIONS.filter((o) => o.value !== "username");
 const STYLE_OPTIONS: readonly { value: UsernameStyle; label: string }[] = [
   { value: "words", label: L.styleWords },
   { value: "random", label: L.styleRandom },
@@ -58,11 +60,12 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
       }
     >
       <div className="flex flex-col gap-4" data-testid="generator">
-        <SegmentedControl<GeneratorMode> label={L.modeLabel} value={mode} options={MODE_OPTIONS} onChange={(mode) => change({ mode })} />
+        <SegmentedControl<GeneratorMode> label={L.modeLabel} value={mode} options={onUse ? SECRET_MODES : MODE_OPTIONS} onChange={(mode) => change({ mode })} />
 
         {mode === "password" ? (
           <>
-            <Slider label={T.length} {...PASSWORD_LENGTH_LIMITS} value={draftLength} onChange={setDraftLength} onChangeEnd={(length) => change({ length })} format={(n) => `${n} characters`} data-testid="generator-length" />
+            <SliderHead label={T.length} value={L.characters(draftLength)} />
+            <Slider label={T.length} {...PASSWORD_LENGTH_LIMITS} value={draftLength} onChange={setDraftLength} onChangeEnd={(length) => change({ length })} format={L.characters} data-testid="generator-length" />
             <div className="grid grid-cols-2 gap-2">
               <Checkbox label={T.lower} checked={lower} onChange={(lower) => change({ lower })} />
               <Checkbox label={T.upper} checked={upper} onChange={(upper) => change({ upper })} />
@@ -72,7 +75,8 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
           </>
         ) : mode === "passphrase" ? (
           <>
-            <Slider label={L.words} {...PASSPHRASE_WORD_LIMITS} value={draftWords} onChange={setDraftWords} onChangeEnd={(words) => change({ words })} format={(n) => `${n} words`} data-testid="generator-words" />
+            <SliderHead label={L.words} value={L.wordUnit(draftWords)} />
+            <Slider label={L.words} {...PASSPHRASE_WORD_LIMITS} value={draftWords} onChange={setDraftWords} onChangeEnd={(words) => change({ words })} format={L.wordUnit} data-testid="generator-words" />
             <Field label={L.separator} note={L.separatorNote}>
               {(props) => <Input {...props} data-testid="generator-separator" value={separator} maxLength={MAX_SEPARATOR_CHARS} autoComplete="off" spellCheck={false} onChange={(e) => change({ separator: e.target.value })} />}
             </Field>
@@ -82,7 +86,10 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
             </div>
           </>
         ) : mode === "pin" ? (
-          <Slider label={L.pinLength} {...PIN_LENGTH_LIMITS} value={draftPinLength} onChange={setDraftPinLength} onChangeEnd={(pinLength) => change({ pinLength })} format={L.pinUnit} data-testid="generator-pin-length" />
+          <>
+            <SliderHead label={L.pinLength} value={L.pinUnit(draftPinLength)} />
+            <Slider label={L.pinLength} {...PIN_LENGTH_LIMITS} value={draftPinLength} onChange={setDraftPinLength} onChangeEnd={(pinLength) => change({ pinLength })} format={L.pinUnit} data-testid="generator-pin-length" />
+          </>
         ) : (
           <>
             <SegmentedControl<UsernameStyle> label={L.styleLabel} value={style} options={STYLE_OPTIONS} onChange={(style) => change({ style })} />
@@ -149,5 +156,15 @@ export default function GeneratorDialog({ onUse, onClose }: { onUse?: (value: st
         </section>
       </div>
     </Dialog>
+  );
+}
+
+/** The slider's name and value in sight. The slider itself says both to a screen reader. */
+function SliderHead({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="-mb-2 flex justify-between text-sm" aria-hidden="true">
+      <span>{label}</span>
+      <span className="rp-muted" data-testid="generator-size">{value}</span>
+    </div>
   );
 }

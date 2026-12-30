@@ -4,7 +4,7 @@ import { Button, Checkbox, EmptyState, Input, Notice, PromptDialog, Select } fro
 import { useWindowedList } from "@rightkit/platform-ui/headless";
 import { COPY } from "../copy";
 import { LIST } from "../copy/list";
-import { useVaultGuard, itemSubtitle, SORT_KEYS, useVaultList, vaultNameReady, type SortKey, type Collection, type ItemSummary, type SyncStatus } from "@rightkit/vault-ui";
+import { useVaultGuard, itemSubtitle, itemsIn, SORT_KEYS, useVaultList, vaultNameReady, type SortKey, type Collection, type ItemSummary, type SyncStatus } from "@rightkit/vault-ui";
 import { KIND_NAMES, search, vault } from "../lib/clients";
 import ItemDetail from "./ItemDetail";
 import ItemForm from "./ItemForm";
@@ -27,7 +27,7 @@ const SORT_OPTIONS = SORT_KEYS.map((key) => ({ value: key, label: L.sort[key] })
  * `items` is the vault's item summaries. The list does not come from it: a new array means the vault changed, so the
  * search is asked again.
  */
-export default function VaultView({ first, destination, items, collections, searchSlot, bare, syncStatus, onImport, onSync, onChanged }: {
+export default function VaultView({ first, destination, items, collections, searchSlot, bare, syncStatus, onImport, onSync, onOpenItem, onChanged }: {
   /** The item to open when the list appears, chosen somewhere else. */
   first: string | undefined;
   destination: string;
@@ -39,6 +39,8 @@ export default function VaultView({ first, destination, items, collections, sear
   syncStatus: SyncStatus | undefined;
   onImport: () => void;
   onSync: () => void;
+  /** Shows an item in the list of all. */
+  onOpenItem: (id: string) => void;
   onChanged: () => void;
 }) {
   const guard = useVaultGuard();
@@ -48,6 +50,14 @@ export default function VaultView({ first, destination, items, collections, sear
     query, sort, favoritesOnly, editing, newVault, addFailed, searchFailed, shown, current, searched, capped, empty,
     selectedId, setQuery, setSort, setFavoritesOnly, choose, newItem, edit, cancelEdit, saved, askVault, cancelVault, addVault,
   } = useVaultList({ search, guard, destination, items, addCollection: vault.addCollection, onChanged });
+  // What was just made must be on screen, whatever the list is narrowed to.
+  const savedItem = (item?: ItemSummary) => {
+    const made = editing === "new";
+    saved(item);
+    if (!item) return;
+    if (itemsIn([item], destination).length === 0) onOpenItem(item.id);
+    else if (made) { setQuery(""); setFavoritesOnly(false); }
+  };
   const wanted = useRef(first);
   useEffect(() => {
     if (wanted.current !== undefined) choose(wanted.current);
@@ -144,8 +154,9 @@ export default function VaultView({ first, destination, items, collections, sear
             key={editing === "new" ? "new" : editing.id}
             item={editing === "new" ? undefined : editing}
             collections={collections}
+            destination={destination}
             onCancel={cancelEdit}
-            onSaved={saved}
+            onSaved={savedItem}
           />
         ) : current ? (
           <ItemDetail

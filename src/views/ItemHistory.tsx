@@ -1,8 +1,9 @@
 import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
+import { FIELD_LABELS } from "../copy/form";
 import { clipboard } from "../lib/clipboard";
-import { useVaultGuard, identifierWords, shownSecrets, type VersionInfo, useItemVersions, useSecretField, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, fieldLabel, shownSecrets, type VersionInfo, useItemVersions, useSecretField, type ItemSummary } from "@rightkit/vault-ui";
 import { records, REFUSAL_WORDS } from "../lib/clients";
 
 const T = DETAIL.history;
@@ -59,7 +60,7 @@ function VersionRow({ itemId, version, onRestore }: { itemId: string; version: V
         <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-sm">
           {fields.map(([name, value]) => (
             <div key={name} className="contents">
-              <dt className="rp-muted">{identifierWords(name)}</dt>
+              <dt className="rp-muted">{fieldLabel(name, FIELD_LABELS)}</dt>
               <dd className="m-0 break-all">{value}</dd>
             </div>
           ))}
@@ -77,7 +78,7 @@ function VersionSecret({ itemId, revision, field }: { itemId: string; revision: 
   const guard = useVaultGuard();
   const { value, secondsLeft, revealed, toggle, copy, copied, problem } = useSecretField(() => records.versions.reveal(itemId, revision, field), clipboard, guard);
   const note = problem || (copied ? DETAIL.copySecretNote : "");
-  const label = identifierWords(field);
+  const label = fieldLabel(field, FIELD_LABELS);
 
   return (
     <div className="flex items-center gap-3" data-testid={`version-secret-${revision}-${field}`}>
