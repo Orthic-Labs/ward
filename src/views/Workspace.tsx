@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { Button, Notice, useShortcuts } from "@rightkit/react-shell/react";
-import { VaultSessionProvider, contentView, matchCapture, useCaptureConfirm, type CapturedLogin, type Collection, type ItemSummary, type SyncStatus, type VaultPhase, type VaultStatus } from "@rightkit/vault-ui";
+import { VaultSessionProvider, contentView, matchCapture, useCaptureConfirm, useSetAside, type CapturedLogin, type Collection, type ItemSummary, type SyncStatus, type VaultPhase, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
 import { COPY } from "../copy";
 import AgentsView, { type AgentsSection } from "./AgentsView";
@@ -13,6 +13,7 @@ import TrashView from "./TrashView";
 import UnlockView from "./UnlockView";
 import VaultView from "./VaultView";
 import ExtensionAsks from "./ExtensionAsks";
+import { MovedAside } from "./SignInAgain";
 import DeviceUnlockOffer from "./DeviceUnlockOffer";
 
 export const QUICK_ACCESS_CHORD = "mod+shift+k";
@@ -64,6 +65,8 @@ export interface WorkspaceProps {
 export default function Workspace(p: WorkspaceProps) {
   const content = contentView(p.active === "settings", p.phase, p.status);
   const { unlocked } = content;
+  // Held here: the page that asks goes away with the vault, and the answer must not.
+  const again = useSetAside({ vault, onChanged: p.onRefresh });
   useShortcuts([{ id: "ward.quick-access", chord: QUICK_ACCESS_CHORD, label: COPY.quick.title, group: COPY.app, allowInInput: true, when: () => unlocked && p.ownShortcut, run: () => p.onQuickOpen(true) }]);
 
   const agentsSection = AGENT_SECTIONS.find((x) => x === p.active);
@@ -75,7 +78,7 @@ export default function Workspace(p: WorkspaceProps) {
   else if (content.view === "loading") body = <p className="p-4">{COPY.loading}</p>;
   else if (content.view === "locked") body = <UnlockView status={content.status} onUnlocked={p.onRefresh} />;
   else if (agentsSection) body = <AgentsView section={agentsSection} />;
-  else if (syncSection) body = <SyncView section={syncSection} />;
+  else if (syncSection) body = <SyncView section={syncSection} again={again} onExport={p.onImport} />;
   else if (p.active === "health") body = <HealthView items={p.allItems} onOpen={p.onOpenItem} />;
   else if (p.active === "trash") body = <TrashView onChanged={p.onRefresh} onOpen={p.onOpenItem} />;
   else body = (
@@ -91,6 +94,7 @@ export default function Workspace(p: WorkspaceProps) {
     <VaultSessionProvider onLocked={p.onLocked}>
       <div className="flex h-full min-h-0 flex-col">
         {p.notice ? <div className="p-3"><Notice tone="bad" data-testid="vault-notice-global">{p.notice}</Notice></div> : null}
+        <MovedAside again={again} />
         {activeCapture ? (
           <CaptureBanner
             capture={activeCapture}

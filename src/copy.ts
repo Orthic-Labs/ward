@@ -81,7 +81,7 @@ export const COPY = {
       locked: "Sync runs while the vault is unlocked.",
       rollback: "The server is showing older history than this device has already seen. Sync is stopped and will not retry. Nothing from that server was used. Do not trust this server until you know why.",
       fork: "The server is showing a different history than the one this device has already verified. Sync is stopped and will not retry. Nothing from that server was used.",
-      self_revoked: "This device was removed from the account. Sync is stopped. Remove this vault's data from this device and add the device again if it should still sync.",
+      self_revoked: "This device was removed from the account. Sync is stopped. Sign in again below if it should still sync.",
       server_contradicts_roster: "The server says this device was removed, but the account's signed device list says it was not. Nothing was deleted. Sync is paused; use Sync now to check again.",
     },
     problem: "Needs attention",

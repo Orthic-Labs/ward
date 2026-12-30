@@ -5,6 +5,7 @@ import { COPY } from "../copy";
 import { useVaultGuard, canRevokeDevice, pairingRefusal, shortId, spacedCode, syncIssues, syncNowAllowed, syncRetryAt, syncSettingsReady, syncSeverity, useConfirm, usePairing, useSyncConflicts, useSyncDevices, useSyncSettings, useSyncStatus, type ConflictHead, type PairingReason, type SyncDevice, type SyncIssue, type SyncStatus, type VaultConflict } from "@rightkit/vault-ui";
 import { sync } from "../lib/clients";
 import { copyText } from "../lib/clipboard";
+import { offersSignIn, SignInAgain, type SigningInAgain } from "./SignInAgain";
 
 const T = COPY.sync;
 export type SyncSection = "sync" | "devices";
@@ -26,18 +27,18 @@ const issueText = ({ id, count }: SyncIssue): string => {
 };
 
 /** Sync status, conflicts, devices and pairing. No key, secret or vault content crosses this view except the non-secret summaries a conflict shows. */
-export default function SyncView({ section }: { section: SyncSection }) {
+export default function SyncView({ section, again, onExport }: { section: SyncSection; again: SigningInAgain; onExport: () => void }) {
   return (
     <div className="h-full overflow-y-auto p-6" data-testid={`sync-${section}`}>
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
-        {section === "sync" ? <><Status /><Settings /><Conflicts /></> : null}
+        {section === "sync" ? <><Status again={again} onExport={onExport} /><Settings /><Conflicts /></> : null}
         {section === "devices" ? <><Devices /><Pair /></> : null}
       </div>
     </div>
   );
 }
 
-function Status() {
+function Status({ again, onExport }: { again: SigningInAgain; onExport: () => void }) {
   const guard = useVaultGuard();
   const [{ status, busy, notice }, control] = useSyncStatus({ sync, guard, words: T });
 
@@ -71,6 +72,7 @@ function Status() {
           {counts.map((line) => <Notice key={line} tone="info" data-testid="sync-count">{line}</Notice>)}
         </section>
       ) : null}
+      {status && offersSignIn(status.code) ? <SignInAgain code={status.code} again={again} onExport={onExport} /> : null}
     </>
   );
 }

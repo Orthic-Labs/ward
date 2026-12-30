@@ -1,0 +1,25 @@
+// Wording for signing in again on a computer that has a vault already. Keys of `refusals` are the engine's codes.
+export const againCopy = {
+  title: "Sign in to your Ward account",
+  ended: "This computer no longer syncs. Sign in again and it gets your account's vault, as a new computer would.",
+  never: "This vault is only on this computer. Sign in and this computer gets your account's vault instead.",
+  keep: "The vault that is here now is moved to a folder of its own. Nothing is deleted. Entries that are only here do not come along: export them first, then import them after you sign in.",
+  start: "Sign in…",
+  moving: "Moving the vault…",
+  exportFirst: "Export first",
+  askTitle: "Move this vault aside and sign in?",
+  askBody: "Ward locks, also in your browsers. This vault moves to a folder beside it, with a backup file that its master password opens. Touch ID or Windows Hello is turned off until you turn it on again.",
+  confirm: "Move it and sign in",
+  cancel: "Cancel",
+  moved: "Your earlier vault is kept in this folder:",
+  unsent: "Your earlier vault may hold entries your account does not have. Keep this folder:",
+  close: "Close",
+  failed: "The vault was not moved. Try again.",
+  refusals: {
+    travel_away: "Some vaults are away for travel. Bring them back first, then try again.",
+    join_open: "This computer is in the middle of being added. Finish that, or restart Ward and try again.",
+    password_change_pending: "A change of the master password is not finished. Unlock Ward and finish it first.",
+    key_store: "The system key store did not answer, so the move is not finished. Try again.",
+    state: "The vault could not be moved. Check that the disk is not full, then try again.",
+  } as Readonly<Record<string, string | undefined>>,
+};
