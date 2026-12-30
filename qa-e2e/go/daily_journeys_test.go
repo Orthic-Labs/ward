@@ -407,7 +407,7 @@ func TestGuiSealedBackupAndRestoreIntoFreshProfile(t *testing.T) {
 
 	// Drill the backup inside the GUI without mutating anything.
 	s1.TypeInto(`[data-testid="backup-drill-path"]`, backupPath)
-	must(t, "type drill password", vaultscreen.TypeSecret(s1, `[data-testid="backup-drill-password"]`, password))
+	must(t, "type drill password", typeSecret(s1, `[data-testid="backup-drill-password"]`, password))
 	s1.Wait(`[data-testid="backup-drill-run"]:not([disabled])`, "present", ui)
 	s1.Click(`[data-testid="backup-drill-run"]`)
 	s1.WaitFor(map[string]any{"selector": `[data-testid="backup-drill-result"]`, "state": "text", "nonEmpty": true}, ui)
@@ -427,7 +427,7 @@ func TestGuiSealedBackupAndRestoreIntoFreshProfile(t *testing.T) {
 	s2.Click(`[data-testid="restore-link"]`)
 	s2.Wait(`[data-testid="restore-form"]`, "present", ui)
 	s2.TypeInto(`[data-testid="restore-path"]`, backupPath)
-	must(t, "type restore password", vaultscreen.TypeSecret(s2, `[data-testid="restore-password"]`, password))
+	must(t, "type restore password", typeSecret(s2, `[data-testid="restore-password"]`, password))
 	s2.Wait(`[data-testid="restore-run"]:not([disabled])`, "present", ui)
 	s2.Click(`[data-testid="restore-run"]`)
 	s2.Wait(`[data-testid="restore-done"]`, "present", ui)
@@ -435,7 +435,7 @@ func TestGuiSealedBackupAndRestoreIntoFreshProfile(t *testing.T) {
 
 	// Unlock the restored vault in the window and verify the witness login is listed.
 	s2.Wait(unlockPassword, "present", ui)
-	must(t, "type restored vault password", vaultscreen.TypeSecret(s2, unlockPassword, password))
+	must(t, "type restored vault password", typeSecret(s2, unlockPassword, password))
 	s2.Wait(unlockSubmit, "enabled", ui)
 	s2.Click(unlockSubmit)
 	s2.Wait(vaultSearch, "present", ui)
