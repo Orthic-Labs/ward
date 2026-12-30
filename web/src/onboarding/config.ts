@@ -4,10 +4,9 @@
 export const CLOUDFLARE_CLIENT_ID =
   (import.meta.env["VITE_CF_OAUTH_CLIENT_ID"] as string | undefined) || "3263a35d60a3f79480a79b8ad79e90bf";
 
-/** Optional public OAuth client IDs for Level-1 sign-in. Empty until registered and enabled. */
-export const GOOGLE_CLIENT_ID = (import.meta.env["VITE_GOOGLE_CLIENT_ID"] as string | undefined) ?? "";
-export const APPLE_CLIENT_ID = (import.meta.env["VITE_APPLE_CLIENT_ID"] as string | undefined) ?? "";
-
+/** Accounts are made and signed in to on a site of their own; this app only asks who is signed in there. */
+export const ACCOUNT_SITE = (import.meta.env["VITE_ACCOUNT_SITE"] as string | undefined) || "https://ward.orthiclabs.com";
+export const ACCOUNT_SIGN_IN = `${ACCOUNT_SITE}/sign-in`;
 /** Where Cloudflare sends the tab back to. */
 export const redirectUri = (origin: string): string => `${origin}/start`;
 

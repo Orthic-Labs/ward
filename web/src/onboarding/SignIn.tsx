@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { assertRecoveryPasskey, VaultCallError, webauthnAvailable } from "@rightkit/vault-web";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { assertRecoveryPasskey, VaultCallError, webauthnAvailable, type AccountSession } from "@rightkit/vault-web";
 import { signUpStore } from "../lib/signup-store";
 import { COPY } from "../ui/copy";
 import { passkeyMessage } from "../ui/PasskeyPanels";
 import { messageOf, useSession } from "../ui/session";
 import { WardMark } from "../ui/WardChrome";
-import { APPLE_CLIENT_ID, GOOGLE_CLIENT_ID, redirectUri } from "./config";
+import { ACCOUNT_SIGN_IN } from "./config";
 import { O } from "./copy";
 
 const T = O.signIn;
@@ -14,7 +14,10 @@ const said = (error: unknown): string =>
   error instanceof VaultCallError && ["sign_in", "throttled", "sync", "invalid", "conflict", "format"].includes(error.code) ? error.message : messageOf(error);
 const S = O.signUp;
 
-/** W4 + R9: two-level sign-in (email/TOTP or OAuth redirect) and Contracts v1.4 recovery with RPR1- code rotation. */
+/**
+ * W4 + R9. Level 1 is the account site's: this page shows who is signed in there, as the core reads it, and never asks
+ * for an account password. Level 2 is the master password. Also Contracts v1.4 recovery with RPR1- code rotation.
+ */
 export default function SignIn({
   onCreate,
   initialMode,
@@ -28,18 +31,11 @@ export default function SignIn({
   const [mode, setMode] = useState<"signin" | "recover">(() =>
     initialMode ?? (signUpStore.recoveryRedirect() ? "recover" : "signin"),
   );
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [totp, setTotp] = useState("");
-  const [rebindOpen, setRebindOpen] = useState(false);
-  const [rebindEmail, setRebindEmail] = useState("");
-  const [rebindPassword, setRebindPassword] = useState("");
-  const [rebindTotp, setRebindTotp] = useState("");
   const [notice, setNotice] = useState("");
   const canUsePasskey = webauthnAvailable();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [found, setFound] = useState<{ syncAddress: string | null }>();
+  const [session, setSession] = useState<AccountSession>();
   const [master, setMaster] = useState("");
 
   // R9 + Contracts v1.4 recovery inputs; every protocol/crypto step runs in Rust (`rightkit-vault-wasm`).
@@ -50,6 +46,18 @@ export default function SignIn({
   const [newMaster, setNewMaster] = useState("");
   const [confirmMaster, setConfirmMaster] = useState("");
   const handledRedirect = useRef(false);
+
+  const askSession = useCallback(async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setSession(await call("sign_in_session", {}));
+    } catch (refused) {
+      setError(said(refused));
+    } finally {
+      setBusy(false);
+    }
+  }, [call]);
 
   useEffect(() => {
     if (handledRedirect.current) return;
@@ -73,32 +81,8 @@ export default function SignIn({
       return;
     }
 
-    const returned = signUpStore.providerReturn();
-    if (returned) {
-      window.history.replaceState(null, "", window.location.pathname);
-      signUpStore.forgetProviderRedirect();
-      setBusy(true);
-      setError("");
-      void call("sign_in_provider_returned", returned).then(
-        (res) => setFound(res),
-        (refused: unknown) => setError(said(refused)),
-      ).finally(() => setBusy(false));
-    }
-  }, [call]);
-
-  const startProvider = async (provider: "google" | "apple", clientId: string) => {
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const begun = await call("sign_in_provider_begin", { provider, clientId, redirectUri: redirectUri(window.location.origin) });
-      signUpStore.keepProviderRedirect(begun.tabKey, begun.sealed);
-      window.location.assign(begun.url);
-    } catch (refused) {
-      setError(said(refused));
-      setBusy(false);
-    }
-  };
+    void askSession();
+  }, [call, askSession]);
 
   const prove = async (e: FormEvent) => {
     e.preventDefault();
@@ -116,39 +100,13 @@ export default function SignIn({
     }
   };
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const typed = password;
-    setPassword("");
+  const moveToSession = async () => {
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      setFound(await call("sign_in", { email, password: typed, totp }));
-    } catch (refused) {
-      setError(said(refused));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const submitRebind = async (e: FormEvent) => {
-    e.preventDefault();
-    const typed = rebindPassword;
-    setRebindPassword("");
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const updated = await call(mode === "recover" ? "recover_bind_email" : "sign_in_bind_email", {
-        email: rebindEmail,
-        password: typed,
-        ...(rebindTotp ? { totpSeed: rebindTotp } : {}),
-      });
-      setFound(updated);
-      setRebindTotp("");
-      setRebindOpen(false);
-      setNotice(T.rebindDone);
+      await call("recover_bind_session", {});
+      setNotice(T.moved);
     } catch (refused) {
       setError(said(refused));
     } finally {
@@ -211,17 +169,13 @@ export default function SignIn({
               <button className="rp-btn" data-variant="ghost" type="button" onClick={() => { if (onBack) onBack(); else { setMode("signin"); setError(""); } }}>{T.backToSignIn}</button>
             </div>
             {cfProved ? (
-              <div className="rp-stack">
-                <button className="rp-link" type="button" data-testid="recovery-bind-toggle" aria-expanded={rebindOpen} onClick={() => setRebindOpen((v) => !v)}>{T.recoverBindTitle}</button>
-                {rebindOpen ? (
-                  <form className="rp-panel rp-stack" data-testid="recovery-bind-email" aria-label={T.recoverBindTitle} onSubmit={(e) => void submitRebind(e)}>
-                    <p className="rp-muted rp-small">{T.recoverBindBody}</p>
-                    <label className="rp-field">{S.email}<input type="email" autoComplete="username" autoFocus value={rebindEmail} onChange={(e) => setRebindEmail(e.target.value)} /></label>
-                    <label className="rp-field">{S.accountPassword}<input type="password" autoComplete="new-password" value={rebindPassword} onChange={(e) => setRebindPassword(e.target.value)} /></label>
-                    <label className="rp-field">{T.rebindTotp}<input autoComplete="off" value={rebindTotp} onChange={(e) => setRebindTotp(e.target.value)} /></label>
-                    <button className="rp-btn" type="submit" disabled={busy || rebindEmail === "" || rebindPassword === ""}>{T.recoverBindSubmit}</button>
-                  </form>
-                ) : null}
+              <div className="rp-panel rp-stack" data-testid="recovery-bind-session">
+                <h2>{T.moveTitle}</h2>
+                <p className="rp-muted rp-small">{T.moveBody}</p>
+                <div className="rp-row-plain">
+                  <button className="rp-btn" type="button" disabled={busy} onClick={() => void moveToSession()}>{T.moveSubmit}</button>
+                  <a className="rp-link" href={ACCOUNT_SIGN_IN}>{T.goSignIn}</a>
+                </div>
               </div>
             ) : null}
           </section>
@@ -262,44 +216,26 @@ export default function SignIn({
         </main>
       ) : (
         <main className="wd-start-main wd-split-start">
-          <form className="rp-stack" data-testid="sign-in" onSubmit={(e) => void submit(e)}>
+          <section className="rp-stack" data-testid="sign-in" data-state={session?.state}>
             <p className="rp-faint rp-small">{T.level1}</p>
             <h1>{T.title}</h1>
-            {GOOGLE_CLIENT_ID ? <button className="rp-btn rp-btn-full" type="button" data-testid="sign-in-google" disabled={busy} onClick={() => void startProvider("google", GOOGLE_CLIENT_ID)}>{T.google}</button> : null}
-            {APPLE_CLIENT_ID ? <button className="rp-btn rp-btn-full" type="button" data-testid="sign-in-apple" disabled={busy} onClick={() => void startProvider("apple", APPLE_CLIENT_ID)}>{T.apple}</button> : null}
-            <button className="rp-btn rp-btn-full" type="button" onClick={() => { setMode("recover"); setError(""); }}>{T.cloudflare}</button>
-            <p className="rp-muted rp-small">{T.orEmail}</p>
-            <label className="rp-field">{S.email}<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-            <label className="rp-field">{S.accountPassword}<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-            <label className="rp-field">{S.totp}<input inputMode="numeric" autoComplete="one-time-code" value={totp} onChange={(e) => setTotp(e.target.value)} /></label>
+            <p className="rp-muted" role="status">{session ? T.states[session.state] : busy ? S.working : ""}</p>
+            {session?.email ? <p className="rp-mono rp-break" data-testid="session-email">{session.email}</p> : null}
             {error ? <p className="rp-notice" data-tone="bad" role="alert">{error}</p> : null}
-            {notice ? <p className="rp-notice" role="status">{notice}</p> : null}
             <div className="rp-row-plain">
-              <button className="rp-btn" data-variant="primary" type="submit" disabled={busy || email === "" || password === ""}>{T.continue}</button>
-              <span className="rp-faint rp-small">{T.different}</span>
+              {session?.state === "without_vault" ? <button className="rp-btn" data-variant="primary" type="button" onClick={onCreate}>{T.createLink}</button> : null}
+              {session?.email ? null : <a className="rp-btn" data-variant="primary" data-testid="account-sign-in" href={ACCOUNT_SIGN_IN}>{T.goSignIn}</a>}
+              {session?.email ? <a className="rp-link" href={ACCOUNT_SIGN_IN}>{T.notYou}</a> : <button className="rp-btn" data-variant="ghost" type="button" disabled={busy} onClick={() => void askSession()}>{S.retry}</button>}
             </div>
-            {found ? (
-              <div className="rp-stack">
-                <button className="rp-link" type="button" onClick={() => setRebindOpen((v) => !v)}>{T.rebindTitle}</button>
-                {rebindOpen ? (
-                  <div className="rp-panel rp-stack" data-testid="sign-in-rebind">
-                    <label className="rp-field">{S.email}<input type="email" autoComplete="username" value={rebindEmail} onChange={(e) => setRebindEmail(e.target.value)} /></label>
-                    <label className="rp-field">{S.accountPassword}<input type="password" autoComplete="new-password" value={rebindPassword} onChange={(e) => setRebindPassword(e.target.value)} /></label>
-                    <label className="rp-field">{S.totp}<input autoComplete="off" value={rebindTotp} onChange={(e) => setRebindTotp(e.target.value)} /></label>
-                    <button className="rp-btn" type="button" disabled={busy || rebindEmail === "" || rebindPassword === ""} onClick={(e) => void submitRebind(e)}>{T.rebindSubmit}</button>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-          </form>
+          </section>
           <form className="rp-panel rp-stack" data-testid="sign-in-open" onSubmit={(e) => void prove(e)}>
             <p className="rp-faint rp-small">{T.level2}</p>
             <h1>{T.openTitle}</h1>
             <p className="rp-muted">{T.locked}</p>
-            {found?.syncAddress ? <p className="rp-mono rp-break" data-testid="found-address">{found.syncAddress}</p> : null}
-            <label className="rp-field">{S.masterPassword}<input type="password" autoComplete="current-password" disabled={!found?.syncAddress} placeholder={found?.syncAddress ? "" : T.enterAfter} value={master} onChange={(e) => setMaster(e.target.value)} /></label>
+            {session?.syncAddress ? <p className="rp-mono rp-break" data-testid="found-address">{session.syncAddress}</p> : null}
+            <label className="rp-field">{S.masterPassword}<input type="password" autoComplete="current-password" disabled={!session?.syncAddress} placeholder={session?.syncAddress ? "" : T.enterAfter} value={master} onChange={(e) => setMaster(e.target.value)} /></label>
             <div className="rp-row-plain">
-              <button className="rp-btn" type="submit" disabled={busy || master === "" || !found?.syncAddress}>{busy && master === "" && found ? T.proving : T.unlock}</button>
+              <button className="rp-btn" type="submit" disabled={busy || master === "" || !session?.syncAddress}>{busy && master === "" && session ? T.proving : T.unlock}</button>
               <span className="rp-faint rp-small">{T.never}</span>
             </div>
             <p className="rp-faint rp-small">

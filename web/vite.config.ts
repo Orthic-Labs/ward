@@ -12,6 +12,8 @@ import { defineConfig, loadEnv } from "vite";
 // no route allows dash.cloudflare.com.
 
 const CF_WORKERS_ORIGIN = "https://*.workers.dev";
+// The account service answers on the account site, a host of its own (the core's address; see onboarding/config.ts).
+const ACCOUNT_SITE = "https://ward.orthiclabs.com";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
@@ -28,7 +30,7 @@ export default defineConfig(({ mode }) => {
   const vault = strictStaticPolicy({
     // 'self' is required for same-origin WASM fetch; https://*.workers.dev allows the user's own sync Worker
     // (exact-origin pinned at runtime by @rightkit/vault-web).
-    connect: ["'self'", CF_WORKERS_ORIGIN, syncOrigin],
+    connect: ["'self'", ACCOUNT_SITE, CF_WORKERS_ORIGIN, syncOrigin],
     ...sharedPolicy,
   });
 

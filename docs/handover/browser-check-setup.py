@@ -1,7 +1,8 @@
 """Web sign-up with Cloudflare setup forced to fail. Run serve-with-isolation-headers.py first.
 
-Checks: the recovery sheet appears before anything reaches Cloudflare; a failed provision shows the failure screen and
-asks for the account password before trying again; a reload keeps the person's place; "later" leaves sign-up.
+Checks: signed out, the page leads to the account site; signed in there, no account password is asked and none is sent;
+the recovery sheet appears before anything reaches Cloudflare; a failed provision shows the failure screen and a retry
+goes back to Cloudflare; a reload keeps the person's place; "later" leaves sign-up.
 
 The account service and Cloudflare are faked here and every other host is blocked. Exit status 1 means a check failed.
 A review aid, not part of the test suite.
@@ -13,6 +14,7 @@ from playwright.async_api import async_playwright
 BASE = "http://127.0.0.1:8795"
 ACCOUNT = "https://ward.orthiclabs.com/api/account/v1"
 PASSWORD = "correct horse battery staple"
+EMAIL = "ward-dev@example.com"
 SHEET_SAVED = '[data-testid="signup-sheet"] input[type="checkbox"]'
 SHEET_NEXT = '[data-testid="signup-sheet"] section:nth-of-type(2) > .rp-row-plain > button'
 failures = []
@@ -46,7 +48,7 @@ async def launch(playwright):
     return await playwright.chromium.launch(args=["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
 
 
-async def fakes(context, calls, provision_status):
+async def fakes(context, calls, provision_status, signed_in=True):
     """The account service and Cloudflare's consent page. `calls` collects every request made to them."""
 
     async def account(route, request):
@@ -54,17 +56,18 @@ async def fakes(context, calls, provision_status):
         calls.append((path, request.post_data or ""))
         soon = int(time.time()) + 600
         status, body = 200, {}
-        if path == "/signup/email":
-            body = {"account_id": "acct_0000000000000001"}
-        elif path == "/login/email":
-            body = {"account_id": "acct_0000000000000001", "access_ticket": "made-up-ticket", "ticket_expires_at": soon,
+        if path == "/session" and not signed_in:
+            status, body = 401, {"error": {"code": "signed_out"}}
+        elif path == "/session":
+            body = {"email": EMAIL, "account_id": "acct_0000000000000001", "access_ticket": "made-up-ticket", "ticket_expires_at": soon,
                     "level1_session": "made-up-session", "session_expires_at": soon}
         elif path == "/cf/provision" and provision_status == 200:
             body = {"sync_worker_url": "https://ward-check.example.workers.dev"}
         else:
             status, body = 500, {"error": {"code": "service_error"}}
         await route.fulfill(status=status, content_type="application/json", body=json.dumps(body),
-                            headers={"access-control-allow-origin": BASE})
+                            headers={"access-control-allow-origin": BASE, "access-control-allow-credentials": "true",
+                                     "access-control-allow-headers": "content-type"})
 
     async def consent(route, request):
         query = parse_qs(urlparse(request.url).query)
@@ -80,11 +83,6 @@ async def fakes(context, calls, provision_status):
 async def to_sheet(page):
     await page.goto(BASE + "/")
     await page.click(test_id("enroll-create"), timeout=30000)
-    fields = f'{test_id("signup-account")} input'
-    await page.fill(f'{fields}[type="email"]', "ward-dev@example.com")
-    for index in (0, 1):
-        await page.locator(f'{fields}[type="password"]').nth(index).fill(PASSWORD)
-    await page.click(f'{test_id("signup-account")} button[type="submit"]')
     master = f'{test_id("signup-master")} input[type="password"]'
     await page.wait_for_selector(master, timeout=30000)
     for index in (0, 1):
@@ -103,6 +101,19 @@ async def to_consent(page):
 async def main():
     async with async_playwright() as playwright:
         browser = await launch(playwright)
+        for button, screen in (("enroll-create", "signup-account"), ("enroll-have", "sign-in")):
+            context = await browser.new_context()
+            await fakes(context, [], 500, signed_in=False)
+            page = await context.new_page()
+            await page.goto(BASE + "/")
+            await page.click(test_id(button), timeout=30000)
+            link = page.locator(f'{test_id(screen)} {test_id("account-sign-in")}')
+            await link.wait_for(timeout=30000)
+            check(f"S0 signed out, {screen} leads to the account site",
+                  await link.get_attribute("href") == "https://ward.orthiclabs.com/sign-in")
+            check(f"S0 {screen} asks for no password", await page.locator(f'{test_id(screen)} input').count() == 0)
+            await context.close()
+
 
         calls = []
         context = await browser.new_context()
@@ -117,9 +128,11 @@ async def main():
         check("S1 failed provision shows the failure screen",
               await shown(page, "setup-provision-failed", "setup-sync-done") == "setup-provision-failed")
         await page.click(test_id("provision-retry"))
-        again = page.locator('input[autocomplete="current-password"]')
-        await again.wait_for(timeout=30000)
-        check("S1 retry asks for the account password again", await again.is_visible())
+        await page.wait_for_url("https://dash.cloudflare.com/**", timeout=30000)
+        check("S1 retry goes back to Cloudflare without a password", True)
+        paths = sorted({path for path, _ in calls})
+        check("S1 only the session and the set-up reached the service", paths == ["/cf/provision", "/session", "consent"], paths)
+        check("S1 the master password was never sent", not any(PASSWORD in body for _, body in calls))
         await page.goto(BASE + "/")
         check("S2 reload after the failure returns to the Cloudflare step",
               await shown(page, "signup-connect", "enroll-choose", "unlock-view") == "signup-connect")

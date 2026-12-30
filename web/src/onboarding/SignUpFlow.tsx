@@ -7,6 +7,7 @@ import { RecoveryPasskey } from "../ui/PasskeyPanels";
 import { messageOf, useSession } from "../ui/session";
 import UnlockScreen from "../ui/UnlockScreen";
 import { WardMark } from "../ui/WardChrome";
+import { ACCOUNT_SIGN_IN } from "./config";
 import { O } from "./copy";
 
 const S = O.signUp;
@@ -120,6 +121,7 @@ function Stage(props: StageProps) {
         <section className="rp-stack" data-testid="signup-connect">
           <h1>{S.connectTitle}</h1>
           <p>{S.connectBody}</p>
+          <SignedInAs email={view.email} />
           <p className="rp-panel rp-muted">{S.revokeNote}</p>
           <div className="rp-row-plain">
             <button className="rp-btn" data-variant="primary" data-testid="connect-cloudflare" disabled={busy} onClick={() => void send({ kind: "connect" })}>{S.connect}</button>
@@ -182,33 +184,39 @@ function FirstSyncStep({ view, busy, send, leave }: StageProps) {
   );
 }
 
+/** Who is signed in at the account site. Asked at once; the core moves on by itself when it finds someone. */
 function AccountStep({ busy, send, onBack }: StageProps) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    setPassword("");
-    setConfirm("");
-    void send({ kind: "account", email, password });
-  };
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    void send({ kind: "session" });
+  }, [send]);
   return (
-    <form className="rp-stack wd-narrow" data-testid="signup-account" onSubmit={submit}>
+    <section className="rp-stack wd-narrow" data-testid="signup-account">
       <h1>{S.accountTitle}</h1>
       <p className="rp-muted">{S.accountBody}</p>
-      <label className="rp-field">{S.email}<input type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-      <label className="rp-field">{S.accountPassword}<input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-      <label className="rp-field">{S.confirm}<input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
-      {confirm !== "" && confirm !== password ? <p className="rp-faint rp-small">{S.mismatch}</p> : null}
-      <div className="rp-row-plain">
-        <button className="rp-btn" data-variant="primary" type="submit" disabled={busy || email === "" || password === "" || password !== confirm}>{S.next}</button>
-        {onBack ? <button className="rp-btn" data-variant="ghost" type="button" onClick={onBack}>{S.back}</button> : null}
-      </div>
-    </form>
+      <AccountActions busy={busy} retry={() => void send({ kind: "session" })} />
+      {onBack ? <div><button className="rp-btn" data-variant="ghost" type="button" onClick={onBack}>{S.back}</button></div> : null}
+    </section>
   );
 }
 
-function MasterStep({ busy, send }: StageProps) {
+function AccountActions({ busy, retry }: { busy: boolean; retry: () => void }) {
+  return (
+    <div className="rp-row-plain">
+      <a className="rp-btn" data-variant="primary" data-testid="account-sign-in" href={ACCOUNT_SIGN_IN}>{S.goSignIn}</a>
+      <button className="rp-btn" type="button" disabled={busy} onClick={retry}>{busy ? S.working : S.retry}</button>
+    </div>
+  );
+}
+
+/** The person this vault will belong to, with the way out for somebody else. */
+function SignedInAs({ email }: { email: string }) {
+  return <p className="rp-muted rp-small">{S.signedInAs} <span className="rp-mono rp-break" data-testid="session-email">{email}</span> <a className="rp-link" href={ACCOUNT_SIGN_IN}>{S.notYou}</a></p>;
+}
+
+function MasterStep({ view, busy, send }: StageProps) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const submit = (e: FormEvent) => {
@@ -220,6 +228,7 @@ function MasterStep({ busy, send }: StageProps) {
   return (
     <form className="rp-stack wd-narrow" data-testid="signup-master" onSubmit={submit}>
       <h1>{S.masterTitle}</h1>
+      <SignedInAs email={view.email} />
       <p className="rp-muted">{S.masterBody}</p>
       <label className="rp-field">{S.masterPassword}<input type="password" autoComplete="new-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} /></label>
       <label className="rp-field">{S.confirm}<input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
@@ -277,24 +286,14 @@ function SheetStep({ view, busy, send }: StageProps) {
   );
 }
 
+/** The account site no longer knows this browser, or did not answer. */
 function AgainStep({ busy, send }: StageProps) {
-  const [password, setPassword] = useState("");
-  const [totp, setTotp] = useState("");
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    setPassword("");
-    void send({ kind: "sign_in_again", password, totp });
-  };
   return (
-    <form className="rp-stack wd-narrow" onSubmit={submit}>
+    <section className="rp-stack wd-narrow" data-testid="signup-again">
       <h1>{S.againTitle}</h1>
       <p className="rp-muted">{S.againBody}</p>
-      <label className="rp-field">{S.accountPassword}<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-      <label className="rp-field">{S.totp}<input inputMode="numeric" autoComplete="one-time-code" value={totp} onChange={(e) => setTotp(e.target.value)} /></label>
-      <div className="rp-row-plain">
-        <button className="rp-btn" data-variant="primary" type="submit" disabled={busy || password === ""}>{S.next}</button>
-        <button className="rp-btn" data-variant="ghost" type="button" onClick={() => void send({ kind: "later" })}>{S.later}</button>
-      </div>
-    </form>
+      <AccountActions busy={busy} retry={() => void send({ kind: "connect" })} />
+      <div><button className="rp-btn" data-variant="ghost" type="button" disabled={busy} onClick={() => void send({ kind: "later" })}>{S.later}</button></div>
+    </section>
   );
 }

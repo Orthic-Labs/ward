@@ -7,8 +7,6 @@ const SEALED = "ward-signup-redirect";
 const TAB_KEY = "ward-signup-tab-key";
 const RECOVERY_SEALED = "ward-recovery-redirect";
 const RECOVERY_TAB_KEY = "ward-recovery-tab-key";
-const PROVIDER_SEALED = "ward-provider-redirect";
-const PROVIDER_TAB_KEY = "ward-provider-tab-key";
 
 export const signUpStore = {
   checkpoint: (): string | undefined => localStorage.getItem(CHECKPOINT) ?? undefined,
@@ -27,7 +25,6 @@ export const signUpStore = {
     return sealed === null ? undefined : { tabKey: tabKey ?? "", sealed };
   },
   keepRedirect(tabKey: string, sealed: string): void {
-    this.forgetProviderRedirect();
     sessionStorage.setItem(TAB_KEY, tabKey);
     localStorage.setItem(SEALED, sealed);
   },
@@ -41,27 +38,11 @@ export const signUpStore = {
     return sealed === null ? undefined : { tabKey: tabKey ?? "", sealed };
   },
   keepRecoveryRedirect(tabKey: string, sealed: string): void {
-    this.forgetProviderRedirect();
     sessionStorage.setItem(RECOVERY_TAB_KEY, tabKey);
     localStorage.setItem(RECOVERY_SEALED, sealed);
   },
   forgetRecoveryRedirect(): void {
     sessionStorage.removeItem(RECOVERY_TAB_KEY);
     localStorage.removeItem(RECOVERY_SEALED);
-  },
-  /** The kept record of a trip to Google or Apple, once the address bar holds what they sent back. */
-  providerReturn(): { callback: string; tabKey: string; sealed: string } | undefined {
-    const sealed = localStorage.getItem(PROVIDER_SEALED);
-    if (sealed === null || (window.location.hash === "" && window.location.search === "")) return undefined;
-    return { callback: window.location.search + window.location.hash, tabKey: sessionStorage.getItem(PROVIDER_TAB_KEY) ?? "", sealed };
-  },
-  keepProviderRedirect(tabKey: string, sealed: string): void {
-    this.forgetRecoveryRedirect();
-    sessionStorage.setItem(PROVIDER_TAB_KEY, tabKey);
-    localStorage.setItem(PROVIDER_SEALED, sealed);
-  },
-  forgetProviderRedirect(): void {
-    sessionStorage.removeItem(PROVIDER_TAB_KEY);
-    localStorage.removeItem(PROVIDER_SEALED);
   },
 };
