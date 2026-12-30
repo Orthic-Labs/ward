@@ -41,6 +41,7 @@ export const TEXT = {
   noResults: "Nothing matches.",
   checking: "Checking Ward…",
   lock: "Lock",
+  hide: "Hide",
   unlockWithApp: "Use master password",
   unlockWithDevice: "Use Touch ID or Windows Hello",
   unlockWaiting: "Type your master password in the Ward window. It shows this code:",

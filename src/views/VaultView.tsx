@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Button, Checkbox, EmptyState, Input, Notice, PromptDialog, Select } from "@rightkit/react-shell/react";
 import { useWindowedList } from "@rightkit/platform-ui/headless";
@@ -26,7 +27,9 @@ const SORT_OPTIONS = SORT_KEYS.map((key) => ({ value: key, label: L.sort[key] })
  * `items` is the vault's item summaries. The list does not come from it: a new array means the vault changed, so the
  * search is asked again.
  */
-export default function VaultView({ destination, items, collections, searchSlot, bare, syncStatus, onImport, onSync, onChanged }: {
+export default function VaultView({ first, destination, items, collections, searchSlot, bare, syncStatus, onImport, onSync, onChanged }: {
+  /** The item to open when the list appears, chosen somewhere else. */
+  first: string | undefined;
   destination: string;
   items: readonly ItemSummary[];
   collections: readonly Collection[];
@@ -45,6 +48,11 @@ export default function VaultView({ destination, items, collections, searchSlot,
     query, sort, favoritesOnly, editing, newVault, addFailed, searchFailed, shown, current, searched, capped, empty,
     selectedId, setQuery, setSort, setFavoritesOnly, choose, newItem, edit, cancelEdit, saved, askVault, cancelVault, addVault,
   } = useVaultList({ search, guard, destination, items, addCollection: vault.addCollection, onChanged });
+  const wanted = useRef(first);
+  useEffect(() => {
+    if (wanted.current !== undefined) choose(wanted.current);
+    wanted.current = undefined;
+  }, [choose]);
   // The panel is open for an item the person chose or saved, and for the editor. The list's own first row is not one.
   const open = editing !== undefined || (current !== undefined && selectedId === current.id);
 
@@ -127,7 +135,7 @@ export default function VaultView({ destination, items, collections, searchSlot,
       </section>
 
       {open ? (
-      <aside className="rp-line flex min-h-0 flex-col overflow-y-auto border-l" aria-live="polite" data-testid="item-panel">
+      <aside className="rp-line flex min-h-0 flex-col overflow-y-auto border-l" data-testid="item-panel">
         <div className="flex justify-end px-3 pt-3">
           <Button variant="ghost" size="sm" data-testid="close-item" aria-label={T.cancel} onClick={() => leave(() => { cancelEdit(); choose(""); })}>✕</Button>
         </div>

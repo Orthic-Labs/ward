@@ -65,7 +65,8 @@ export default function App() {
   const { phase, finish } = useStartupGate({ settings, licensingEnabled, requirements: { requiredVersion, requiredDocumentsHash } });
   const [active, setActive] = useState("all");
   const { leave } = useUnsaved();
-  const goTo = (id: string) => leave(() => setActive(id));
+  const [openItem, setOpenItem] = useState<string>();
+  const goTo = (id: string) => leave(() => { setOpenItem(undefined); setActive(id); });
   const [settingsSection, setSettingsSection] = useState<string>();
   const { reply: doctor, run: runDoctor } = useDoctor(doctorClient);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -91,11 +92,22 @@ export default function App() {
     const stop = listen("ward://quick-access", () => setQuickOpen(true));
     return () => void stop.then((unlisten) => unlisten());
   }, []);
+  // Lock in the menu bar menu. The window may be hidden; it holds the vault's screen all the same.
+  useEffect(() => {
+    if (!shell) return;
+    const stop = shell.tray.onEvent((e) => { if (e.kind === "menu" && e.id === "lock") void lock(); });
+    return () => void stop.then((unlisten) => unlisten());
+  }, [lock]);
   // The list views search again when this changes identity, so it changes only with the items or the destination.
   const shownItems = useMemo(() => itemsIn(items, active), [items, active]);
 
   if (phase.kind === "loading") return <p className="p-4" data-testid="loading">{COPY.loading}</p>;
-  if (phase.kind === "error") return <p className="p-4" role="alert" data-testid="startup-error">{errorText(phase.error)}</p>;
+  if (phase.kind === "error") return (
+    <div className="flex flex-col items-start gap-3 p-4">
+      <p className="m-0" role="alert" data-testid="startup-error">{errorText(phase.error)}</p>
+      <Button variant="primary" data-testid="startup-again" onClick={() => location.reload()}>{COPY.startAgain}</Button>
+    </div>
+  );
   if (phase.kind === "setup") return <Setup licensing={phase.licensing} onDone={finish} />;
 
   const openExternal = (url: string) => shell?.openExternal(url);
@@ -146,7 +158,7 @@ export default function App() {
       }
       statusFooter={
         <>
-          <StatusRow tone="idle" label={COPY.status.engine} value={doctor ? COPY.status.engineRunning : COPY.status.engineValue} />
+          <StatusRow tone="idle" label={COPY.status.engine} value={doctor || status ? COPY.status.engineRunning : COPY.status.engineValue} />
           <StatusRow tone={calm(syncSeverity(syncStatus))} label={COPY.status.sync} value={syncState ? (COPY.sync.states as Record<string, string>)[syncState] ?? syncState : COPY.status.syncValue} />
           <StatusRow tone="idle" label={COPY.status.agents} value={pending > 0 ? COPY.status.agentsWaiting(pending) : COPY.status.agentsValue} />
           <div className="rp-faint flex items-center justify-between px-2 text-xs">
@@ -178,6 +190,8 @@ export default function App() {
         syncStatus={syncStatus}
         onImport={() => { setSettingsSection("migration"); setActive("settings"); }}
         onSync={() => setActive("sync")}
+        onOpenItem={(id) => { setOpenItem(id); setActive("all"); }}
+        openItem={openItem}
         generatorOpen={generatorOpen}
         onGenerator={setGeneratorOpen}
         phase={vaultScreen}
@@ -193,7 +207,7 @@ export default function App() {
           <SettingsPanel
             backend={settings}
             {...(settingsSection === undefined ? {} : { activeId: settingsSection })}
-            onActiveChange={setSettingsSection}
+            onActiveChange={(id) => leave(() => setSettingsSection(id))}
             sections={[
               {
                 id: "migration",

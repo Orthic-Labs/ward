@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Button, Checkbox, ConfirmDialog, Field, FormStack, Input, Notice, Select, Textarea } from "@rightkit/react-shell/react";
-import { useVaultGuard, fieldInputMode, fieldInputType, fieldLabel, recordTypeOptions, useItemForm, type Collection, type ItemEditError, type ItemSummary } from "@rightkit/vault-ui";
-import { defaults, checkItem, editItem, listTemplates, trashItem, vault } from "../lib/clients";
+import { useVaultGuard, fieldInputMode, fieldInputType, fieldLabel, recordTypeOptions, useItemForm, type Collection, type FormDescription, type ItemEditError, type ItemSummary } from "@rightkit/vault-ui";
+import { defaults, checkItem, editItem, listForms, listTemplates, trashItem, vault } from "../lib/clients";
 import { FIELD_LABELS, FORM, TEMPLATE_LABELS } from "../copy/form";
 import { useUnsaved } from "../lib/unsaved";
 import GeneratorDialog from "./GeneratorDialog";
@@ -52,6 +52,10 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
     words: { secretNameMissing: FORM.secretNameMissing, conflict: FORM.conflictError, edit: EDIT_ERROR },
   });
 
+  // Whether this type of record has a user name or websites is the core's to say. What an item holds is always shown.
+  const [forms, setForms] = useState<readonly FormDescription[]>([]);
+  useEffect(() => void guard(listForms, () => undefined).then((all) => { if (all) setForms(all); }), [guard]);
+  const fits = forms.find((f) => f.template === templateId);
   // Notes, recovery codes and keys keep their line breaks: a one-line box would join them.
   const manyLines = new Set(templates.find((t) => t.id === templateId)?.fields.filter((f) => f.secret && f.kind === "multiline").map((f) => f.name));
   // A note is written in the open; the rest is hidden until it is asked for.
@@ -63,7 +67,7 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
 
   return (
     <>
-      <form className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5" data-testid="item-form" onInput={touch} onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <form className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5" data-testid="item-form" onInput={() => touch()} onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <h1 className="m-0 text-xl font-semibold">{item ? FORM.edit : FORM.newItem}</h1>
         {loadError ? <Notice tone="bad" data-testid="item-load-error">{FORM.loadError}</Notice> : null}
         {!ready && !loadError ? <p className="rp-muted m-0 text-sm" data-testid="item-loading">{FORM.loading}</p> : null}
@@ -72,8 +76,8 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
             <Field label={FORM.recordType} note={FORM.recordTypeNote}>{(f) => (<Select<string> {...f} data-testid="item-template" label={FORM.recordType} value={templateId ?? ""} onChange={chooseTemplate} options={templateOptions} />)}</Field>
           ) : null}
           <Field label={withRequired(FORM.title, true)}>{(f) => (<Input {...f} data-testid="item-title" autoFocus required value={title} onChange={(e) => setTitle(e.target.value)} />)}</Field>
-          <Field label={FORM.originsLabel} note={FORM.originsNote}>{(f) => (<Textarea {...f} data-testid="item-origins" rows={2} spellCheck={false} placeholder="https://" value={origins} onChange={(e) => setOrigins(e.target.value)} />)}</Field>
-          <Field label={FORM.username}>{(f) => (<Input {...f} data-testid="item-username" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />)}</Field>
+          {fits?.websites !== false || origins !== "" ? <Field label={FORM.originsLabel} note={FORM.originsNote}>{(f) => (<Textarea {...f} data-testid="item-origins" rows={2} spellCheck={false} placeholder="https://" value={origins} onChange={(e) => setOrigins(e.target.value)} />)}</Field> : null}
+          {fits?.username !== false || username !== "" ? <Field label={FORM.username}>{(f) => (<Input {...f} data-testid="item-username" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />)}</Field> : null}
         </FormStack>
         <fieldset className="m-0 flex flex-col gap-3 border-0 p-0" data-testid="item-secrets">
           <legend className="rp-muted p-0 text-sm font-medium">{FORM.secretsLabel}</legend>

@@ -22,7 +22,7 @@ function findingText(finding: FindingKind): string {
  * Local password health, the opt-in k-anonymity breach check (RP-C47, RP-C48, RP-C90) and the developer file scan.
  * Backed by `rightkit-vault-health` inside the engine; no password or hash reaches the window.
  */
-export default function HealthView({ items }: { items: readonly ItemSummary[] }) {
+export default function HealthView({ items, onOpen }: { items: readonly ItemSummary[]; onOpen: (id: string) => void }) {
   const guard = useVaultGuard();
   // The report is read once when the view opens; later reads come only from Refresh.
   const [{ report, busy, breaching, error, folders, findings, scanning, scanError, folderError }, view] = useHealthView({
@@ -91,7 +91,9 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
         {!report ? null : report.summary.items === 0 ? (
           <EmptyState title={T.empty}>{T.emptyBody}</EmptyState>
         ) : rows.length === 0 ? (
-          <EmptyState title={T.allClear}>{T.allClearBody}</EmptyState>
+          filter === "all"
+            ? <EmptyState title={T.allClear}>{T.allClearBody}{report.summary.breached === null ? ` ${T.allClearNoBreach}` : ""}</EmptyState>
+            : <EmptyState title={T.noneOfKind}>{T.noneOfKindBody}</EmptyState>
         ) : (
           <div className="rp-panel divide-y" style={{ borderColor: "var(--rk-line)" }} data-testid="health-list">
             {rows.map(({ health: h, item }) => {
@@ -100,7 +102,9 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
                 <div key={h.item_id} className="rp-line flex flex-col gap-1.5 px-4 py-3" data-testid="health-row">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="truncate font-medium">{item?.title ?? h.item_id}</div>
+                      {item ? (
+                        <button type="button" className="block max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left font-medium underline" style={{ color: "inherit" }} data-testid="health-open" aria-label={T.open(item.title)} onClick={() => onOpen(item.id)}>{item.title}</button>
+                      ) : <div className="truncate font-medium">{h.item_id}</div>}
                       {item?.username ? <div className="rp-muted truncate text-xs">{item.username}</div> : null}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -158,7 +162,7 @@ export default function HealthView({ items }: { items: readonly ItemSummary[] })
           {scanError ? <Notice tone="bad" data-testid="dev-scan-error">{scanError}</Notice> : null}
           {findings ? (
             findings.length === 0 ? (
-              <Notice tone="ok" data-testid="dev-scan-none">{T.devNone}</Notice>
+              <Notice tone="info" data-testid="dev-scan-none">{T.devNone}</Notice>
             ) : (
               <div className="flex flex-col gap-2" data-testid="dev-scan-results">
                 <Notice tone="warn">{T.devFound(findings.length)}</Notice>
