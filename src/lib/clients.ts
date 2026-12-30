@@ -45,7 +45,7 @@ export const grantCall = createEngineCall<GrantCommand>(shellTransport(shell, "t
 export const agents = createAgentClient(engineCall);
 export const sync = createSyncClient(engineCall);
 export const workloads = createWorkloadClient(engineCall);
-export const { listTemplates, editItem, checkItem, trashItem } = createTemplateClient(engineCall);
+export const { listTemplates, listForms, getForm, newItemType, editItem, checkItem, trashItem } = createTemplateClient(engineCall);
 export const migration = createMigrationClient(engineCall);
 
 export const records = createRecordClient(engineCall);

@@ -14,7 +14,7 @@ const S = O.signUp;
  * Sign-up (frames W1 and W2). `view.stage` is the Rust machine's answer and picks the screen; each button sends one
  * action. Nothing here orders the steps or judges a value. Coming back from Cloudflare sends the query it came back with.
  */
-export default function SignUpFlow({ onDone, onBack, turnOnSync = false }: { onDone: () => void; onBack?: () => void; turnOnSync?: boolean }) {
+export default function SignUpFlow({ onDone, onBack, turnOnSync = false, upgradeWorker = false }: { onDone: () => void; onBack?: () => void; turnOnSync?: boolean; upgradeWorker?: boolean }) {
   const { call, phase } = useSession();
   const [view, setView] = useState<SignUpView>();
   const [busy, setBusy] = useState(false);
@@ -66,12 +66,15 @@ export default function SignUpFlow({ onDone, onBack, turnOnSync = false }: { onD
   const asked = useRef(false);
   useEffect(() => {
     if (view?.stage !== "done") return;
-    // "Turn on sync" opens a device-only sign-up again, once.
-    if (turnOnSync && view.localOnly && !asked.current) {
+    // "Turn on sync" opens a device-only sign-up again; "Upgrade worker" re-provisions an existing Worker once.
+    if (upgradeWorker && !asked.current) {
+      asked.current = true;
+      void send({ kind: "upgrade_worker" });
+    } else if (turnOnSync && view.localOnly && !asked.current) {
       asked.current = true;
       void send({ kind: "turn_on_sync" });
     } else void leave();
-  }, [view, turnOnSync, send, leave]);
+  }, [view, turnOnSync, upgradeWorker, send, leave]);
 
   // The first sync needs the vault open; it runs once it is.
   const synced = useRef(false);

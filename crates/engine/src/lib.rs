@@ -10,7 +10,8 @@
 //! The engine is `rightkit_vault_engine::assembly`; this crate gives it Ward's names, files and signers.
 //! The executables are thin: `main.rs` calls [`run`].
 use rightkit_vault_engine::assembly::{
-    self, BrokerNames, EngineConfig, SiblingNames, VaultConfig, VaultCredentials, VaultFiles,
+    self, AutofillKeychain, BrokerNames, EngineConfig, SiblingNames, VaultConfig, VaultCredentials,
+    VaultFiles,
 };
 use ward_protocol::{app_data_root, app_suite, credential_namespace_of, identity, ENGINE_NAME};
 
@@ -62,12 +63,20 @@ fn vault() -> Result<VaultConfig, String> {
             program: ward_protocol::PASSKEY_PROVIDER_NAME,
         },
         signers: owner::policy(),
+        // Contract C7 v1.1 (S14): installed signed builds verify the parent process code signature on --stdio.
+        parent_signers: (identity() == &ward_protocol::INSTALLED).then(owner::policy),
         // The installed app only: a tester copy must not write into the installed app's group. The names are the ones
         // the AutoFill extension reads (`apple/Sources/WardProviderCore/ProviderConfiguration.swift`).
         autofill_copy: (identity() == &ward_protocol::INSTALLED).then_some((
             "6KLGD3LLKF.group.com.orthiclabs.ward",
             "autofill-vault.rkpv",
         )),
+        // macOS only (ISS-14): sync the AutoFill root key into the shared App Group Data Protection Keychain.
+        autofill_keychain: (identity() == &ward_protocol::INSTALLED).then_some(AutofillKeychain {
+            access_group: "6KLGD3LLKF.com.orthiclabs.ward.shared",
+            service: "com.orthiclabs.ward.autofill",
+            account: "vault-root-key",
+        }),
         // Windows only: the provider beside the engine reads the passkey list into Windows' own.
         passkey_sync: Some("ward-passkey-provider.exe"),
         ssh_pipe_prefix: "ward",

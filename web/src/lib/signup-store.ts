@@ -5,6 +5,8 @@ import { sign_up_pending, sign_up_takes_over } from "rp-wasm";
 const CHECKPOINT = "ward-signup";
 const SEALED = "ward-signup-redirect";
 const TAB_KEY = "ward-signup-tab-key";
+const RECOVERY_SEALED = "ward-recovery-redirect";
+const RECOVERY_TAB_KEY = "ward-recovery-tab-key";
 
 export const signUpStore = {
   checkpoint: (): string | undefined => localStorage.getItem(CHECKPOINT) ?? undefined,
@@ -29,5 +31,18 @@ export const signUpStore = {
   forgetRedirect(): void {
     sessionStorage.removeItem(TAB_KEY);
     localStorage.removeItem(SEALED);
+  },
+  recoveryRedirect(): { tabKey: string; sealed: string } | undefined {
+    const tabKey = sessionStorage.getItem(RECOVERY_TAB_KEY);
+    const sealed = localStorage.getItem(RECOVERY_SEALED);
+    return sealed === null ? undefined : { tabKey: tabKey ?? "", sealed };
+  },
+  keepRecoveryRedirect(tabKey: string, sealed: string): void {
+    sessionStorage.setItem(RECOVERY_TAB_KEY, tabKey);
+    localStorage.setItem(RECOVERY_SEALED, sealed);
+  },
+  forgetRecoveryRedirect(): void {
+    sessionStorage.removeItem(RECOVERY_TAB_KEY);
+    localStorage.removeItem(RECOVERY_SEALED);
   },
 };

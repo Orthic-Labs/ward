@@ -1,6 +1,6 @@
 // Wording for the list plane: search, the trash, and the generator's passphrase, user name and kept values.
 // Plain words.
-import type { GeneratedKind, SortKey } from "@rightkit/vault-ui";
+import type { GeneratorMode, SortKey } from "@rightkit/vault-ui";
 
 export const LIST = {
   list: {
@@ -41,7 +41,9 @@ export const LIST = {
   },
   generator: {
     modeLabel: "What to generate",
-    modes: { password: "Password", passphrase: "Passphrase", username: "User name" } satisfies Record<GeneratedKind, string>,
+    modes: { password: "Password", passphrase: "Passphrase", pin: "PIN", username: "User name" } satisfies Record<GeneratorMode, string>,
+    pinLength: "Digits",
+    pinUnit: (n: number) => `${n} digits`,
     words: "Words",
     separator: "Separator",
     separatorNote: "Up to 4 printable characters. Leave empty for none.",

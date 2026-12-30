@@ -22,6 +22,9 @@ export const TEMPLATE_LABELS: Readonly<Record<string, string>> = {
   database: "Database",
   certificate: "Certificate",
   federated_sign_in: "Sign in with another account",
+  crypto_wallet: "Crypto wallet",
+  medical_record: "Medical record",
+  type_definition: "Custom record type",
 };
 
 /** Display names for the fields the record types use. A name missing here is shown with its underscores as spaces. */

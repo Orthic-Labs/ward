@@ -23,7 +23,9 @@ const FOLDER = "folder:";
 /** The front door for a browser with no vault: welcome, sign-up or sign-in. A setup under way is taken up again. */
 function FrontDoor() {
   const { opened } = useSession();
-  const [screen, setScreen] = useState<"welcome" | "create" | "signin">(() => (signUpStore.pending() ? "create" : "welcome"));
+  const [screen, setScreen] = useState<"welcome" | "create" | "signin">(() =>
+    signUpStore.recoveryRedirect() ? "signin" : signUpStore.pending() ? "create" : "welcome",
+  );
   const done = useCallback(() => opened(undefined), [opened]);
   if (screen === "create") return <SignUpFlow onBack={() => setScreen("welcome")} onDone={done} />;
   if (screen === "signin") return <SignIn onCreate={() => setScreen("create")} />;
@@ -64,7 +66,7 @@ function Vault() {
       { id: "apps", label: O.apps.nav },
     ] },
   ];
-  const titles: Record<string, string> = { vault: W.vault, import: O.firstRun.importAction, devices: W.devicesTitle, apps: O.apps.nav, sync_setup: W.cloudflare };
+  const titles: Record<string, string> = { vault: W.vault, import: O.firstRun.importAction, devices: W.devicesTitle, apps: O.apps.nav, sync_setup: W.cloudflare, sync_upgrade: W.cloudflare };
   const title = folder === undefined ? titles[place] : folders.find((f) => f.id === folder)?.name;
 
   return (
@@ -98,10 +100,11 @@ function Vault() {
         <VaultScreen pane={pane} query={query} folder={folder} onPage={onPage} emptyIntro={query === "" ? <FirstRun onApps={() => setPlace("apps")} onImport={() => setPlace("import")} /> : undefined} />
       ) : (
         <div className="wd-page">
-          {place === "devices" ? <DevicesPage onTurnOnSync={() => setPlace("sync_setup")} /> : null}
+          {place === "devices" ? <DevicesPage onTurnOnSync={() => setPlace("sync_setup")} onUpgradeWorker={() => setPlace("sync_upgrade")} /> : null}
           {place === "apps" ? <GetApps /> : null}
           {place === "import" ? <ImportPage onBack={() => setPlace("vault")} /> : null}
           {place === "sync_setup" ? <SignUpFlow turnOnSync onDone={() => setPlace("vault")} /> : null}
+          {place === "sync_upgrade" ? <SignUpFlow upgradeWorker onDone={() => setPlace("vault")} /> : null}
         </div>
       )}
     </AppShell>

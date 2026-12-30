@@ -5,7 +5,7 @@ import { useSession } from "./session";
 const T = COPY.web;
 
 /** What this browser is and whether it syncs. It shows no key and no fingerprint. */
-export default function DevicesPage({ onTurnOnSync }: { onTurnOnSync: () => void }) {
+export default function DevicesPage({ onTurnOnSync, onUpgradeWorker }: { onTurnOnSync: () => void; onUpgradeWorker: () => void }) {
   const { account, syncAddress } = useSession();
   return (
     <section className="rp-devices-wrap" data-testid="devices-page">
@@ -23,7 +23,10 @@ export default function DevicesPage({ onTurnOnSync }: { onTurnOnSync: () => void
         ) : null}
         <hr className="rp-divider" />
         {syncAddress ? (
-          <div className="rp-kit-row"><div className="rp-muted rp-small">{T.sync}</div><div className="rp-kit-value rp-break">{syncAddress}</div></div>
+          <div className="rp-row-plain">
+            <div className="rp-kit-row rp-grow"><div className="rp-muted rp-small">{T.sync}</div><div className="rp-kit-value rp-break">{syncAddress}</div></div>
+            <button className="rp-btn" data-testid="upgrade-worker" onClick={onUpgradeWorker}>{O.signIn.upgradeWorker}</button>
+          </div>
         ) : (
           <div className="rp-row-plain">
             <span className="rp-grow">{T.syncOff}</span>

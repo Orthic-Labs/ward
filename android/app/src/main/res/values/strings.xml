@@ -74,4 +74,24 @@
     <string name="recovery_title">Your recovery code</string>
     <string name="recovery_intro">Write this down and keep it away from your phone. It is for a forgotten master password. Once you confirm, it is not shown again.</string>
     <string name="recovery_kept">I have written it down</string>
+    <string name="tab_create">Create</string>
+    <string name="tab_sign_in">Sign in</string>
+    <string name="tab_recover">Recover</string>
+    <string name="sign_in_title">Sign in to your vault</string>
+    <string name="sign_in_intro">Sign in to your Ward account, then open your synced vault with your master password.</string>
+    <string name="sign_in_submit">Sign in</string>
+    <string name="sign_in_failed">Could not sign in to your vault. Check your details and try again.</string>
+    <string name="recover_title">Recover your vault</string>
+    <string name="recover_intro">Prove Cloudflare ownership, then enter your recovery code and choose a new master password. Your old recovery code is retired and replaced.</string>
+    <string name="oauth_code_hint">Cloudflare OAuth code</string>
+    <string name="code_verifier_hint">PKCE code verifier</string>
+    <string name="redirect_uri_hint">Redirect URI</string>
+    <string name="recovery_code_hint">Recovery code (RPR1-…)</string>
+    <string name="new_password_hint">New master password</string>
+    <string name="confirm_new_password_hint">New master password again</string>
+    <string name="recover_submit">Recover vault</string>
+    <string name="recover_failed">Recovery did not succeed. Check your proof and recovery code and try again.</string>
+    <string name="rotated_recovery_title">Your new recovery code</string>
+    <string name="rotated_recovery_intro">Your previous recovery code has been retired. Write this replacement down now; once you confirm, it is not shown again.</string>
+    <string name="sign_out_button">Sign out</string>
 </resources>

@@ -23,6 +23,10 @@ import com.orthiclabs.rightkit.android.launcher.LauncherRow
 import com.orthiclabs.rightkit.android.launcher.UnlockPrompts
 import com.orthiclabs.rightkit.android.launcher.VaultLauncherActivity
 import com.orthiclabs.rightkit.android.unlock.SecretFields
+import com.orthiclabs.rightkit.android.vault.NativeVaultEngine
+import org.json.JSONObject
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
  * The launcher screen: signs up or in and creates the vault, shows its recovery code once, turns device unlock on (enrolment), unlocks and locks it, shows a searchable list of
@@ -34,9 +38,20 @@ import com.orthiclabs.rightkit.android.unlock.SecretFields
  * Passwords are Java Strings: they cannot be wiped, a limit of the platform, said in the README.
  */
 internal class MainActivity : VaultLauncherActivity() {
+    private enum class OnboardingMode { CREATE, SIGN_IN, RECOVER }
+
+    private val accountWorker: ExecutorService = Executors.newSingleThreadExecutor()
+    private var onboardingMode: OnboardingMode = OnboardingMode.CREATE
+    private var accountNotice: String? = null
+    private var rotatedRecoveryCode: String? = null
     private var submitButton: Button? = null
     private var countView: TextView? = null
     private var resultAdapter: ArrayAdapter<String>? = null
+
+    override fun onDestroy() {
+        accountWorker.shutdown()
+        super.onDestroy()
+    }
 
     private val filterWatcher = object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -53,15 +68,17 @@ internal class MainActivity : VaultLauncherActivity() {
         negative = getString(R.string.prompt_negative),
     )
 
-    override fun screen(): View =
-        when (driver.view.mode) {
+    override fun screen(): View {
+        if (rotatedRecoveryCode != null) return rotatedRecoveryView()
+        return when (driver.view.mode) {
             LauncherMode.BROKEN -> brokenView()
-            LauncherMode.CREATE -> createView()
+            LauncherMode.CREATE -> onboardingView()
             LauncherMode.RECOVERY_CODE -> recoveryCodeView()
             LauncherMode.ENROL, LauncherMode.REENROL -> enrolView()
             LauncherMode.LOCKED -> lockedView()
             LauncherMode.UNLOCKED -> unlockedView()
         }
+    }
 
     private fun brokenView(): View {
         val col = column()
@@ -86,9 +103,41 @@ internal class MainActivity : VaultLauncherActivity() {
         return col
     }
 
+    private fun onboardingView(): View =
+        when (onboardingMode) {
+            OnboardingMode.CREATE -> createView()
+            OnboardingMode.SIGN_IN -> signInView()
+            OnboardingMode.RECOVER -> recoverView()
+        }
+
+    private fun onboardingTabs(): LinearLayout {
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val tabs = listOf(
+            OnboardingMode.CREATE to R.string.tab_create,
+            OnboardingMode.SIGN_IN to R.string.tab_sign_in,
+            OnboardingMode.RECOVER to R.string.tab_recover,
+        )
+        for ((mode, label) in tabs) {
+            bar.addView(
+                Button(this).apply {
+                    setText(label)
+                    isEnabled = onboardingMode != mode
+                    setOnClickListener {
+                        onboardingMode = mode
+                        accountNotice = null
+                        stateChanged()
+                    }
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+        }
+        return bar
+    }
+
     private fun createView(): View {
         val col = column()
-        col.addView(titleView(R.string.create_title), matchWrap())
+        col.addView(onboardingTabs(), matchWrap())
+        col.addRow(titleView(R.string.create_title))
         col.addRow(bodyView(R.string.create_intro))
         driver.view.notice?.let { col.addRow(bodyView(noticeRes(it))) }
         val email = EditText(this).apply {
@@ -121,6 +170,169 @@ internal class MainActivity : VaultLauncherActivity() {
         }
         submitButton = button
         col.addRow(button)
+        return scrolling(col)
+    }
+
+    private fun signInView(): View {
+        val col = column()
+        col.addView(onboardingTabs(), matchWrap())
+        col.addRow(titleView(R.string.sign_in_title))
+        col.addRow(bodyView(R.string.sign_in_intro))
+        accountNotice?.let { col.addRow(textBodyView(it)) }
+        val email = EditText(this).apply {
+            setHint(R.string.email_hint)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
+        }
+        val account = secretEdit(R.string.account_password_hint)
+        val totp = EditText(this).apply {
+            setHint(R.string.totp_hint)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
+        }
+        val master = secretEdit(R.string.password_hint)
+        for (field in listOf(email, account, totp, master)) col.addRow(field)
+        val button = Button(this).apply {
+            setText(R.string.sign_in_submit)
+            setOnClickListener {
+                val requestJson = JSONObject()
+                    .put("email", email.text?.toString().orEmpty())
+                    .put("totp", totp.text?.toString().orEmpty())
+                    .toString()
+                val accountPassword = SecretFields.take(account)
+                val masterPassword = SecretFields.take(master)
+                isEnabled = false
+                accountWorker.execute {
+                    val reply = NativeVaultEngine.accountSignIn(requestJson, accountPassword, masterPassword)
+                    runOnUiThread {
+                        if (gone) return@runOnUiThread
+                        if (reply.ok) {
+                            accountNotice = null
+                            onboardingMode = OnboardingMode.CREATE
+                            driver.start(libraryMatches = NativeVaultEngine.abiMatches)
+                        } else {
+                            accountNotice = getString(R.string.sign_in_failed)
+                            stateChanged()
+                        }
+                    }
+                }
+            }
+        }
+        col.addRow(button)
+        return scrolling(col)
+    }
+
+    private fun recoverView(): View {
+        val col = column()
+        col.addView(onboardingTabs(), matchWrap())
+        col.addRow(titleView(R.string.recover_title))
+        col.addRow(bodyView(R.string.recover_intro))
+        accountNotice?.let { col.addRow(textBodyView(it)) }
+        val email = EditText(this).apply {
+            setHint(R.string.email_hint)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
+        }
+        val account = secretEdit(R.string.account_password_hint)
+        val totp = EditText(this).apply {
+            setHint(R.string.totp_hint)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
+        }
+        val oauthCode = EditText(this).apply {
+            setHint(R.string.oauth_code_hint)
+            isSingleLine = true
+            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
+        }
+        val codeVerifier = EditText(this).apply {
+            setHint(R.string.code_verifier_hint)
+            isSingleLine = true
+            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
+        }
+        val redirectUri = EditText(this).apply {
+            setHint(R.string.redirect_uri_hint)
+            isSingleLine = true
+            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO)
+        }
+        val recoveryCode = secretEdit(R.string.recovery_code_hint)
+        val newPassword = secretEdit(R.string.new_password_hint)
+        val confirm = secretEdit(R.string.confirm_new_password_hint)
+        for (field in listOf(email, account, totp, oauthCode, codeVerifier, redirectUri, recoveryCode, newPassword, confirm)) {
+            col.addRow(field)
+        }
+        val button = Button(this).apply {
+            setText(R.string.recover_submit)
+            setOnClickListener {
+                val accountPassword = SecretFields.take(account)
+                val code = SecretFields.take(recoveryCode)
+                val nextPassword = SecretFields.take(newPassword)
+                val nextConfirm = SecretFields.take(confirm)
+                if (nextPassword != nextConfirm) {
+                    accountNotice = getString(R.string.create_mismatch)
+                    stateChanged()
+                    return@setOnClickListener
+                }
+                val proof = JSONObject()
+                    .put("oauth_code", oauthCode.text?.toString().orEmpty())
+                    .put("code_verifier", codeVerifier.text?.toString().orEmpty())
+                    .put("redirect_uri", redirectUri.text?.toString().orEmpty())
+                val requestJson = JSONObject()
+                    .put("email", email.text?.toString().orEmpty())
+                    .put("totp", totp.text?.toString().orEmpty())
+                    .put("proof", proof)
+                    .toString()
+                isEnabled = false
+                accountWorker.execute {
+                    val reply = NativeVaultEngine.accountRecover(requestJson, accountPassword, code, nextPassword)
+                    runOnUiThread {
+                        if (gone) return@runOnUiThread
+                        if (reply.ok) {
+                            accountNotice = null
+                            val rotated = reply.json?.optString("new_recovery_code").orEmpty()
+                            if (rotated.isNotEmpty()) {
+                                rotatedRecoveryCode = rotated
+                                stateChanged()
+                            } else {
+                                onboardingMode = OnboardingMode.CREATE
+                                driver.start(libraryMatches = NativeVaultEngine.abiMatches)
+                            }
+                        } else {
+                            accountNotice = getString(R.string.recover_failed)
+                            stateChanged()
+                        }
+                    }
+                }
+            }
+        }
+        col.addRow(button)
+        return scrolling(col)
+    }
+
+    private fun rotatedRecoveryView(): View {
+        val col = column()
+        col.addView(titleView(R.string.rotated_recovery_title), matchWrap())
+        col.addRow(bodyView(R.string.rotated_recovery_intro))
+        col.addRow(
+            TextView(this).apply {
+                text = rotatedRecoveryCode.orEmpty()
+                textSize = 20f
+                typeface = Typeface.MONOSPACE
+            },
+        )
+        col.addRow(
+            Button(this).apply {
+                setText(R.string.recovery_kept)
+                setOnClickListener {
+                    rotatedRecoveryCode = null
+                    onboardingMode = OnboardingMode.CREATE
+                    driver.start(libraryMatches = NativeVaultEngine.abiMatches)
+                }
+            },
+        )
         return scrolling(col)
     }
 
@@ -199,6 +411,21 @@ internal class MainActivity : VaultLauncherActivity() {
             Button(this).apply {
                 setText(R.string.lock_button)
                 setOnClickListener { driver.lock() }
+            },
+        )
+        top.addView(
+            Button(this).apply {
+                setText(R.string.sign_out_button)
+                setOnClickListener {
+                    accountWorker.execute {
+                        NativeVaultEngine.accountWipe()
+                        runOnUiThread {
+                            if (gone) return@runOnUiThread
+                            onboardingMode = OnboardingMode.CREATE
+                            driver.start(libraryMatches = NativeVaultEngine.abiMatches)
+                        }
+                    }
+                }
             },
         )
         col.addView(top, matchWrap())
@@ -283,6 +510,11 @@ internal class MainActivity : VaultLauncherActivity() {
 
     private fun bodyView(res: Int): TextView = TextView(this).apply {
         setText(res)
+        textSize = 16f
+    }
+
+    private fun textBodyView(text: String): TextView = TextView(this).apply {
+        this.text = text
         textSize = 16f
     }
 

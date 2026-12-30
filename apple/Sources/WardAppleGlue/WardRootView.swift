@@ -63,6 +63,18 @@ public struct WardRootView: View {
             await assembly.phoneSync.sync()
             await assembly.browser.reload()
         }
+        // R9 + Contracts 1.2: show the rotated recovery code once at the root level (adopting the recovered vault
+        // transitions session.phase away from .unpaired immediately).
+        .sheet(isPresented: Binding(
+            get: { assembly.account.screen?.newRecoveryCode != nil },
+            set: { if !$0 { assembly.account.cancel() } }
+        )) {
+            WardRotatedRecoverySheet(
+                code: assembly.account.screen?.newRecoveryCode ?? "",
+                onSaved: { assembly.account.cancel() }
+            )
+            .interactiveDismissDisabled()
+        }
     }
 
     @ViewBuilder
@@ -116,6 +128,11 @@ private struct WardOnboardingView: View {
     @State private var masterPassword = ""
     @State private var invitation = ""
     @State private var typedCode = ""
+    @State private var oauthCode = ""
+    @State private var codeVerifier = ""
+    @State private var redirectURI = ""
+    @State private var recoveryCode = ""
+    @State private var newMasterPassword = ""
 
     private var account: VaultPhoneAccount { assembly.account }
 
@@ -156,10 +173,39 @@ private struct WardOnboardingView: View {
                     pairing
                 }
                 Section("Forgot Master Password") {
-                    // The Cloudflare proof needs the client id and redirect address the account service will name.
-                    Text("Recovering from this iPhone is not available yet. Use the web vault.")
+                    Text("Prove Cloudflare ownership, then enter your recovery code and a new master password. Your previous code will be retired and replaced.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    TextField("Cloudflare OAuth Code", text: $oauthCode)
+                        .autocorrectionDisabled()
+                    TextField("PKCE Code Verifier", text: $codeVerifier)
+                        .autocorrectionDisabled()
+                    TextField("Redirect URI", text: $redirectURI)
+                        .autocorrectionDisabled()
+                    SecureField("Recovery Code (RPR1-...)", text: $recoveryCode)
+                    SecureField("New Master Password", text: $newMasterPassword)
+                    Button("Recover Vault") {
+                        let code = recoveryCode
+                        let nextPassword = newMasterPassword
+                        let proofCode = oauthCode
+                        let proofVerifier = codeVerifier
+                        let proofRedirect = redirectURI
+                        recoveryCode = ""
+                        newMasterPassword = ""
+                        oauthCode = ""
+                        codeVerifier = ""
+                        Task {
+                            await account.recover(
+                                login,
+                                oauthCode: proofCode,
+                                codeVerifier: proofVerifier,
+                                redirectURI: proofRedirect,
+                                recoveryCode: code,
+                                newPassword: nextPassword
+                            )
+                        }
+                    }
+                    .disabled(oauthCode.isEmpty || codeVerifier.isEmpty || redirectURI.isEmpty || recoveryCode.isEmpty || newMasterPassword.isEmpty)
                 }
                 if let error = account.error {
                     Section { Text(error).foregroundStyle(.red) }
@@ -192,6 +238,35 @@ private struct WardOnboardingView: View {
             .disabled(typedCode.isEmpty)
         default:
             EmptyView()
+        }
+    }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+private struct WardRotatedRecoverySheet: View {
+    let code: String
+    let onSaved: () -> Void
+    @State private var confirmed = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("New Recovery Code") {
+                    Text("Your previous recovery code has been retired. Save this new code somewhere safe; it is shown once.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Text(code)
+                        .font(.body.monospaced().bold())
+                        .textSelection(.enabled)
+                    Button("Copy Recovery Code") { WardClipboard.copy(code) }
+                }
+                Section {
+                    Toggle("I have saved this new recovery code", isOn: $confirmed)
+                    Button("Continue to Vault") { onSaved() }
+                        .disabled(!confirmed)
+                }
+            }
+            .navigationTitle("Recovery Complete")
         }
     }
 }
