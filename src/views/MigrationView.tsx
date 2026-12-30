@@ -68,6 +68,8 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
   const doubtful = preview !== undefined && !preview.report.totals_reconcile;
   const mayImport = preview !== undefined && (!doubtful || accepted === preview.plan);
   const complete = done !== undefined && done.failed.length === 0 && done.report.rejected.length === 0 && done.report.unmapped.length === 0 && done.report.totals_reconcile;
+  // Nobody is taken for a user of the first program in the list.
+  const [named, setNamed] = useState(sealed);
   const { password: usesPassword, keyFile: usesKeyFile, ready } = importNeeds(state, sealedFormat);
 
   const ids = sealed
@@ -79,13 +81,13 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
       <FormStack>
         {sealed ? null : (
           <Field label={T.format}>{(f) => (
-            <Select<ImportFormat>
+            <Select<ImportFormat | "">
               {...f}
               data-testid="import-format"
               label={T.format}
-              value={format}
-              onChange={(v) => flow.change({ format: v })}
-              options={IMPORT_FORMATS.map((fmt) => ({ value: fmt, label: T.formats[fmt] ?? fmt }))}
+              value={named ? format : ""}
+              onChange={(v) => { if (v) { setNamed(true); flow.change({ format: v }); } }}
+              options={[...(named ? [] : [{ value: "" as const, label: T.formatChoose }]), ...IMPORT_FORMATS.map((fmt) => ({ value: fmt, label: T.formats[fmt] ?? fmt }))]}
             />
           )}</Field>
         )}
@@ -171,7 +173,7 @@ function ImportFlow({ collections, onImported, sealed = false }: FlowProps) {
       ) : null}
 
       <div className="flex gap-2">
-        <Button variant="secondary" data-testid={ids.preview} disabled={busy !== undefined || !ready} onClick={() => void flow.preview()}>
+        <Button variant="secondary" data-testid={ids.preview} disabled={busy !== undefined || !ready || !named} onClick={() => void flow.preview()}>
           {busy === "preview" ? T.previewing : sealed ? T.sealedPreview : T.preview}
         </Button>
         <Button variant="primary" data-testid={ids.run} disabled={busy !== undefined || !mayImport} onClick={() => void flow.commit()}>

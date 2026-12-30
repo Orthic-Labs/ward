@@ -72,7 +72,8 @@ export default function ItemForm({ item, collections, destination = "", onCancel
   // A note is written in the open; the rest is hidden until it is asked for.
   const [shown, setShown] = useState<ReadonlySet<string>>(new Set(["note"]));
   // A passkey is made by a website or an app, never typed in.
-  const templateOptions = recordTypeOptions(templates, templateId, TEMPLATE_LABELS, FORM.noRecordType).filter((o) => o.value !== "passkey" || item?.kind === "passkey");
+  const templateOptions = recordTypeOptions(templates, templateId, TEMPLATE_LABELS, FORM.noRecordType).filter((o) => (o.value !== "passkey" || item?.kind === "passkey") && (o.value !== "type_definition" || templateId === "type_definition"));
+  const fixed = item !== undefined && fits?.editable === false;
   // Open at once where the item is filed already, so that nothing it holds is out of sight.
   const [filed] = useState(() => item !== undefined && (favorite || tagsText !== "" || folder !== ""));
 
@@ -83,14 +84,14 @@ export default function ItemForm({ item, collections, destination = "", onCancel
         {loadError ? <Notice tone="bad" data-testid="item-load-error">{FORM.loadError}</Notice> : null}
         {!ready && !loadError ? <p className="rp-muted m-0 text-sm" data-testid="item-loading">{FORM.loading}</p> : null}
         <FormStack>
-          {ready ? (
+          {ready && !fixed ? (
             <Field label={FORM.recordType} note={FORM.recordTypeNote}>{(f) => (<Select<string> {...f} data-testid="item-template" label={FORM.recordType} value={templateId ?? ""} onChange={chooseTemplate} options={templateOptions} />)}</Field>
           ) : null}
           <Field label={withRequired(FORM.title, true)}>{(f) => (<Input {...f} data-testid="item-title" autoFocus required value={title} onChange={(e) => setTitle(e.target.value)} />)}</Field>
           {fits?.websites !== false || origins !== "" ? <Field label={FORM.originsLabel} note={FORM.originsNote}>{(f) => (<Textarea {...f} data-testid="item-origins" rows={2} spellCheck={false} placeholder="https://" value={origins} onChange={(e) => setOrigins(e.target.value)} />)}</Field> : null}
           {fits?.username !== false || username !== "" ? <Field label={FORM.username}>{(f) => (<Input {...f} data-testid="item-username" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />)}</Field> : null}
         </FormStack>
-        <fieldset className="m-0 flex flex-col gap-3 border-0 p-0" data-testid="item-secrets">
+        {fixed ? <p className="rp-muted m-0 text-sm" data-testid="item-fixed">{FORM.madeElsewhere}</p> : <><fieldset className="m-0 flex flex-col gap-3 border-0 p-0" data-testid="item-secrets">
           <legend className="rp-muted p-0 text-sm font-medium">{FORM.secretsLabel}</legend>
           <p className="rp-faint m-0 text-sm">{FORM.secretsNote}</p>
           {names.length === 0 ? <p className="rp-faint m-0 text-sm" data-testid="item-secrets-empty">{FORM.secretsEmpty}</p> : null}
@@ -138,7 +139,7 @@ export default function ItemForm({ item, collections, destination = "", onCancel
             </div>
           ))}
           <div><Button variant="secondary" size="sm" data-testid="field-add" onClick={addRow}>{FORM.addField}</Button></div>
-        </fieldset>
+        </fieldset></>}
         <details open={filed} data-testid="item-filing">
           <summary className="rp-muted cursor-pointer text-sm font-medium">{FORM.filing}</summary>
           <div className="flex flex-col gap-3 pt-3">

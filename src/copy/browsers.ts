@@ -1,5 +1,9 @@
 export const browsersCopy = {
   title: "Browser extension",
+  offerTitle: "Fill passwords in your browser",
+  offerBody: "The Ward extension fills and saves logins on websites. Set it up once for the browsers on this computer.",
+  offerOn: "Set it up",
+  offerLater: "Not now",
   body: "Let the Ward extension use this app in the browsers on this computer.",
   connect: "Connect browsers",
   disconnect: "Disconnect",

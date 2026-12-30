@@ -16,6 +16,7 @@ import ExtensionAsks, { waitingAsk } from "./ExtensionAsks";
 import { surfacesCopy } from "../copy/surfaces";
 import { useUnsaved } from "../lib/unsaved";
 import { MovedAside } from "./SignInAgain";
+import BrowserOffer from "./BrowserOffer";
 import DeviceUnlockOffer from "./DeviceUnlockOffer";
 
 export const QUICK_ACCESS_CHORD = "mod+shift+k";
@@ -37,6 +38,8 @@ export interface WorkspaceProps {
   syncStatus: SyncStatus | undefined;
   /** Opens the import, and the sync page. */
   onImport: () => void;
+  /** Opens the browser extension's settings. */
+  onBrowsers: () => void;
   onSync: () => void;
   /** Shows one item in the list of all, and the item to show there first. */
   onOpenItem: (id: string) => void;
@@ -90,6 +93,7 @@ export default function Workspace(p: WorkspaceProps) {
   else body = (
     <div className="flex h-full min-h-0 flex-col">
       <DeviceUnlockOffer status={p.status} onChanged={p.onRefresh} onLocked={p.onLocked} />
+      <BrowserOffer wait={p.allItems.length === 0} onSetUp={p.onBrowsers} />
       <div className="min-h-0 flex-1"><VaultView key={p.active} first={p.openItem} destination={p.active} items={p.items} collections={p.collections} searchSlot={p.searchSlot} bare={p.allItems.length === 0} syncStatus={p.syncStatus} onImport={p.onImport} onSync={p.onSync} onOpenItem={p.onOpenItem} onChanged={p.onRefresh} /></div>
     </div>
   );

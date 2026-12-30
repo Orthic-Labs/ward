@@ -13,6 +13,9 @@ import SecretRow from "./SecretRow";
 import TotpRow from "./TotpRow";
 
 const T = DETAIL;
+const NONE: ReadonlySet<string> = new Set();
+/** What a website reads of a passkey; a person never needs it. */
+const PASSKEY_TECHNICAL: ReadonlySet<string> = new Set(["credential_id", "user_handle", "key_algorithm", "key_curve", "key_type", "cose_algorithm", "sign_count", "discoverable"]);
 
 /**
  * The detail pane of one item. Everything above the secrets comes from the item summary (no secrets). A secret is
@@ -22,6 +25,7 @@ const T = DETAIL;
 export default function ItemDetail({ item, collections, onEdit, onChanged }: { item: ItemSummary; collections: readonly Collection[]; onEdit: () => void; onChanged: () => void }) {
   const nameOf = (id: string) => collectionName(collections, id);
   const plainSecrets = shownSecrets(item.secret_fields, item.hidden_fields);
+  const technical = item.kind === "passkey" ? PASSKEY_TECHNICAL : NONE;
   const keys = revealKeys(item);
   const guard = useVaultGuard();
   const [problem, setProblem] = useState("");
@@ -57,9 +61,15 @@ export default function ItemDetail({ item, collections, onEdit, onChanged }: { i
           { label: T.fillsOn, value: item.origins.length ? <span>{item.origins.map((o) => <span key={o} className="rp-mono">{o} </span>)}<span className="rp-tag" data-tone="idle">{T.exactOnly}</span></span> : <span className="rp-muted">{T.noOrigin}</span> },
           { label: T.agentUse, value: <AgentUse itemId={item.id} /> },
           { label: T.vault, value: nameOf(item.collection) },
-          ...Object.entries(item.fields).map(([name, value]) => ({ label: fieldLabel(name, FIELD_LABELS), value })),
+          ...Object.entries(item.fields).filter(([name]) => !technical.has(name)).map(([name, value]) => ({ label: fieldLabel(name, FIELD_LABELS), value })),
         ]}
       />
+      {item.kind === "passkey" ? (
+        <details data-testid="passkey-technical">
+          <summary className="rp-muted cursor-pointer text-sm">{T.technical}</summary>
+          <div className="pt-3"><DescriptionList dense items={Object.entries(item.fields).filter(([name]) => technical.has(name)).map(([name, value]) => ({ label: fieldLabel(name, FIELD_LABELS), value: <span className="rp-mono break-all">{value}</span> }))} /></div>
+        </details>
+      ) : null}
 
       {item.codes.recovery ? <RecoveryCodes key={`recovery:${item.id}`} item={item} onChanged={onChanged} /> : null}
       <Attachments key={`files:${item.id}`} item={item} onChanged={onChanged} />
