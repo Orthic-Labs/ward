@@ -1626,9 +1626,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-account-client"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8a73b7a4014372617e13d0ca04c592a676ae5fad2ed975567af68f2b53e06073"
+checksum = "18809158009fec919f3e191e61599edbf7ec6d51dd28e34ad7931124f1939a94"
 dependencies = [
  "argon2",
  "data-encoding",
