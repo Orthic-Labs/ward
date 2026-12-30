@@ -30,7 +30,8 @@ function button(text: string, onPress: () => void, cls = ""): HTMLButtonElement 
 // ---- the frame: a search box, the content, and what can be made ------------------------------------------------------
 
 const search = el("input", undefined, { type: "search", placeholder: TEXT.search, "aria-label": TEXT.search }) as HTMLInputElement;
-const content = el("div", undefined, { class: "content", "aria-live": "polite" });
+// Not a live region: it would read a shown password aloud. Single messages are (`say`).
+const content = el("div", undefined, { class: "content" });
 const header = box("header", search, button(TEXT.lock, () => void attempt(async () => {
   await vault.lock();
   location.reload();
@@ -43,6 +44,8 @@ const footer = box(
 );
 let pageView: HTMLElement[] = [el("p", TEXT.checking)];
 let currentOrigin: string | undefined;
+/** The logins that fit this page, by item: an item found by a search fills as well as one from the list. */
+let fills = new Map<string, () => void>();
 
 function show(...nodes: HTMLElement[]): void {
   content.replaceChildren(...nodes);
@@ -55,16 +58,18 @@ function frame(open: boolean): void {
 }
 
 function say(text: string, ...after: HTMLElement[]): void {
-  pageView = [el("p", text), ...after];
+  pageView = [el("p", text, { role: "status" }), ...after];
   show(...pageView);
 }
 
 async function attempt(work: () => Promise<void>): Promise<void> {
+  // Back leads to what was on screen, with whatever was typed in it.
+  const before = [...content.childNodes];
   try {
     await work();
   } catch (error) {
     const code = error instanceof Error ? error.message : "failed";
-    show(el("p", refusalText(code)), button(TEXT.back, () => show(...pageView)));
+    content.replaceChildren(el("p", refusalText(code), { role: "alert" }), button(TEXT.back, () => content.replaceChildren(...before)));
   }
 }
 
@@ -107,8 +112,9 @@ function drawItem(item: PopupItem): void {
   for (const name of item.secret_fields.filter((one) => !item.hidden_fields.includes(one))) {
     const shown = el("span", "••••••••", { class: "secret" });
     const reveal = button(TEXT.show, () => void attempt(async () => {
-      shown.textContent = await vault.reveal(item.id, name);
-      reveal.hidden = true;
+      const hidden = reveal.textContent === TEXT.show;
+      shown.textContent = hidden ? await vault.reveal(item.id, name) : "••••••••";
+      reveal.textContent = hidden ? TEXT.hide : TEXT.show;
     }));
     nodes.push(field(name === "password" ? TEXT.password : name, shown, reveal, copyAction(() => vault.copy(item.id, name))));
   }
@@ -121,7 +127,13 @@ function drawItem(item: PopupItem): void {
   }
   const site = item.origins[0];
   if (site) nodes.push(field(TEXT.website, el("span", site)));
-  nodes.push(box("actions", button(TEXT.edit, () => drawEdit(item), "primary"), button(TEXT.back, () => show(...pageView))));
+  const fill = fills.get(item.id);
+  nodes.push(box(
+    "actions",
+    ...(fill ? [button(TEXT.fill, fill, "primary")] : []),
+    button(TEXT.edit, () => drawEdit(item), fill ? "" : "primary"),
+    button(TEXT.back, () => show(...pageView)),
+  ));
   show(...nodes);
 }
 
@@ -265,6 +277,7 @@ function draw(view: PopupView): void {
     ));
   }
   nodes.push(el("h2", TEXT.forSite(site)));
+  fills = new Map(view.logins.map((login) => [login.id, login.fill]));
   let first: HTMLButtonElement | undefined;
   if (view.logins.length === 0) nodes.push(el("p", TEXT.noLogins, { class: "muted" }));
   for (const [index, login] of view.logins.entries()) {
@@ -292,8 +305,9 @@ function draw(view: PopupView): void {
   pageView = nodes;
   if (!search.value.trim()) {
     show(...pageView);
-    // The shortcut opens the popup; Enter then fills the first login.
-    first?.focus();
+    // The shortcut opens the popup; Enter then fills, where there is only one login it can mean.
+    if (view.logins.length === 1) first?.focus();
+    else search.focus();
   }
   void vault.recent().then((reply) => {
     const items = (reply as { items?: PopupItem[] } | null)?.items ?? [];

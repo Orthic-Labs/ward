@@ -35,6 +35,9 @@ export interface WorkspaceProps {
   /** Opens the import, and the sync page. */
   onImport: () => void;
   onSync: () => void;
+  /** Shows one item in the list of all, and the item to show there first. */
+  onOpenItem: (id: string) => void;
+  openItem: string | undefined;
   generatorOpen: boolean;
   onGenerator: (open: boolean) => void;
   /** The session's phase: error, loading, locked or open. */
@@ -71,12 +74,12 @@ export default function Workspace(p: WorkspaceProps) {
   else if (content.view === "locked") body = <UnlockView status={content.status} onUnlocked={p.onRefresh} />;
   else if (agentsSection) body = <AgentsView section={agentsSection} />;
   else if (syncSection) body = <SyncView section={syncSection} />;
-  else if (p.active === "health") body = <HealthView items={p.allItems} />;
+  else if (p.active === "health") body = <HealthView items={p.allItems} onOpen={p.onOpenItem} />;
   else if (p.active === "trash") body = <TrashView onChanged={p.onRefresh} />;
   else body = (
     <div className="flex h-full min-h-0 flex-col">
       <DeviceUnlockOffer status={p.status} onChanged={p.onRefresh} onLocked={p.onLocked} />
-      <div className="min-h-0 flex-1"><VaultView key={p.active} destination={p.active} items={p.items} collections={p.collections} searchSlot={p.searchSlot} bare={p.allItems.length === 0} syncStatus={p.syncStatus} onImport={p.onImport} onSync={p.onSync} onChanged={p.onRefresh} /></div>
+      <div className="min-h-0 flex-1"><VaultView key={p.active} first={p.openItem} destination={p.active} items={p.items} collections={p.collections} searchSlot={p.searchSlot} bare={p.allItems.length === 0} syncStatus={p.syncStatus} onImport={p.onImport} onSync={p.onSync} onChanged={p.onRefresh} /></div>
     </div>
   );
 

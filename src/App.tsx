@@ -65,7 +65,8 @@ export default function App() {
   const { phase, finish } = useStartupGate({ settings, licensingEnabled, requirements: { requiredVersion, requiredDocumentsHash } });
   const [active, setActive] = useState("all");
   const { leave } = useUnsaved();
-  const goTo = (id: string) => leave(() => setActive(id));
+  const [openItem, setOpenItem] = useState<string>();
+  const goTo = (id: string) => leave(() => { setOpenItem(undefined); setActive(id); });
   const [settingsSection, setSettingsSection] = useState<string>();
   const { reply: doctor, run: runDoctor } = useDoctor(doctorClient);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -189,6 +190,8 @@ export default function App() {
         syncStatus={syncStatus}
         onImport={() => { setSettingsSection("migration"); setActive("settings"); }}
         onSync={() => setActive("sync")}
+        onOpenItem={(id) => { setOpenItem(id); setActive("all"); }}
+        openItem={openItem}
         generatorOpen={generatorOpen}
         onGenerator={setGeneratorOpen}
         phase={vaultScreen}
