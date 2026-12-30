@@ -14,13 +14,13 @@ export const browsersCopy = {
   pairingFailed: "That did not work. Unlock Ward and try again.",
   name: { chrome: "Chrome", chromium: "Chromium", brave: "Brave", edge: "Edge", firefox: "Firefox" } as Record<string, string>,
   state: {
-    present: "Connected",
-    written: "Connected",
-    absent: "Not connected",
-    removed: "Not connected",
+    present: "Ready for the extension",
+    written: "Ready for the extension",
+    absent: "Not set up yet. Press Connect browsers.",
+    removed: "Not set up yet. Press Connect browsers.",
     foreign: "Used by another copy of the app; left as it is",
     failed: "Could not be changed",
-    skipped: "Not installed",
+    skipped: "This browser is not on this computer",
     not_bundled: "Not supported in this version",
   },
 };

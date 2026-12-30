@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { navLabel, type NavGroup } from "@rightkit/react-shell";
 import { AppShell, Button, Notice, Select, StatusRow } from "@rightkit/react-shell/react";
 import { useStartupGate } from "@rightkit/onboarding";
-import { getPlatform } from "@rightkit/platform-ui";
+import { formatChord, getPlatform } from "@rightkit/platform-ui";
 import { SettingsPanel, standardSections, type SettingsSection } from "@rightkit/settings-ui";
 import "@rightkit/settings-ui/settings.css";
 import { clipboard } from "./lib/clipboard";
@@ -13,6 +13,7 @@ import { legalDocuments, requiredDocumentsHash, requiredVersion } from "./lib/le
 import { license, licensingEnabled, settings } from "./lib/services";
 import { shell, shellBridge } from "./lib/shell";
 import { usePresence } from "./lib/presence";
+import { useShortcut } from "./lib/shortcut";
 import { restartForUpdate, updates } from "./lib/updates";
 import Setup from "./Setup";
 import { browsersCopy } from "./copy/browsers";
@@ -23,7 +24,7 @@ import MigrationView from "./views/MigrationView";
 import RecoveryView from "./views/RecoveryView";
 import SecuritySettings from "./views/SecuritySettings";
 import { useUnsaved } from "./lib/unsaved";
-import Workspace from "./views/Workspace";
+import Workspace, { QUICK_ACCESS_CHORD } from "./views/Workspace";
 import { version } from "../package.json";
 
 const N = COPY.nav;
@@ -88,6 +89,9 @@ export default function App() {
   });
   const unlocked = status?.unlocked === true;
   usePresence({ enabled: unlocked, mark: syncStatus?.head_seq, refresh: () => void refresh(), tell: () => void defaults.get().catch(() => undefined) });
+  const [shortcut] = useShortcut();
+  // Registered with the system it works here too. Otherwise the window has keys of its own.
+  const everywhere = shortcut !== undefined && shortcut.problem === null;
   // The system-wide shortcut (the app process's) opens the same search as the titlebar button.
   useEffect(() => {
     if (!shell) return;
@@ -154,7 +158,7 @@ export default function App() {
         <div className="flex items-center gap-2">
           <div ref={setSearchSlot} className="flex items-center gap-2" data-testid="titlebar-search" />
           <span className="rp-tag" data-tone="idle" data-testid="vault-state">{unlocked ? COPY.titlebar.unlocked : COPY.titlebar.locked}</span>
-          <Button variant="ghost" size="sm" data-testid="quick-access" title={COPY.titlebar.quickAccessHint} disabled={!unlocked} onClick={() => setQuickOpen(true)}>{COPY.titlebar.quickAccess}</Button>
+          <Button variant="ghost" size="sm" data-testid="quick-access" title={COPY.titlebar.quickAccessHint(everywhere ? shortcut.chord : formatChord(QUICK_ACCESS_CHORD).join("+"))} disabled={!unlocked} onClick={() => setQuickOpen(true)}>{COPY.titlebar.quickAccess}</Button>
           <Button variant="secondary" size="sm" data-testid="lock" disabled={!unlocked} onClick={() => void lock()}>{COPY.titlebar.lock}</Button>
         </div>
       }
@@ -201,6 +205,7 @@ export default function App() {
         onDismissCapture={dismissCapture}
         vaultError={vaultError}
         notice={notice}
+        ownShortcut={!everywhere}
         quickOpen={quickOpen}
         onQuickOpen={setQuickOpen}
         onRefresh={() => void refresh()}

@@ -46,6 +46,8 @@ let pageView: HTMLElement[] = [el("p", TEXT.checking)];
 let currentOrigin: string | undefined;
 /** The logins that fit this page, by item: an item found by a search fills as well as one from the list. */
 let fills = new Map<string, () => void>();
+/** The person chose to save, so what comes next is about that. */
+let saving = false;
 
 function show(...nodes: HTMLElement[]): void {
   content.replaceChildren(...nodes);
@@ -255,7 +257,8 @@ function draw(view: PopupView): void {
       })));
     case "noPage": return say(TEXT.noPage);
     case "waiting": return drawWaiting();
-    case "sent": return say(TEXT.fillOnly);
+    // It follows only what Ward has done.
+    case "sent": return say(saving ? TEXT.saved : TEXT.fillOnly);
     // A refusal is shown with a way back to the list. The message is the words for the reason code, never the code itself.
     case "refused": return say(refusalText(view.code), button(TEXT.back, view.back));
   }
@@ -272,7 +275,7 @@ function draw(view: PopupView): void {
         "actions",
         ...(offered.never ? [button(TEXT.never, offered.never, "link")] : []),
         button(TEXT.notNow, offered.dismiss),
-        button(offered.update ? TEXT.update : TEXT.save, offered.save, "primary"),
+        button(offered.update ? TEXT.update : TEXT.save, () => { saving = true; offered.save(); }, "primary"),
       ),
     ));
   }

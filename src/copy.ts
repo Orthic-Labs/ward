@@ -13,7 +13,7 @@ export const COPY = {
     vault: "Vault", folders: "Folders", agentsAndDevices: "Agents and devices", generator: "Generator", appGroup: "App", more: "More",
     tools: "Tools", health: "Check-up", migration: "Import and export", trash: "Trash", settings: "Settings",
   },
-  titlebar: { unlocked: "Unlocked", locked: "Locked", quickAccess: "Quick Access", quickAccessHint: "Quick Access (Ctrl or Cmd + Shift + K)", lock: "Lock" },
+  titlebar: { unlocked: "Unlocked", locked: "Locked", quickAccess: "Quick Access", quickAccessHint: (chord: string) => `Quick Access (${chord})`, lock: "Lock" },
   quick: {
     returnHint: "Return to copy", keyPassword: "Password", keyUsername: "User name", keyCode: "One-time code", keyClose: "Close",
     title: "Quick Access", placeholder: "Search to copy a password or user name", empty: "No matching items.", results: "Items",
