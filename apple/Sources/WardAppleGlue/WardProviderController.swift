@@ -74,7 +74,7 @@ open class WardProviderController: VaultProviderController {
         host(MessageView(
             message: oneTimeCodesOnly
                 ? "Ward has no one-time code for \(place). Add its setup key to the login in Ward."
-                : "Ward has no login for \(place) yet. Sign in once and Ward offers to save it, or add it in Ward.",
+                : "Ward has no login for \(place) yet. \(wardSaveHint)",
             close: onClose
         ))
     }
@@ -265,24 +265,36 @@ struct EntryListView: View {
     }
 }
 
+/// The system asks a password manager to save a login only from iOS 26.2 on.
+private var wardSaveHint: String {
+    if #available(iOS 26.2, macOS 26.2, *) { return "Sign in once and Ward offers to save it, or add it in Ward." }
+    return "Add it in Ward."
+}
+
 @available(iOS 17.0, macOS 14.0, *)
 struct MessageView: View {
     let message: String
     let close: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: 18) {
-            WardMark(size: 48)
-            Text(message).multilineTextAlignment(.center)
-            if let close {
-                Button("Close", action: close).buttonStyle(WardButtonStyle()).frame(maxWidth: 260)
-            } else {
-                ProgressView()
+        GeometryReader { space in
+            // At the largest text sizes the words are longer than the sheet.
+            ScrollView {
+                VStack(spacing: 18) {
+                    WardMark(size: 48)
+                    Text(message).multilineTextAlignment(.center)
+                    if let close {
+                        Button("Close", action: close).buttonStyle(WardButtonStyle()).frame(maxWidth: 260)
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .foregroundStyle(WardColor.ink)
+                .padding(28)
+                .frame(maxWidth: .infinity, minHeight: space.size.height)
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .foregroundStyle(WardColor.ink)
-        .padding(28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(WardColor.plane.ignoresSafeArea())
     }
 }
@@ -354,7 +366,7 @@ private struct WardFillNothing: View {
     let searching: Bool
 
     var body: some View {
-        Text(searching ? "No login matches that." : "Ward has no login for this place yet. Sign in once, and Ward offers to save it.")
+        Text(searching ? "No login matches that." : "Ward has no login for this place yet. \(wardSaveHint)")
             .font(.callout)
             .foregroundStyle(WardColor.ink2)
             .multilineTextAlignment(.center)
