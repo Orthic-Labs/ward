@@ -205,8 +205,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@rightkit/cloudflare-workers':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@rightkit/theme':
         specifier: 0.4.0
         version: 0.4.0
@@ -234,8 +234,8 @@ packages:
   '@oxc-project/types@0.164.0':
     resolution: {integrity: sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g==}
 
-  '@rightkit/cloudflare-workers@0.1.0':
-    resolution: {integrity: sha512-lVH5I5Cl44oxdCM8O6k3KC8/RTzsq1NrhhMWfBQQHQWM3/qzY6ATaBxl9yygmdjSCUyWRuiaD2NROBiIas8csQ==}
+  '@rightkit/cloudflare-workers@0.2.0':
+    resolution: {integrity: sha512-x5qY+LeF46DKnf9bnVhaKwLkNiRJFv9a1RCv+yfSSITSlGtjq6v2XhHq/hhW9sPXiSVeLralI5ijKx8OEsLFIg==}
 
   '@rightkit/platform-ui@0.4.9':
     resolution: {integrity: sha512-Xx+ycBbLkA+HfOZo5UvUfPgUhbrdx/cQYknJDSF3XlbCl7cWho1tIqaPoJybc2JQ3k5um9XYbU1fozlgKz6h3g==}
@@ -718,7 +718,7 @@ snapshots:
 
   '@oxc-project/types@0.164.0': {}
 
-  '@rightkit/cloudflare-workers@0.1.0': {}
+  '@rightkit/cloudflare-workers@0.2.0': {}
 
   '@rightkit/platform-ui@0.4.9(react@19.3.1)':
     dependencies:
