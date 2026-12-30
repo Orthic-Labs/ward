@@ -198,6 +198,11 @@ private struct WardSettingsView: View {
                 Section("AutoFill") {
                     WardAutoFillStatusView()
                 }
+                Section {
+                    LabeledContent("Unlock with \(assembly.session.biometryKind.systemName)", value: "On")
+                } footer: {
+                    Text("It is on from the moment your vault is on this iPhone. Your iPhone passcode and your master password open Ward too.")
+                }
                 Section("This iPhone") {
                     Button("Lock now") {
                         Task { await assembly.session.lock() }
