@@ -5,7 +5,9 @@ the recovery sheet appears before anything reaches Cloudflare; a failed provisio
 goes back to Cloudflare; a reload keeps the person's place; "later" leaves sign-up.
 
 The page runs at its real address with the headers the build ships, answered from the folder. The account service and
-Cloudflare are faked here and every other host is blocked. It uses the installed Chrome. Exit status 1 means a check failed.
+Cloudflare are faked here and every other host is blocked. It uses Playwright's own
+headless Chromium (playwright install --only-shell chromium). On a Mac it runs without access to the
+keychain or to system dialogs: a test browser that asks for a keychain puts a dialog on the owner's screen. Exit status 1 means a check failed.
 A review aid, not part of the test suite.
 """
 import asyncio, fnmatch, json, mimetypes, os, sys, time
@@ -19,6 +21,10 @@ EMAIL = "ward-dev@example.com"
 SHEET_SAVED = '[data-testid="signup-sheet"] input[type="checkbox"]'
 SHEET_NEXT = '[data-testid="signup-sheet"] section:nth-of-type(2) > .rp-row-plain > button'
 failures = []
+# What a browser asks for a keychain, and what draws the dialog when there is none.
+QUIET = "(version 1)(allow default)(deny mach-lookup " + " ".join(f'(global-name "{name}")' for name in (
+    "com.apple.SecurityServer", "com.apple.securityd.xpc", "com.apple.security.agent",
+    "com.apple.UNCUserNotification")) + ")"
 
 
 def check(label, passed, seen=""):
@@ -83,7 +89,7 @@ async def site(context, dist):
 
 async def launch(playwright):
     # No name resolves, so a request the fakes below miss fails here and never reaches the live service.
-    return await playwright.chromium.launch(channel="chrome", args=["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
+    return await playwright.chromium.launch(args=["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
 
 
 async def fakes(context, calls, provision_status, signed_in=True):
@@ -210,4 +216,7 @@ async def main():
 
 
 if __name__ == "__main__":
+    if sys.platform == "darwin" and "WARD_CHECK_QUIET" not in os.environ:
+        os.environ["WARD_CHECK_QUIET"] = "1"
+        os.execvp("sandbox-exec", ["sandbox-exec", "-p", QUIET, sys.executable, "-u", *sys.argv])
     sys.exit(asyncio.run(main()))
