@@ -436,17 +436,9 @@ func launchSecret(t testing.TB) string {
 	return base64.StdEncoding.EncodeToString(random)
 }
 
-// typeSecret types into the field at css and leaves it by keyboard. Typed keys arrive one after another while a click acts
-// at once, so only the Tab behind them shows that the whole text is in the field.
+// typeSecret types into the field at css and returns once the whole text is in it.
 func typeSecret(s *rightctl.Session, css, secret string) error {
-	if err := vaultscreen.TypeSecret(s, css, secret); err != nil {
-		return err
-	}
-	if err := vaultscreen.Press(s, "Tab"); err != nil {
-		return err
-	}
-	s.Wait(css+":focus", "absent", ui)
-	return nil
+	return vaultscreen.TypeSecretWhole(s, css, secret, ui)
 }
 
 // createVault makes the vault from a master password alone and waits for the open vault's list.

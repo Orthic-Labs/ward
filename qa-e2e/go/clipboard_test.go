@@ -213,7 +213,7 @@ func verifyInstalledBinaryRefusal(t *testing.T, config owner.QaConfig, engine st
 			refused("the installed app as the tester build", "the named binary is the installed app", err))
 		t.Run("installed-location-refusal", func(t *testing.T) {
 			must(t, "refuse the installed app location",
-				refusedInstalled("the installed app path", "inside the installed-apps location",
+				refusedInstalled("the installed app path", "Use the private dev entry",
 					owner.RefuseInstalled(installed, "the tester build", productDirs)))
 			must(t, "accept the Gate-verified tester binary",
 				owner.RefuseInstalled(engine, "the tester build", productDirs))
@@ -241,7 +241,7 @@ func verifyInstalledBinaryRefusal(t *testing.T, config owner.QaConfig, engine st
 		case "darwin":
 			canonical := filepath.Join("/Applications", productDir+".app", "Contents", "MacOS", "ward")
 			must(t, "refuse canonical /Applications target",
-				refusedInstalled("canonical /Applications target", "inside the installed-apps location",
+				refusedInstalled("canonical /Applications target", "Use the private dev entry",
 					owner.RefuseInstalled(canonical, "the tester build", productDirs)))
 
 			stagedHome := t.TempDir()
@@ -250,7 +250,7 @@ func verifyInstalledBinaryRefusal(t *testing.T, config owner.QaConfig, engine st
 			must(t, "write synthetic staged binary", os.WriteFile(stagedExe, []byte("#!/bin/sh\n"), 0o600))
 			t.Setenv("HOME", stagedHome)
 			must(t, "refuse staged ~/Applications binary",
-				refusedInstalled("staged ~/Applications binary", "inside the installed-apps location",
+				refusedInstalled("staged ~/Applications binary", "Use the private dev entry",
 					owner.RefuseInstalled(stagedExe, "the tester build", productDirs)))
 		case "windows":
 			stagedLocal := t.TempDir()
@@ -273,7 +273,7 @@ func verifyInstalledBinaryRefusal(t *testing.T, config owner.QaConfig, engine st
 			must(t, "refuse synthetic staged Windows installed binary",
 				refused("the staged installed app as the tester build", "the named binary is the installed app", err))
 			must(t, "refuse staged LOCALAPPDATA binary location",
-				refusedInstalled("staged LOCALAPPDATA binary", "inside the installed-apps location",
+				refusedInstalled("staged LOCALAPPDATA binary", "Use the private dev entry",
 					owner.RefuseInstalled(found, "the tester build", productDirs)))
 		default:
 			t.Fatalf("BLOCKED: J-006 installed-binary refusal applies on darwin and windows, not %s", runtime.GOOS)

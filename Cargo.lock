@@ -3847,9 +3847,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-account-client"
-version = "0.1.4"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4d30eef02a71e598393d6c05fcb73e4440ff74cfcf8e240eb496fd6eb9b8462e"
+checksum = "b6bc1c49d042f941747597a3d588646fcf91354bc0a897f2c53d9e9fd41d7211"
 dependencies = [
  "argon2",
  "data-encoding",
@@ -4720,9 +4720,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-provider"
-version = "0.1.4"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "41ae4d3c4b1f62d600d5503722b1166bf255fdc581c21adc594bf454c7db41d1"
+checksum = "3ba5c08b4be6357efb85e3b41cbe753f176eb78668eb96bd863812b421e6f2da"
 dependencies = [
  "base64ct",
  "getrandom 0.4.3",
@@ -4741,9 +4741,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-provider-ffi"
-version = "0.3.2"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fa01c420a27e1b477610e63fd3612aa2aaf128dbf432f6818861e5c15a9f2dae"
+checksum = "573364601b9cc3969ab28264a821752fc5553731642befb689b5f9d9349c4e8a"
 dependencies = [
  "getrandom 0.4.3",
  "rightkit-vault-provider",
