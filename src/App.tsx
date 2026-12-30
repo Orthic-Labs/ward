@@ -63,6 +63,7 @@ const MAIN_KINDS = ["login", "passkey", "card"] as const;
 export default function App() {
   const { phase, finish } = useStartupGate({ settings, licensingEnabled, requirements: { requiredVersion, requiredDocumentsHash } });
   const [active, setActive] = useState("all");
+  const [settingsSection, setSettingsSection] = useState<string>();
   const { reply: doctor, run: runDoctor } = useDoctor(doctorClient);
   const [quickOpen, setQuickOpen] = useState(false);
   const [generatorOpen, setGeneratorOpen] = useState(false);
@@ -171,6 +172,9 @@ export default function App() {
         allItems={items}
         tabs={tabs}
         searchSlot={searchSlot}
+        syncStatus={syncStatus}
+        onImport={() => { setSettingsSection("migration"); setActive("settings"); }}
+        onSync={() => setActive("sync")}
         generatorOpen={generatorOpen}
         onGenerator={setGeneratorOpen}
         phase={vaultScreen}
@@ -185,6 +189,8 @@ export default function App() {
         settings={
           <SettingsPanel
             backend={settings}
+            {...(settingsSection === undefined ? {} : { activeId: settingsSection })}
+            onActiveChange={setSettingsSection}
             sections={[
               {
                 id: "migration",

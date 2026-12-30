@@ -154,6 +154,10 @@ export const COPY = {
   },
   vault: {
     search: "Search this vault", empty: "Nothing here yet", emptyBody: "Items you add to this vault appear here.",
+    first: "Your vault is empty", firstBody: "Bring your passwords over from the app or browser that has them now, or add the first one yourself.",
+    firstAdd: "Add a login", firstImport: "Import passwords",
+    arriving: "Getting your items", arrivingBody: "They come from your Cloudflare account. This takes a moment the first time on a computer.",
+    notArrived: "Your items are not here yet", notArrivedBody: "Ward could not reach your Cloudflare account. It keeps trying.", notArrivedAction: "Look at sync",
     select: "Select an item", selectBody: "Its details appear here. Secrets stay hidden until you reveal them.",
     username: "Username", password: "Password", hidden: "••••••••••••", totp: "One-time code", totpValue: "Set up",
     fillsOn: "Fills on", exactOnly: "Exact origin only", agentUse: "Agent use", noAgent: "No agent may use this item", agentUnknown: "Could not check which agents may use this item",

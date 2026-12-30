@@ -7,6 +7,7 @@ import { useVaultGuard, itemSubtitle, SORT_KEYS, useVaultList, vaultNameReady, t
 import { KIND_NAMES, search, vault } from "../lib/clients";
 import ItemDetail from "./ItemDetail";
 import ItemForm from "./ItemForm";
+import FirstItems, { type FirstItemsState } from "./FirstItems";
 
 const T = COPY.vault;
 const L = LIST.list;
@@ -24,11 +25,15 @@ const SORT_OPTIONS = SORT_KEYS.map((key) => ({ value: key, label: L.sort[key] })
  * `items` is the vault's item summaries. The list does not come from it: a new array means the vault changed, so the
  * search is asked again.
  */
-export default function VaultView({ destination, items, collections, searchSlot, onChanged }: {
+export default function VaultView({ destination, items, collections, searchSlot, first, onImport, onSync, onChanged }: {
   destination: string;
   items: readonly ItemSummary[];
   collections: readonly Collection[];
   searchSlot: HTMLElement | null;
+  /** Why the whole vault has no items; undefined once it has one. */
+  first: FirstItemsState | undefined;
+  onImport: () => void;
+  onSync: () => void;
   onChanged: () => void;
 }) {
   const guard = useVaultGuard();
@@ -60,19 +65,20 @@ export default function VaultView({ destination, items, collections, searchSlot,
         searchSlot,
       ) : null}
       <section className="flex min-h-0 flex-col" aria-label={L.searchLabel}>
-        <div className="flex flex-wrap items-center gap-2 p-3 pb-2">
+        {first ? null : <div className="flex flex-wrap items-center gap-2 p-3 pb-2">
           <Select<SortKey> label={L.sortLabel} value={sort} options={SORT_OPTIONS} onChange={setSort} data-testid="vault-sort" />
           <Checkbox label={L.favorites} checked={favoritesOnly} onChange={setFavoritesOnly} />
-        </div>
-        <div className="flex items-center gap-2 px-3 pb-2">
+        </div>}
+        {first ? null : <div className="flex items-center gap-2 px-3 pb-2">
           <Button variant="ghost" size="sm" data-testid="new-vault" onClick={askVault}>{T.newVault}</Button>
           <span className="rp-muted ml-auto text-xs" data-testid="item-count" role="status">{searched ? L.count(shown.length) : L.searching}</span>
-        </div>
+        </div>}
         {addFailed ? <div className="px-3 pb-2"><Notice tone="bad" data-testid="vault-notice">{L.addFailed}</Notice></div> : null}
         {searchFailed ? <div className="px-3 pb-2"><Notice tone="bad" data-testid="vault-search-error">{L.failed}</Notice></div> : null}
         {capped ? <div className="rp-muted px-3 pb-2 text-xs">{L.capped}</div> : null}
         {!searched ? null : empty ? (
-          empty === "no-items" ? <EmptyState title={T.empty}>{T.emptyBody}</EmptyState> : <EmptyState title={T.noResults}>{T.noResultsBody}</EmptyState>
+          first && empty === "no-items" ? <FirstItems state={first} onAdd={newItem} onImport={onImport} onSync={onSync} />
+          : empty === "no-items" ? <EmptyState title={T.empty}>{T.emptyBody}</EmptyState> : <EmptyState title={T.noResults}>{T.noResultsBody}</EmptyState>
         ) : (
           <div
             ref={list.ref}

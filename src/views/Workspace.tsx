@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { Button, Notice, useShortcuts } from "@rightkit/react-shell/react";
-import { VaultSessionProvider, contentView, matchCapture, useCaptureConfirm, type CapturedLogin, type Collection, type ItemSummary, type VaultPhase, type VaultStatus } from "@rightkit/vault-ui";
+import { VaultSessionProvider, contentView, matchCapture, useCaptureConfirm, type CapturedLogin, type Collection, type ItemSummary, type SyncStatus, type VaultPhase, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
 import { COPY } from "../copy";
 import AgentsView, { type AgentsSection } from "./AgentsView";
@@ -12,6 +12,7 @@ import SyncView, { type SyncSection } from "./SyncView";
 import TrashView from "./TrashView";
 import UnlockView from "./UnlockView";
 import VaultView from "./VaultView";
+import { firstItemsState } from "./FirstItems";
 
 export const QUICK_ACCESS_CHORD = "mod+shift+k";
 const AGENT_SECTIONS: readonly AgentsSection[] = ["approvals", "principals", "workloads", "activity"];
@@ -29,6 +30,10 @@ export interface WorkspaceProps {
   tabs: ReactNode;
   /** The title bar's place for the item search. */
   searchSlot: HTMLElement | null;
+  syncStatus: SyncStatus | undefined;
+  /** Opens the import, and the sync page. */
+  onImport: () => void;
+  onSync: () => void;
   generatorOpen: boolean;
   onGenerator: (open: boolean) => void;
   /** The session's phase: error, loading, locked or open. */
@@ -66,7 +71,7 @@ export default function Workspace(p: WorkspaceProps) {
   else if (syncSection) body = <SyncView section={syncSection} />;
   else if (p.active === "health") body = <HealthView items={p.allItems} />;
   else if (p.active === "trash") body = <TrashView onChanged={p.onRefresh} />;
-  else body = <VaultView key={p.active} destination={p.active} items={p.items} collections={p.collections} searchSlot={p.searchSlot} onChanged={p.onRefresh} />;
+  else body = <VaultView key={p.active} destination={p.active} items={p.items} collections={p.collections} searchSlot={p.searchSlot} first={firstItemsState(p.allItems.length, p.syncStatus)} onImport={p.onImport} onSync={p.onSync} onChanged={p.onRefresh} />;
 
   const { activeCapture } = p;
 

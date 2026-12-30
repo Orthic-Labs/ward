@@ -29,9 +29,15 @@ func TestEveryDesktopScreenHasAPicture(t *testing.T) {
 	shoot("create-vault")
 	password := canary.New(canaryPrefix, "tour").Text()
 	must(t, "create the vault", createVault(s, password))
+	// A new vault leads to its two first steps, and each one goes where it says.
+	s.Wait(`[data-testid="first-empty"]`, "present", ui)
 	shoot("vault-empty")
+	s.Click(`[data-testid="first-import"]`)
+	s.Wait(`[data-testid="migration-view"]`, "present", ui)
+	shoot("first-import")
+	s.Click(navAll)
 
-	s.Click(newItem)
+	s.Click(`[data-testid="first-add"]`)
 	s.Wait(`[data-testid="item-form"]`, "present", ui)
 	shoot("new-item")
 	s.Click(`[data-testid="item-cancel"]`)
