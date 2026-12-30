@@ -95,10 +95,11 @@ build = [
 # The Apple credential provider static library. On macOS, compile the three Apple targets so
 # apple/scripts/build-xcframework.sh can package Gate's stored archives into WardFFI.xcframework.
 [workspace.ward-apple-ffi]
+# The oldest systems the app supports (apple/Package.swift): C parts are otherwise built for this Mac's own SDK only.
 build = [
-  { systems = ["macos"], cmd = "cargo build -p ward-apple-ffi --locked --release --target aarch64-apple-ios", outputs = ["aarch64-apple-ios/release/libward_apple_ffi.a"] },
-  { systems = ["macos"], cmd = "cargo build -p ward-apple-ffi --locked --release --target aarch64-apple-ios-sim", outputs = ["aarch64-apple-ios-sim/release/libward_apple_ffi.a"] },
-  { systems = ["macos"], cmd = "cargo build -p ward-apple-ffi --locked --release --target aarch64-apple-darwin", outputs = ["aarch64-apple-darwin/release/libward_apple_ffi.a"] },
+  { systems = ["macos"], cmd = "IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build -p ward-apple-ffi --locked --release --target aarch64-apple-ios", outputs = ["aarch64-apple-ios/release/libward_apple_ffi.a"] },
+  { systems = ["macos"], cmd = "IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build -p ward-apple-ffi --locked --release --target aarch64-apple-ios-sim", outputs = ["aarch64-apple-ios-sim/release/libward_apple_ffi.a"] },
+  { systems = ["macos"], cmd = "MACOSX_DEPLOYMENT_TARGET=14.0 cargo build -p ward-apple-ffi --locked --release --target aarch64-apple-darwin", outputs = ["aarch64-apple-darwin/release/libward_apple_ffi.a"] },
   { systems = ["linux", "windows"], cmd = "cargo build -p ward-apple-ffi --locked --release" },
 ]
 
