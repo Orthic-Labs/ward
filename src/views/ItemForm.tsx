@@ -54,7 +54,8 @@ export default function ItemForm({ item, collections, onCancel, onSaved }: { ite
 
   // Notes, recovery codes and keys keep their line breaks: a one-line box would join them.
   const manyLines = new Set(templates.find((t) => t.id === templateId)?.fields.filter((f) => f.secret && f.kind === "multiline").map((f) => f.name));
-  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
+  // A note is written in the open; the rest is hidden until it is asked for.
+  const [shown, setShown] = useState<ReadonlySet<string>>(new Set(["note"]));
   // A passkey is made by a website or an app, never typed in.
   const templateOptions = recordTypeOptions(templates, templateId, TEMPLATE_LABELS, FORM.noRecordType).filter((o) => o.value !== "passkey" || item?.kind === "passkey");
   // Open at once where the item is filed already, so that nothing it holds is out of sight.

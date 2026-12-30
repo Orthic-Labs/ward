@@ -487,7 +487,8 @@ private struct WardItemForm: View {
     @State private var fields: [String: String]
     @State private var secrets: [String: String] = [:]
     @State private var removed: Set<String> = []
-    @State private var shown: Set<String> = []
+    /// A note is written in the open; every other secret is hidden until it is asked for.
+    @State private var shown: Set<String> = ["note"]
     @State private var weak: [String] = []
     @State private var saving = false
     @State private var problem: String?
@@ -626,7 +627,22 @@ private struct WardItemForm: View {
             .font(.footnote.weight(.semibold))
             Group {
                 if field.input == "multiline" {
-                    TextField(prompt, text: typed(field.name), axis: .vertical).lineLimit(3...12)
+                    let value = secrets[field.name] ?? ""
+                    let open = shown.contains(field.name) || value.isEmpty
+                    // No system field hides several lines: the letters are there, unseen, and are not read out.
+                    TextField(prompt, text: typed(field.name), axis: .vertical)
+                        .lineLimit(3...12)
+                        .font(field.name == "note" ? .body : .body.monospaced())
+                        .foregroundStyle(open ? WardColor.ink : Color.clear)
+                        .overlay(alignment: .topLeading) {
+                            if !open {
+                                let lines = value.split(separator: "\n", omittingEmptySubsequences: false).count
+                                Text(lines == 1 ? "1 line, hidden" : "\(lines) lines, hidden")
+                                    .foregroundStyle(WardColor.ink2)
+                                    .allowsHitTesting(false)
+                            }
+                        }
+                        .accessibilityValue(open ? value : "Hidden")
                 } else if shown.contains(field.name) {
                     TextField(prompt, text: typed(field.name)).font(.body.monospaced())
                 } else {
@@ -634,7 +650,7 @@ private struct WardItemForm: View {
                 }
             }
             .accessibilityLabel(label)
-            .modifier(WardKeyboard(input: field.input))
+            .modifier(WardKeyboard(input: field.input, secret: true, sentences: field.name == "note"))
         }
         .padding(.vertical, 4)
     }
@@ -733,12 +749,17 @@ private struct WardItemForm: View {
 @available(iOS 17.0, macOS 14.0, *)
 private struct WardKeyboard: ViewModifier {
     let input: String
+    /// Never corrected and never learned by the keyboard.
+    var secret = false
+    var sentences = false
+
+    private var words: Bool { !secret && ["text", "multiline"].contains(input) }
 
     func body(content: Content) -> some View {
         #if os(iOS)
         content
-            .autocorrectionDisabled(!["text", "multiline"].contains(input))
-            .textInputAutocapitalization(["text", "multiline"].contains(input) ? .sentences : .never)
+            .autocorrectionDisabled(!words)
+            .textInputAutocapitalization(words || sentences ? .sentences : .never)
             .keyboardType(keyboard)
         #else
         content
