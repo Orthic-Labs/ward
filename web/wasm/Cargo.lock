@@ -1844,9 +1844,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-password-vault"
-version = "0.4.7"
+version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "531cae3d41c3d52a155b44f9e8e2bea506f6457df57ad7eaf3ac1a928352a424"
+checksum = "4f4d240b1c7133f6fffa060b5a9a81dfc47039da9e20e4e4ab66b83f8a2420c6"
 dependencies = [
  "aead-stream",
  "argon2",
@@ -1946,9 +1946,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-sync"
-version = "0.3.8"
+version = "0.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9ccdecc2d560234af96c02cd23f4708764980827b591ff2640fa9ac4a9e4f7b7"
+checksum = "f58bfa0eba78999859cf8cfbf61015e3e4efd29f416014b296bd3198fd119021"
 dependencies = [
  "chacha20poly1305",
  "ed25519-dalek",
