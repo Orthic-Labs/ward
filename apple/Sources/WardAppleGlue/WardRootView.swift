@@ -143,19 +143,25 @@ private struct WardMainTabsView: View {
 private struct WardGeneratorView: View {
     @Bindable var generator: VaultPasswordGeneratorViewModel<VaultCopyFFI>
 
+    /// Nothing while the choices give no password: the one before does not follow them.
+    private var shown: String { generator.lastError == nil ? generator.generatedPassword : "" }
+    private var noKind: Bool {
+        !(generator.includeLower || generator.includeUpper || generator.includeDigits || generator.includeSymbols)
+    }
+
     var body: some View {
         NavigationStack {
             List {
                 Group {
                     Section {
-                        Text(generator.generatedPassword)
+                        Text(shown)
                             .font(.title3.monospaced())
                             .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
                             .accessibilityLabel("Password")
-                            .accessibilityValue(generator.generatedPassword)
+                            .accessibilityValue(shown)
                         HStack {
-                            WardCopyButton(what: "password") { generator.generatedPassword }
-                                .disabled(generator.generatedPassword.isEmpty)
+                            WardCopyButton(what: "password") { shown }
+                                .disabled(shown.isEmpty)
                             Spacer()
                             Button("New password", systemImage: "arrow.triangle.2.circlepath") { generator.generate() }
                         }
@@ -174,7 +180,7 @@ private struct WardGeneratorView: View {
                     }
                     .tint(WardColor.on)
                     if let error = generator.lastError {
-                        Section { Text(error).foregroundStyle(WardColor.bad) }
+                        Section { Text(noKind ? "Turn on at least one kind of character." : error).foregroundStyle(WardColor.bad) }
                     }
                 }
                 .wardCard()

@@ -75,6 +75,8 @@ export default function ItemDetail({ item, collections, onEdit, onChanged, onTra
           ) : <span className="rp-muted">{T.noOrigin}</span> },
           { label: T.agentUse, value: <AgentUse itemId={item.id} /> },
           { label: T.vault, value: nameOf(item.collection) },
+          ...(item.meta.tags?.length ? [{ label: T.tags, value: item.meta.tags.join(", ") }] : []),
+          ...(item.meta.folder ? [{ label: FORM.folder, value: item.meta.folder }] : []),
           ...Object.entries(item.fields).filter(([name]) => !technical.has(name) && !addressPart(name)).map(([name, value]) => ({ label: fieldLabel(name, FIELD_LABELS), value })),
           ...addressIds(Object.keys(item.fields)).map((id) => ({ label: addressName(id), value: ADDRESS_PARTS.map((part) => item.fields[addressField(id, part)]).filter(Boolean).join(", ") })),
         ]}

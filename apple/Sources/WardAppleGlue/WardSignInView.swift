@@ -187,6 +187,8 @@ struct WardWelcomeView: View {
             WardStep(title: wasRevoked ? "This iPhone was removed" : "Your vault, on this iPhone",
                      detail: wasRevoked
                         ? "Another of your devices took it off your account, and the vault left this iPhone. Your items are safe in your Cloudflare account. If you did it, sign in to use this iPhone again. If you did not, change your master password on your other device first."
+                        : trip.closed
+                        ? "The website was closed before it was done. Open it again to go on."
                         : "Everything in it stays in your own Cloudflare account. Only you can open it. If you have no Cloudflare account yet, make a free one first.",
                      problem: trip.problem
                         ?? (noVault ? "This account has no vault yet. Press Get started to make one."
@@ -202,6 +204,7 @@ struct WardWelcomeView: View {
                 Menu("Other ways in") {
                     Button("Pair with another device") { signIn(then: .pair) }
                     Button("I forgot my master password") { path = [.recover] }
+                    Button("Sign in with another account") { signIn(then: .password, fresh: true) }
                 }
                 .buttonStyle(WardButtonStyle(role: .quiet))
             }
@@ -240,7 +243,8 @@ struct WardWelcomeView: View {
     private func waiting(new: Bool) -> Bool { trip.running && opening == .password && openingNew == new }
 
     /// `new`: the site shows "Create your account" first and leads through the vault's set-up before it comes back.
-    private func signIn(then page: Page, new: Bool = false) {
+    /// `fresh`: the site asks who signs in, also when it knows somebody from before.
+    private func signIn(then page: Page, new: Bool = false, fresh: Bool = false) {
         account.cancel()
         ranOut = false
         noVault = false
@@ -252,30 +256,34 @@ struct WardWelcomeView: View {
                 parts.path += "/new"
                 address = parts.url ?? begun.url
             }
-            let returned = try await WardBrowserSheet.open(address, returningTo: WardBrowserSheet.site)
+            let returned = try await WardBrowserSheet.open(address, returningTo: WardBrowserSheet.site, fresh: fresh)
             signedIn = try await account.finishSiteSignIn(begun, returnedURL: returned)
             path = [page]
         }
     }
 }
 
-/// One trip through the system's web sheet. Closing the sheet is no fault and says nothing.
+/// One trip through the system's web sheet. Closing the sheet is no fault.
 @available(iOS 17.0, macOS 14.0, *)
 @MainActor
 @Observable
 final class WardBrowserTrip {
     private(set) var running = false
     private(set) var problem: String?
+    /// The person closed the sheet before it was done.
+    private(set) var closed = false
 
     func start(failed: String, _ trip: @escaping @MainActor () async throws -> Void) {
         guard !running else { return }
         problem = nil
+        closed = false
         running = true
         Task {
             defer { running = false }
             do {
                 try await trip()
             } catch WardBrowserSheet.Failure.cancelled {
+                closed = true
             } catch let failure as WardBrowserSheet.Failure {
                 problem = failure.errorDescription
             } catch ProviderError.failed(let words) {
@@ -437,7 +445,7 @@ private struct WardRecoverView: View {
         if proof == nil {
             WardStep(title: "Set a new master password",
                      detail: "You need your recovery code and the Cloudflare account that holds your vault.",
-                     problem: trip.problem ?? account.error?.wardSentence) {
+                     problem: trip.problem ?? account.error.map { "\($0.wardSentence) Continue with Cloudflare once more to try again." }) {
                 WardTitleLine()
             } foot: {
                 Button("Continue with Cloudflare") {
@@ -452,6 +460,10 @@ private struct WardRecoverView: View {
                 }
                 .buttonStyle(WardButtonStyle())
                 .disabled(trip.running)
+                if let site = URL(string: "https://ward.orthiclabs.com") {
+                    Link("I have a recovery passkey (website)", destination: site)
+                        .buttonStyle(WardButtonStyle(role: .quiet))
+                }
             }
         } else if !codeDone {
             WardStep(title: "Enter your recovery code",
