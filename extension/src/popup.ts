@@ -296,7 +296,20 @@ function draw(view: PopupView): void {
   const nodes: HTMLElement[] = [];
   const offered = view.pending;
   if (offered) {
-    nodes.push(box(
+    const choices = offered.choices ?? [];
+    const save = (kind: typeof saving, go: () => void) => () => { saving = kind; go(); };
+    nodes.push(choices.length > 0 ? box(
+      "offer",
+      el("strong", TEXT.whichLogin),
+      el("span", [site, offered.username].filter(Boolean).join(" · "), { class: "muted" }),
+      ...choices.map((one) => plainRow(one.title || site, one.username || TEXT.noName, button(TEXT.update, save("update", one.save)))),
+      box(
+        "actions",
+        ...(offered.never ? [button(TEXT.never, offered.never, "link")] : []),
+        button(TEXT.notNow, offered.dismiss),
+        button(TEXT.saveNew, save("save", offered.save)),
+      ),
+    ) : box(
       "offer",
       el("strong", offered.update ? TEXT.updateLogin(offered.updateTitle || site) : TEXT.saveLogin),
       el("span", [site, offered.username].filter(Boolean).join(" · "), { class: "muted" }),
@@ -304,7 +317,7 @@ function draw(view: PopupView): void {
         "actions",
         ...(offered.never ? [button(TEXT.never, offered.never, "link")] : []),
         button(TEXT.notNow, offered.dismiss),
-        button(offered.update ? TEXT.update : TEXT.save, () => { saving = offered.update ? "update" : "save"; offered.save(); }, "primary"),
+        button(offered.update ? TEXT.update : TEXT.save, save(offered.update ? "update" : "save", offered.save), "primary"),
       ),
     ));
   }

@@ -19,7 +19,7 @@ crate-type = ["cdylib", "rlib"]
 # which `src/jni_boundary.rs` expands in this cdylib.
 rightkit-android = { version = "=0.4.1", features = ["vault-jni"] }
 # The decisions both phone providers share: opening, fills, saves and passkeys.
-rightkit-vault-provider = "=0.2.3"
+rightkit-vault-provider = "=0.2.4"
 
 # This crate cannot take `[lints] workspace = true`: the workspace table sets `unsafe_code = "forbid"`, and the JNI
 # exports need `#[no_mangle]`, which that lint counts as unsafe code. So the table is the workspace's own without that one

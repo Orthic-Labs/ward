@@ -1,13 +1,13 @@
 {
-  "originHash" : "31b0a7e1947a1a2f105dd7b6889f215accbd0d07aea9e1f1f80b5c9a91011d41",
+  "originHash" : "ab96a86494c96d79c0187873ba5123c51e815fb9295c223dfe2052f8ef6bfe22",
   "pins" : [
     {
       "identity" : "rightkit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Orthic-Labs/rightkit",
       "state" : {
-        "revision" : "3f005f76730b5aa26b43704a3b748ecff6d0a39f",
-        "version" : "0.23.0"
+        "revision" : "13bf4cb5c1e516ee1e4b498aa6831010178d9729",
+        "version" : "0.23.1"
       }
     },
     {
