@@ -4455,9 +4455,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-qa-host"
-version = "0.4.6"
+version = "0.4.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "17e5e7c03c6487301ae47f19c2549cc585d622875815e885fd70ff469118a60f"
+checksum = "7ec24862739a4f5387a46d24abd042e0900dd1e44117165406da057920933ac0"
 dependencies = [
  "blake3",
  "cairo-rs",
@@ -4541,9 +4541,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-tauri-shell"
-version = "0.10.11"
+version = "0.10.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3e9821b599841486c2bf64599089ad133aaebd443f040278eba82d300f2452d6"
+checksum = "d498b8b4cf322d05307b19c0df57a33b14c3dc4a85e7065d89e1dce12f7a5e41"
 dependencies = [
  "block2",
  "libc",
