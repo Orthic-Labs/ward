@@ -192,6 +192,11 @@ The release APK it assembles is unsigned.
 * **Release**: signed by the release pipeline (W5-02), never in this repository (`*.jks`, `*.keystore` and
   `keystore.properties` are git-ignored). Use Play App Signing with an upload key, or the pipeline's own key; either way the
   **signing certificate** (not the upload key) is what third parties pin, and rotation must be planned with them.
+* **The Cloudflare return address must be a verified App Link before the first release.** Today it is `ward://cloudflare`,
+  a custom scheme. Once the release certificate exists: serve its SHA-256 for `com.orthiclabs.ward` in
+  `https://ward.orthiclabs.com/.well-known/assetlinks.json`, register an `https` return address with Ward's Cloudflare
+  OAuth client, and give `MainActivity` an `android:autoVerify="true"` filter for exactly that host and path in place of
+  the custom scheme. Keep the private pending record and PKCE as they are.
 * **The privileged-browser allowlist is a release input.** The committed copy was fetched on 29 December 2026
   (SHA-256 `700e3b9f574d12b354022b6424f8a5c2f0c45f8abdbdc3a135e39e8988a0f503`).
   Refresh it at each release and read the diff:
