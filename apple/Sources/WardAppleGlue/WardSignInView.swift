@@ -324,7 +324,7 @@ private struct WardOpenVaultView: View {
 
 /// The line while Ward works: teeth run along it. Still with Reduce Motion.
 @available(iOS 17.0, macOS 14.0, *)
-private struct WardWorkingLine: View {
+struct WardWorkingLine: View {
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {

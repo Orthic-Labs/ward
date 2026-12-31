@@ -2060,7 +2060,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.62.2",
+ "windows-core 0.61.2",
 ]
 
 [[package]]
@@ -3733,14 +3733,16 @@ dependencies = [
 
 [[package]]
 name = "rightkit-daemon"
-version = "0.9.18"
+version = "0.9.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01857d1d67f6d3d7d93a5e9b1d6b371b87c242fa47797071748ea8a8560440b2"
+checksum = "1883f0e512f607f95a1e12040d72c7aae7e69c382f03f6bc855938c7bc07852b"
 dependencies = [
  "rightkit-app-cli",
  "rightkit-child-process",
  "rightkit-crypto",
+ "rightkit-daemon-client",
  "rightkit-daemon-lan",
+ "rightkit-daemon-ui",
  "rightkit-fs",
  "rightkit-roots",
  "rightkit-sidecar",
@@ -3749,6 +3751,18 @@ dependencies = [
  "serde",
  "serde_json",
  "windows 0.62.2",
+]
+
+[[package]]
+name = "rightkit-daemon-client"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bcd1998417bcebf1b5c05b4b8eceabec5149214bf8bc602d1b61b552b3b890d4"
+dependencies = [
+ "rightkit-daemon-lan",
+ "rightkit-roots",
+ "rightkit-sidecar",
+ "serde_json",
 ]
 
 [[package]]
@@ -3770,6 +3784,20 @@ dependencies = [
  "windows 0.62.2",
  "windows-sys 0.61.2",
  "zeroize",
+]
+
+[[package]]
+name = "rightkit-daemon-ui"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f00e4771a9199e057c5d22f80e96591de3e02ac6fbb1f352fef587fbe981b1c0"
+dependencies = [
+ "rightkit-child-process",
+ "rightkit-crypto",
+ "rightkit-wait",
+ "serde",
+ "serde_json",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -4179,9 +4207,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-provider"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7bf378609cc1cd58cfc84a68ad23e0d57dfe09b1515189a7ac71887fd8f411b"
+checksum = "4dc0512a2aa2e0ba1c1fbe63c2ff2e242abcc2231739d2f71179c829af3a17bd"
 dependencies = [
  "base64ct",
  "psl",
@@ -4212,9 +4240,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-sync"
-version = "0.3.7"
+version = "0.3.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d49b6a4551b8bdc39ae632df9797305154bc6b82dad74ba6a1cd3f9b46807db5"
+checksum = "9ccdecc2d560234af96c02cd23f4708764980827b591ff2640fa9ac4a9e4f7b7"
 dependencies = [
  "chacha20poly1305",
  "ed25519-dalek",
@@ -5366,7 +5394,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

@@ -38,6 +38,38 @@ open class WardProviderController: VaultProviderController {
                          confirm: onSave, cancel: onCancel))
     }
 
+    open override var offersPasswordUpdate: Bool { true }
+
+    open override func presentPasswordUpdate(site: String, userName: String, title: String,
+                                             onUpdate: @escaping () -> Void, onSaveNew: @escaping () -> Void,
+                                             onCancel: @escaping () -> Void) {
+        host(ConfirmView(rows: [("Saved login", title), ("Website", site), ("Username", userName)],
+                         note: "The password saved now is kept under earlier versions of this login.",
+                         action: "Update the password", confirm: onUpdate, cancel: onCancel,
+                         other: ("Save as a new login", onSaveNew)))
+    }
+
+    open override func presentFailure(_ failure: VaultProviderFailure, during task: VaultProviderTask,
+                                      onClose: @escaping () -> Void) {
+        host(MessageView(message: Self.message(for: failure, during: task), close: onClose))
+    }
+
+    static func message(for failure: VaultProviderFailure, during task: VaultProviderTask) -> String {
+        let nothing = switch task {
+        case .fill: "Nothing was filled."
+        case .save: "Nothing was saved."
+        case .createPasskey: "No passkey was made."
+        }
+        switch failure {
+        case .verificationFailed: return "You were not recognized. \(nothing) Try again."
+        case .notFound: return "Ward no longer has this login. \(nothing) Open Ward once, then try again here."
+        case .itemChanged: return "This login changed in the meantime. \(nothing) Try again."
+        case .refused: return "This login does not fit this website or app. \(nothing)"
+        case .unavailable: return "Ward could not open your vault. \(nothing) Open Ward and unlock it, then try again here."
+        case .failed: return "That did not work. \(nothing) Try again."
+        }
+    }
+
     open override func presentGeneratedPassword(_ password: String, onUse: @escaping () -> Void,
                                                 onCancel: @escaping () -> Void) {
         host(ConfirmView(rows: [("Strong password", password)],
@@ -153,6 +185,8 @@ struct ConfirmView: View {
     let action: String
     let confirm: () -> Void
     let cancel: () -> Void
+    /// A second way on, under the first.
+    var other: (title: String, go: () -> Void)?
     @State private var pressed = false
 
     var body: some View {
@@ -175,6 +209,14 @@ struct ConfirmView: View {
             }
             .buttonStyle(WardButtonStyle())
             .disabled(pressed)
+            if let other {
+                Button(other.title) {
+                    pressed = true
+                    other.go()
+                }
+                .buttonStyle(WardButtonStyle(role: .plain))
+                .disabled(pressed)
+            }
         }
     }
 }

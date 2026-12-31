@@ -29,6 +29,19 @@ public final class WardVaultAssembly {
     public let account: VaultPhoneAccount
     /// The first screen opens at "set a new master password".
     var recoverNext = false
+    /// A sign-out is running now; one that is only unfinished waits for the person.
+    private(set) var signingOut = false
+
+    /// The one way out of the account. `sendFirst` removes nothing unless the account has everything written here.
+    func signOut(sendFirst: Bool) async throws {
+        signingOut = true
+        defer { signingOut = false }
+        if sendFirst {
+            try await phoneSync.sendThenForget()
+        } else {
+            try await phoneSync.forget()
+        }
+    }
     public init(configuration: ProviderConfiguration = .ward) {
         self.configuration = configuration
         let library = VaultCopyFFI()
