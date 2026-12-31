@@ -38,6 +38,9 @@ body { margin: 0; font-family: Inter, system-ui, sans-serif; }
 .rp-tag[data-tone="warn"] { background: var(--rk-warn-soft); color: var(--rk-warn); }
 .rp-tag[data-tone="bad"] { background: var(--rk-bad-soft); color: var(--rk-bad); }
 .rp-tag[data-tone="idle"] { background: var(--rk-fill-2); color: var(--rk-ink-2); }
+/* In a narrow window the title bar gives way before the window buttons do: they must stay inside it. */
+.wd-bar-search { width: 256px; }
+@media (max-width: 1179px) { .wd-bar-search { width: 148px; } .wd-bar-state { display: none; } }
 .rp-panel { border: 1px solid var(--rk-line); border-radius: 14px; background: var(--rk-elevated); }
 
 /* Quick access (mockup D2): a panel over the window, the list first and the keys along the foot. */
