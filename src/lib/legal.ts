@@ -21,7 +21,7 @@ export const legalDocuments = manifest.documents.map((d) => ({ title: d.title, u
 
 export const legalGate: LegalStepConfig = {
   appName: manifest.productName,
-  trustLine: `${manifest.productName} runs on your computer.`,
+  trustLine: `${manifest.productName} keeps your passwords. They are stored encrypted on this computer and, when you sync, in your own Cloudflare account.`,
   documents: legalDocuments,
   agreementStatement: "By continuing you agree to the documents above.",
   version: requiredVersion,
