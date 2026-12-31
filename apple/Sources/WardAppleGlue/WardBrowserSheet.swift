@@ -38,7 +38,8 @@ enum WardBrowserSheet {
     static let cloudflareClientID = "3263a35d60a3f79480a79b8ad79e90bf"
     static let cloudflareReturn = "\(WardConstants.urlScheme)://cloudflare"
 
-    static func open(_ url: URL, returningTo target: Return) async throws -> URL {
+    /// `fresh`: the site does not see who signed in on this iPhone before.
+    static func open(_ url: URL, returningTo target: Return, fresh: Bool = false) async throws -> URL {
         return try await withCheckedThrowingContinuation { continuation in
             let provider = PresentationProvider()
             let done: ASWebAuthenticationSession.CompletionHandler = { returned, error in
@@ -65,7 +66,7 @@ enum WardBrowserSheet {
                 return continuation.resume(throwing: Failure.oldSystem)
             }
             session.presentationContextProvider = provider
-            session.prefersEphemeralWebBrowserSession = false
+            session.prefersEphemeralWebBrowserSession = fresh
             if !session.start() { continuation.resume(throwing: Failure.notStarted) }
         }
     }

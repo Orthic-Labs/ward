@@ -170,7 +170,7 @@ export const COPY = {
     generate: "Generate", save: "Save", cancel: "Cancel", remove: "Delete", secret: "Secret", noOrigin: "No website",
     revealIn: "Hides in", seconds: "s", copySecretNote: "Copied. The clipboard clears in 30 seconds if unchanged.",
     otherFields: "Details", noResults: "No items match", noResultsBody: "Search covers titles, user names and websites only.",
-    newVault: "New vault", vaultName: "Vault name", create: "Create", generator: "Generator",
+    newVault: "New folder", vaultName: "Folder name", create: "Create", generator: "Generator",
     originsLabel: "Websites", originsNote: "One full address per line, starting with https://. The item fills on these exact origins only.",
     fieldName: "Field name", fieldValue: "Value", addField: "Add field", removeField: "Remove field", fieldsLabel: "Details",
     secretsLabel: "Secrets", unchanged: "Unchanged", removeSecret: "Remove this secret", replaceNote: "Leave empty to keep the stored value.",
@@ -183,7 +183,7 @@ export const COPY = {
     updateTitle: (title: string, origin: string) => `Update password for ${title} (${origin})?`,
     body: (username: string) => (username ? `Captured from the browser extension for ${username}. Nothing is saved until you confirm.` : "Captured from the browser extension. Nothing is saved until you confirm."),
     save: "Save to vault", update: "Update password", dismiss: "Dismiss", saving: "Saving…",
-    noCollection: "No vault collection available.",
+    noCollection: "There is no folder to save it in.",
   },
   generator: {
     title: "Password generator", length: "Length", lower: "Lowercase", upper: "Uppercase", digits: "Digits", symbols: "Symbols",

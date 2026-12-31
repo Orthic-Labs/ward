@@ -80,6 +80,8 @@ export default function ItemForm({ item, collections, destination = "", onCancel
   const addresses = stored.length > 0 ? stored : fits?.addresses ? ["home"] : [];
   const fixed = item !== undefined && fits?.editable === false;
   // Open at once where the item is filed already, so that nothing it holds is out of sight.
+  // A name some imports leave on an item. Offered only where there is one: the folder is chosen above.
+  const [imported] = useState(() => item !== undefined && folder !== "");
   const [filed] = useState(() => item !== undefined && (favorite || tagsText !== "" || folder !== ""));
 
   return (
@@ -161,7 +163,7 @@ export default function ItemForm({ item, collections, destination = "", onCancel
             <Field label={FORM.vault}>{(f) => (<Select {...f} data-testid="item-collection" label={FORM.vault} value={collection} onChange={setCollection} options={collections.map((c) => ({ value: c.id, label: c.name }))} />)}</Field>
             <div data-testid="item-favorite"><Checkbox label={FORM.favourite} checked={favorite} onChange={setFavorite} /></div>
             <Field label={FORM.tags} note={FORM.tagsNote}>{(f) => (<Input {...f} data-testid="item-tags" autoComplete="off" value={tagsText} onChange={(e) => setTagsText(e.target.value)} />)}</Field>
-            <Field label={FORM.folder}>{(f) => (<Input {...f} data-testid="item-folder" autoComplete="off" value={folder} onChange={(e) => setFolder(e.target.value)} />)}</Field>
+            {imported ? <Field label={FORM.folder}>{(f) => (<Input {...f} data-testid="item-folder" autoComplete="off" value={folder} onChange={(e) => setFolder(e.target.value)} />)}</Field> : null}
           </div>
         </details>
         {error ? <Notice tone="bad" data-testid="item-error">{error}</Notice> : null}
