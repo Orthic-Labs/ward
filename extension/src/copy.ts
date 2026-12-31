@@ -102,7 +102,7 @@ const REFUSALS: Record<string, string> = {
   navigated: "The page changed. Try again.",
   focus_changed: "Focus changed. Try again.",
   page_loading: "The page is still loading. Try again.",
-  no_login_form: "This page has no sign-in form with a password field. Not filled.",
+  no_login_form: "Ward found no sign-in form here that it can be sure of. Not filled.",
   ambiguous_fields: "More than one password field. Fill it by hand.",
   no_fields: "This form has no fields Ward can fill. Not filled.",
   mixed_roots: "This form's fields are split between the page and a hidden part of it. Not filled.",

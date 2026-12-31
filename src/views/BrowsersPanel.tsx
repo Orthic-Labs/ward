@@ -2,9 +2,10 @@ import { Button, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { browsersCopy as T } from "../copy/browsers";
 import { useBrowserPairings, useBrowsers } from "@rightkit/vault-ui";
 import { browsers } from "../lib/clients";
+import NeverSites from "./NeverSites";
 
 /** Connects the browser extension to this app, for each browser on this computer. Works while the vault is locked. */
-export default function BrowsersPanel() {
+export default function BrowsersPanel({ unlocked, onLocked }: { unlocked: boolean; onLocked: () => void }) {
   const { list, busy, problem, connected, install, remove } = useBrowsers(browsers);
   const pairings = useBrowserPairings(browsers);
   return (
@@ -45,6 +46,7 @@ export default function BrowsersPanel() {
         </ul>
       ) : null}
       {pairings.problem !== undefined ? <Notice tone="bad" data-testid="pairing-problem">{T.pairingFailed}</Notice> : null}
+      {unlocked ? <NeverSites onLocked={onLocked} /> : null}
       <div className="flex gap-2">
         <Button variant="primary" type="button" data-testid="browsers-connect" disabled={busy} onClick={() => void install()}>
           {busy ? T.working : T.connect}

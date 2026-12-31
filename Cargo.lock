@@ -4650,9 +4650,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-engine"
-version = "0.8.2"
+version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6f079d90eb652b70a59cbabe6cf542d7482215703ed4b1c40cab1b4b4b905d32"
+checksum = "6f3dd312b0ac9e7c3f5fa0632f10cbd48dac41e3c863a5f6c9ec91fd80a95d15"
 dependencies = [
  "base64ct",
  "getrandom 0.4.3",

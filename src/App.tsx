@@ -244,7 +244,7 @@ export default function App() {
                 label: browsersCopy.title,
                 order: 55,
                 keywords: ["extension", "chrome", "edge", "brave", "firefox", "autofill"],
-                render: () => <BrowsersPanel />,
+                render: () => <BrowsersPanel unlocked={unlocked} onLocked={locked} />,
               } satisfies SettingsSection,
               ...standardSections({
                 appearance: false,

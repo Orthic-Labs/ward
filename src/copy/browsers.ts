@@ -15,6 +15,11 @@ export const browsersCopy = {
   paired: "Connected extensions",
   extension: (code: string) => `Extension ${code}`,
   unpair: "Remove",
+  never: (n: number) => (n === 1 ? "1 site where Ward never offers to save" : `${n} sites where Ward never offers to save`),
+  neverNote: "You chose this in the browser. Undo it and Ward offers to save logins there again.",
+  neverUndo: "Offer again",
+  neverLoad: "The list could not be read. Try again later.",
+  neverFailed: "That was not changed. Try again.",
   pairingFailed: "That did not work. Unlock Ward and try again.",
   name: { chrome: "Chrome", chromium: "Chromium", brave: "Brave", edge: "Edge", firefox: "Firefox" } as Record<string, string>,
   state: {
