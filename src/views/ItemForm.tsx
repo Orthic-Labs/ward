@@ -29,7 +29,7 @@ const withRequired = (label: string, required: boolean): string => (required ? `
  * to drop it). Typed values are state of this form only and go away with it, including when the vault locks.
  * Delete moves the item to Trash; it can be restored from there.
  */
-export default function ItemForm({ item, collections, destination = "", onCancel, onSaved, onRetry }: { item?: ItemSummary; collections: readonly Collection[]; /** The list a new item is made from: it starts with that type or in that vault. */ destination?: string; onCancel: () => void; onSaved: (saved?: ItemSummary) => void; /** Opens the form anew after it could not load. */ onRetry: () => void }) {
+export default function ItemForm({ item, collections, destination = "", renew = false, onCancel, onSaved, onRetry }: { item?: ItemSummary; collections: readonly Collection[]; /** The list a new item is made from: it starts with that type or in that vault. */ destination?: string; /** Opens with the generator, for a new password. */ renew?: boolean; onCancel: () => void; onSaved: (saved?: ItemSummary) => void; /** Opens the form anew after it could not load. */ onRetry: () => void }) {
   const guard = useVaultGuard();
   const { touch, clear, leave } = useUnsaved();
   // Nothing is unsaved once the form is gone, whatever closed it.
@@ -50,6 +50,7 @@ export default function ItemForm({ item, collections, destination = "", onCancel
     defaults: scope.collection === undefined ? defaults : { ...defaults, newItemCollection: () => Promise.resolve(scope.collection) },
     collections,
     item,
+    ...(renew ? { generateFor: "password" } : {}),
     onSaved,
     words: { secretNameMissing: FORM.secretNameMissing, conflict: FORM.conflictError, edit: EDIT_ERROR },
   });

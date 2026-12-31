@@ -6,7 +6,7 @@ export const AGENT_COPY = {
   heldUses: (n: number) => (n === 1 ? "1 use left" : `${n} uses left`),
   // Shared
   cancel: "Cancel",
-  failed: "That did not go through. Try again.",
+  failed: "That did not finish. Open this page again to see how it stands, then try again.",
   required: "Enter this.",
 
   // Approvals
@@ -154,5 +154,5 @@ export const OWNER_COPY = {
   allow: "Allow once",
   deny: "Deny",
   gone: "That request is no longer waiting. It may have ended.",
-  failed: "That did not go through. Try again.",
+  failed: "Your answer may not have arrived. If the request is still here, answer it again.",
 };

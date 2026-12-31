@@ -28,7 +28,7 @@ function findingText(finding: FindingKind): string {
  * Local password health, the opt-in k-anonymity breach check (RP-C47, RP-C48, RP-C90) and the developer file scan.
  * Backed by `rightkit-vault-health` inside the engine; no password or hash reaches the window.
  */
-export default function HealthView({ items, place, onOpen }: { items: readonly ItemSummary[]; place: RefObject<HealthPlace>; onOpen: (id: string) => void }) {
+export default function HealthView({ items, place, onOpen, onRenew }: { items: readonly ItemSummary[]; place: RefObject<HealthPlace>; onOpen: (id: string) => void; /** Opens the item's form with the generator. */ onRenew: (id: string) => void }) {
   const guard = useVaultGuard();
   // The report is read once when the view opens; later reads come only from Refresh.
   const [{ report, busy, breaching, error, folders, findings, scanning, scanError, folderError }, view] = useHealthView({
@@ -110,6 +110,7 @@ export default function HealthView({ items, place, onOpen }: { items: readonly I
           <div className="rp-panel divide-y" style={{ borderColor: "var(--rk-line)" }} data-testid="health-list">
             {rows.map(({ health: h, item }) => {
               const advice = adviceText(h.advice);
+              const renew = adviceParts(h.advice).step === "change_password";
               const site = item?.origins.find(canOpen);
               return (
                 <div key={h.item_id} className="rp-line flex flex-col gap-1.5 px-4 py-3" data-testid="health-row">
@@ -141,6 +142,7 @@ export default function HealthView({ items, place, onOpen }: { items: readonly I
                   {item ? (
                     <div className="flex flex-wrap gap-2">
                       <Button variant="secondary" size="sm" data-testid="health-open-item" aria-label={T.open(item.title)} onClick={() => onOpen(item.id)}>{T.openItem}</Button>
+                      {renew ? <Button variant="secondary" size="sm" data-testid="health-renew" aria-label={T.renewFor(item.title)} onClick={() => onRenew(item.id)}>{T.renew}</Button> : null}
                       {site ? <Button variant="ghost" size="sm" data-testid="health-open-site" onClick={() => { setSiteFailed(false); void openSite(site).catch(() => setSiteFailed(true)); }}>{T.openSite(hostOf(site))}</Button> : null}
                     </div>
                   ) : null}

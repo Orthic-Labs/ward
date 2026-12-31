@@ -9,7 +9,7 @@ const T = recoveryCopy;
 const A = recoveryCopy.backupAuto;
 
 const WORDS: BackupPanelWords = {
-  failed: T.failed,
+  failed: T.backupFailed,
   refusal: (reason, error) => (reason === "unlock_failed" ? T.restoreWrong : errorText(error)),
   notWholeHours: A.notWholeHours,
   notWholeKeep: A.notWholeKeep,

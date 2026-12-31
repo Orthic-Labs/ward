@@ -141,6 +141,13 @@ struct WardItemsView: View {
                 if !below.isEmpty { Text(below).font(.footnote).foregroundStyle(WardColor.ink2) }
             }
             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            if row.favorite == true {
+                Spacer(minLength: 0)
+                Image(systemName: "star.fill")
+                    .font(.footnote)
+                    .foregroundStyle(WardColor.ink2)
+                    .accessibilityLabel("Favourite")
+            }
         }
         .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
@@ -505,6 +512,7 @@ private struct WardItemForm: View {
 
     @State private var title: String
     @State private var username: String
+    @State private var favorite: Bool
     @State private var sites: [String]
     @State private var fields: [String: String]
     @State private var secrets: [String: String] = [:]
@@ -526,6 +534,7 @@ private struct WardItemForm: View {
         self.done = done
         _title = State(initialValue: stored?.title ?? "")
         _username = State(initialValue: stored?.username ?? "")
+        _favorite = State(initialValue: stored?.favorite ?? false)
         let origins = stored?.origins ?? []
         _sites = State(initialValue: origins.isEmpty ? [""] : origins)
         _fields = State(initialValue: Dictionary((stored?.fields ?? []).map { ($0.name, $0.value) },
@@ -545,6 +554,7 @@ private struct WardItemForm: View {
                         .keyboardType(.emailAddress)
                         #endif
                 }
+                Toggle("Favourite", isOn: $favorite).tint(WardColor.on)
             }
             .wardCard()
             if form.editable {
@@ -754,7 +764,8 @@ private struct WardItemForm: View {
             id: stored?.id, collection: stored?.folder ?? folder, kind: form.kind,
             template: stored == nil && form.kind == "record" ? form.template : nil,
             title: title.trimmingCharacters(in: .whitespaces),
-            username: username.isEmpty ? nil : username, origins: origins, fields: kept, secrets: secrets
+            username: username.isEmpty ? nil : username, origins: origins, fields: kept, secrets: secrets,
+            favorite: favorite
         )
         saving = true
         Task {

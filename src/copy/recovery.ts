@@ -41,7 +41,8 @@ export const recoveryCopy = {
   leaveAnyway: "Leave without it",
   leaveStay: "Back to the code",
   notSaved: "This device could not save its own note of the new code. The code works. Make another one when you can.",
-  failed: "That did not go through. Try again.",
+  failed: "That did not finish. Keep the code you have until a new one is shown here, then try again.",
+  backupFailed: "That did not finish. Check that the folder or file can be reached and the disk has room, then try again.",
   offline: "The sync server could not be reached. Nothing was changed, or the answer was lost: check the status and try again.",
   serverNewer: "The sync server holds a newer recovery state than this device. Sync this device, then make a new code.",
   kitTitle: "Your account",
@@ -165,7 +166,7 @@ export const securityCopy = {
   changingPassword: "Changing…",
   passwordMismatch: "The two passwords do not match.",
   passwordChanged: "Master password changed.",
-  failed: "That did not go through. Try again.",
+  failed: "That did not finish. Lock Ward and unlock it to see how it stands, then try again.",
   defaults: {
     title: "Account defaults",
     body: "The collection new items go to, and the card and identity that fill payment and address forms.",

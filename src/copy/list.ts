@@ -22,7 +22,7 @@ export const LIST = {
   quick: {
     searching: "Searching…",
     failed: "The search did not finish. Try again.",
-    actionFailed: "That did not go through. Try again.",
+    actionFailed: "It was not copied. Try again.",
   },
   trash: {
     title: "Trash",
@@ -35,7 +35,7 @@ export const LIST = {
     restored: "Restored. The item is back in its folder.",
     open: "Open it",
     loadFailed: "The trash did not load. Try again.",
-    actionFailed: "That did not go through. Try again.",
+    actionFailed: "That did not finish. The list shows what is still in Trash. Then try again.",
     purge: "Remove expired items",
     purgeTitle: "Remove expired items?",
     purgeBody: "Items that have been in the trash for 30 days are removed for good. Newer items stay in the trash. This cannot be undone.",
@@ -79,6 +79,6 @@ export const LIST = {
     forgotten: "Forgotten.",
     cleared: "All kept values are cleared.",
     generateFailed: "That did not generate. Check the options and try again.",
-    actionFailed: "That did not go through. Try again.",
+    actionFailed: "That did not finish. The kept values show how it stands. Then try again.",
   },
 };
