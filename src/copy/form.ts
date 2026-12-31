@@ -139,6 +139,7 @@ export const FORM = {
   trashTitle: "Move this item to Trash?",
   trashBody: "It leaves your items and stays in Trash, where you can restore it. After 30 days it can be removed for good.",
   conflictError: "This item changed while you were editing it. Cancel and open it again so you do not overwrite the newer version.",
-  loadError: "The record types could not be loaded. Close this form and try again.",
+  loadError: "The record types could not be loaded.",
+  loadAgain: "Try again",
   loading: "Loading record types…",
 };

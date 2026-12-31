@@ -268,13 +268,16 @@ function keepUnlocked(): HTMLElement {
   return wrap;
 }
 
+/** After something was put right in the app: the pop-up starts over. */
+const checkAgain = (): HTMLButtonElement => button(TEXT.tryAgain, () => location.reload(), "primary");
+
 function draw(view: PopupView): void {
   frame(view.kind === "ready" || view.kind === "waiting" || view.kind === "refused");
   switch (view.kind) {
     case "locked": return say(LOCK_TEXT.locked);
-    case "unconfirmed": return say(LOCK_TEXT.unconfirmed);
+    case "unconfirmed": return say(LOCK_TEXT.unconfirmed, checkAgain());
     case "unpaired": return say(TEXT.pair, el("p", view.code, { class: "code" }), button(TEXT.pairDone, view.retry, "primary"));
-    case "noVault": return say(TEXT.noVault);
+    case "noVault": return say(TEXT.noVault, checkAgain());
     case "appLocked": return say(TEXT.appLocked,
       button(TEXT.unlockWithApp, () => void attempt(askApp), "primary"),
       button(TEXT.unlockWithDevice, () => void attempt(async () => {
@@ -286,7 +289,7 @@ function draw(view: PopupView): void {
     // It follows only what Ward has done.
     case "sent": return say(saving === "update" ? TEXT.updated : saving ? TEXT.saved : TEXT.fillOnly);
     // A refusal is shown with a way back to the list. The message is the words for the reason code, never the code itself.
-    case "refused": return say(refusalText(view.code), button(TEXT.back, view.back));
+    case "refused": return say(refusalText(view.code), view.code === "host_unavailable" ? checkAgain() : button(TEXT.back, view.back));
   }
   currentOrigin = view.origin ?? undefined;
   const site = view.origin ? new URL(view.origin).host : TEXT.unknownAccount;

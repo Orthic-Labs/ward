@@ -28,7 +28,7 @@ const withRequired = (label: string, required: boolean): string => (required ? `
  * to drop it). Typed values are state of this form only and go away with it, including when the vault locks.
  * Delete moves the item to Trash; it can be restored from there.
  */
-export default function ItemForm({ item, collections, destination = "", onCancel, onSaved }: { item?: ItemSummary; collections: readonly Collection[]; /** The list a new item is made from: it starts with that type or in that vault. */ destination?: string; onCancel: () => void; onSaved: (saved?: ItemSummary) => void }) {
+export default function ItemForm({ item, collections, destination = "", onCancel, onSaved, onRetry }: { item?: ItemSummary; collections: readonly Collection[]; /** The list a new item is made from: it starts with that type or in that vault. */ destination?: string; onCancel: () => void; onSaved: (saved?: ItemSummary) => void; /** Opens the form anew after it could not load. */ onRetry: () => void }) {
   const guard = useVaultGuard();
   const { touch, clear, leave } = useUnsaved();
   // Nothing is unsaved once the form is gone, whatever closed it.
@@ -81,7 +81,7 @@ export default function ItemForm({ item, collections, destination = "", onCancel
     <>
       <form className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5" data-testid="item-form" onInput={() => touch()} onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <h1 className="m-0 text-xl font-semibold">{item ? FORM.edit : FORM.newItem}</h1>
-        {loadError ? <Notice tone="bad" data-testid="item-load-error">{FORM.loadError}</Notice> : null}
+        {loadError ? <Notice tone="bad" data-testid="item-load-error" action={<Button variant="secondary" size="sm" data-testid="item-load-again" onClick={onRetry}>{FORM.loadAgain}</Button>}>{FORM.loadError}</Notice> : null}
         {!ready && !loadError ? <p className="rp-muted m-0 text-sm" data-testid="item-loading">{FORM.loading}</p> : null}
         <FormStack>
           {ready && !fixed ? (
