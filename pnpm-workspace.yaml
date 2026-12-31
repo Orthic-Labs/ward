@@ -21,7 +21,7 @@ minimumReleaseAgeExclude:
   - '@rightkit/onboarding@0.6.17'
   - '@rightkit/outdated@0.3.2'
   - '@rightkit/platform-ui@0.4.8'
-  - '@rightkit/react-shell@0.9.5 || 0.9.6'
+  - '@rightkit/react-shell@0.9.6 || 0.9.7'
   - '@rightkit/settings-ui@0.9.1 || 0.9.3'
   - '@rightkit/tauri@0.4.9'
   - '@rightkit/tauri-shell@0.1.6 || 0.1.7 || 0.1.8'
