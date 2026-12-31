@@ -268,7 +268,7 @@ private struct WardSettingsView: View {
         switch assembly.phoneSync.state {
         case .never: return "Not synced yet"
         case .syncing: return "Syncing…"
-        case .synced(let at): return "Synced \(at.formatted(date: .omitted, time: .shortened))"
+        case .synced(let at): return "Synced \(at.formatted(date: .abbreviated, time: .shortened))"
         case .problem(let message): return message
         }
     }

@@ -83,7 +83,7 @@ struct WardTitleLine: View {
 /// The one field of a screen, with its button inside.
 @available(iOS 17.0, macOS 14.0, *)
 struct WardField: View {
-    enum Kind { case password, newPassword, code, digits }
+    enum Kind { case password, newPassword, code, digits, text }
 
     let label: String
     let kind: Kind
@@ -340,6 +340,8 @@ private struct WardPairView: View {
     @Binding var signedIn: VaultSignedIn?
     @State private var code = ""
     @State private var nothingCopied = false
+    @State private var typing = false
+    @State private var invitation = ""
 
     var body: some View {
         switch account.pairing?.screen {
@@ -359,13 +361,17 @@ private struct WardPairView: View {
                     code = ""
                     Task { await account.step(code: typed) }
                 }
+                Button("The codes differ. Stop") { account.cancel() }
+                    .buttonStyle(WardButtonStyle(role: .quiet))
+                    .disabled(account.busy)
             }
         case .some:
-            WardStep(title: "Waiting for your other device", detail: "Keep Ward open on both.",
+            WardStep(title: "Waiting for your other device", detail: "Keep Ward open on both. An invitation works for ten minutes. After that, start again with a new one.",
                      problem: account.error?.wardSentence) {
                 WardWorkingLine()
             } foot: {
-                EmptyView()
+                Button("Start again") { account.cancel() }
+                    .buttonStyle(WardButtonStyle(role: .quiet))
             }
             // The other device answers in its own time; ask until it has.
             .task(id: account.pairing) {
@@ -378,20 +384,38 @@ private struct WardPairView: View {
         case nil:
             WardStep(title: "Pair with your other device",
                      detail: "In Ward on your computer: Agents and devices, Devices, Add a device, Use the sync server. Then copy the invitation it shows.",
-                     problem: nothingCopied ? "Nothing is copied yet. Copy the invitation first." : account.error?.wardSentence) {
+                     problem: nothingCopied ? "There was nothing to paste. Copy the invitation first and allow Ward to paste it, or type it in." : account.error?.wardSentence) {
                 EmptyView()
             } foot: {
-                Button("Paste invitation") {
-                    guard let invitation = WardClipboard.read(), let signedIn else { return nothingCopied = true }
-                    nothingCopied = false
-                    Task {
-                        await account.pair(signedIn, invitation: invitation)
-                        if account.screen?.code == "signed_out" { self.signedIn = nil }
+                if typing {
+                    WardField(label: "Invitation", kind: .text, text: $invitation, busy: account.busy) {
+                        begin(invitation.trimmingCharacters(in: .whitespacesAndNewlines))
                     }
                 }
-                .buttonStyle(WardButtonStyle())
+                Button("Paste invitation") {
+                    guard let copied = WardClipboard.read() else { return nothingCopied = true }
+                    begin(copied)
+                }
+                .buttonStyle(WardButtonStyle(role: typing ? .plain : .go))
                 .disabled(account.busy)
+                if !typing {
+                    Button("Type it instead") {
+                        nothingCopied = false
+                        typing = true
+                    }
+                    .buttonStyle(WardButtonStyle(role: .quiet))
+                    .disabled(account.busy)
+                }
             }
+        }
+    }
+
+    private func begin(_ invitation: String) {
+        guard let signedIn else { return }
+        nothingCopied = false
+        Task {
+            await account.pair(signedIn, invitation: invitation)
+            if account.screen?.code == "signed_out" { self.signedIn = nil }
         }
     }
 }
@@ -478,7 +502,19 @@ private struct WardRecoverView: View {
                     }
                 }
             }
-            .navigationBarBackButtonHidden(account.busy)
+            // One step back, not out of the recovery: Cloudflare's answer and the code stay.
+            .navigationBarBackButtonHidden()
+            .toolbar {
+                if !account.busy {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Back", systemImage: "chevron.backward") {
+                            newPassword = ""
+                            mismatch = false
+                            if firstTyped == nil { codeDone = false } else { firstTyped = nil }
+                        }
+                    }
+                }
+            }
         }
     }
 }
