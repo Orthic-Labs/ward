@@ -19,12 +19,23 @@ export const AGENT_COPY = {
   deny: "Deny",
   confirmApprove: "Approve",
   back: "Back",
-  promise: "The agent gets the result of this one action. It never receives the password, token or key.",
+  /** By the use the engine checked: what it does, and what the agent receives. */
+  approvalUses: {
+    call: { does: "Use a service", gets: "The agent gets the result of this action. It does not receive the password, token or key.", warn: false },
+    ssh_sign: { does: "Sign with an SSH key", gets: "The agent gets one signature. It does not receive the key.", warn: false },
+    proxy: { does: "Send requests to a service through Ward", gets: "Ward adds the password, token or key to the agent's requests to this service, and the agent gets the answers. It does not receive the password, token or key itself.", warn: false },
+    token: { does: "Get a token for a service", gets: "The agent receives a working token. Until the token ends, the agent can use it without Ward, and so can anyone the agent gives it to. The stored key it is made from stays in Ward.", warn: true },
+    run: { does: "Run a command with a stored value", gets: "The command above receives the stored password, token or key in the environment variable named above. Ward cannot see what the command does with it. An agent that runs under the same account as the command may be able to read it.", warn: true },
+    fill: { does: "Fill a stored value", gets: "Ward puts the stored value into the fill target above. An agent that can read or control that target can read the value.", warn: true },
+  },
+  unknownUse: { does: "Something this version does not know", gets: "This version of Ward cannot tell what the agent would receive. Deny it.", warn: true },
+  tokenService: "Token for",
+  tokenRights: "Token may",
+  tokenRepositories: "Token reaches",
+  tokenAllRepositories: "Every repository the key can reach",
   who: "Agent",
   service: "Service",
   operation: "Wants to",
-  opConnector: "Use a service",
-  opSsh: "Sign with an SSH key",
   target: "Target the agent gave",
   noTarget: "None given",
   request: "Request",
@@ -43,6 +54,7 @@ export const AGENT_COPY = {
   fillTarget: "Fill target",
   tier2Cap: "Short-lived token (capped at 15 minutes)",
   allowOutput: "Allow command output to return to the agent (off by default)",
+  outputWarning: "The output goes to the agent as it is. It can contain the password, token or key.",
   exactTitle: "Exact request",
   exactQuery: "Query",
   exactBody: "Body",
@@ -130,6 +142,15 @@ export const AGENT_COPY = {
   done: "Done",
   failedResult: "Failed",
 };
+
+export interface ApprovalWords { does: string; gets: string; warn: boolean }
+
+/** What a request does and what the agent receives. A use this version does not know promises nothing. */
+export function approvalWords(req: { operation: string; checked?: { use?: string } }): ApprovalWords {
+  const uses: Readonly<Record<string, ApprovalWords | undefined>> = AGENT_COPY.approvalUses;
+  const use = req.checked?.use ?? (req.operation === "ssh_sign" ? "ssh_sign" : "");
+  return (Object.hasOwn(uses, use) ? uses[use] : undefined) ?? AGENT_COPY.unknownUse;
+}
 
 export const OWNER_COPY = {
   title: "Waiting for your answer",
