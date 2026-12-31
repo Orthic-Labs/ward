@@ -225,8 +225,8 @@ importers:
         specifier: 0.4.0
         version: 0.4.0
       '@rightkit/vault-ui':
-        specifier: 0.6.6
-        version: 0.6.6(react@19.3.1)
+        specifier: 0.6.7
+        version: 0.6.7(react@19.3.1)
       '@tauri-apps/api':
         specifier: ^2.13.0
         version: 2.13.0
@@ -402,8 +402,8 @@ packages:
     resolution: {integrity: sha512-nAMIy469rUjYZt3M4KEKhV9VVE946109Ani4sRpbzTbInAO4pMCaQF8QwsBJMVTPKA6VySEl+iHQvo5LAqiC4g==}
     hasBin: true
 
-  '@rightkit/vault-ui@0.6.6':
-    resolution: {integrity: sha512-2tQFbXmDtihJAcppebAhu35Q5FZ797ReBT0Z6jIV0VLH/875Zy4RO8jpHQ5VbvAkAB6ITgPZMBSKJRZXqteWQw==}
+  '@rightkit/vault-ui@0.6.7':
+    resolution: {integrity: sha512-7MaHZ+RY2LtDtcHMCVkUxIE+aW0SLpyWoC2H5T3f7oNEIFXcLPGfdA24jsobX3E+RJGeWnHzM0UuXXdVIAnVyA==}
     peerDependencies:
       react: '>=18 <21'
 
@@ -1221,7 +1221,7 @@ snapshots:
 
   '@rightkit/theme@0.4.0': {}
 
-  '@rightkit/vault-ui@0.6.6(react@19.3.1)':
+  '@rightkit/vault-ui@0.6.7(react@19.3.1)':
     dependencies:
       react: 19.3.1
 
