@@ -65,7 +65,7 @@ export default function QuickAccess({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="qa-veil" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="qa-veil rk-clear-caption" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="qa-panel" role="dialog" aria-modal="true" aria-label={T.title} data-testid="quick-access-panel" onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
         <input className="qa-input" autoFocus autoComplete="off" spellCheck={false} data-testid="quick-access-search" role="combobox" aria-expanded={rows.length > 0} aria-controls="quick-access-list" aria-autocomplete="list" aria-activedescendant={chosen ? `quick-access-${chosen.id}` : undefined} placeholder={T.placeholder} aria-label={T.placeholder} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={keys} />
         <div id="quick-access-list" className="qa-list" role="listbox" aria-label={T.results}>
