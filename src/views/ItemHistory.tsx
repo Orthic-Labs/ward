@@ -1,12 +1,18 @@
 import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
-import { FIELD_LABELS } from "../copy/form";
+import { ADDRESS_LABELS, FIELD_LABELS } from "../copy/form";
+import { addressName, addressPart } from "../lib/addresses";
 import { clipboard } from "../lib/clipboard";
 import { useVaultGuard, fieldLabel, shownSecrets, type VersionInfo, useConfirm, useItemVersions, useSecretField, type ItemSummary } from "@rightkit/vault-ui";
 import { records, REFUSAL_WORDS } from "../lib/clients";
 
 const T = DETAIL.history;
+
+function fieldWords(name: string): string {
+  const address = addressPart(name);
+  return address ? `${addressName(address.id)}: ${ADDRESS_LABELS[address.part]}` : fieldLabel(name, FIELD_LABELS);
+}
 
 /**
  * Earlier versions of one item, newest first, as the engine lists them. Restoring makes an old version current, and
@@ -63,7 +69,7 @@ function VersionRow({ itemId, version, onRestore }: { itemId: string; version: V
         <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-sm">
           {fields.map(([name, value]) => (
             <div key={name} className="contents">
-              <dt className="rp-muted">{fieldLabel(name, FIELD_LABELS)}</dt>
+              <dt className="rp-muted">{fieldWords(name)}</dt>
               <dd className="m-0 break-all">{value}</dd>
             </div>
           ))}

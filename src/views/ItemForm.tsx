@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { Button, Checkbox, ConfirmDialog, Field, FormStack, Input, Notice, Select, Textarea } from "@rightkit/react-shell/react";
 import { useVaultGuard, fieldInputMode, fieldInputType, fieldLabel, recordTypeOptions, scopeFor, useItemForm, type Collection, type FormDescription, type ItemEditError, type ItemSummary } from "@rightkit/vault-ui";
 import { defaults, checkItem, editItem, listForms, listTemplates, trashItem, vault } from "../lib/clients";
-import { FIELD_LABELS, FORM, TEMPLATE_LABELS } from "../copy/form";
+import { ADDRESS_LABELS, FIELD_LABELS, FORM, TEMPLATE_LABELS } from "../copy/form";
+import { ADDRESS_PARTS, addressField, addressIds, addressName, addressPart } from "../lib/addresses";
 import { useUnsaved } from "../lib/unsaved";
 import GeneratorDialog from "./GeneratorDialog";
 
@@ -73,6 +74,10 @@ export default function ItemForm({ item, collections, destination = "", onCancel
   const [shown, setShown] = useState<ReadonlySet<string>>(new Set(["note"]));
   // A passkey is made by a website or an app, never typed in.
   const templateOptions = recordTypeOptions(templates, templateId, TEMPLATE_LABELS, FORM.noRecordType).filter((o) => (o.value !== "passkey" || item?.kind === "passkey") && (o.value !== "type_definition" || templateId === "type_definition"));
+  // An address has boxes of its own; whatever else is stored beside the type's fields stays a row.
+  const otherRows = extraRows.filter((r) => !addressPart(r.name));
+  const stored = addressIds(extraRows.map((r) => r.name));
+  const addresses = stored.length > 0 ? stored : fits?.addresses ? ["home"] : [];
   const fixed = item !== undefined && fits?.editable === false;
   // Open at once where the item is filed already, so that nothing it holds is out of sight.
   const [filed] = useState(() => item !== undefined && (favorite || tagsText !== "" || folder !== ""));
@@ -130,8 +135,18 @@ export default function ItemForm({ item, collections, destination = "", onCancel
               )
             )}</Field>
           ))}
-          {ready && plainNames.size === 0 && extraRows.length === 0 ? <p className="rp-faint m-0 text-sm" data-testid="item-details-empty">{FORM.detailsEmpty}</p> : null}
-          {extraRows.map((r) => (
+          {ready && plainNames.size === 0 && otherRows.length === 0 ? <p className="rp-faint m-0 text-sm" data-testid="item-details-empty">{FORM.detailsEmpty}</p> : null}
+          {addresses.map((id) => (
+            <fieldset key={id} className="m-0 flex flex-col gap-3 border-0 p-0" data-testid={`address-${id}`}>
+              <legend className="rp-muted p-0 pt-2 text-sm font-medium">{addressName(id)}</legend>
+              {ADDRESS_PARTS.map((part) => (
+                <Field key={part} label={ADDRESS_LABELS[part]} note={part === "country" ? ADDRESS_LABELS.countryNote : undefined}>{(p) => (
+                  <Input {...p} data-testid={`address-${id}-${part}`} autoComplete="off" maxLength={part === "country" ? 2 : undefined} value={fixedValue(addressField(id, part))} onChange={(e) => setFixed(addressField(id, part), e.target.value)} />
+                )}</Field>
+              ))}
+            </fieldset>
+          ))}
+          {otherRows.map((r) => (
             <div key={r.key} className="flex gap-2">
               <Input aria-label={FORM.fieldName} data-testid="field-name" className="w-40" value={r.name} onChange={(e) => setRow(r.key, { name: e.target.value })} />
               <Input aria-label={FORM.fieldValue} data-testid="field-value" className="min-w-0 flex-1" value={r.value} onChange={(e) => setRow(r.key, { value: e.target.value })} />
