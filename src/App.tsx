@@ -174,7 +174,7 @@ export default function App() {
       titlebarEnd={
         <div className="flex items-center gap-2">
           <div ref={setSearchSlot} className="flex items-center gap-2" data-testid="titlebar-search" />
-          <span className="rp-tag" data-tone="idle" data-testid="vault-state">{unlocked ? COPY.titlebar.unlocked : COPY.titlebar.locked}</span>
+          <span className="rp-tag wd-bar-state" data-tone="idle" data-testid="vault-state">{unlocked ? COPY.titlebar.unlocked : COPY.titlebar.locked}</span>
           <Button variant="ghost" size="sm" data-testid="quick-access" title={COPY.titlebar.quickAccessHint(everywhere ? shortcut.chord : formatChord(QUICK_ACCESS_CHORD).join("+"))} disabled={!unlocked} onClick={() => setQuickOpen(true)}>{COPY.titlebar.quickAccess}</Button>
           <Button variant="secondary" size="sm" data-testid="lock" disabled={!unlocked} onClick={() => void lock()}>{COPY.titlebar.lock}</Button>
         </div>

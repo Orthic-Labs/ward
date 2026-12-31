@@ -100,7 +100,7 @@ export default function VaultView({ first, renew, destination, items, collection
     <div className={`grid h-full min-h-0 ${open ? "grid-cols-[minmax(0,1fr)_minmax(320px,420px)]" : "grid-cols-1"}`} data-testid="vault-view">
       {searchSlot ? createPortal(
         <>
-          <Input type="search" data-testid="vault-search" autoComplete="off" spellCheck={false} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={T.search} aria-label={L.searchLabel} className="w-64" />
+          <Input type="search" data-testid="vault-search" autoComplete="off" spellCheck={false} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={T.search} aria-label={L.searchLabel} className="wd-bar-search" />
           <Button variant="primary" size="sm" data-testid="new-item" onClick={() => leave(newItem)}>{T.newItem}</Button>
         </>,
         searchSlot,

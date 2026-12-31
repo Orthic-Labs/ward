@@ -189,8 +189,8 @@ importers:
         specifier: 0.4.9
         version: 0.4.9(react@19.3.1)
       '@rightkit/react-shell':
-        specifier: 0.9.6
-        version: 0.9.6(@rightkit/platform-ui@0.4.9(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.9.9
+        version: 0.9.9(@rightkit/platform-ui@0.4.9(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/vault-ui':
         specifier: 0.6.6
         version: 0.6.6(react@19.3.1)
@@ -246,8 +246,8 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/react-shell@0.9.6':
-    resolution: {integrity: sha512-pA55ja/CwA0rkGrIRKSuH5AViUyQN7pHrL6pYSNC8+QRf80HCcLnLEoTgw3R6PHb0aaT58E/keu71SbjiQg2rA==}
+  '@rightkit/react-shell@0.9.9':
+    resolution: {integrity: sha512-8u4v1XNxHXVHWHecvSgnRenJnUs/fTemX5gNTuaZacoMK3XhOzz7/DLH9f34j8d2Y5kMvz88VxF7fCQxhyR3uA==}
     peerDependencies:
       '@rightkit/platform-ui': '>=0.4.1 <1'
       '@tauri-apps/plugin-os': '>=2 <3'
@@ -724,7 +724,7 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@rightkit/react-shell@0.9.6(@rightkit/platform-ui@0.4.9(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@rightkit/react-shell@0.9.9(@rightkit/platform-ui@0.4.9(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@rightkit/platform-ui': 0.4.9(react@19.3.1)
       '@rightkit/theme': 0.4.0
