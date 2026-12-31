@@ -4455,9 +4455,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-qa-host"
-version = "0.4.4"
+version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4838d2aff1705bc2e684558bccdc8fea07ae5cad8ccb532aa0d26c85776c939e"
+checksum = "17e5e7c03c6487301ae47f19c2549cc585d622875815e885fd70ff469118a60f"
 dependencies = [
  "blake3",
  "cairo-rs",
@@ -4541,9 +4541,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-tauri-shell"
-version = "0.10.8"
+version = "0.10.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b1e1f8e3a4ee0b2cafb8e9118776bb7845e59864aac0aafaae462ed5de10c486"
+checksum = "3e9821b599841486c2bf64599089ad133aaebd443f040278eba82d300f2452d6"
 dependencies = [
  "block2",
  "libc",
@@ -4771,9 +4771,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-provider"
-version = "0.2.6"
+version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8389fbfc38aee96f7d761dd8a3b2a09cd9ba0e3c29d514af1d277aaeb4548e3c"
+checksum = "4e3854ac6a8bff12414578c5c1e6a52d49c89e82f63be1514d8b1fc6615cd899"
 dependencies = [
  "base64ct",
  "getrandom 0.4.3",
@@ -4795,9 +4795,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-provider-ffi"
-version = "0.6.3"
+version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d559cd4d301c65aba1376b4a79e9f4da8faa1c4088b298900dc6344c2a86c347"
+checksum = "4ce3ffc465337ff3862beed1012210f53d7b7f3c65e4856dcc5a2826156d4f54"
 dependencies = [
  "getrandom 0.4.3",
  "rightkit-vault-provider",
@@ -6191,7 +6191,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

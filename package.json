@@ -24,7 +24,7 @@
     "@rightkit/onboarding": "0.6.18",
     "@rightkit/platform-ui": "0.4.9",
     "@rightkit/react-shell": "0.9.9",
-    "@rightkit/settings-ui": "0.9.3",
+    "@rightkit/settings-ui": "0.9.4",
     "@rightkit/tauri": "0.4.10",
     "@rightkit/tauri-shell": "0.1.9",
     "@rightkit/theme": "0.4.0",

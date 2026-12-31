@@ -213,8 +213,8 @@ importers:
         specifier: 0.9.9
         version: 0.9.9(@rightkit/platform-ui@0.4.9(@tauri-apps/plugin-os@2.4.0)(react@19.3.1))(@tauri-apps/plugin-os@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/settings-ui':
-        specifier: 0.9.3
-        version: 0.9.3(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/license@0.3.9(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/react-shell@0.9.9(@rightkit/platform-ui@0.4.9(@tauri-apps/plugin-os@2.4.0)(react@19.3.1))(@tauri-apps/plugin-os@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.4.0)(react@19.3.1)
+        specifier: 0.9.4
+        version: 0.9.4(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/license@0.3.9(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/react-shell@0.9.9(@rightkit/platform-ui@0.4.9(@tauri-apps/plugin-os@2.4.0)(react@19.3.1))(@tauri-apps/plugin-os@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.4.0)(react@19.3.1)
       '@rightkit/tauri':
         specifier: 0.4.10
         version: 0.4.10(@rightkit/app-update@0.4.14(react@19.3.1))(@tauri-apps/plugin-dialog@2.9.0)(react@19.3.1)
@@ -364,8 +364,8 @@ packages:
       '@tauri-apps/plugin-os':
         optional: true
 
-  '@rightkit/settings-ui@0.9.3':
-    resolution: {integrity: sha512-YYQNxbwhNorR6TVkcay5L20qH0N2oz9d8VyKhKdCMjP9ICocSmMbHhqobewLAkdffULt5NxoQf8O1kj055zzZQ==}
+  '@rightkit/settings-ui@0.9.4':
+    resolution: {integrity: sha512-z5k8CgU5QabNODsSeqIMC3mLLBjhASNqEUMDM2eay2y/F9Gpns8s97ed7LVzW11VrekbqCmlXJC9HVQHpRxhdA==}
     peerDependencies:
       '@rightkit/app-update': '>=0.2.0'
       '@rightkit/license': '>=0.3.0 <0.4'
@@ -1199,7 +1199,7 @@ snapshots:
     optionalDependencies:
       '@tauri-apps/plugin-os': 2.4.0
 
-  '@rightkit/settings-ui@0.9.3(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/license@0.3.9(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/react-shell@0.9.9(@rightkit/platform-ui@0.4.9(@tauri-apps/plugin-os@2.4.0)(react@19.3.1))(@tauri-apps/plugin-os@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.4.0)(react@19.3.1)':
+  '@rightkit/settings-ui@0.9.4(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/license@0.3.9(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/react-shell@0.9.9(@rightkit/platform-ui@0.4.9(@tauri-apps/plugin-os@2.4.0)(react@19.3.1))(@tauri-apps/plugin-os@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@rightkit/theme@0.4.0)(react@19.3.1)':
     dependencies:
       '@rightkit/react-shell': 0.9.9(@rightkit/platform-ui@0.4.9(@tauri-apps/plugin-os@2.4.0)(react@19.3.1))(@tauri-apps/plugin-os@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1

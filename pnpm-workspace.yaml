@@ -22,7 +22,7 @@ minimumReleaseAgeExclude:
   - '@rightkit/outdated@0.3.2'
   - '@rightkit/platform-ui@0.4.8'
   - '@rightkit/react-shell@0.9.7 || 0.9.9'
-  - '@rightkit/settings-ui@0.9.1 || 0.9.3'
+  - '@rightkit/settings-ui@0.9.1 || 0.9.3 || 0.9.4'
   - '@rightkit/tauri@0.4.9'
   - '@rightkit/tauri-shell@0.1.8 || 0.1.9'
   - '@rightkit/theme@0.3.6 || 0.4.0'
