@@ -22,7 +22,7 @@ const PASSKEY_TECHNICAL: ReadonlySet<string> = new Set(["credential_id", "user_h
  * fetched from the engine only through SecretRow, on an explicit Reveal or Copy. Hidden secrets (files, recovery codes,
  * one-time code seeds) are never listed as plain rows; each has its own block.
  */
-export default function ItemDetail({ item, collections, onEdit, onChanged }: { item: ItemSummary; collections: readonly Collection[]; onEdit: () => void; onChanged: () => void }) {
+export default function ItemDetail({ item, collections, onEdit, onChanged, onTrashed }: { item: ItemSummary; collections: readonly Collection[]; onEdit: () => void; onChanged: () => void; onTrashed: () => void }) {
   const nameOf = (id: string) => collectionName(collections, id);
   const plainSecrets = shownSecrets(item.secret_fields, item.hidden_fields);
   const technical = item.kind === "passkey" ? PASSKEY_TECHNICAL : NONE;
@@ -31,7 +31,7 @@ export default function ItemDetail({ item, collections, onEdit, onChanged }: { i
   const [problem, setProblem] = useState("");
   const [{ pending: askingTrash }, toTrash] = useConfirm(() => {
     setProblem("");
-    void guard(() => trashItem(item.id), setProblem).then((done) => { if (done) onChanged(); });
+    void guard(() => trashItem(item.id), setProblem).then((done) => { if (done) onTrashed(); });
   });
 
   return (

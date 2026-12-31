@@ -51,9 +51,10 @@ export default function QuickAccess({ onClose }: { onClose: () => void }) {
   const keys = (event: React.KeyboardEvent) => {
     const command = event.metaKey || event.ctrlKey;
     const letter = event.key.toLowerCase();
-    if (event.key === "Escape") onClose();
+    // Escape is the panel's, wherever the focus is.
+    if (event.key === "Escape") return;
     // The field is the only stop: Tab would leave the panel for the window behind it.
-    else if (event.key === "Tab") { /* stays */ }
+    if (event.key === "Tab") { /* stays */ }
     else if (event.key === "ArrowDown") setAt((n) => Math.max(0, Math.min(n + 1, rows.length - 1)));
     else if (event.key === "ArrowUp") setAt((n) => Math.max(n - 1, 0));
     else if (chosen && event.key === "Enter") password(chosen);
@@ -65,7 +66,7 @@ export default function QuickAccess({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="qa-veil" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="qa-panel" role="dialog" aria-modal="true" aria-label={T.title} data-testid="quick-access-panel">
+      <div className="qa-panel" role="dialog" aria-modal="true" aria-label={T.title} data-testid="quick-access-panel" onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
         <input className="qa-input" autoFocus autoComplete="off" spellCheck={false} data-testid="quick-access-search" role="combobox" aria-expanded={rows.length > 0} aria-controls="quick-access-list" aria-autocomplete="list" aria-activedescendant={chosen ? `quick-access-${chosen.id}` : undefined} placeholder={T.placeholder} aria-label={T.placeholder} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={keys} />
         <div id="quick-access-list" className="qa-list" role="listbox" aria-label={T.results}>
           <div className="qa-heading">{T.results}</div>

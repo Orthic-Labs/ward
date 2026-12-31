@@ -94,7 +94,7 @@ export const LOCK_TEXT = {
 
 // Reason codes from the background and the core, as the person reads them.
 const REFUSALS: Record<string, string> = {
-  host_unavailable: "Ward is not running, or the browser link is not set up.",
+  host_unavailable: "Ward is not running, or this browser is not set up for it. Open the Ward app, then Settings, Browser extension.",
   locked: LOCK_TEXT.locked,
   unconfirmed: LOCK_TEXT.unconfirmed,
   unknown_method: "The Ward browser link is out of date. Update Ward.",
