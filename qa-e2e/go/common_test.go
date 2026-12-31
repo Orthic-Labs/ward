@@ -515,3 +515,15 @@ func closeAsItIs(t testing.TB, s *rightctl.Session) {
 		t.FailNow()
 	}
 }
+
+// pickOption chooses label in the native select at css: a click opens it and the typed label moves to the option. On Windows
+// the open list keeps the choice to itself until Return.
+func pickOption(t testing.TB, s *rightctl.Session, css, label string) {
+	t.Helper()
+	s.Click(css)
+	s.Write(label)
+	if runtime.GOOS == "windows" {
+		must(t, "take the chosen option", vaultscreen.Press(s, "return"))
+	}
+	s.WaitFor(map[string]any{"selector": css + " option:checked", "state": "text", "equals": label}, ui)
+}

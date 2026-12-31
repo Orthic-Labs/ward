@@ -253,6 +253,10 @@ func TestWindowsSingleInstanceTrayAutostartAndShellPaths(t *testing.T) {
 	defer secondCancel()
 	second := exec.CommandContext(secondCtx, dev.exe)
 	second.SysProcAttr = proc.PlainSysProcAttr()
+	// The dev entry starts only with the admission of the open session; what is tested comes after that.
+	second.Env = append(os.Environ(),
+		"RIGHTKIT_QA_CONTROL_TOKEN_FILE="+filepath.Join(dev.config.SuiteRoot, "runtime", "control-ward-owner", "session", "launch.token"),
+		"RIGHTKIT_SUITE_ROOT="+dev.config.SuiteRoot)
 	secondOut, secondErr := second.CombinedOutput()
 	if secondCtx.Err() != nil {
 		t.Fatalf("second ward-dev.exe did not exit promptly via single-instance handoff: %v", secondCtx.Err())

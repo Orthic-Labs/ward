@@ -57,8 +57,7 @@ func TestEveryDesktopScreenHasAPicture(t *testing.T) {
 	}
 	// A note keeps its line breaks: a one-line box once joined them.
 	s.Click(newItem)
-	s.Click(`[data-testid="item-template"]`)
-	s.ClickText("Secure note")
+	pickOption(t, s, `[data-testid="item-template"]`, "Secure note")
 	s.TypeInto(`[data-testid="item-title"]`, "Made-up note")
 	const lines = "first line\nsecond line"
 	s.TypeInto(`textarea[data-testid="secret-input-note"]`, lines)
