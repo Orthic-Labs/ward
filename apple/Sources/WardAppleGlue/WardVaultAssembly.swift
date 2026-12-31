@@ -157,7 +157,21 @@ private struct WardKeychainDeviceKeyPersistence: VaultDeviceKeyPersistence, @unc
 
     func clearDeviceState(account: String) throws {
         guard let secrets else { return }
+        _ = try secrets.delete(signingKey(for: account))
         _ = try secrets.delete(storageKey(for: account))
+    }
+
+    /// An item of its own: AutoFill signs in with it before Face ID, without reading the seed that opens things.
+    private func signingKey(for account: String) -> String { "device-signing-\(account)" }
+
+    func loadSigningSeed(account: String) throws -> Data? {
+        guard let secrets, secrets.isDurable else { return nil }
+        return try secrets.get(signingKey(for: account))
+    }
+
+    func saveSigningSeed(account: String, signSeed: Data) throws {
+        guard let secrets, secrets.isDurable else { throw ProviderError.failed("Keychain unavailable") }
+        try secrets.set(signingKey(for: account), signSeed)
     }
 }
 
