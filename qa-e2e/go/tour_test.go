@@ -20,7 +20,8 @@ func TestEveryDesktopScreenHasAPicture(t *testing.T) {
 	shoot := func(name string) {
 		time.Sleep(400 * time.Millisecond)
 		taken++
-		s.Screenshot(fmt.Sprintf("%02d-%s", taken, name))
+		// A folder's id holds a colon, which no file name on Windows can.
+		s.Screenshot(fmt.Sprintf("%02d-%s", taken, strings.ReplaceAll(name, ":", "-")))
 	}
 	if s.Appears(legalScreen, 5*time.Second) {
 		shoot("first-run-agreement")

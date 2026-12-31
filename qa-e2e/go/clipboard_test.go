@@ -67,8 +67,8 @@ func typedSecretAtUnlock(t *testing.T, s *rightctl.Session, typed *canary.Canary
 	s.Wait(unlockSubmit, "enabled", ui)
 	// The copy path: select and copy the typed field, so a leak by copy shows on the pasteboard. A password input may
 	// refuse the copy; whether the copy changed the pasteboard is reported below, not assumed.
-	must(t, "select the field's text", vaultscreen.Press(s, "cmd+a"))
-	must(t, "copy the field's text", vaultscreen.Press(s, "cmd+c"))
+	must(t, "select the field's text", vaultscreen.Press(s, "mod+a"))
+	must(t, "copy the field's text", vaultscreen.Press(s, "mod+c"))
 	pasted, err := clipboard.Read()
 	must(t, "read the clipboard", err)
 	s.Click(unlockSubmit)

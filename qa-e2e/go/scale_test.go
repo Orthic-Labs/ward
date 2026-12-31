@@ -108,13 +108,13 @@ func TestTenThousandItemsImportSearchAndStayKeyboardReachableWithNamedControls(t
 		t.Fatal("the search found an item other than synthetic item 05000")
 	}
 
-	must(t, "select the search text", vaultscreen.Press(s, "cmd+a"))
+	must(t, "select the search text", vaultscreen.Press(s, "mod+a"))
 	broadStart := time.Now()
 	s.Write(broadText)
 	must(t, "the broad search to show the whole set", waitForWholeSet(s, "the broad search to show the whole set"))
 	broadMS := time.Since(broadStart).Milliseconds()
 
-	must(t, "select the search text", vaultscreen.Press(s, "cmd+a"))
+	must(t, "select the search text", vaultscreen.Press(s, "mod+a"))
 	s.Write(searchText)
 	must(t, "the search to show one result again", waitForOneRow(s))
 	must(t, "keyboard focus reaches the result row", vaultscreen.TabTo(s, itemRow, mainKeyboardStops))
