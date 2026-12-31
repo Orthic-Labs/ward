@@ -462,6 +462,14 @@ func TestDesktopScreensStayKeyboardReachableWithNamedControls(t *testing.T) {
 	must(t, "save login for accessibility pass",
 		vault.SaveLogin(s, "Accessible Witness", "a11y-user", "https://a11y.invalid", canary.New(canaryPrefix, "a11y-pw").Text()))
 
+	// The button that empties the trash is there only while something is in it.
+	must(t, "save a login for the trash",
+		vault.SaveLogin(s, "Thrown away", "a11y-trash", "https://trash.invalid", canary.New(canaryPrefix, "a11y-trash").Text()))
+	s.ClickShown(itemRow, "the login for the trash", func(text string) bool { return strings.Contains(text, "Thrown away") })
+	s.Click(`[data-testid="item-edit"]`)
+	s.Click(`[data-testid="item-delete"]`)
+	s.Click(`.rk-modal__actions button:last-child`)
+
 	// Sync and Devices are tabs of "Agents and devices"; Recovery and backup, and Import and export, are in Settings.
 	click := func(selectors ...string) func() {
 		return func() {

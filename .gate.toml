@@ -38,6 +38,11 @@ reads = ["web/src", "src", "extension", "rightkit-lint.json", "package.json", "p
 # The unsigned app with its helper programs (engine, browser-host, cli, mcp, broker; plus passkey-provider on Windows). right-package (RightKit) signs and packs what Gate stores, from right-package.json.
 [workspace.ward]
 clear_tauri_bundle = true
+# Tauri asks for these two in a plain check on Windows, and right-stage makes them only in the package step, where it writes
+# over the stand-in. Without this a Windows machine that never packaged Ward cannot build it.
+setup = [
+  { systems = ["windows"], cmd = "(if not exist packaging\\windows\\out\\Assets mkdir packaging\\windows\\out\\Assets) && (if not exist packaging\\windows\\out\\WardIdentity.msix echo stand-in> packaging\\windows\\out\\WardIdentity.msix)" },
+]
 extra_reads = ["index.html", "src", "assets", "vite.config.ts", "tsconfig.json", "legal", "extension/native-host-manifests", "packaging/windows", "packaging/linux", "packaging/macos", "apple", "right-stage.json", "crates", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "right-package.json"]
 package = [
   { systems = ["macos"], outputs = ["app/Ward.app"], cmd = """

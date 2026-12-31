@@ -198,7 +198,8 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
         .frameless(true)
         .state_dir(data_root.join("shell"))
         .tray(tray())
-        .close_to_tray(true)
+        // A tester's hidden session has nobody to choose Quit in the tray: asked to close, it ends as a quit does.
+        .close_to_tray(!extension.presentation().is_some_and(|shown| shown.hidden))
         .engine_with_policy(engine_spec, engine_policy)
         .build()
         .plugin();
