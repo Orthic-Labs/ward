@@ -50,7 +50,7 @@ rightkit-child-process = "=0.5.24"
 rightkit-hotkeys = "=0.1.11"
 # M6 the release-or-test decision (rightkit_daemon::mode) is reached through ward-protocol; M8 safe file writes likewise.
 rightkit-daemon = "=0.9.19"
-rightkit-fs = { version = "=0.5.9", features = ["fs"] }
+rightkit-fs = { version = "=0.5.10", features = ["fs"] }
 # M16 crash reporting: the window host installs the process hook first thing.
 rightkit-crash = { version = "=0.4.7", default-features = false }
 # M15 logging (the shell's `logs` feature brings it in; declared so the owner is visible here).
