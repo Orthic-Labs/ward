@@ -1844,9 +1844,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-password-vault"
-version = "0.4.6"
+version = "0.4.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d22ab9695324cc9eaa94c6234a705cee6e49a0c43bb7efd709d48b73866bd1a4"
+checksum = "531cae3d41c3d52a155b44f9e8e2bea506f6457df57ad7eaf3ac1a928352a424"
 dependencies = [
  "aead-stream",
  "argon2",
