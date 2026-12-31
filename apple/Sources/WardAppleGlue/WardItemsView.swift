@@ -213,6 +213,8 @@ struct WardItemView: View {
 
     @State private var problem: String?
     @State private var code: WardOneTimeCode?
+    /// The item has a code, and it could not be worked out.
+    @State private var codeFailed = false
     @State private var copying: String?
     @State private var editing = false
     @State private var askTrash = false
@@ -290,6 +292,12 @@ struct WardItemView: View {
                 } actions: {
                     WardCopyButton(what: "one-time code") { code.code }
                 }
+            } else if codeFailed {
+                WardValueRow(label: "One-time code") {
+                    Text("The code could not be read.").foregroundStyle(WardColor.bad)
+                } actions: {
+                    Button("Try again") { Task { await readCode(item) } }
+                }
             }
             ForEach(item.fields.filter { !$0.value.isEmpty }, id: \.name) { field in
                 plain(Self.label(field.name, field.label), field.value)
@@ -302,13 +310,24 @@ struct WardItemView: View {
         }
         // Read when the page opens and again when each code runs out. No row without a code.
         .task(id: item.updatedAt) {
-            guard item.secrets.contains(where: { $0.name == "totp_seed" }) else { return }
-            while !Task.isCancelled {
-                code = await WardOneTimeCode.read(recordID: item.id, origin: item.origins.first, session: session)
-                guard let until = code?.until else { return }
-                try? await Task.sleep(for: .seconds(max(1, until.timeIntervalSinceNow)))
+            guard item.secrets.contains(where: { hasCode($0, item) }) else {
+                (code, codeFailed) = (nil, false)
+                return
             }
+            await readCode(item)
         }
+        .task(id: code?.until) {
+            guard let until = code?.until else { return }
+            try? await Task.sleep(for: .seconds(max(1, until.timeIntervalSinceNow)))
+            if !Task.isCancelled { await readCode(item) }
+        }
+    }
+
+    private func readCode(_ item: VaultItemDetail) async {
+        let read = await WardOneTimeCode.read(recordID: item.id, origin: item.origins.first, session: session)
+        guard !Task.isCancelled else { return }
+        code = read
+        codeFailed = read == nil
     }
 
     /// The seed of a code that is shown is not shown beside it.
