@@ -19,6 +19,7 @@ final class CredentialProviderViewController: WardProviderController {
     private let configuration = ProviderConfiguration.ward
 
     override func makeEnvironment() -> ProviderEnvironment? {
-        return ProviderEnvironment.vaultCopy(configuration: configuration, library: VaultCopyFFI(), reasons: .ward, engine: nil)
+        return ProviderEnvironment.vaultCopy(configuration: configuration, library: VaultCopyFFI(), reasons: .ward, engine: nil,
+                                             deviceKeys: wardDeviceKeys(configuration))
     }
 }

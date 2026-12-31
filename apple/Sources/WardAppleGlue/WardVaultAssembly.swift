@@ -63,7 +63,8 @@ public final class WardVaultAssembly {
             enrolLibrary: library,
             mustLock: { VaultCopyFFI.mustLock(now: $0, lastActivity: $1, backgroundedAt: $2) }
         )
-        self.phoneSync = VaultPhoneSync(library: library, vaultURL: vaultURL, session: session, deviceKeys: deviceKeys)
+        self.phoneSync = VaultPhoneSync(library: library, vaultURL: vaultURL, session: session, deviceKeys: deviceKeys,
+                                        shared: UserDefaults(suiteName: configuration.appGroupID))
         self.account = VaultPhoneAccount(library: library, vaultURL: vaultURL, phone: phoneSync)
         self.session = session
         self.items = VaultItemsModel(library: library, vaultURL: vaultURL, session: session)
@@ -73,6 +74,11 @@ public final class WardVaultAssembly {
         session.registerOnLock { generator.clear() }
     }
 
+}
+
+/// This device's sync keys, for the AutoFill extension: it reads what the app stored, in their shared Keychain group.
+public func wardDeviceKeys(_ configuration: ProviderConfiguration) -> any VaultDeviceKeyPersistence {
+    WardKeychainDeviceKeyPersistence(configuration: configuration)
 }
 
 /// Thin Keychain persistence adapter for `VaultDeviceKeyPersistence` over `RightKitCredentials.SecretsStore`.

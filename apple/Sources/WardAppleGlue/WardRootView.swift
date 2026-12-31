@@ -28,6 +28,8 @@ public struct WardRootView: View {
             case .active:
                 Task {
                     _ = await assembly.session.didBecomeActive()
+                    // Locked: downloads what is new while Face ID runs, and only opening it is left then.
+                    if !assembly.session.isUnlocked { assembly.phoneSync.prepare() }
                     await assembly.phoneSync.sync()
                 }
             default:
@@ -46,6 +48,11 @@ public struct WardRootView: View {
         }
         // Earlier test versions stored the key without asking. Cleared once, so that the choice is the person's.
         .task { try? await assembly.session.turnOffDeviceUnlockOnce() }
+        // While Ward is open and in front, another device's change comes in as it happens.
+        .task(id: assembly.session.isUnlocked && scenePhase == .active) {
+            guard assembly.session.isUnlocked, scenePhase == .active else { return }
+            await assembly.phoneSync.listen()
+        }
         // A pass runs each time the vault opens.
         .task(id: assembly.session.isUnlocked) {
             guard assembly.session.isUnlocked else { return }
