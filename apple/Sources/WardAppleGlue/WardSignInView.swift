@@ -436,6 +436,8 @@ private struct WardRecoverView: View {
     @State private var recoveryCode = ""
     @State private var codeDone = false
     @State private var codeProblem: String?
+    @State private var askStop = false
+    @Environment(\.dismiss) private var dismiss
     @State private var newPassword = ""
     /// The first of the two times it is typed. Nobody can reset it, so a slip must not become the password.
     @State private var firstTyped: String?
@@ -476,6 +478,19 @@ private struct WardRecoverView: View {
                     codeDone = recoveryCode.hasPrefix("RPR1-")
                     codeProblem = codeDone ? nil : "A recovery code starts with RPR1-. Check your recovery sheet."
                 }
+            }
+            // Leaving here gives up Cloudflare's answer, so it is asked first.
+            .navigationBarBackButtonHidden()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Back", systemImage: "chevron.backward") { askStop = true }
+                }
+            }
+            .confirmationDialog("Stop setting a new master password?", isPresented: $askStop, titleVisibility: .visible) {
+                Button("Stop", role: .destructive) { dismiss() }
+                Button("Go on", role: .cancel) {}
+            } message: {
+                Text("Your master password stays as it is. To try again, continue with Cloudflare once more.")
             }
         } else {
             WardStep(title: account.busy ? "Opening your vault"
