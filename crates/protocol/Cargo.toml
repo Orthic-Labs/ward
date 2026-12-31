@@ -16,9 +16,9 @@ rightkit-job-queue = { version = "=0.6.9", default-features = false }
 # rightkit-daemon: the release-or-test decision and the roots every store must come through (M6).
 rightkit-daemon = "=0.9.19"
 # rightkit-roots: where the release-or-test decision and the roots live since rightkit-daemon 0.9 (its `mode` is a deprecated alias).
-rightkit-roots = "=0.3.6"
+rightkit-roots = "=0.3.7"
 # rightkit-fs: owner-only directory creation (M8).
-rightkit-fs = { version = "=0.5.9", features = ["fs"] }
+rightkit-fs = { version = "=0.5.10", features = ["fs"] }
 
 [lints]
 workspace = true

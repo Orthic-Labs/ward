@@ -63,7 +63,8 @@ public final class WardVaultAssembly {
             enrolLibrary: library,
             mustLock: { VaultCopyFFI.mustLock(now: $0, lastActivity: $1, backgroundedAt: $2) }
         )
-        self.phoneSync = VaultPhoneSync(library: library, vaultURL: vaultURL, session: session, deviceKeys: deviceKeys)
+        self.phoneSync = VaultPhoneSync(library: library, vaultURL: vaultURL, session: session, deviceKeys: deviceKeys,
+                                        shared: UserDefaults(suiteName: configuration.appGroupID))
         self.account = VaultPhoneAccount(library: library, vaultURL: vaultURL, phone: phoneSync)
         self.session = session
         self.items = VaultItemsModel(library: library, vaultURL: vaultURL, session: session)
@@ -73,6 +74,11 @@ public final class WardVaultAssembly {
         session.registerOnLock { generator.clear() }
     }
 
+}
+
+/// This device's sync keys, for the AutoFill extension: it reads what the app stored, in their shared Keychain group.
+public func wardDeviceKeys(_ configuration: ProviderConfiguration) -> any VaultDeviceKeyPersistence {
+    WardKeychainDeviceKeyPersistence(configuration: configuration)
 }
 
 /// Thin Keychain persistence adapter for `VaultDeviceKeyPersistence` over `RightKitCredentials.SecretsStore`.
@@ -151,7 +157,21 @@ private struct WardKeychainDeviceKeyPersistence: VaultDeviceKeyPersistence, @unc
 
     func clearDeviceState(account: String) throws {
         guard let secrets else { return }
+        _ = try secrets.delete(signingKey(for: account))
         _ = try secrets.delete(storageKey(for: account))
+    }
+
+    /// An item of its own: AutoFill signs in with it before Face ID, without reading the seed that opens things.
+    private func signingKey(for account: String) -> String { "device-signing-\(account)" }
+
+    func loadSigningSeed(account: String) throws -> Data? {
+        guard let secrets, secrets.isDurable else { return nil }
+        return try secrets.get(signingKey(for: account))
+    }
+
+    func saveSigningSeed(account: String, signSeed: Data) throws {
+        guard let secrets, secrets.isDurable else { throw ProviderError.failed("Keychain unavailable") }
+        try secrets.set(signingKey(for: account), signSeed)
     }
 }
 

@@ -22,7 +22,7 @@ ward-protocol = { path = "../protocol" }
 # Serves the rightkit-job-queue contract: one command table for the sidecar and the CLI (M3, M4).
 rightkit-job-queue = { version = "=0.6.9", default-features = false, features = ["contract"] }
 # The CLI contract an agent reads before it calls anything: its types, its checks and the read-only entry (M22).
-rightkit-agent-tools = { version = "=0.5.3", default-features = false }
+rightkit-agent-tools = { version = "=0.5.4", default-features = false }
 # The engine is a process boundary: it installs its own crash hook (M16).
 rightkit-crash = { version = "=0.4.7", default-features = false }
 # Owners the job store and the serve contract reach through rightkit-job-queue, declared here so the mandatory set sees them:

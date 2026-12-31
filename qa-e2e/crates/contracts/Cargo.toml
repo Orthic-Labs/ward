@@ -11,9 +11,9 @@ description = "Drives Ward's outer boundaries as their real callers do: the C AB
 [dev-dependencies]
 # `tests/tester_names.rs` compiles the tester copy's own source, which names it.
 rightkit-qa-host = "=0.4.4"
-rightkit-roots = "=0.3.6"
+rightkit-roots = "=0.3.7"
 rightkit-vault-cli = { version = "=0.2.2", features = ["client"] }
-rightkit-vault-provider = "=0.2.5"
+rightkit-vault-provider = "=0.2.6"
 ward-cli = { path = "../../../crates/cli" }
 ward-engine = { path = "../../../crates/engine" }
 ward-env = { path = "../../../crates/env" }

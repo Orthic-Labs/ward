@@ -123,6 +123,13 @@ open class WardProviderController: VaultProviderController {
         host(CandidateListView(model: providerModel, onSelect: onSelect, onCancel: onCancel))
     }
 
+    open override func presentSignInChoices(_ choices: VaultSignInChoices,
+                                            onPasskey: @escaping (PasskeyIdentityRecord) -> Void,
+                                            onPassword: @escaping (PasswordIdentityRecord) -> Void,
+                                            onCancel: @escaping () -> Void) {
+        host(WardSignInChoicesView(choices: choices, onPasskey: onPasskey, onPassword: onPassword, onCancel: onCancel))
+    }
+
     open override func presentNeedsApp(_ reason: NeedsAppReason) {
         providerModel.showNeedsApp(reason)
         host(MessageView(
@@ -338,6 +345,55 @@ struct MessageView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .background(WardColor.plane.ignoresSafeArea())
+    }
+}
+
+/// For a site that asked for a passkey: its passkeys, then its passwords.
+@available(iOS 17.0, macOS 14.0, *)
+private struct WardSignInChoicesView: View {
+    let choices: VaultSignInChoices
+    let onPasskey: (PasskeyIdentityRecord) -> Void
+    let onPassword: (PasswordIdentityRecord) -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        WardFillSheet(cancel: onCancel) {
+            List {
+                if !choices.passkeys.isEmpty {
+                    Section("Passkeys") {
+                        ForEach(choices.passkeys, id: \.credentialID) { passkey in
+                            row(passkey.userName, passkey.rpID, symbol: WardItemWords.symbol("passkey")) { onPasskey(passkey) }
+                        }
+                    }
+                }
+                if !choices.passwords.isEmpty {
+                    Section("Passwords") {
+                        ForEach(choices.passwords, id: \.recordID) { login in
+                            row(login.user, login.title, symbol: nil) { onPassword(login) }
+                        }
+                    }
+                }
+            }
+            .wardList()
+        } foot: {
+            EmptyView()
+        }
+    }
+
+    private func row(_ user: String, _ place: String, symbol: String?, act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            HStack(spacing: 12) {
+                WardTile(title: place, symbol: symbol)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(user.isEmpty ? "No username" : user).font(.body.weight(.semibold)).foregroundStyle(WardColor.ink)
+                    Text(place).font(.footnote).foregroundStyle(WardColor.ink2)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .wardCard()
     }
 }
 

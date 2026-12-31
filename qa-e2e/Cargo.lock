@@ -3601,9 +3601,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-agent-tools"
-version = "0.5.3"
+version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9f1d30fb6752518ca9c4de05d025405a227d86268d98ddfcc59305070ac1ef4f"
+checksum = "c793703cf8cfe6794406f155bc5d1ad7bfc2d8eaca094eaeed0ee9bbb02f2814"
 dependencies = [
  "getrandom 0.4.3",
  "object",
@@ -3827,9 +3827,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-fs"
-version = "0.5.9"
+version = "0.5.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d29b7b365f2a4d0628f9aba1b541425173650f6ba2f3f4ef2327d44c21adf214"
+checksum = "9af620a025f250e7218cea104dfc959676cdc0b75c508422721c6232d67ba0dc"
 dependencies = [
  "libc",
  "serde",
@@ -4014,9 +4014,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-roots"
-version = "0.3.6"
+version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff27e009244ffc5a81830925d3ee761facbf1176f9f3edf6a62dc4e85b9fbdab"
+checksum = "f9540d21e750e1c5bd6d9dbb00318a0f687bb98c8d988d8daa210288ca863e0d"
 dependencies = [
  "getrandom 0.4.3",
  "rightkit-fs",
@@ -4207,9 +4207,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-provider"
-version = "0.2.5"
+version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae50c719da6644a5a7b812ea8280cf669f44fab15973f8162766a16da38f0100"
+checksum = "8389fbfc38aee96f7d761dd8a3b2a09cd9ba0e3c29d514af1d277aaeb4548e3c"
 dependencies = [
  "base64ct",
  "psl",
@@ -4240,9 +4240,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-vault-sync"
-version = "0.3.9"
+version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f58bfa0eba78999859cf8cfbf61015e3e4efd29f416014b296bd3198fd119021"
+checksum = "531b2707bc2bcf5f315ae0ab082a5e317e857dfeff099a6a2931c44b6ff1bae5"
 dependencies = [
  "chacha20poly1305",
  "ed25519-dalek",

@@ -23,7 +23,7 @@ ward-engine = { path = "../engine" }
 ward-env = { path = "../env" }
 ward-protocol = { path = "../protocol" }
 rightkit-qa-host = "=0.4.4"
-rightkit-roots = "=0.3.6"
+rightkit-roots = "=0.3.7"
 tauri = "2"
 
 [build-dependencies]
