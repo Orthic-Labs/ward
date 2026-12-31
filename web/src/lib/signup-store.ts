@@ -1,12 +1,11 @@
 import { sign_up_pending, sign_up_takes_over } from "rp-wasm";
+import { redirectRecord } from "./redirect-record";
 
 // What a reload keeps of sign-up and sign-in: the record the Rust machine asked to be stored, and the sealed record and
 // tab key of a redirect to Cloudflare, Google or Apple. All are opaque here.
 const CHECKPOINT = "ward-signup";
-const SEALED = "ward-signup-redirect";
-const TAB_KEY = "ward-signup-tab-key";
-const RECOVERY_SEALED = "ward-recovery-redirect";
-const RECOVERY_TAB_KEY = "ward-recovery-tab-key";
+const signUpTrip = redirectRecord(localStorage, sessionStorage, "ward-signup-redirect", "ward-signup-tab-key");
+const recoveryTrip = redirectRecord(localStorage, sessionStorage, "ward-recovery-redirect", "ward-recovery-tab-key");
 
 export const signUpStore = {
   checkpoint: (): string | undefined => localStorage.getItem(CHECKPOINT) ?? undefined,
@@ -19,30 +18,10 @@ export const signUpStore = {
     if (value === null) localStorage.removeItem(CHECKPOINT);
     else localStorage.setItem(CHECKPOINT, value);
   },
-  redirect(): { tabKey: string; sealed: string } | undefined {
-    const tabKey = sessionStorage.getItem(TAB_KEY);
-    const sealed = localStorage.getItem(SEALED);
-    return sealed === null ? undefined : { tabKey: tabKey ?? "", sealed };
-  },
-  keepRedirect(tabKey: string, sealed: string): void {
-    sessionStorage.setItem(TAB_KEY, tabKey);
-    localStorage.setItem(SEALED, sealed);
-  },
-  forgetRedirect(): void {
-    sessionStorage.removeItem(TAB_KEY);
-    localStorage.removeItem(SEALED);
-  },
-  recoveryRedirect(): { tabKey: string; sealed: string } | undefined {
-    const tabKey = sessionStorage.getItem(RECOVERY_TAB_KEY);
-    const sealed = localStorage.getItem(RECOVERY_SEALED);
-    return sealed === null ? undefined : { tabKey: tabKey ?? "", sealed };
-  },
-  keepRecoveryRedirect(tabKey: string, sealed: string): void {
-    sessionStorage.setItem(RECOVERY_TAB_KEY, tabKey);
-    localStorage.setItem(RECOVERY_SEALED, sealed);
-  },
-  forgetRecoveryRedirect(): void {
-    sessionStorage.removeItem(RECOVERY_TAB_KEY);
-    localStorage.removeItem(RECOVERY_SEALED);
-  },
+  redirect: signUpTrip.read,
+  keepRedirect: signUpTrip.keep,
+  forgetRedirect: signUpTrip.forget,
+  recoveryRedirect: recoveryTrip.read,
+  keepRecoveryRedirect: recoveryTrip.keep,
+  forgetRecoveryRedirect: recoveryTrip.forget,
 };

@@ -67,12 +67,13 @@ export default function SignIn({
     const query = window.location.search;
     if (pendingCf && query !== "") {
       window.history.replaceState(null, "", window.location.pathname);
-      signUpStore.forgetRecoveryRedirect();
       setMode("recover");
       setBusy(true);
       setError("");
       void call("recover_cf_returned", { query, ...pendingCf }).then(
         (res) => {
+          // Only once the core has taken it: a refused address must not end a recovery that is still open.
+          signUpStore.forgetRecoveryRedirect();
           setCfProved(true);
           setPrfSaltHex(res.prfSaltHex ?? "");
         },
