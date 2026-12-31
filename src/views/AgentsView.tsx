@@ -3,7 +3,7 @@ import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, Checkbox, ConfirmDialog, DescriptionList, EmptyState, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { useVaultGuard, APPROVAL_USES, approvalDurationOptions, approvalLifetime, approvalMatchingCode, canAllowOutput, canRevokeAgent, isOneTimeApproval, isTruncatedExact, receiptOutcome, spanText, timeLeftText, useActivity, useApprovalCard, useApprovalQueue, useConfirm, useKillSwitch, usePrincipals, type AgentPrincipal, type AgentReceipt, type ApprovalRequest, type KillOutcome } from "@rightkit/vault-ui";
 import { agents } from "../lib/clients";
-import { AGENT_COPY as T } from "../copy/agents";
+import { AGENT_COPY as T, approvalWords } from "../copy/agents";
 import GrantsPanel from "./GrantsPanel";
 import PairAgent from "./PairAgent";
 import WorkloadsPanel from "./WorkloadsPanel";
@@ -14,8 +14,6 @@ export type AgentsSection = "approvals" | "principals" | "workloads" | "activity
 const DURATION_LABELS: Readonly<Record<number, string>> = { 900: T.min15, 3600: T.hour1, 28800: T.hours8 };
 const USE_LABELS: Readonly<Record<number, string>> = { 1: T.once, 10: T.tenUses };
 const USES = APPROVAL_USES.map((uses) => ({ id: String(uses), uses, label: USE_LABELS[uses] }));
-
-const operationText = (operation: string) => (operation === "ssh_sign" ? T.opSsh : T.opConnector);
 
 /**
  * Approvals, the stop switch, paired agents with their grants, workload machines and the activity list.
@@ -97,6 +95,7 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
   const durations = approvalDurationOptions(req).map((seconds) => ({ seconds, label: DURATION_LABELS[seconds] }));
   const showAllowOutput = canAllowOutput(req);
   const checked = req.checked;
+  const words = approvalWords(req);
   const statedReason = req.stated?.reason ?? req.reason;
   const statedTarget = req.stated?.claimed_target ?? req.target;
 
@@ -123,7 +122,7 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
       <DescriptionList
         dense
         items={[
-          { label: T.operation, value: operationText(req.operation) },
+          { label: T.operation, value: words.does },
           { label: T.service, value: req.service },
           { label: T.request, value: req.plan
             ? <span className="rp-mono">{req.plan.method} {req.plan.host}{req.plan.path} ({req.plan.connector}: {req.plan.action})</span>
@@ -132,6 +131,11 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
           ...(checked?.command_directory ? [{ label: T.commandDir, value: <span className="rp-mono">{checked.command_directory}</span> }] : []),
           ...(checked?.command_variable ? [{ label: T.commandVar, value: <span className="rp-mono">{checked.command_variable}</span> }] : []),
           ...(checked?.fill_target ? [{ label: T.fillTarget, value: <span className="rp-mono">{checked.fill_target}</span> }] : []),
+          ...(checked?.use === "token" ? [
+            ...(checked.host ? [{ label: T.tokenService, value: <span className="rp-mono">{checked.host}</span> }] : []),
+            { label: T.tokenRights, value: <span className="rp-mono">{Object.entries(checked.permissions ?? {}).map(([what, right]) => `${what}: ${right}`).join(", ") || T.noTarget}</span> },
+            { label: T.tokenRepositories, value: checked.repositories?.length ? <span className="rp-mono">{checked.repositories.join(", ")}</span> : T.tokenAllRepositories },
+          ] : []),
           ...(checked?.tier === 2 ? [{ label: T.duration, value: T.tier2Cap }] : []),
           { label: T.task, value: <span className="rp-mono">{req.task_id}</span> },
           // A one-time approval shows how long it lasts: a fixed window for an exact request, and until the request
@@ -151,7 +155,7 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
           { label: T.reason, value: statedReason },
         ]}
       />
-      <Notice tone="info">{T.promise}</Notice>
+      <Notice tone={words.warn ? "warn" : "info"} data-testid="approval-gets">{words.gets}</Notice>
       <p className="rp-muted m-0 text-sm">{T.claimNote}</p>
 
       {req.once ? (
@@ -191,6 +195,7 @@ function ApprovalCard({ req, now, first, onDecided }: { req: ApprovalRequest; no
           {showAllowOutput ? (
             <div data-testid="approve-allow-output">
               <Checkbox label={T.allowOutput} checked={allowOutput} onChange={card.setAllowOutput} />
+              {allowOutput ? <Notice tone="warn" data-testid="approve-output-warning">{T.outputWarning}</Notice> : null}
             </div>
           ) : null}
           <div className="flex justify-end gap-2">
