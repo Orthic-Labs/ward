@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/bogusyogi/rightkit/qa/go/canary"
+	"github.com/bogusyogi/rightkit/qa/go/vaultscreen"
 )
 
 // J-018: a picture of every desktop screen, in the order a person meets them, for whoever judges how it looks and reads.
@@ -60,7 +61,11 @@ func TestEveryDesktopScreenHasAPicture(t *testing.T) {
 	pickOption(t, s, `[data-testid="item-template"]`, "Secure note")
 	s.TypeInto(`[data-testid="item-title"]`, "Made-up note")
 	const lines = "first line\nsecond line"
-	s.TypeInto(`textarea[data-testid="secret-input-note"]`, lines)
+	// The break is a key press, as a person makes it: typed text on Windows arrives without its line breaks.
+	s.Click(`textarea[data-testid="secret-input-note"]`)
+	s.Write("first line")
+	must(t, "break the line", vaultscreen.Press(s, "return"))
+	s.Write("second line")
 	shoot("new-note")
 	s.Click(`[data-testid="item-save"]`)
 	s.Wait(`[data-testid="secret-row-note"]`, "present", ui)

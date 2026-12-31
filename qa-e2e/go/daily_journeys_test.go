@@ -465,7 +465,7 @@ func TestDesktopScreensStayKeyboardReachableWithNamedControls(t *testing.T) {
 	// The button that empties the trash is there only while something is in it.
 	must(t, "save a login for the trash",
 		vault.SaveLogin(s, "Thrown away", "a11y-trash", "https://trash.invalid", canary.New(canaryPrefix, "a11y-trash").Text()))
-	s.ClickText("Thrown away")
+	s.ClickShown(itemRow, "the login for the trash", func(text string) bool { return strings.Contains(text, "Thrown away") })
 	s.Click(`[data-testid="item-edit"]`)
 	s.Click(`[data-testid="item-delete"]`)
 	s.Click(`.rk-modal__actions button:last-child`)
