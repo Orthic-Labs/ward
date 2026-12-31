@@ -206,6 +206,16 @@ private struct WardSettingsView: View {
                 Group {
                 Section("Sync") {
                     LabeledContent("Status", value: status)
+                    if case .problem = assembly.phoneSync.state, let at = assembly.phoneSync.lastSyncedAt {
+                        LabeledContent("Last synced", value: at.formatted(date: .abbreviated, time: .shortened))
+                    }
+                    if let waiting = assembly.phoneSync.waitingToUpload, waiting > 0 {
+                        LabeledContent("Waiting to send", value: "\(waiting)")
+                    }
+                    if assembly.phoneSync.blockedBy == .signInNeeded {
+                        Text("To sign in again, sign out below. Changes that were not sent are lost when you do.")
+                            .font(.footnote)
+                    }
                     if assembly.phoneSync.rootRotationOwed {
                         Text("You removed a device. To finish, unlock Ward on your computer with your master password: that changes the vault's key.")
                             .font(.footnote)
@@ -275,7 +285,7 @@ private struct WardSettingsView: View {
         case .never: return "Not synced yet"
         case .syncing: return "Syncing…"
         case .synced(let at): return "Synced \(at.formatted(date: .abbreviated, time: .shortened))"
-        case .problem(let message): return message
+        case .problem(let message): return assembly.phoneSync.blockedBy?.words ?? message
         }
     }
 }
@@ -289,8 +299,21 @@ extension VaultPhoneSync {
     }
 
     var lastSyncWords: String {
-        guard case .synced(let at) = state else { return "The last sync did not finish: changes made here may be lost." }
-        return "Last synced \(at.formatted(date: .abbreviated, time: .shortened)). What changed here since then is only on this iPhone."
+        guard let at = lastSyncedAt else { return "The last sync did not finish: changes made here may be lost." }
+        let since = "Last synced \(at.formatted(date: .abbreviated, time: .shortened)). What changed here since then is only on this iPhone."
+        guard let waiting = waitingToUpload, waiting > 0 else { return since }
+        return "\(since) That is at least \(waiting == 1 ? "1 change" : "\(waiting) changes")."
+    }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+extension VaultPhoneSyncBlocker {
+    var words: String {
+        switch self {
+        case .offline: return "No connection. Changes stay on this iPhone and are sent when it is back."
+        case .serverUnavailable: return "Your account's server does not answer. Changes stay on this iPhone and are sent when it does."
+        case .signInNeeded: return "This iPhone's sign-in was not accepted. Changes stay on this iPhone and are not sent."
+        }
     }
 }
 
@@ -331,7 +354,7 @@ struct WardSyncTrouble: View {
         if case .problem(let words) = phoneSync.state {
             HStack(spacing: 12) {
                 Image(systemName: "exclamationmark.icloud")
-                Text(words.wardSentence).font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
+                Text(phoneSync.blockedBy?.words ?? words.wardSentence).font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
                 Button("Try again") { Task { await phoneSync.sync(manual: true) } }.font(.footnote.weight(.semibold))
             }
             .foregroundStyle(WardColor.ink)

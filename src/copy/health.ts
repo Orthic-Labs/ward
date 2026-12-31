@@ -19,6 +19,8 @@ export const healthCopy = {
   noneOfKindBody: "Other findings are under Everything to fix.",
   open: (title: string) => `Open ${title}`,
   openItem: "Open item",
+  renew: "Make a new password",
+  renewFor: (title: string) => `Make a new password for ${title}`,
   openSite: (site: string) => `Open ${site}`,
   openSiteFailed: "Your browser could not be opened.",
   filterAll: "Everything to fix",

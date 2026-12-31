@@ -219,14 +219,14 @@ importers:
         specifier: 0.4.10
         version: 0.4.10(@rightkit/app-update@0.4.14(react@19.3.1))(@tauri-apps/plugin-dialog@2.9.0)(react@19.3.1)
       '@rightkit/tauri-shell':
-        specifier: 0.1.7
-        version: 0.1.7
+        specifier: 0.1.8
+        version: 0.1.8
       '@rightkit/theme':
         specifier: 0.4.0
         version: 0.4.0
       '@rightkit/vault-ui':
-        specifier: 0.6.5
-        version: 0.6.5(react@19.3.1)
+        specifier: 0.6.6
+        version: 0.6.6(react@19.3.1)
       '@tauri-apps/api':
         specifier: ^2.13.0
         version: 2.13.0
@@ -383,8 +383,8 @@ packages:
       '@rightkit/theme':
         optional: true
 
-  '@rightkit/tauri-shell@0.1.7':
-    resolution: {integrity: sha512-sIftNp1qhcsD3IzReUcuSZ6AJLaFqQg3qTgBDYmKdieTyEVZc6VLN1vePCtcWolTqTowr1hLgCNxR7d+ZfrFmQ==}
+  '@rightkit/tauri-shell@0.1.8':
+    resolution: {integrity: sha512-p/uyrrFf+TLbASHuoKvNfrGdkt0w8MrjJ7af+iYnxqVlSsTETAAyVu0hfSm8tufOl9vVQv+ECSbKTnDyKkGskA==}
 
   '@rightkit/tauri@0.4.10':
     resolution: {integrity: sha512-m7JVWb9fHCntCi6UPCk3D6HHGg786uawi2+Q8t7fxqBMK4T35C4OK0bEW7NoqMfiPMwOe2KW5UxHRo/ImM1t4A==}
@@ -402,8 +402,8 @@ packages:
     resolution: {integrity: sha512-nAMIy469rUjYZt3M4KEKhV9VVE946109Ani4sRpbzTbInAO4pMCaQF8QwsBJMVTPKA6VySEl+iHQvo5LAqiC4g==}
     hasBin: true
 
-  '@rightkit/vault-ui@0.6.5':
-    resolution: {integrity: sha512-9UM6z2mYfrN2z4ux9vTCYC2eCiJaDpsw9mwNDdxytP5LrTqLO5QIimC+muC2KEGpvPBgPmar3jx8qHwA2z6C0Q==}
+  '@rightkit/vault-ui@0.6.6':
+    resolution: {integrity: sha512-2tQFbXmDtihJAcppebAhu35Q5FZ797ReBT0Z6jIV0VLH/875Zy4RO8jpHQ5VbvAkAB6ITgPZMBSKJRZXqteWQw==}
     peerDependencies:
       react: '>=18 <21'
 
@@ -1209,7 +1209,7 @@ snapshots:
       '@rightkit/logs': 0.1.11
       '@rightkit/theme': 0.4.0
 
-  '@rightkit/tauri-shell@0.1.7': {}
+  '@rightkit/tauri-shell@0.1.8': {}
 
   '@rightkit/tauri@0.4.10(@rightkit/app-update@0.4.14(react@19.3.1))(@tauri-apps/plugin-dialog@2.9.0)(react@19.3.1)':
     dependencies:
@@ -1221,7 +1221,7 @@ snapshots:
 
   '@rightkit/theme@0.4.0': {}
 
-  '@rightkit/vault-ui@0.6.5(react@19.3.1)':
+  '@rightkit/vault-ui@0.6.6(react@19.3.1)':
     dependencies:
       react: 19.3.1
 

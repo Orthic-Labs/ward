@@ -2,9 +2,10 @@ import { useState } from "react";
 import { formatUnixDateTime } from "@rightkit/platform-ui";
 import { Button, ConfirmDialog, DescriptionList, EmptyState, Field, FormStack, Input, Notice, SectionTitle, Textarea } from "@rightkit/react-shell/react";
 import { COPY } from "../copy";
-import { useVaultGuard, canRevokeDevice, pairingRefusal, shortId, spacedCode, syncIssues, syncNowAllowed, syncRetryAt, syncSettingsReady, syncSeverity, useConfirm, usePairing, useSyncConflicts, useSyncDevices, useSyncSettings, useSyncStatus, type ConflictHead, type PairingReason, type SyncDevice, type SyncIssue, type SyncStatus, type VaultConflict } from "@rightkit/vault-ui";
+import { useVaultGuard, canRevokeDevice, pairingRefusal, shortId, spacedCode, syncIssues, syncNowAllowed, syncRetryAt, syncSettingsReady, syncSeverity, useConfirm, usePairing, useSyncConflicts, useSyncDevices, useSyncSettings, useSyncStatus, type ConflictField, type ConflictHead, type PairingReason, type SyncDevice, type SyncIssue, type SyncStatus, type VaultConflict } from "@rightkit/vault-ui";
 import { sync } from "../lib/clients";
 import { copyText } from "../lib/clipboard";
+import { fieldWords } from "./ItemHistory";
 import { offersSignIn, SignInAgain, type SigningInAgain } from "./SignInAgain";
 
 const T = COPY.sync;
@@ -116,6 +117,18 @@ function Settings() {
 
 const headTitle = (h: ConflictHead): string => (h.tombstone ? T.deleted : h.summary?.title || T.noTitle);
 
+const differenceName = (f: ConflictField): string =>
+  f.place === "item" ? (T.parts as Record<string, string>)[f.name] ?? f.name : f.name.startsWith("x.") ? T.customField : fieldWords(f.name);
+/** Parts that are named without their value: an id or a structure, or what the version's own heading shows. */
+const NAMED_ONLY: ReadonlySet<string> = new Set(["kind", "template", "sections", "title", "username"]);
+const changedIn = (c: VaultConflict): readonly ConflictField[] => (c.fields ?? []).filter((f) => f.changed);
+function differenceValue(f: ConflictField, head: number): string | undefined {
+  if (f.secret || !f.values || (f.place === "item" && NAMED_ONLY.has(f.name))) return undefined;
+  const value = f.values[head];
+  if (typeof value === "boolean") return value ? T.yes : T.no;
+  return (Array.isArray(value) ? value.join(", ") : typeof value === "string" ? value : "") || T.emptyValue;
+}
+
 function Conflicts() {
   const guard = useVaultGuard();
   const [{ list, loaded, notice }, conflicts] = useSyncConflicts({ sync, guard, words: T });
@@ -129,13 +142,17 @@ function Conflicts() {
       {list.map((c) => (
         <article key={c.id} className="rp-panel flex flex-col gap-3 p-5" data-testid="conflict-card" data-item-id={c.id} aria-label={c.heads.map(headTitle).join(" / ")}>
           <p className="rp-muted m-0 text-sm">{T.conflictBody}</p>
-          {c.heads.map((h) => (
+          {changedIn(c).length > 0 ? <p className="m-0 text-sm" data-testid="conflict-differs"><span className="rp-muted">{T.differs}: </span>{changedIn(c).map((f) => (f.secret ? `${differenceName(f)} (${T.hiddenValue})` : differenceName(f))).join(", ")}</p> : null}
+          {c.heads.map((h, at) => (
             <div key={h.revision} className="rp-line flex items-center gap-3 border-t pt-3" data-testid="conflict-head">
               <div className="min-w-0 flex-1">
                 <div className="font-medium">{headTitle(h)}</div>
                 <div className="rp-muted text-sm">
                   {h.summary?.username ? `${h.summary.username} · ` : ""}{T.updated} {formatUnixDateTime(h.updated_at)}
                 </div>
+                {h.tombstone ? null : changedIn(c).map((f) => [f, differenceValue(f, at)] as const).filter(([, value]) => value !== undefined).map(([f, value]) => (
+                  <div key={`${f.place}:${f.name}`} className="text-sm" style={{ overflowWrap: "anywhere" }} data-testid="conflict-value"><span className="rp-muted">{differenceName(f)}: </span>{value}</div>
+                ))}
               </div>
               <Button variant="secondary" size="sm" data-testid="conflict-keep" aria-label={`${T.keepLabel} ${formatUnixDateTime(h.updated_at)}: ${headTitle(h)}`} onClick={() => picking.ask({ conflict: c, head: h })}>{T.keep}</Button>
             </div>

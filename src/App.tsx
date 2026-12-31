@@ -3,11 +3,11 @@ import { listen } from "@tauri-apps/api/event";
 import { navLabel, type NavGroup } from "@rightkit/react-shell";
 import { AppShell, Button, Notice, Select, StatusRow } from "@rightkit/react-shell/react";
 import { useStartupGate } from "@rightkit/onboarding";
-import { formatChord, getPlatform } from "@rightkit/platform-ui";
+import { formatChord, formatUnixDateTime, getPlatform } from "@rightkit/platform-ui";
 import { SettingsPanel, standardSections, type SettingsSection } from "@rightkit/settings-ui";
 import "@rightkit/settings-ui/settings.css";
 import { clipboard } from "./lib/clipboard";
-import { errorText, itemsIn, kindLabel, syncIssues, syncSeverity, useDoctor, useVaultSession, ITEM_KINDS, type Collection, type ItemSummary, type SyncStatus } from "@rightkit/vault-ui";
+import { errorText, itemsIn, kindLabel, syncIssues, syncSeverity, useDoctor, useVaultSession, ITEM_KINDS, type Collection, type ItemSummary, type SyncCheck, type SyncStatus } from "@rightkit/vault-ui";
 import { defaults, doctorClient, KIND_NAMES, agents, sync, vault } from "./lib/clients";
 import { legalDocuments, requiredDocumentsHash, requiredVersion } from "./lib/legal";
 import { license, licensingEnabled, settings } from "./lib/services";
@@ -50,10 +50,11 @@ function navFor(collections: readonly Collection[], items: readonly ItemSummary[
 }
 
 /** The status line's words for sync. What it does not know it does not claim. */
-function syncLine(status: SyncStatus | undefined, unlocked: boolean): { value: string; tone: "warn" | "bad" | "idle"; look: boolean } {
+function syncLine(status: SyncStatus | undefined, unlocked: boolean, check: SyncCheck, lastSyncedAt: number | undefined): { value: string; tone: "warn" | "bad" | "idle"; look: boolean } {
   const S = COPY.status;
   const quiet = (value: string) => ({ value, tone: "idle" as const, look: false });
   if (!unlocked) return quiet(S.syncLocked);
+  if (check === "failed") return { value: lastSyncedAt === undefined ? S.syncUnchecked : S.syncUncheckedSince(formatUnixDateTime(lastSyncedAt)), tone: "warn", look: true };
   if (!status) return quiet(S.syncChecking);
   if (syncSeverity(status) === "bad") return { value: S.syncAttention, tone: "bad", look: true };
   if (status.state === "off") return quiet(S.syncLocalOnly);
@@ -81,7 +82,9 @@ export default function App() {
   const [active, setActive] = useState("all");
   const { leave } = useUnsaved();
   const [openItem, setOpenItem] = useState<string>();
-  const goTo = (id: string) => leave(() => { setOpenItem(undefined); setActive(id); });
+  // The item opens in its form with the generator, for a new password.
+  const [renewItem, setRenewItem] = useState(false);
+  const goTo = (id: string) => leave(() => { setOpenItem(undefined); setRenewItem(false); setActive(id); });
   const [settingsSection, setSettingsSection] = useState<string>();
   const { reply: doctor, run: runDoctor } = useDoctor(doctorClient);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -92,13 +95,13 @@ export default function App() {
 
   // What the window holds, when it is read and when it is dropped, a copied secret included, is @rightkit/vault-ui's.
   // On a drop the app closes its overlay.
-  const { status, phase: vaultScreen, activeCapture, collections, items, pending, syncStatus, error: vaultError, lockError: notice, refresh, lock, locked, dismissCapture } = useVaultSession({
+  const { status, phase: vaultScreen, activeCapture, collections, items, pending, syncStatus, syncCheck, lastSyncedAt, error: vaultError, lockError: notice, refresh, lock, locked, dismissCapture } = useVaultSession({
     enabled: phase.kind === "app",
     vault,
     approvals: agents.approvals,
     syncStatus: sync.status,
     clipboard,
-    onDrop: () => setQuickOpen(false),
+    onDrop: () => { setQuickOpen(false); setRenewItem(false); },
   });
   const unlocked = status?.unlocked === true;
   usePresence({ enabled: unlocked, mark: syncStatus?.head_seq, refresh: () => void refresh(), tell: () => void defaults.get().catch(() => undefined) });
@@ -158,7 +161,7 @@ export default function App() {
       {AGENT_TABS.map((t) => tab(t.id, t.label, t.id === "approvals" ? count(pending) : t.id === "sync" ? count(syncStatus?.conflicts ?? 0) : undefined))}
     </div>
   ) : null;
-  const syncNow = syncLine(syncStatus, unlocked);
+  const syncNow = syncLine(syncStatus, unlocked, syncCheck, lastSyncedAt);
   const toUnlock = <Notice tone="info" action={<Button variant="secondary" size="sm" data-testid="settings-unlock" onClick={() => goTo("all")}>{COPY.unlock.unlock}</Button>}>{COPY.unlock.unlockTitle}</Notice>;
   return (
     <AppShell
@@ -212,8 +215,9 @@ export default function App() {
         onImport={() => { setSettingsSection("migration"); setActive("settings"); }}
         onBrowsers={() => { setSettingsSection("browsers"); setActive("settings"); }}
         onSync={() => setActive("sync")}
-        onOpenItem={(id) => { setOpenItem(id); setActive("all"); }}
+        onOpenItem={(id, renew = false) => { setOpenItem(id); setRenewItem(renew); setActive("all"); }}
         openItem={openItem}
+        renewItem={renewItem}
         generatorOpen={generatorOpen}
         onGenerator={setGeneratorOpen}
         phase={vaultScreen}

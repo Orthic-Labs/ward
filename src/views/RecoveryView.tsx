@@ -27,7 +27,7 @@ const CODE_WORDS = {
 };
 
 const EXPORT_WORDS = {
-  failed: T.failed,
+  failed: T.backupFailed,
   refusal: (reason: RecoveryRefusal, error: unknown): string => (reason === "exists" ? T.backupExists : errorText(error)),
 };
 

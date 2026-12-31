@@ -9,7 +9,7 @@ import { records, REFUSAL_WORDS } from "../lib/clients";
 
 const T = DETAIL.history;
 
-function fieldWords(name: string): string {
+export function fieldWords(name: string): string {
   const address = addressPart(name);
   return address ? `${addressName(address.id)}: ${ADDRESS_LABELS[address.part]}` : fieldLabel(name, FIELD_LABELS);
 }

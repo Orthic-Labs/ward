@@ -428,6 +428,8 @@ private struct WardPairView: View {
     }
 }
 
+/// The recovery code, then Cloudflare, then the new password. The code comes first: a slip in it must not cost
+/// Cloudflare's answer, which is good once.
 @available(iOS 17.0, macOS 14.0, *)
 private struct WardRecoverView: View {
     @Bindable var account: VaultPhoneAccount
@@ -436,112 +438,177 @@ private struct WardRecoverView: View {
     @State private var recoveryCode = ""
     @State private var codeDone = false
     @State private var codeProblem: String?
+    @State private var checking = false
     @State private var askStop = false
     @Environment(\.dismiss) private var dismiss
     @State private var newPassword = ""
     /// The first of the two times it is typed. Nobody can reset it, so a slip must not become the password.
     @State private var firstTyped: String?
-    @State private var mismatch = false
+    @State private var passwordProblem: String?
+    /// Why the password typed so far is easy to guess.
+    @State private var weak: [String] = []
 
     var body: some View {
-        if proof == nil {
-            WardStep(title: "Set a new master password",
-                     detail: "You need your recovery code and the Cloudflare account that holds your vault.",
-                     problem: trip.problem ?? account.error.map { "\($0.wardSentence) Continue with Cloudflare once more to try again." }) {
-                WardTitleLine()
-            } foot: {
-                Button("Continue with Cloudflare") {
-                    trip.start(failed: "Cloudflare did not confirm your account. Try again.") {
-                        let begun = try await account.beginCloudflareSignIn(
-                            clientID: WardBrowserSheet.cloudflareClientID,
-                            redirectURI: WardBrowserSheet.cloudflareReturn)
-                        let returned = try await WardBrowserSheet.open(
-                            begun.url, returningTo: .customScheme(WardConstants.urlScheme))
-                        proof = try await account.finishCloudflareSignIn(begun, callbackURL: returned)
-                    }
-                }
-                .buttonStyle(WardButtonStyle())
-                .disabled(trip.running)
-                if let site = URL(string: "https://ward.orthiclabs.com") {
-                    Link("I have a recovery passkey (website)", destination: site)
-                        .buttonStyle(WardButtonStyle(role: .quiet))
-                }
+        if !codeDone {
+            codeStep
+        } else if proof == nil {
+            cloudflareStep
+        } else {
+            passwordStep
+        }
+    }
+
+    private var codeStep: some View {
+        WardStep(title: "Set a new master password",
+                 detail: "Enter the recovery code from the sheet you saved. It starts with RPR1-. After that you confirm the Cloudflare account that holds your vault.",
+                 problem: codeProblem
+                    ?? account.error.map { "\($0.wardSentence) Check the code, then confirm with Cloudflare once more." }) {
+            WardTitleLine()
+        } foot: {
+            WardField(label: "Recovery code", kind: .code, text: $recoveryCode, busy: checking, go: checkCode)
+            if let site = URL(string: "https://ward.orthiclabs.com") {
+                Link("I have a recovery passkey (website)", destination: site)
+                    .buttonStyle(WardButtonStyle(role: .quiet))
             }
-        } else if !codeDone {
-            WardStep(title: "Enter your recovery code",
-                     detail: "It is on the recovery sheet you saved when you made your vault. It starts with RPR1-.",
-                     problem: codeProblem) {
-                EmptyView()
-            } foot: {
-                WardField(label: "Recovery code", kind: .code, text: $recoveryCode) {
-                    recoveryCode = recoveryCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-                    codeDone = recoveryCode.hasPrefix("RPR1-")
-                    codeProblem = codeDone ? nil : "A recovery code starts with RPR1-. Check your recovery sheet."
-                }
-            }
-            // Leaving here gives up Cloudflare's answer, so it is asked first.
-            .navigationBarBackButtonHidden()
-            .toolbar {
+        }
+        // Leaving here gives up Cloudflare's answer, if there is one, so it is asked first.
+        .navigationBarBackButtonHidden(proof != nil)
+        .toolbar {
+            if proof != nil {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Back", systemImage: "chevron.backward") { askStop = true }
                 }
             }
-            .confirmationDialog("Stop setting a new master password?", isPresented: $askStop, titleVisibility: .visible) {
-                Button("Stop", role: .destructive) { dismiss() }
-                Button("Go on", role: .cancel) {}
-            } message: {
-                Text("Your master password stays as it is. To try again, continue with Cloudflare once more.")
+        }
+        .confirmationDialog("Stop setting a new master password?", isPresented: $askStop, titleVisibility: .visible) {
+            Button("Stop", role: .destructive) { dismiss() }
+            Button("Go on", role: .cancel) {}
+        } message: {
+            Text("Your master password stays as it is. To try again, confirm with Cloudflare once more.")
+        }
+    }
+
+    private var cloudflareStep: some View {
+        WardStep(title: "Confirm your Cloudflare account",
+                 detail: "Sign in to the Cloudflare account that holds your vault. Ward then brings the vault to this iPhone.",
+                 problem: trip.problem) {
+            WardTitleLine()
+        } foot: {
+            Button("Continue with Cloudflare") {
+                trip.start(failed: "Cloudflare did not confirm your account. Try again.") {
+                    let begun = try await account.beginCloudflareSignIn(
+                        clientID: WardBrowserSheet.cloudflareClientID,
+                        redirectURI: WardBrowserSheet.cloudflareReturn)
+                    let returned = try await WardBrowserSheet.open(
+                        begun.url, returningTo: .customScheme(WardConstants.urlScheme))
+                    proof = try await account.finishCloudflareSignIn(begun, callbackURL: returned)
+                }
             }
-        } else {
-            WardStep(title: account.busy ? "Opening your vault"
-                        : firstTyped == nil ? "Choose a new master password" : "Type it once more",
-                     detail: account.busy
-                        ? "This takes a few seconds."
-                        : firstTyped == nil
-                        ? "Make it long, and use it nowhere else. Nobody can reset it for you."
-                        : "Only what you type the same way twice is set.",
-                     problem: mismatch ? "The two were not the same. Choose it again." : nil) {
-                if account.busy { WardWorkingLine() } else { WardTitleLine(teeth: newPassword.count) }
-            } foot: {
-                WardField(label: firstTyped == nil ? "New master password" : "The same password again",
-                          kind: .newPassword, text: $newPassword, busy: account.busy) {
-                    guard let first = firstTyped else {
-                        firstTyped = newPassword
+            .buttonStyle(WardButtonStyle())
+            .disabled(trip.running)
+        }
+        .navigationBarBackButtonHidden()
+        .toolbar {
+            if !trip.running {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Back", systemImage: "chevron.backward") { codeDone = false }
+                }
+            }
+        }
+    }
+
+    private var passwordStep: some View {
+        WardStep(title: account.busy ? "Opening your vault"
+                    : firstTyped == nil ? "Choose a new master password" : "Type it once more",
+                 detail: account.busy
+                    ? "This takes a few seconds."
+                    : firstTyped != nil
+                    ? "Only what you type the same way twice is set."
+                    : weak.isEmpty
+                    ? "Make it long, and use it nowhere else. Nobody can reset it for you."
+                    : "Easy to guess. \(weak.map(WardItemWords.reason).joined(separator: ". ")). A few unrelated words make a better one.",
+                 problem: passwordProblem) {
+            if account.busy { WardWorkingLine() } else { WardTitleLine(teeth: newPassword.count) }
+        } foot: {
+            WardField(label: firstTyped == nil ? "New master password" : "The same password again",
+                      kind: .newPassword, text: $newPassword, busy: account.busy || checking, go: takePassword)
+        }
+        .task(id: newPassword) { await rate() }
+        // One step back, not out of the recovery: Cloudflare's answer and the code stay.
+        .navigationBarBackButtonHidden()
+        .toolbar {
+            if !account.busy {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Back", systemImage: "chevron.backward") {
                         newPassword = ""
-                        mismatch = false
-                        return
-                    }
-                    firstTyped = nil
-                    guard first == newPassword else {
-                        newPassword = ""
-                        mismatch = true
-                        return
-                    }
-                    guard let once = proof else { return }
-                    let (code, password) = (recoveryCode, newPassword)
-                    Task {
-                        await account.recover(proof: once, recoveryCode: code, newPassword: password)
-                        // The proof is good once: after a refusal the way starts again, with its reason.
-                        guard account.error != nil else { return }
-                        proof = nil
-                        codeDone = false
-                        newPassword = ""
+                        passwordProblem = nil
+                        if firstTyped == nil { codeDone = false } else { firstTyped = nil }
                     }
                 }
             }
-            // One step back, not out of the recovery: Cloudflare's answer and the code stay.
-            .navigationBarBackButtonHidden()
-            .toolbar {
-                if !account.busy {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Back", systemImage: "chevron.backward") {
-                            newPassword = ""
-                            mismatch = false
-                            if firstTyped == nil { codeDone = false } else { firstTyped = nil }
-                        }
-                    }
+        }
+    }
+
+    private func checkCode() {
+        let typed = recoveryCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        recoveryCode = typed
+        codeProblem = nil
+        checking = true
+        Task {
+            defer { checking = false }
+            do {
+                codeDone = try await account.checkRecoveryCode(typed) == .fine
+                if !codeDone {
+                    codeProblem = "That is not a whole recovery code. Compare it with your recovery sheet, letter by letter."
                 }
+            } catch {
+                codeProblem = "The code could not be checked. Try again."
             }
+        }
+    }
+
+    private func rate() async {
+        guard firstTyped == nil, !newPassword.isEmpty else { return weak = [] }
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        let rated = try? await account.strength(of: newPassword)
+        guard !Task.isCancelled else { return }
+        weak = rated?.weak == true ? rated?.reasons ?? [] : []
+    }
+
+    private func takePassword() {
+        passwordProblem = nil
+        guard let first = firstTyped else { return takeFirst() }
+        firstTyped = nil
+        guard first == newPassword else {
+            newPassword = ""
+            passwordProblem = "The two were not the same. Choose it again."
+            return
+        }
+        guard let once = proof else { return }
+        let (code, password) = (recoveryCode, newPassword)
+        Task {
+            await account.recover(proof: once, recoveryCode: code, newPassword: password)
+            // The proof is good once: after a refusal the way starts again, with its reason.
+            guard account.error != nil else { return }
+            proof = nil
+            codeDone = false
+            newPassword = ""
+        }
+    }
+
+    /// One the vault would refuse is refused here, before it costs Cloudflare's answer.
+    private func takeFirst() {
+        let typed = newPassword
+        checking = true
+        Task {
+            defer { checking = false }
+            if let rated = try? await account.strength(of: typed), !rated.master {
+                passwordProblem = "That is too easy to guess for a master password. Use at least 12 characters, best several unrelated words."
+                return
+            }
+            firstTyped = typed
+            newPassword = ""
         }
     }
 }

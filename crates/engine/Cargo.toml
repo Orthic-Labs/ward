@@ -33,7 +33,7 @@ rightkit-sidecar = "=0.3.6"
 # passkeys, the browser service and the SSH endpoints. This crate gives it names, files and signers.
 rightkit-vault-engine = { version = "=0.8.5", features = ["assembly"] }
 # Registers the browser host with the user's browsers, as `browser.*`.
-rightkit-vault-native-host = { version = "=0.4.0", features = ["commands"] }
+rightkit-vault-native-host = { version = "=0.4.1", features = ["commands"] }
 # The caller-identity types (PeerPolicy, SigningIdentity) come from rightkit-daemon.
 rightkit-daemon = "=0.9.19"
 rightkit-credentials = "=0.5.20"

@@ -38,7 +38,7 @@ tauri-plugin-updater = "=2.14.1"
 # registers the renderer log commands @rightkit/logs invokes (M15); `license` (with `host-services`) registers the settings,
 # legal-receipt and licence commands under one caller policy (src/services.rs); `engine` supervises the sidecar (M3).
 # Its default `wv2-0_39` matches Tauri 2.12.
-rightkit-tauri-shell = { version = "=0.10.5", features = ["logs", "license", "dialog", "engine", "quick-fill"] }
+rightkit-tauri-shell = { version = "=0.10.8", features = ["logs", "license", "dialog", "engine", "quick-fill"] }
 # The methods the window may call on the engine.
 rightkit-vault-engine = { version = "=0.8.5", features = ["assembly"] }
 # M1 device identity (rightkit-device `credentials` keeps it in the OS credential store, M11).

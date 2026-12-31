@@ -280,10 +280,11 @@ function draw(view: PopupView): void {
     case "noVault": return say(TEXT.noVault, checkAgain());
     case "appLocked": return say(TEXT.appLocked,
       button(TEXT.unlockWithApp, () => void attempt(askApp), "primary"),
-      button(TEXT.unlockWithDevice, () => void attempt(async () => {
+      // Only where the app has it set up.
+      ...(view.deviceUnlock === false ? [] : [button(TEXT.unlockWithDevice, () => void attempt(async () => {
         await vault.unlock();
         location.reload();
-      })));
+      }))]));
     case "noPage": return say(TEXT.noPage);
     case "waiting": return drawWaiting();
     // It follows only what Ward has done.

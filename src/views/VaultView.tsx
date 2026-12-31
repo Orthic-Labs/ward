@@ -27,9 +27,11 @@ const SORT_OPTIONS = SORT_KEYS.map((key) => ({ value: key, label: L.sort[key] })
  * `items` is the vault's item summaries. The list does not come from it: a new array means the vault changed, so the
  * search is asked again.
  */
-export default function VaultView({ first, destination, items, collections, searchSlot, bare, syncStatus, onImport, onSync, onOpenItem, onChanged }: {
+export default function VaultView({ first, renew, destination, items, collections, searchSlot, bare, syncStatus, onImport, onSync, onOpenItem, onChanged }: {
   /** The item to open when the list appears, chosen somewhere else. */
   first: string | undefined;
+  /** Open it in its form, with the generator for a new password. */
+  renew: boolean;
   destination: string;
   items: readonly ItemSummary[];
   collections: readonly Collection[];
@@ -71,10 +73,16 @@ export default function VaultView({ first, destination, items, collections, sear
     else if (made) { setQuery(""); setFavoritesOnly(false); }
   };
   const wanted = useRef(first);
+  const [renewing, setRenewing] = useState(renew);
   useEffect(() => {
-    if (wanted.current !== undefined) choose(wanted.current);
+    if (wanted.current === undefined) return;
+    choose(wanted.current);
+    const item = renew ? items.find((i) => i.id === wanted.current) : undefined;
+    if (item) edit(item);
     wanted.current = undefined;
-  }, [choose]);
+  }, [choose, edit, items, renew]);
+  // Asked for once: when that form closes, the next one opens without the generator.
+  useEffect(() => (editing === undefined ? undefined : () => setRenewing(false)), [editing]);
   // The panel is open for an item the person chose or saved, and for the editor. The list's own first row is not one.
   const open = editing !== undefined || (current !== undefined && selectedId === current.id);
 
@@ -168,6 +176,7 @@ export default function VaultView({ first, destination, items, collections, sear
             item={editing === "new" ? undefined : editing}
             collections={collections}
             destination={destination}
+            renew={renewing}
             onCancel={cancelEdit}
             onSaved={savedItem}
             onRetry={() => setTries((n) => n + 1)}

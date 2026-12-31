@@ -8,7 +8,7 @@ const T = recoveryCopy;
 
 /** What the person sees for a refusal of a restore. The engine's own text is shown for anything else. */
 const WORDS: RecoveryWords = {
-  failed: T.failed,
+  failed: T.backupFailed,
   refusal: (reason, error) => {
     if (reason === "unlock_failed") return T.restoreWrong;
     if (reason === "vault_exists") return T.restoreExists;
