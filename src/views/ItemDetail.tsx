@@ -3,6 +3,7 @@ import { formatUnixDate } from "@rightkit/platform-ui";
 import { Button, ConfirmDialog, DescriptionList, Notice } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { FIELD_LABELS, FORM } from "../copy/form";
+import { ADDRESS_PARTS, addressField, addressIds, addressName, addressPart } from "../lib/addresses";
 import { useVaultGuard, collectionName, fieldLabel, revealKeys, shownSecrets, useConfirm, useCopyAction, useHotp, useItemAgents, type Collection, type ItemSummary } from "@rightkit/vault-ui";
 import { agents, records, REFUSAL_WORDS, trashItem } from "../lib/clients";
 import { copySecret, copyText } from "../lib/clipboard";
@@ -61,7 +62,8 @@ export default function ItemDetail({ item, collections, onEdit, onChanged, onTra
           { label: T.fillsOn, value: item.origins.length ? <span>{item.origins.map((o) => <span key={o} className="rp-mono">{o} </span>)}<span className="rp-tag" data-tone="idle">{T.exactOnly}</span></span> : <span className="rp-muted">{T.noOrigin}</span> },
           { label: T.agentUse, value: <AgentUse itemId={item.id} /> },
           { label: T.vault, value: nameOf(item.collection) },
-          ...Object.entries(item.fields).filter(([name]) => !technical.has(name)).map(([name, value]) => ({ label: fieldLabel(name, FIELD_LABELS), value })),
+          ...Object.entries(item.fields).filter(([name]) => !technical.has(name) && !addressPart(name)).map(([name, value]) => ({ label: fieldLabel(name, FIELD_LABELS), value })),
+          ...addressIds(Object.keys(item.fields)).map((id) => ({ label: addressName(id), value: ADDRESS_PARTS.map((part) => item.fields[addressField(id, part)]).filter(Boolean).join(", ") })),
         ]}
       />
       {item.kind === "passkey" ? (

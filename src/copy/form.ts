@@ -90,6 +90,18 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   reminder_date: "Reminder date",
 };
 
+/** The parts of an address, and what the first one is called. */
+export const ADDRESS_LABELS = {
+  home: "Address",
+  line1: "Street and number",
+  line2: "Flat, floor or building",
+  city: "Town or city",
+  region: "County, state or region",
+  postal_code: "Postcode",
+  country: "Country",
+  countryNote: "Two letters, for example GB or IN.",
+} as const;
+
 export const FORM = {
   newItem: "New item",
   madeElsewhere: "A website or an app made this passkey, and only it can change it. Here you can rename it and file it.",
