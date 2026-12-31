@@ -1,11 +1,12 @@
-//! Quick access from anywhere: the shortcut brings the window forward and asks it to open its search. The shortcut is
-//! the person's choice, kept in the data root. macOS and Windows only.
+//! Quick access from anywhere: the shortcut and the tray menu bring the window forward and ask it to open its search.
+//! The shortcut is the person's choice, kept in the data root. macOS and Windows only.
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Listener, Wry};
+use tauri::{AppHandle, Emitter, Listener, Manager, Wry};
 
+/// The tray menu's item.
+pub const TRAY_ITEM: &str = "quick-access";
 /// The event the window opens its search on.
-#[cfg(any(target_os = "macos", windows))]
 const EVENT: &str = "ward://quick-access";
 /// What the settings screen sends, and what it is answered with.
 const ASK: &str = "ward://shortcut-ask";
@@ -21,15 +22,34 @@ pub struct ShortcutState {
     pub problem: Option<&'static str>,
 }
 
+/// Brings the window forward and asks it to open its search. A locked window shows its unlock screen first.
+fn open(app: &AppHandle<Wry>) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let shown = window.show().and_then(|()| window.set_focus());
+    if let Err(error) = shown.and_then(|()| app.emit_to("main", EVENT, ())) {
+        eprintln!("Ward: quick access could not open: {error}");
+    }
+}
+
+/// Whether a tray event is a press on the Quick Access item.
+fn tray_asks(payload: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(payload).is_ok_and(|event| {
+        event.get("kind").and_then(|kind| kind.as_str()) == Some("menu")
+            && event.get("id").and_then(|id| id.as_str()) == Some(TRAY_ITEM)
+    })
+}
+
 #[cfg(any(target_os = "macos", windows))]
 mod imp {
     use std::cell::RefCell;
     use std::path::Path;
     use std::sync::OnceLock;
 
-    use tauri::{AppHandle, Emitter, Manager, Wry};
+    use tauri::{AppHandle, Wry};
 
-    use super::{ShortcutState, EVENT, FILE};
+    use super::{ShortcutState, FILE};
     use crate::shortcut::{wanted, Shortcut, DEFAULT};
 
     static APP: OnceLock<AppHandle<Wry>> = OnceLock::new();
@@ -39,12 +59,8 @@ mod imp {
     }
 
     fn pressed() {
-        let Some(app) = APP.get() else { return };
-        if let Some(window) = app.get_webview_window("main") {
-            let shown = window.show().and_then(|()| window.set_focus());
-            if let Err(error) = shown.and_then(|()| app.emit_to("main", EVENT, ())) {
-                eprintln!("Ward: quick access could not open: {error}");
-            }
+        if let Some(app) = APP.get() {
+            super::open(app);
         }
     }
 
@@ -142,6 +158,12 @@ mod imp {
 /// trusted-window guard stays over every one. Only the `main` window exists and holds the event capability.
 pub fn install(app: &AppHandle<Wry>, data_root: &std::path::Path) {
     imp::install(app, data_root);
+    let tray = app.clone();
+    app.listen(rightkit_tauri_shell::EVENT_TRAY, move |event| {
+        if tray_asks(event.payload()) {
+            open(&tray);
+        }
+    });
     let (handle, root) = (app.clone(), data_root.to_path_buf());
     app.listen(ASK, move |event| {
         // `{"chord": "..."}` moves the shortcut; anything else only reads it.
@@ -160,4 +182,17 @@ pub fn install(app: &AppHandle<Wry>, data_root: &std::path::Path) {
             eprintln!("Ward: the shortcut could not be changed: {error}");
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tray_asks;
+
+    #[test]
+    fn only_its_own_tray_item_opens_the_search() {
+        assert!(tray_asks(r#"{"kind":"menu","id":"quick-access"}"#));
+        assert!(!tray_asks(r#"{"kind":"menu","id":"lock"}"#));
+        assert!(!tray_asks(r#"{"kind":"click"}"#));
+        assert!(!tray_asks("not json"));
+    }
 }

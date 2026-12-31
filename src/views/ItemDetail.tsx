@@ -6,6 +6,7 @@ import { FIELD_LABELS, FORM } from "../copy/form";
 import { ADDRESS_PARTS, addressField, addressIds, addressName, addressPart } from "../lib/addresses";
 import { useVaultGuard, collectionName, fieldLabel, revealKeys, shownSecrets, useConfirm, useCopyAction, useHotp, useItemAgents, type Collection, type ItemSummary } from "@rightkit/vault-ui";
 import { agents, records, REFUSAL_WORDS, trashItem } from "../lib/clients";
+import { canOpen, openSite } from "../lib/shell";
 import { copySecret, copyText } from "../lib/clipboard";
 import Attachments from "./Attachments";
 import ItemHistory from "./ItemHistory";
@@ -30,6 +31,8 @@ export default function ItemDetail({ item, collections, onEdit, onChanged, onTra
   const keys = revealKeys(item);
   const guard = useVaultGuard();
   const [problem, setProblem] = useState("");
+  // A sync brings a file without changing the item, so the list of files is read again.
+  const [synced, setSynced] = useState(0);
   const [{ pending: askingTrash }, toTrash] = useConfirm(() => {
     setProblem("");
     void guard(() => trashItem(item.id), setProblem).then((done) => { if (done) onTrashed(); });
@@ -59,7 +62,17 @@ export default function ItemDetail({ item, collections, onEdit, onChanged, onTra
 
       <DescriptionList
         items={[
-          { label: T.fillsOn, value: item.origins.length ? <span>{item.origins.map((o) => <span key={o} className="rp-mono">{o} </span>)}<span className="rp-tag" data-tone="idle">{T.exactOnly}</span></span> : <span className="rp-muted">{T.noOrigin}</span> },
+          { label: T.fillsOn, value: item.origins.length ? (
+            <span className="flex flex-col items-start gap-1">
+              {item.origins.map((o) => (
+                <span key={o} className="flex max-w-full flex-wrap items-center gap-2">
+                  <span className="rp-mono break-all">{o}</span>
+                  {canOpen(o) ? <Button variant="ghost" size="sm" data-testid="open-site" aria-label={`${T.openSite}: ${o}`} onClick={() => { setProblem(""); void openSite(o).catch(() => setProblem(T.openSiteFailed)); }}>{T.openSite}</Button> : null}
+                </span>
+              ))}
+              <span className="rp-tag" data-tone="idle">{T.exactOnly}</span>
+            </span>
+          ) : <span className="rp-muted">{T.noOrigin}</span> },
           { label: T.agentUse, value: <AgentUse itemId={item.id} /> },
           { label: T.vault, value: nameOf(item.collection) },
           ...Object.entries(item.fields).filter(([name]) => !technical.has(name) && !addressPart(name)).map(([name, value]) => ({ label: fieldLabel(name, FIELD_LABELS), value })),
@@ -74,7 +87,7 @@ export default function ItemDetail({ item, collections, onEdit, onChanged, onTra
       ) : null}
 
       {item.codes.recovery ? <RecoveryCodes key={`recovery:${item.id}`} item={item} onChanged={onChanged} /> : null}
-      <Attachments key={`files:${item.id}`} item={item} onChanged={onChanged} />
+      <Attachments key={`files:${item.id}:${synced}`} item={item} onChanged={onChanged} onSynced={() => setSynced((n) => n + 1)} />
       <ItemHistory key={`history:${item.id}`} item={item} onChanged={onChanged} />
       {askingTrash ? <ConfirmDialog title={FORM.trashTitle} description={FORM.trashBody} confirmLabel={FORM.moveToTrash} cancelLabel={FORM.cancel} onConfirm={toTrash.confirm} onCancel={toTrash.cancel} /> : null}
     </div>

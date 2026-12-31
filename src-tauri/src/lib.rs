@@ -106,13 +106,22 @@ fn tray() -> TraySpec {
         tooltip: "Ward".into(),
         show_label: "Open Ward".into(),
         quit_label: "Quit Ward".into(),
-        // The window answers it (`src/App.tsx`), also while it is hidden.
-        items: vec![MenuEntry::Item {
-            id: "lock".into(),
-            label: "Lock Ward".into(),
-            accelerator: None,
-            enabled: true,
-        }],
+        items: vec![
+            // `quickaccess` answers it, as it does the shortcut.
+            MenuEntry::Item {
+                id: quickaccess::TRAY_ITEM.into(),
+                label: "Quick Access".into(),
+                accelerator: None,
+                enabled: true,
+            },
+            // The window answers it (`src/App.tsx`), also while it is hidden.
+            MenuEntry::Item {
+                id: "lock".into(),
+                label: "Lock Ward".into(),
+                accelerator: None,
+                enabled: true,
+            },
+        ],
         ..TraySpec::default()
     }
 }
