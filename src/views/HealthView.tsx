@@ -1,10 +1,16 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { formatUnixDate } from "@rightkit/platform-ui";
 import { Button, ConfirmDialog, EmptyState, Notice, SectionTitle } from "@rightkit/react-shell/react";
 import { healthCopy as T } from "../copy/health";
 import { pickFolder } from "../lib/files";
-import { useVaultGuard, MAX_DEV_FOLDERS, adviceParts, findingParts, healthRows, useConfirm, useHealthView, type Advice, type FindingKind, type HealthFilter, type ItemSummary } from "@rightkit/vault-ui";
+import { useVaultGuard, hostOf, MAX_DEV_FOLDERS, adviceParts, findingParts, healthRows, useConfirm, useHealthView, type Advice, type FindingKind, type HealthFilter, type ItemSummary } from "@rightkit/vault-ui";
 import { health } from "../lib/clients";
+import { canOpen, openSite } from "../lib/shell";
+
+/** Where the person was in the list, kept while they look at an item. */
+export interface HealthPlace { filter: HealthFilter; top: number }
+export const HEALTH_START: HealthPlace = { filter: "all", top: 0 };
+
 
 /** The words for the engine's advice. */
 function adviceText(advice: Advice): { step: string; reason: string } {
@@ -22,7 +28,7 @@ function findingText(finding: FindingKind): string {
  * Local password health, the opt-in k-anonymity breach check (RP-C47, RP-C48, RP-C90) and the developer file scan.
  * Backed by `rightkit-vault-health` inside the engine; no password or hash reaches the window.
  */
-export default function HealthView({ items, onOpen }: { items: readonly ItemSummary[]; onOpen: (id: string) => void }) {
+export default function HealthView({ items, place, onOpen }: { items: readonly ItemSummary[]; place: RefObject<HealthPlace>; onOpen: (id: string) => void }) {
   const guard = useVaultGuard();
   // The report is read once when the view opens; later reads come only from Refresh.
   const [{ report, busy, breaching, error, folders, findings, scanning, scanError, folderError }, view] = useHealthView({
@@ -31,7 +37,12 @@ export default function HealthView({ items, onOpen }: { items: readonly ItemSumm
     pickFolder: () => pickFolder(),
     words: { failed: T.failed, scanFailed: T.devFailed, foldersFull: T.devFoldersNote(MAX_DEV_FOLDERS) },
   });
-  const [filter, setFilter] = useState<HealthFilter>("all");
+  const [filter, setFilter] = useState<HealthFilter>(place.current.filter);
+  const [siteFailed, setSiteFailed] = useState(false);
+  const page = useRef<HTMLDivElement>(null);
+  const read = report !== undefined;
+  // The list has its height once the report is there.
+  useLayoutEffect(() => { if (read && page.current) page.current.scrollTop = place.current.top; }, [read, place]);
   const [{ pending: confirmBreach }, breach] = useConfirm(() => void view.breachCheck());
   const [{ pending: confirmScan }, devScan] = useConfirm(() => void view.scan());
 
@@ -40,7 +51,7 @@ export default function HealthView({ items, onOpen }: { items: readonly ItemSumm
   const s = report?.summary;
 
   return (
-    <div className="h-full min-h-0 overflow-y-auto p-6" data-testid="health-view">
+    <div ref={page} className="h-full min-h-0 overflow-y-auto p-6" data-testid="health-view" onScroll={(e) => { if (read) place.current.top = e.currentTarget.scrollTop; }}>
       <div className="mx-auto flex max-w-3xl flex-col gap-5">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -58,6 +69,7 @@ export default function HealthView({ items, onOpen }: { items: readonly ItemSumm
         </header>
 
         {error ? <Notice tone="bad" data-testid="health-error">{error}</Notice> : null}
+        {siteFailed ? <Notice tone="bad" data-testid="health-site-failed">{T.openSiteFailed}</Notice> : null}
         {s && s.lookups_failed > 0 ? <Notice tone="warn" data-testid="health-lookups-failed">{T.lookupsFailed(s.lookups_failed)}</Notice> : null}
 
         {s ? (
@@ -82,7 +94,7 @@ export default function HealthView({ items, onOpen }: { items: readonly ItemSumm
               ["2fa", T.filter2fa],
             ] as const
           ).map(([id, label]) => (
-            <Button key={id} variant={filter === id ? "primary" : "ghost"} size="sm" data-testid={`health-filter-${id}`} aria-pressed={filter === id} onClick={() => setFilter(id)}>
+            <Button key={id} variant={filter === id ? "primary" : "ghost"} size="sm" data-testid={`health-filter-${id}`} aria-pressed={filter === id} onClick={() => { place.current.filter = id; setFilter(id); }}>
               {label}
             </Button>
           ))}
@@ -98,6 +110,7 @@ export default function HealthView({ items, onOpen }: { items: readonly ItemSumm
           <div className="rp-panel divide-y" style={{ borderColor: "var(--rk-line)" }} data-testid="health-list">
             {rows.map(({ health: h, item }) => {
               const advice = adviceText(h.advice);
+              const site = item?.origins.find(canOpen);
               return (
                 <div key={h.item_id} className="rp-line flex flex-col gap-1.5 px-4 py-3" data-testid="health-row">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -123,6 +136,12 @@ export default function HealthView({ items, onOpen }: { items: readonly ItemSumm
                   {h.weak_reasons.length > 0 ? (
                     <div className="rp-muted text-xs" data-testid="health-reasons">
                       {T.reasonsTitle}: {h.weak_reasons.map((r) => T.reasons[r] ?? r).join(" · ")}
+                    </div>
+                  ) : null}
+                  {item ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="secondary" size="sm" data-testid="health-open-item" aria-label={T.open(item.title)} onClick={() => onOpen(item.id)}>{T.openItem}</Button>
+                      {site ? <Button variant="ghost" size="sm" data-testid="health-open-site" onClick={() => { setSiteFailed(false); void openSite(site).catch(() => setSiteFailed(true)); }}>{T.openSite(hostOf(site))}</Button> : null}
                     </div>
                   ) : null}
                 </div>

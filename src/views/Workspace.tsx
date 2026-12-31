@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Button, Notice, useShortcuts } from "@rightkit/react-shell/react";
 import { VaultSessionProvider, contentView, matchCapture, useCaptureConfirm, useSetAside, type CapturedLogin, type Collection, type ItemSummary, type SyncStatus, type VaultPhase, type VaultStatus } from "@rightkit/vault-ui";
 import { defaults, vault } from "../lib/clients";
 import { COPY } from "../copy";
 import AgentsView, { type AgentsSection } from "./AgentsView";
-import HealthView from "./HealthView";
+import HealthView, { HEALTH_START, type HealthPlace } from "./HealthView";
 import GeneratorDialog from "./GeneratorDialog";
 import OwnerRequests from "./OwnerRequests";
 import QuickAccess from "./QuickAccess";
@@ -70,6 +70,7 @@ export interface WorkspaceProps {
 export default function Workspace(p: WorkspaceProps) {
   const content = contentView(p.active === "settings", p.phase, p.status);
   const { unlocked } = content;
+  const healthPlace = useRef<HealthPlace>({ ...HEALTH_START });
   // Held here: the page that asks goes away with the vault, and the answer must not.
   const again = useSetAside({ vault, onChanged: p.onRefresh });
   useShortcuts([{ id: "ward.quick-access", chord: QUICK_ACCESS_CHORD, label: COPY.quick.title, group: COPY.app, allowInInput: true, when: () => unlocked && p.ownShortcut, run: () => p.onQuickOpen(true) }]);
@@ -88,7 +89,7 @@ export default function Workspace(p: WorkspaceProps) {
   else if (content.view === "locked") body = <UnlockView status={content.status} onUnlocked={p.onRefresh} />;
   else if (agentsSection) body = <AgentsView section={agentsSection} />;
   else if (syncSection) body = <SyncView section={syncSection} again={again} onExport={p.onImport} />;
-  else if (p.active === "health") body = <HealthView items={p.allItems} onOpen={p.onOpenItem} />;
+  else if (p.active === "health") body = <HealthView items={p.allItems} place={healthPlace} onOpen={p.onOpenItem} />;
   else if (p.active === "trash") body = <TrashView onChanged={p.onRefresh} onOpen={p.onOpenItem} />;
   else body = (
     <div className="flex h-full min-h-0 flex-col">

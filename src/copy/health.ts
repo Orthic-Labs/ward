@@ -1,7 +1,7 @@
 // Wording for the vault health view. Plain words, no hype. Keys match the engine's names exactly (`WeakReason`,
 // `AdviceReason`, the advice step, `FindingKind`), so no reason can show blank.
 export const healthCopy = {
-  title: "Vault health",
+  title: "Check-up",
   intro: "Checks your passwords for weakness, reuse, duplicates, age and missing two-factor sign-in. All of it runs on this device. Only the optional breach check contacts a server.",
   refresh: "Check again",
   breachButton: "Check for breaches (optional)",
@@ -18,6 +18,9 @@ export const healthCopy = {
   noneOfKind: "None of these",
   noneOfKindBody: "Other findings are under Everything to fix.",
   open: (title: string) => `Open ${title}`,
+  openItem: "Open item",
+  openSite: (site: string) => `Open ${site}`,
+  openSiteFailed: "Your browser could not be opened.",
   filterAll: "Everything to fix",
   filterBreached: "Found in a breach",
   filterWeak: "Weak",
@@ -65,7 +68,7 @@ export const healthCopy = {
   } as Record<string, string>,
   lookupsFailed: (n: number) =>
     `${n} breach lookup${n === 1 ? " did not" : "s did not"} answer. Those items show "Not run", not safe.`,
-  failed: "Vault health could not run. Try again.",
+  failed: "The check-up could not run. Try again.",
 
   devTitle: "Developer files",
   devBody: "Scans folders on this device for files that often hold secrets: .env files, private keys with no passphrase, private keys other users can read, credentials files, and expired tokens. Findings show the file path and the kind of finding. No file content is kept or sent.",

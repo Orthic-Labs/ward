@@ -7,7 +7,7 @@ import { formatChord, getPlatform } from "@rightkit/platform-ui";
 import { SettingsPanel, standardSections, type SettingsSection } from "@rightkit/settings-ui";
 import "@rightkit/settings-ui/settings.css";
 import { clipboard } from "./lib/clipboard";
-import { errorText, itemsIn, kindLabel, syncSeverity, syncShownState, useDoctor, useVaultSession, ITEM_KINDS, type Collection, type ItemSummary } from "@rightkit/vault-ui";
+import { errorText, itemsIn, kindLabel, syncIssues, syncSeverity, useDoctor, useVaultSession, ITEM_KINDS, type Collection, type ItemSummary, type SyncStatus } from "@rightkit/vault-ui";
 import { defaults, doctorClient, KIND_NAMES, agents, sync, vault } from "./lib/clients";
 import { legalDocuments, requiredDocumentsHash, requiredVersion } from "./lib/legal";
 import { license, licensingEnabled, settings } from "./lib/services";
@@ -29,7 +29,6 @@ import { version } from "../package.json";
 
 const N = COPY.nav;
 // Ward shows no green: what is well is shown in the quiet tone, and only trouble has a colour.
-const calm = <T,>(tone: T) => (tone === "ok" ? ("idle" as const) : tone);
 const count = (n: number) => (n > 0 ? String(n) : undefined);
 
 // Composition: the sidebar is a short list of places. What a place holds is a row of tabs above its one list or page.
@@ -48,6 +47,20 @@ function navFor(collections: readonly Collection[], items: readonly ItemSummary[
     ] },
     { title: N.appGroup, items: [{ id: "settings", label: N.settings }] },
   ];
+}
+
+/** The status line's words for sync. What it does not know it does not claim. */
+function syncLine(status: SyncStatus | undefined, unlocked: boolean): { value: string; tone: "warn" | "bad" | "idle"; look: boolean } {
+  const S = COPY.status;
+  const quiet = (value: string) => ({ value, tone: "idle" as const, look: false });
+  if (!unlocked) return quiet(S.syncLocked);
+  if (!status) return quiet(S.syncChecking);
+  if (syncSeverity(status) === "bad") return { value: S.syncAttention, tone: "bad", look: true };
+  if (status.state === "off") return quiet(S.syncLocalOnly);
+  if (syncIssues(status).length > 0) return { value: S.syncAttention, tone: "warn", look: true };
+  if (status.state === "backoff") return quiet(S.syncOffline);
+  if (status.state === "idle" && status.pending_ops) return quiet(S.syncWaiting(status.pending_ops));
+  return quiet((COPY.sync.states as Record<string, string>)[status.state] ?? status.state);
 }
 
 /** The tabs of "Agents and devices". The place's own id in the sidebar is the first. */
@@ -145,7 +158,7 @@ export default function App() {
       {AGENT_TABS.map((t) => tab(t.id, t.label, t.id === "approvals" ? count(pending) : t.id === "sync" ? count(syncStatus?.conflicts ?? 0) : undefined))}
     </div>
   ) : null;
-  const syncState = syncShownState(syncStatus);
+  const syncNow = syncLine(syncStatus, unlocked);
   const toUnlock = <Notice tone="info" action={<Button variant="secondary" size="sm" data-testid="settings-unlock" onClick={() => goTo("all")}>{COPY.unlock.unlock}</Button>}>{COPY.unlock.unlockTitle}</Notice>;
   return (
     <AppShell
@@ -166,7 +179,8 @@ export default function App() {
       statusFooter={
         <>
           <StatusRow tone="idle" label={COPY.status.engine} value={doctor || status ? COPY.status.engineRunning : COPY.status.engineValue} />
-          <StatusRow tone={calm(syncSeverity(syncStatus))} label={COPY.status.sync} value={syncState ? (COPY.sync.states as Record<string, string>)[syncState] ?? syncState : COPY.status.syncValue} />
+          <StatusRow tone={syncNow.tone} label={COPY.status.sync} value={syncNow.value} />
+          {syncNow.look ? <div className="px-2"><Button variant="ghost" size="sm" data-testid="status-open-sync" onClick={() => goTo("sync")}>{COPY.status.syncOpen}</Button></div> : null}
           <StatusRow tone="idle" label={COPY.status.agents} value={pending > 0 ? COPY.status.agentsWaiting(pending) : COPY.status.agentsValue} />
           <div className="rp-faint flex items-center justify-between px-2 text-xs">
             <span data-testid="platform">{platform}</span>

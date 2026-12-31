@@ -13,3 +13,9 @@ export const shellBridge: AppShellBridge | undefined = shell?.bridge();
 export async function shellReady(): Promise<void> {
   await shell?.ready();
 }
+
+/** A web address. An item can also name an app, which no browser opens. */
+export const canOpen = (origin: string): boolean => /^https?:\/\//.test(origin);
+
+/** Opens an item's website in the person's own browser. */
+export const openSite = async (origin: string): Promise<void> => { await shell?.openExternal(origin); };

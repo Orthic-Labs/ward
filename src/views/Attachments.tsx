@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { Button, ConfirmDialog, EmptyState, Notice } from "@rightkit/react-shell/react";
 import { DETAIL } from "../copy/detail";
 import { pickFile, pickSave } from "../lib/files";
 import { useVaultGuard, attachmentSizeKb, useItemAttachments, type ItemSummary } from "@rightkit/vault-ui";
-import { records, REFUSAL_WORDS } from "../lib/clients";
+import { records, REFUSAL_WORDS, sync } from "../lib/clients";
 
 const T = DETAIL.attachments;
 
@@ -10,7 +11,9 @@ const T = DETAIL.attachments;
  * Files sealed inside one item. Adding seals a file the user picks; saving writes a sealed file back out to a place the
  * user picks. The sealed bytes stay in the engine's private folder. Removing needs a confirm.
  */
-export default function Attachments({ item, onChanged }: { item: ItemSummary; onChanged: () => void }) {
+export default function Attachments({ item, onChanged, onSynced }: { item: ItemSummary; onChanged: () => void; onSynced: () => void }) {
+  const [syncing, setSyncing] = useState(false);
+  const [syncProblem, setSyncProblem] = useState("");
   const guard = useVaultGuard();
   const { list, note, pending, confirmRemove, confirmReplace, add, save, askReplace, cancelReplace, replace, askRemove, cancelRemove, remove } = useItemAttachments({
     attachments: records.attachments,
@@ -23,6 +26,12 @@ export default function Attachments({ item, onChanged }: { item: ItemSummary; on
     words: { added: T.added, saved: T.saved, removed: T.removed, refusals: REFUSAL_WORDS },
   });
 
+  const away = Array.isArray(list) && list.some((file) => !file.stored);
+  const fetchAgain = () => {
+    setSyncing(true);
+    setSyncProblem("");
+    void guard(() => sync.now(), () => setSyncProblem(T.syncFailed)).then((done) => { setSyncing(false); if (done) onSynced(); });
+  };
   return (
     <section className="rp-panel flex flex-col gap-2 p-4" aria-labelledby={`files-title-${item.id}`} data-testid="item-attachments">
       <div className="flex items-center gap-3">
@@ -50,6 +59,7 @@ export default function Attachments({ item, onChanged }: { item: ItemSummary; on
           <Button variant="ghost" size="sm" data-testid={`attachment-remove-${file.id}`} aria-label={`${T.remove}: ${file.name}`} onClick={() => askRemove(file)}>{T.remove}</Button>
         </div>
       )) : null}
+      {away ? <Notice tone={syncProblem ? "bad" : "info"} data-testid="attachments-away" action={<Button variant="secondary" size="sm" data-testid="attachments-sync" disabled={syncing} onClick={fetchAgain}>{syncing ? T.syncing : T.sync}</Button>}>{syncProblem || T.awayBody}</Notice> : null}
       {confirmRemove ? <ConfirmDialog danger title={T.removeTitle} description={`${confirmRemove.name}. ${T.removeBody}`} confirmLabel={T.remove} cancelLabel={DETAIL.cancel} onConfirm={remove} onCancel={cancelRemove} /> : null}
       {confirmReplace && pending ? <ConfirmDialog danger title={T.replaceTitle} description={T.replaceBody} confirmLabel={T.replace} cancelLabel={DETAIL.cancel} onConfirm={replace} onCancel={cancelReplace} /> : null}
     </section>

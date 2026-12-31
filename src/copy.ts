@@ -59,7 +59,7 @@ export const COPY = {
     deviceUnavailable: "That is not available right now. Enter your master password instead.",
     deviceBusy: "Another verification prompt is already open.",
   },
-  status: { engine: "Vault engine", engineValue: "Not checked", engineRunning: "Running", check: "Check engine", sync: "Sync", syncValue: "Local only", agents: "Agents", agentsValue: "No requests", agentsWaiting: (n: number) => (n === 1 ? "1 request waiting" : `${n} requests waiting`) },
+  status: { engine: "Vault engine", engineValue: "Not checked", engineRunning: "Running", check: "Check engine", sync: "Sync", syncChecking: "Checking…", syncLocked: "Paused while locked", syncLocalOnly: "This computer only", syncOffline: "Offline, trying again", syncAttention: "Needs a look", syncWaiting: (n: number) => (n === 1 ? "1 change waiting" : `${n} changes waiting`), syncOpen: "Open sync", agents: "Agents", agentsValue: "No requests", agentsWaiting: (n: number) => (n === 1 ? "1 request waiting" : `${n} requests waiting`) },
   sync: {
     statusTitle: "Sync", conflictsTitle: "Items that changed on two devices", devicesTitle: "Devices", pairTitle: "Add a device",
     now: "Sync now", syncing: "Syncing…", never: "Not yet", lastSync: "Last synced", pending: "Waiting to send", devices: "Active devices",
