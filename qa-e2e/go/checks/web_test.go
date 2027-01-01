@@ -129,7 +129,7 @@ func TestWebAPolicyValueThatWouldAddARuleStopsTheBuild(t *testing.T) {
 	original := read(t, filepath.Join(web, "vite.config.ts"))
 	// A `;` in a value the app gives the policy would start another directive: the production list and the dev one.
 	for _, c := range []struct{ value, injected, reason string }{
-		{`connect: ["'self'", CF_WORKERS_ORIGIN, syncOrigin]`, `connect: ["'self'", CF_WORKERS_ORIGIN, "https://a.example.test;sandbox"]`, "csp: directives connect-src has a bad value"},
+		{`connect: ["'self'", ACCOUNT_SITE, CF_WORKERS_ORIGIN, syncOrigin]`, `connect: ["'self'", ACCOUNT_SITE, CF_WORKERS_ORIGIN, "https://a.example.test;sandbox"]`, "csp: directives connect-src has a bad value"},
 		{`devConnect: "ws://127.0.0.1:5191"`, `devConnect: "ws://127.0.0.1:5191;sandbox"`, `csp: development\.prepend connect-src has a bad value`},
 	} {
 		write(t, settings, changed(t, original, c.value, c.injected))
