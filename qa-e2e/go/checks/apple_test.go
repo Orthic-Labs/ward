@@ -51,16 +51,17 @@ func TestTheAppleIdentifiersAgree(t *testing.T) {
 	}
 
 	groups := regexp.MustCompile(`<string>([^<]+)</string>`)
-	for file, group := range map[string]string{
-		"apple/App/iOS/Ward.entitlements":                 iosGroup,
-		"apple/Extension/iOS/WardAutoFill.entitlements":   iosGroup,
-		"apple/Extension/macOS/WardAutoFill.entitlements": macGroup,
+	// The iPhone app signs in at Ward's site, which it names; its extension and the Mac's do not.
+	for file, first := range map[string][]string{
+		"apple/App/iOS/Ward.entitlements":                 {"webcredentials:ward.orthiclabs.com", iosGroup},
+		"apple/Extension/iOS/WardAutoFill.entitlements":   {iosGroup},
+		"apple/Extension/macOS/WardAutoFill.entitlements": {macGroup},
 	} {
 		var named []string
 		for _, found := range groups.FindAllStringSubmatch(read(t, repo(t, file)), -1) {
 			named = append(named, found[1])
 		}
-		if want := []string{group, "$(AppIdentifierPrefix)" + keychain}; !slices.Equal(named, want) {
+		if want := append(first, "$(AppIdentifierPrefix)"+keychain); !slices.Equal(named, want) {
 			t.Errorf("%s names %v, not %v", file, named, want)
 		}
 	}
