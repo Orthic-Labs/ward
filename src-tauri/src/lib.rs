@@ -25,6 +25,7 @@ use rightkit_tauri_shell::logs_commands::{self, LogsConfig};
 use rightkit_tauri_shell::menu::MenuEntry;
 use rightkit_tauri_shell::relaunch::{self, Protocol};
 use rightkit_tauri_shell::tray::TraySpec;
+use rightkit_tauri_shell::webview2_env::{self, ProfileEnv};
 use rightkit_tauri_shell::Shell;
 use rightkit_vault_engine::assembly::{new_launch_secret, window_methods, LAUNCH_SECRET_ENV};
 use tauri::Manager;
@@ -180,6 +181,11 @@ fn start(extension: &dyn StartupExtension) -> Result<(), Box<dyn std::error::Err
     );
     // A test session is hidden from the person at this computer; the shipped app has none.
     rightkit_tauri_shell::startup_extension::begin_session(extension);
+    // WebView2 names its folder after the app's identifier, which a tester has in common with the installed app. Under the
+    // data folder each has its own.
+    if cfg!(windows) {
+        webview2_env::apply(&ProfileEnv::new().user_data_folder(data_root.join("webview")))?;
+    }
     let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
     // A build without the `custom-protocol` feature loads its pages from the dev server's fixed local port, which any
     // program on the machine may take first. That window is given nothing: see `open_without_commands`.
