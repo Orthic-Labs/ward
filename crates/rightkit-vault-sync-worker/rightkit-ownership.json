@@ -1,0 +1,15 @@
+{
+  "package": "rightkit-vault-sync-worker",
+  "capabilities": [
+    {
+      "capability": "vault-sync-cloudflare-worker",
+      "summary": "Cloudflare Workers (wasm32-unknown-unknown + D1/R2) host over rightkit-vault-sync-server implementing rightkit-sync-http/1 and rightkit-sync-v2/1 (with D1 migrations and single-owner deploy/backup/restore scripts); declaration-only detection (no precise implementation fingerprint)",
+      "fingerprints": [],
+      "detection": "declaration-only",
+      "policyNotes": [
+        "Package contract retained; dependency declarations do not verify integration.",
+        "No precise implementation fingerprint; declaration-only inventory, never enforced ownership or verified integration."
+      ]
+    }
+  ]
+}
