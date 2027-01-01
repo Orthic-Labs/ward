@@ -2060,7 +2060,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.62.2",
+ "windows-core 0.61.2",
 ]
 
 [[package]]
@@ -3601,9 +3601,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-agent-tools"
-version = "0.5.4"
+version = "0.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c793703cf8cfe6794406f155bc5d1ad7bfc2d8eaca094eaeed0ee9bbb02f2814"
+checksum = "f51039d958b6d1665e91e6ed799e2fbf7466911a17a27eaa68a1e1f6ca88a4cb"
 dependencies = [
  "getrandom 0.4.3",
  "object",
@@ -3651,9 +3651,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-child-process"
-version = "0.5.24"
+version = "0.5.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3362fddcf307b37137653e3de88239ac794a26072f7ed56ec92d944ee0cfe27c"
+checksum = "b483cc913318c1e336dfdcbcd2e1ac62bba074559bb2d693ecbf3aeb2abebc0c"
 dependencies = [
  "libc",
  "rightkit-child-process-core",
@@ -3984,9 +3984,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-qa-host"
-version = "0.4.7"
+version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7ec24862739a4f5387a46d24abd042e0900dd1e44117165406da057920933ac0"
+checksum = "399a197fc3d9dfbdd5a398e40b9b5bb34cfff301a7a72afd76602715fcf45806"
 dependencies = [
  "blake3",
  "cairo-rs",

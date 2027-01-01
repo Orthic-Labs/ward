@@ -1653,9 +1653,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-child-process"
-version = "0.5.24"
+version = "0.5.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3362fddcf307b37137653e3de88239ac794a26072f7ed56ec92d944ee0cfe27c"
+checksum = "b483cc913318c1e336dfdcbcd2e1ac62bba074559bb2d693ecbf3aeb2abebc0c"
 dependencies = [
  "libc",
  "rightkit-child-process-core",

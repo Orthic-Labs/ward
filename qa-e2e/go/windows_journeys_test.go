@@ -249,16 +249,13 @@ func TestWindowsSingleInstanceTrayAutostartAndShellPaths(t *testing.T) {
 	// Single-instance check: launching a second copy of ward-dev.exe on the same WARD_DEV_RUN must forward to the
 	// running primary and exit 0 rather than staying resident as a second primary.
 	primaryPID := dev.config.AppPid(t)
-	secondCtx, secondCancel := context.WithTimeout(context.Background(), winProbeTimeout)
-	defer secondCancel()
-	second := exec.CommandContext(secondCtx, dev.exe)
-	second.SysProcAttr = proc.PlainSysProcAttr()
-	secondOut, secondErr := second.CombinedOutput()
-	if secondCtx.Err() != nil {
-		t.Fatalf("second ward-dev.exe did not exit promptly via single-instance handoff: %v", secondCtx.Err())
+	started := time.Now()
+	code := s.SecondStart()
+	if took := time.Since(started); took > winProbeTimeout {
+		t.Fatalf("second ward-dev.exe did not exit promptly via single-instance handoff: %v", took)
 	}
-	if secondErr != nil {
-		t.Fatalf("second ward-dev.exe failed single-instance handoff (expected exit 0): %v (output: %s)", secondErr, strings.TrimSpace(string(secondOut)))
+	if code != 0 {
+		t.Fatalf("second ward-dev.exe failed single-instance handoff: exit %d, expected 0", code)
 	}
 
 	// Primary instance must remain healthy with the same PID and still supervise its engine.

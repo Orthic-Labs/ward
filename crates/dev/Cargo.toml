@@ -22,7 +22,7 @@ ward = { path = "../../src-tauri", features = ["custom-protocol"] }
 ward-engine = { path = "../engine" }
 ward-env = { path = "../env" }
 ward-protocol = { path = "../protocol" }
-rightkit-qa-host = "=0.4.7"
+rightkit-qa-host = "=0.4.8"
 rightkit-roots = "=0.3.7"
 tauri = "2"
 
